@@ -20,6 +20,7 @@ extern int YRES;        // set to indicate the maximal size of the offscreen sur
 extern int dd_usesysmem;
 extern int dd_usealpha;         // set from outside from 1 (full alpha) to 31(no alpha)
 extern int dd_windowed;         // set from outside
+extern int dd_scale;            // windowed integer scale factor (1 or 2)
 extern int dd_maxtile;          // maximum number of tiles this client should use
 extern double gamma;            // set me to adjust gamma, call dd_reset() afterwards
 extern int dd_gamma;
@@ -43,6 +44,10 @@ int dd_reset_cache(int reset_image, int reset_system, int reset_video);
 int pre_do(int curtick);
 
 void dd_flip(void);
+void dd_on_resize(int w, int h);
+void dd_window_to_logical(int wx, int wy, int *lx, int *ly);
+void dd_logical_to_window(int lx, int ly, int *wx, int *wy);
+void dd_toggle_fullscreen(void);
 
 void *dd_lock_ptr(void);                // gives access to the back surface
 int dd_unlock_ptr(void);

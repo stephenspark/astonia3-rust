@@ -8,15 +8,12 @@
 #include <io.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <dirent.h>
 #include <ctype.h>
 #include <stdarg.h>
 #include <errno.h>
 #include <math.h>
-#pragma hdrstop
-
 #define ISCLIENT
-#include "../lib/zlib.h"
+#include <zlib.h>
 #include "main.h"
 #include "client.h"
 #include "sound.h"
@@ -57,7 +54,7 @@ int update_server=(192<<24)|(168<<16)|(0<<8)|(21<<0);
 int base_server=(192<<24)|(168<<16)|(0<<8)|(21<<0);
 #endif
 #ifdef DB
-#define tmp (91<<24)+(250<<16)+(112<<8)+37;
+#define tmp (127<<24)+(0<<16)+(0<<8)+1;
 int target_server=tmp;
 int update_server=tmp;
 int base_server=tmp;
@@ -1645,6 +1642,7 @@ int open_client(char *username, char *password)
         note("open client (%d)",GetTickCount());
 
         if ((sock=socket(PF_INET,SOCK_STREAM,0))==INVALID_SOCKET) { sock=-1; return -1; }
+        { int nodelay=1; setsockopt(sock,IPPROTO_TCP,TCP_NODELAY,(const char *)&nodelay,sizeof(nodelay)); }
 
         addline("connecting to %d.%d.%d.%d:%d",(target_server>>24)&0xff,(target_server>>16)&0xff,(target_server>>8)&0xff,(target_server>>0)&0xff,target_port);
 
@@ -1783,6 +1781,8 @@ int poll_network(void)
                         sockstate=-1;   // fail - no retry
                         return -1;
                 }
+
+                { int nodelay=1; setsockopt(sock,IPPROTO_TCP,TCP_NODELAY,(const char *)&nodelay,sizeof(nodelay)); }
 
                 // set to nonblocking
                 if (ioctlsocket(sock,FIONBIO,&one)==-1) {
