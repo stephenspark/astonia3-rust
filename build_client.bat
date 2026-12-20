@@ -17,23 +17,13 @@ if not defined VSINSTALL (
 call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
 
-set "CMAKE_EXE=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-set "NINJA_EXE=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
-
-if not exist "%CMAKE_EXE%" set "CMAKE_EXE=cmake"
-
-cd /d "%~dp0Astonia_3_Client\moac"
-
-if exist "%NINJA_EXE%" (
-    "%CMAKE_EXE%" -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA_EXE%" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_DEBUG="/MDd /Z7 /Ob0 /Od /RTC1" -DCMAKE_C_FLAGS_RELEASE="/MD /O2 /Ob2 /DNDEBUG"
-) else (
-    "%CMAKE_EXE%" -S . -B build -A x64
-)
+echo Building pure Rust Astonia 3 client (moac.exe)...
+cargo build --release --manifest-path "%~dp0Astonia_3_Client\render_rs\Cargo.toml"
 if errorlevel 1 exit /b 1
 
-"%CMAKE_EXE%" --build build --config Release
+copy /Y "%~dp0Astonia_3_Client\render_rs\target\release\moac.exe" "%~dp0Astonia_3_Client\moac\moac.exe" >nul
 if errorlevel 1 exit /b 1
 
 echo.
-echo Build complete: %CD%\moac.exe
+echo Build complete: %~dp0Astonia_3_Client\moac\moac.exe
 endlocal
