@@ -1,47 +1,26 @@
 //! C FFI entrypoints for Astonia 3's Rust wgpu renderer and cpal audio engine.
+#![allow(non_upper_case_globals)]
 
 mod atlas;
 mod audio;
-mod dd_cache;
-mod dd_color;
-mod dd_text;
-mod dd_win;
+mod autotest;
 mod font;
 mod font_data;
-mod game_dl;
-mod game_help;
-mod game_map;
-mod game_render;
-mod game_ui;
-mod gfx;
-mod gui_actions;
-mod gui_cmd;
-mod gui_display;
-mod gui_hud;
-mod gui_layout;
-mod gui_loop;
-mod gui_math;
-mod gui_panels;
-mod gui_pick;
-mod gui_popups;
-mod gui_state;
+mod sprite_loader;
 mod log;
 mod login;
-mod main_app;
-mod main_util;
-pub use main_app::run_client;
+mod app;
+mod util;
+pub use app::run_client;
+mod display;
+mod game;
+mod gui;
 mod net;
-mod neuquant;
 mod particles;
-mod protocol;
 mod questlog;
 mod renderer;
 mod skill;
 mod sprite;
-mod sv_dispatch;
-mod sv_effects;
-mod sv_map;
-mod sv_state;
 mod upscale;
 
 use std::ffi::{c_char, c_void, CStr};
@@ -51,45 +30,57 @@ use login::LoginState;
 use renderer::WgpuRenderer;
 use upscale::HdApix;
 
-// Global remaster toggles (shared directly with C via extern declarations in hd_render.h)
-#[no_mangle]
-pub static mut hd_sprites_enabled: i32 = 1;
-#[no_mangle]
-pub static mut hd_fonts_enabled: i32 = 0; // Classic bitmap font by default (F8 toggles TrueType)
-#[no_mangle]
-pub static mut hd_widescreen: i32 = 1; // 1=Dynamic Native (adapts to any window/monitor), 0=Classic 4:3 (800x600)
-#[no_mangle]
-pub static mut hd_interp_enabled: i32 = 1;
-#[no_mangle]
-pub static mut hd_show_fps: i32 = 1;
-#[no_mangle]
-pub static mut hd_show_overlay: i32 = 0;
-#[no_mangle]
-pub static mut hd_subtick_alpha: f32 = 0.0;
-#[no_mangle]
-pub static mut hd_widescreen_dx: i32 = 0;
-#[no_mangle]
-pub static mut hd_widescreen_dy: i32 = 0;
-#[no_mangle]
-pub static mut hd_view_scale: f32 = 1.0; // Dynamic Native UI/world scale (1.0=crisp native, up to 2.0=larger HUD)
-#[no_mangle]
-pub static mut hd_viewport_dirty: i32 = 0;
-#[no_mangle]
-pub static mut hd_shader_mode: i32 = 2; // 2=Full (Bloom+CAS+Vig+Lights), 1=CAS only, 0=Raw
-#[no_mangle]
-pub static mut hd_zoom: f32 = 1.0;
-#[no_mangle]
-pub static mut hd_underwater_flag: i32 = 0;
-#[no_mangle]
-pub static mut hd_modern_hud: i32 = 1; // Ctrl+H: Native-res frosted-glass ARPG HUD (1=Modern, 0=Classic)
-#[no_mangle]
-pub static mut hd_action_keys: i32 = 0; // F12: 1=Bare E/I/K/Space action keys (Enter opens chat), 0=Classic chat
-#[no_mangle]
-pub static mut hd_highlight_all: i32 = 0; // 1 while Alt is held
-#[no_mangle]
-pub static mut hd_drawer_mode: i32 = 0; // 0=Closed, 1=Inventory+Gear, 2=Skills
-#[no_mangle]
-pub static mut hd_chat_focused: i32 = 0; // 1 when chat typing is active in Action Keys mode
+/// Consolidated remaster & rendering configuration (previously 19 separate `hd_*` globals).
+#[derive(Copy, Clone)]
+pub struct RenderConfig {
+    pub sprites_enabled: i32,
+    pub fonts_enabled: i32,     // Classic bitmap font by default (F8 toggles TrueType)
+    pub widescreen: i32,        // 1=Dynamic Native, 2=21:9, 3=16:9, 0=Classic 4:3 (800x600)
+    pub interp_enabled: i32,
+    pub show_fps: i32,
+    pub show_overlay: i32,
+    pub subtick_alpha: f32,
+    pub widescreen_dx: i32,
+    pub widescreen_dy: i32,
+    pub view_scale: f32,        // Dynamic Native UI/world scale (1.0=crisp native, up to 2.0)
+    pub viewport_dirty: i32,
+    pub shader_mode: i32,       // 2=Full (Bloom+CAS+Vig+Lights), 1=CAS only, 0=Raw
+    pub zoom: f32,
+    pub underwater_flag: i32,
+    pub modern_hud: i32,        // Ctrl+H: frosted-glass ARPG HUD (1=Modern, 0=Classic)
+    pub action_keys: i32,       // F12: 1=Bare E/I/K/Space action keys, 0=Classic chat
+    pub highlight_all: i32,     // 1 while Alt is held
+    pub drawer_mode: i32,       // 0=Closed, 1=Inventory+Gear, 2=Skills
+    pub chat_focused: i32,      // 1 when chat typing is active in Action Keys mode
+}
+
+impl RenderConfig {
+    pub const fn new() -> Self {
+        Self {
+            sprites_enabled: 1,
+            fonts_enabled: 0,
+            widescreen: 1,
+            interp_enabled: 1,
+            show_fps: 1,
+            show_overlay: 0,
+            subtick_alpha: 0.0,
+            widescreen_dx: 0,
+            widescreen_dy: 0,
+            view_scale: 1.0,
+            viewport_dirty: 0,
+            shader_mode: 2,
+            zoom: 0.75,
+            underwater_flag: 0,
+            modern_hud: 1,
+            action_keys: 0,
+            highlight_all: 0,
+            drawer_mode: 0,
+            chat_focused: 0,
+        }
+    }
+}
+
+pub static mut RENDER_CFG: RenderConfig = RenderConfig::new();
 
 static RENDERER: OnceLock<Mutex<Option<WgpuRenderer>>> = OnceLock::new();
 static LOGIN: OnceLock<Mutex<LoginState>> = OnceLock::new();
@@ -119,8 +110,7 @@ unsafe fn read_cstr_lossy(ptr: *const c_char) -> String {
     CStr::from_ptr(ptr).to_string_lossy().into_owned()
 }
 
-#[no_mangle]
-pub extern "C" fn hd_init(hwnd: *mut c_void, width: i32, height: i32, max_sc: i32) -> i32 {
+pub fn hd_init(hwnd: *mut c_void, width: i32, height: i32, max_sc: i32) -> i32 {
     std::panic::set_hook(Box::new(|info| {
         let msg = format!("RUST PANIC: {}\n", info);
         eprintln!("{}", msg);
@@ -151,15 +141,13 @@ pub extern "C" fn hd_init(hwnd: *mut c_void, width: i32, height: i32, max_sc: i3
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_shutdown() {
+pub fn hd_shutdown() {
     if let Ok(mut guard) = ren_cell().lock() {
         *guard = None;
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_resize(width: i32, height: i32) {
+pub fn hd_resize(width: i32, height: i32) {
     if width <= 0 || height <= 0 {
         return;
     }
@@ -170,8 +158,7 @@ pub extern "C" fn hd_resize(width: i32, height: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_reload_shaders() -> i32 {
+pub fn hd_reload_shaders() -> i32 {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             return if r.reload_shaders() { 1 } else { 0 };
@@ -180,8 +167,7 @@ pub extern "C" fn hd_reload_shaders() -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_invalidate_sc(sidx: i32) {
+pub fn hd_invalidate_sc(sidx: i32) {
     if sidx < 0 {
         return;
     }
@@ -192,8 +178,7 @@ pub extern "C" fn hd_invalidate_sc(sidx: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_invalidate_all_sprites() {
+pub fn hd_invalidate_all_sprites() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.invalidate_all_sprites();
@@ -201,8 +186,7 @@ pub extern "C" fn hd_invalidate_all_sprites() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_viewport(x: i32, y: i32, w: i32, h: i32, log_w: i32, log_h: i32) {
+pub fn hd_set_viewport(x: i32, y: i32, w: i32, h: i32, log_w: i32, log_h: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_viewport(x, y, w, h, log_w, log_h);
@@ -210,8 +194,7 @@ pub extern "C" fn hd_set_viewport(x: i32, y: i32, w: i32, h: i32, log_w: i32, lo
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_begin_world_pass(x_offset: i32, y_offset: i32) {
+pub fn hd_begin_world_pass(x_offset: i32, y_offset: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.begin_world_pass(x_offset, y_offset);
@@ -219,8 +202,7 @@ pub extern "C" fn hd_begin_world_pass(x_offset: i32, y_offset: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_end_world_pass() {
+pub fn hd_end_world_pass() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.end_world_pass();
@@ -228,8 +210,7 @@ pub extern "C" fn hd_end_world_pass() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_cam_subpixel(fx: f32, fy: f32) {
+pub fn hd_set_cam_subpixel(fx: f32, fy: f32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_cam_subpixel(fx, fy);
@@ -237,8 +218,7 @@ pub extern "C" fn hd_set_cam_subpixel(fx: f32, fy: f32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_cam_world_pos(wx: f32, wy: f32) {
+pub fn hd_set_cam_world_pos(wx: f32, wy: f32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_cam_world_pos(wx, wy);
@@ -246,8 +226,7 @@ pub extern "C" fn hd_set_cam_world_pos(wx: f32, wy: f32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_update_rt_grid(
+pub fn hd_update_rt_grid(
     rgba: *const u8,
     w: i32,
     h: i32,
@@ -268,8 +247,7 @@ pub extern "C" fn hd_update_rt_grid(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_environment(indoor: i32, hour: i32) {
+pub fn hd_set_environment(indoor: i32, hour: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_environment(indoor != 0, hour);
@@ -277,8 +255,7 @@ pub extern "C" fn hd_set_environment(indoor: i32, hour: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_player_status(hp_pct: f32, mana_pct: f32, shield_pct: f32, frozen: i32) {
+pub fn hd_set_player_status(hp_pct: f32, mana_pct: f32, shield_pct: f32, frozen: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_player_status(hp_pct, mana_pct, shield_pct, frozen != 0);
@@ -286,8 +263,7 @@ pub extern "C" fn hd_set_player_status(hp_pct: f32, mana_pct: f32, shield_pct: f
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_sprite_highlight(kind: i32) {
+pub fn hd_set_sprite_highlight(kind: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.set_sprite_highlight(kind);
@@ -295,8 +271,23 @@ pub extern "C" fn hd_set_sprite_highlight(kind: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_trigger_shake(intensity: f32) {
+pub fn hd_set_next_sprite_subpixel(fx: f32, fy: f32) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_next_sprite_subpixel(fx, fy);
+        }
+    }
+}
+
+pub fn hd_request_screenshot(path: &str) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.request_screenshot(path.to_string());
+        }
+    }
+}
+
+pub fn hd_trigger_shake(intensity: f32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.trigger_shake(intensity);
@@ -304,8 +295,7 @@ pub extern "C" fn hd_trigger_shake(intensity: f32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_add_distortion(
+pub fn hd_add_distortion(
     scrx: f32,
     scry: f32,
     x_offset: i32,
@@ -320,9 +310,8 @@ pub extern "C" fn hd_add_distortion(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_lightning(
+pub fn hd_draw_lightning(
     fx: f32,
     fy: f32,
     tx: f32,
@@ -341,9 +330,8 @@ pub extern "C" fn hd_draw_lightning(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_magic_ring(
+pub fn hd_draw_magic_ring(
     cx: f32,
     cy: f32,
     radius: f32,
@@ -368,9 +356,8 @@ pub extern "C" fn hd_draw_magic_ring(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_unit_bar(
+pub fn hd_draw_unit_bar(
     scrx: f32,
     scry: f32,
     hp_pct: f32,
@@ -399,8 +386,7 @@ pub extern "C" fn hd_draw_unit_bar(
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_minimap_clear() {
+pub fn hd_minimap_clear() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.clear_minimap_dots();
@@ -408,8 +394,7 @@ pub extern "C" fn hd_minimap_clear() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_minimap_dot(gx: i32, gy: i32, kind: i32) {
+pub fn hd_minimap_dot(gx: i32, gy: i32, kind: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.add_minimap_dot(gx, gy, kind.clamp(0, 4) as u8);
@@ -417,8 +402,7 @@ pub extern "C" fn hd_minimap_dot(gx: i32, gy: i32, kind: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_toggle_minimap() {
+pub fn hd_toggle_minimap() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.toggle_minimap();
@@ -426,8 +410,7 @@ pub extern "C" fn hd_toggle_minimap() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_toggle_photo_mode() {
+pub fn hd_toggle_photo_mode() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.toggle_photo_mode();
@@ -435,8 +418,7 @@ pub extern "C" fn hd_toggle_photo_mode() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
+pub fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.record_rpg_gain(exp_delta, gold_delta);
@@ -444,8 +426,7 @@ pub extern "C" fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_draw_world_label(
+pub fn hd_draw_world_label(
     scrx: f32,
     scry: f32,
     text: *const c_char,
@@ -464,8 +445,7 @@ pub extern "C" fn hd_draw_world_label(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_set_target_frame(
+pub fn hd_set_target_frame(
     active: i32,
     name: *const c_char,
     level: i32,
@@ -482,9 +462,8 @@ pub extern "C" fn hd_set_target_frame(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_update_hud_state(
+pub fn hd_update_hud_state(
     hp: i32,
     max_hp: i32,
     mana: i32,
@@ -531,8 +510,7 @@ pub extern "C" fn hd_update_hud_state(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_hud_chat_clear() {
+pub fn hd_hud_chat_clear() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.hud_chat_clear();
@@ -540,9 +518,8 @@ pub extern "C" fn hd_hud_chat_clear() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_hud_chat_line(line: *const c_char, r_col: u8, g_col: u8, b_col: u8) {
-    let s = unsafe { read_cstr_lossy(line) };
+pub fn hd_hud_chat_line(line: &str, r_col: u8, g_col: u8, b_col: u8) {
+    let s = line.to_string();
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.hud_chat_push(s, [r_col as f32 / 255.0, g_col as f32 / 255.0, b_col as f32 / 255.0, 1.0]);
@@ -550,8 +527,7 @@ pub extern "C" fn hd_hud_chat_line(line: *const c_char, r_col: u8, g_col: u8, b_
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_hud_poll_action() -> i32 {
+pub fn hd_hud_poll_action() -> i32 {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             return r.hud_poll_action();
@@ -560,8 +536,7 @@ pub extern "C" fn hd_hud_poll_action() -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_draw_frosted_panel(
+pub fn hd_draw_frosted_panel(
     sx: i32,
     sy: i32,
     ex: i32,
@@ -578,9 +553,8 @@ pub extern "C" fn hd_draw_frosted_panel(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_add_light(
+pub fn hd_add_light(
     scrx: f32,
     scry: f32,
     x_offset: i32,
@@ -598,8 +572,7 @@ pub extern "C" fn hd_add_light(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_spawn_particles(
+pub fn hd_spawn_particles(
     scrx: f32,
     scry: f32,
     x_offset: i32,
@@ -618,9 +591,8 @@ pub extern "C" fn hd_spawn_particles(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_shadow(
+pub fn hd_draw_shadow(
     scrx: f32,
     scry: f32,
     rx: f32,
@@ -640,8 +612,7 @@ pub extern "C" fn hd_draw_shadow(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_mouse_event(lx: i32, ly: i32, event: i32) -> i32 {
+pub fn hd_mouse_event(lx: i32, ly: i32, event: i32) -> i32 {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_mut() {
             return if ren.handle_mouse(lx as f32, ly as f32, event) { 1 } else { 0 };
@@ -650,8 +621,7 @@ pub extern "C" fn hd_mouse_event(lx: i32, ly: i32, event: i32) -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
+pub fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
     if let Ok(guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_ref() {
             return if ren.overlay_captures_mouse(lx as f32, ly as f32) { 1 } else { 0 };
@@ -660,30 +630,30 @@ pub extern "C" fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_adjust_zoom(delta: f32) {
+pub fn hd_adjust_zoom(delta: f32) {
     unsafe {
-        hd_zoom = (hd_zoom + delta).clamp(0.75, 2.0);
-        if (hd_zoom - 1.0).abs() < 0.04 {
-            hd_zoom = 1.0;
+        RENDER_CFG.zoom = (RENDER_CFG.zoom + delta).clamp(0.75, 2.0);
+        if (RENDER_CFG.zoom - 1.0).abs() < 0.04 {
+            RENDER_CFG.zoom = 1.0;
         }
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_reset_zoom() {
+pub fn hd_reset_zoom() {
     unsafe {
-        hd_zoom = 1.0;
+        RENDER_CFG.zoom = 0.75;
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut i32) {
-    let z = unsafe { hd_zoom };
-    let dy = unsafe { hd_widescreen_dy };
+pub fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut i32) {
+    let z = unsafe { RENDER_CFG.zoom };
+    let y_off = unsafe { crate::display::window::VIEW.y_offset };
     let (ux, uy) = if (z - 1.0).abs() > 0.001 {
+        // Exact inverse of `renderer::scene::map_lx` / `map_ly` after subtracting `(x_offset, y_offset)`:
+        //   map_lx pivot = 400 + x_offset  =>  world-space pivot = 400
+        //   map_ly pivot = 270 + 0.5 * y_offset  =>  world-space pivot = 270 - 0.5 * y_offset
         let px = 400.0f32;
-        let py = 270.0f32 - dy as f32 * 0.5;
+        let py = 270.0f32 - y_off as f32 * 0.5;
         (
             (px + (mx as f32 - px) / z).round() as i32,
             (py + (my as f32 - py) / z).round() as i32,
@@ -701,11 +671,9 @@ pub extern "C" fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_begin_frame_if_needed() {}
+pub fn hd_begin_frame_if_needed() {}
 
-#[no_mangle]
-pub extern "C" fn hd_clear_frame() {
+pub fn hd_clear_frame() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.clear_frame();
@@ -713,8 +681,7 @@ pub extern "C" fn hd_clear_frame() {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_present() {
+pub fn hd_present() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             unsafe {
@@ -724,9 +691,8 @@ pub extern "C" fn hd_present() {
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_sprite(
+pub fn hd_draw_sprite(
     sidx: i32,
     sprite_id: i32,
     w: i32,
@@ -784,9 +750,8 @@ pub extern "C" fn hd_draw_sprite(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_fill_rect(
+pub fn hd_fill_rect(
     sx: i32,
     sy: i32,
     ex: i32,
@@ -806,9 +771,8 @@ pub extern "C" fn hd_fill_rect(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_darken_rect(
+pub fn hd_darken_rect(
     sx: i32,
     sy: i32,
     ex: i32,
@@ -827,9 +791,8 @@ pub extern "C" fn hd_darken_rect(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_shaded_rect(
+pub fn hd_shaded_rect(
     sx: i32,
     sy: i32,
     ex: i32,
@@ -848,9 +811,8 @@ pub extern "C" fn hd_shaded_rect(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_line(
+pub fn hd_draw_line(
     fx: i32,
     fy: i32,
     tx: i32,
@@ -870,9 +832,8 @@ pub extern "C" fn hd_draw_line(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_pixel(
+pub fn hd_draw_pixel(
     x: i32,
     y: i32,
     color565: u16,
@@ -890,9 +851,8 @@ pub extern "C" fn hd_draw_pixel(
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_text(
+pub fn hd_draw_text(
     sx: i32,
     sy: i32,
     color565: u16,
@@ -919,9 +879,8 @@ pub extern "C" fn hd_draw_text(
     sx
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_draw_text_char(
+pub fn hd_draw_text_char(
     sx: i32,
     sy: i32,
     c: i32,
@@ -944,8 +903,7 @@ pub extern "C" fn hd_draw_text_char(
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
+pub fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
     if text.is_null() {
         return;
     }
@@ -957,8 +915,7 @@ pub extern "C" fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx:
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_update_fps_sample() {
+pub fn hd_update_fps_sample() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.update_fps();
@@ -970,9 +927,8 @@ pub extern "C" fn hd_update_fps_sample() {
 // Built-In GPU Login & Launcher Screen FFI (replaces legacy Win32 DialogBox)
 // ============================================================================
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_launcher_load_prefs(
+pub fn hd_launcher_load_prefs(
     out_user: *mut c_char,
     user_cap: i32,
     out_pass: *mut c_char,
@@ -1007,9 +963,8 @@ pub extern "C" fn hd_launcher_load_prefs(
     1
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_login_open(
+pub fn hd_login_open(
     user: *const c_char,
     pass: *const c_char,
     server: *const c_char,
@@ -1026,8 +981,7 @@ pub extern "C" fn hd_login_open(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_active() -> i32 {
+pub fn hd_login_active() -> i32 {
     if let Ok(st) = login_cell().lock() {
         if st.active {
             return 1;
@@ -1036,16 +990,14 @@ pub extern "C" fn hd_login_active() -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_result() -> i32 {
+pub fn hd_login_result() -> i32 {
     if let Ok(st) = login_cell().lock() {
         return st.result;
     }
     -1
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide: *mut i32) {
+pub fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide: *mut i32) {
     if let Ok(mut st) = login_cell().lock() {
         unsafe {
             if !out_toggle_fs.is_null() {
@@ -1060,16 +1012,14 @@ pub extern "C" fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_sync_display(windowed: i32, widescreen: i32) {
+pub fn hd_login_sync_display(windowed: i32, widescreen: i32) {
     if let Ok(mut st) = login_cell().lock() {
         st.windowed = windowed != 0;
         st.widescreen = widescreen != 0;
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
+pub fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     let (log_w, log_h) = if let Ok(guard) = ren_cell().lock() {
         if let Some(r) = guard.as_ref() {
             r.logical_size()
@@ -1086,8 +1036,7 @@ pub extern "C" fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_key(vk: u32, shift: i32, ctrl: i32) {
+pub fn hd_login_key(vk: u32, shift: i32, ctrl: i32) {
     if let Ok(mut st) = login_cell().lock() {
         if st.active {
             st.handle_key(vk, shift != 0, ctrl != 0);
@@ -1095,8 +1044,7 @@ pub extern "C" fn hd_login_key(vk: u32, shift: i32, ctrl: i32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_char(ch: u32) {
+pub fn hd_login_char(ch: u32) {
     if let Ok(mut st) = login_cell().lock() {
         if st.active {
             st.handle_char(ch);
@@ -1104,8 +1052,7 @@ pub extern "C" fn hd_login_char(ch: u32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn hd_login_render_frame() {
+pub fn hd_login_render_frame() {
     let st_guard = login_cell().lock();
     let Ok(st) = st_guard else {
         return;
@@ -1117,9 +1064,8 @@ pub extern "C" fn hd_login_render_frame() {
     }
 }
 
-#[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn hd_login_get_result(
+pub fn hd_login_get_result(
     out_user: *mut c_char,
     user_cap: i32,
     out_pass: *mut c_char,

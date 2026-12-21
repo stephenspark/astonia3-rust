@@ -1,7 +1,11 @@
 //! Questlog & Random Dungeon shrine display.
 //! Direct ABI-compatible port of `Astonia_3_Client/moac/questlog.c`.
 
-use std::ffi::{c_char, CString};
+use crate::display::text::{dd_drawtext, dd_drawtext_break};
+use crate::gui::state::{GUI_COLORS};
+use crate::net::{WORLD};
+use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
+use std::ffi::CString;
 use std::sync::Mutex;
 
 const QLF_REPEATABLE: u32 = 1 << 0;
@@ -38,26 +42,6 @@ impl CQuest {
 pub struct CShrinePpd {
     pub used: [u32; MAXSHRINE / 32],
     pub continuity: u8,
-}
-
-extern "C" {
-    static quest: [CQuest; MAXQUEST];
-    static shrine: CShrinePpd;
-    static whitecolor: u16;
-    static graycolor: u16;
-    static lightbluecolor: u16;
-
-    fn cmd_getquestlog();
-    fn cmd_reopen_quest(nr: i32);
-    fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text: *const c_char) -> i32;
-    fn dd_drawtext_break(
-        x: i32,
-        y: i32,
-        breakx: i32,
-        color: u16,
-        flags: i32,
-        ptr: *const c_char,
-    ) -> i32;
 }
 
 struct QuestEntry {
@@ -168,12 +152,12 @@ static STATE: Mutex<QuestState> = Mutex::new(QuestState {
 
 fn draw_text(sx: i32, sy: i32, color: u16, flags: i32, text: &str) -> i32 {
     let cs = CString::new(text).unwrap_or_default();
-    unsafe { dd_drawtext(sx, sy, color, flags, cs.as_ptr()) }
+    dd_drawtext(sx, sy, color, flags, cs.as_ptr())
 }
 
 fn draw_text_break(x: i32, y: i32, breakx: i32, color: u16, flags: i32, text: &str) -> i32 {
     let cs = CString::new(text).unwrap_or_default();
-    unsafe { dd_drawtext_break(x, y, breakx, color, flags, cs.as_ptr()) }
+    dd_drawtext_break(x, y, breakx, color, flags, cs.as_ptr())
 }
 
 fn questproz(cnt: u8) -> i32 {
@@ -207,8 +191,7 @@ fn draw_shrine_row(
     }
 }
 
-#[no_mangle]
-pub extern "C" fn do_display_random() -> i32 {
+pub fn do_display_random() -> i32 {
     const INDEC: [i16; 10] = [0, 11, 24, 38, 43, 57, 64, 76, 83, 96];
     const BRIBES: [i16; 10] = [0, 15, 22, 34, 48, 54, 67, 78, 86, 93];
     const WELDING: [i16; 10] = [0, 18, 27, 32, 46, 52, 62, 72, 81, 98];
@@ -218,7 +201,7 @@ pub extern "C" fn do_display_random() -> i32 {
     const SECURITY: [i16; 9] = [0, 10, 29, 41, 58, 69, 75, 85, 94];
 
     let (used, continuity, white, gray) = unsafe {
-        (shrine.used, shrine.continuity as i16, whitecolor, graycolor)
+        (WORLD.shrine.used, WORLD.shrine.continuity as i16, GUI_COLORS.white, GUI_COLORS.gray)
     };
 
     let mut y = 55;
@@ -273,12 +256,11 @@ pub extern "C" fn do_display_random() -> i32 {
         204,
         gray,
         0,
-        "Only shrines in dungeons you have already solved (used the continuity shrine), but not yet used, are shown. The continuity shrine shown is the first one you haven't used yet.",
+        "Only shrines in dungeons you have already solved (used the continuity WORLD.shrine), but not yet used, are shown. The continuity WORLD.shrine shown is the first one you haven't used yet.",
     )
 }
 
-#[no_mangle]
-pub extern "C" fn do_display_questlog(nr: i32) -> i32 {
+pub fn do_display_questlog(nr: i32) -> i32 {
     let mut need_fetch = false;
     let sorted = {
         let mut st = STATE.lock().unwrap();
@@ -304,7 +286,7 @@ pub extern "C" fn do_display_questlog(nr: i32) -> i32 {
     };
 
     if need_fetch {
-        unsafe { cmd_getquestlog() };
+        cmd_getquestlog();
     }
 
     if nr == 10 {
@@ -313,14 +295,14 @@ pub extern "C" fn do_display_questlog(nr: i32) -> i32 {
 
     let off = (nr - 1) * 9;
     let mut onscreen = [-1i32; 10];
-    let (white, gray, lightblue) = unsafe { (whitecolor, graycolor, lightbluecolor) };
+    let (white, gray, lightblue) = unsafe { (GUI_COLORS.white, GUI_COLORS.gray, GUI_COLORS.lightblue) };
 
     let mut y = 55;
     let mut cnt = 0i32;
 
     for pass in 0..2 {
         for &n in &sorted[..QUESTLOG.len()] {
-            let q = unsafe { quest[n] };
+            let q = unsafe { WORLD.quest[n] };
             let qflags = q.flags();
             let qdone = q.done();
             let entry = &QUESTLOG[n];
@@ -405,13 +387,12 @@ pub extern "C" fn do_display_questlog(nr: i32) -> i32 {
     y
 }
 
-#[no_mangle]
-pub extern "C" fn quest_select(nr: i32) {
+pub fn quest_select(nr: i32) {
     if !(0..=9).contains(&nr) {
         return;
     }
     let selected = STATE.lock().unwrap().questonscreen[nr as usize];
     if selected != -1 {
-        unsafe { cmd_reopen_quest(selected) };
+        cmd_reopen_quest(selected);
     }
 }

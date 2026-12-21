@@ -5,6 +5,7 @@
 //!   - Automatic HD WAV SFX overrides (../sfx_hd/%03d.wav) with sound.pak fallback
 //!   - Looping per-area ambient music (../music/area_<id>.wav -> default.wav) with smooth crossfade
 
+use crate::app::{APP};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -15,12 +16,7 @@ use cpal::{SampleFormat, Stream, StreamConfig};
 const MAX_CACHED_SOUNDS: usize = 256;
 const MAX_VOICES: usize = 32;
 
-extern "C" {
-    static enable_sound: i32;
-}
 
-#[no_mangle]
-pub static mut silly_sound: i32 = 0;
 
 // ============================================================================
 // Pure-Rust Schroeder Stereo Reverb DSP (zero allocations in audio callback)
@@ -198,7 +194,7 @@ impl Default for ActiveVoice {
     }
 }
 
-const ACOUSTIC_GRID_DIM: usize = 73;
+const ACOUSTIC_GRID_DIM: usize = crate::net::server_map::MAPDX;
 
 struct AcousticGrid {
     occ: Vec<u8>,
@@ -256,7 +252,7 @@ fn trace_acoustic_occlusion(vol: i32, pan: i32) -> (f32, f32) {
     // In Astonia isometric space, screen +X maps to tile (+1, -1) and screen +Y to tile (+1, +1)
     let dir_y_iso = (1.0 - pan_x * pan_x).max(0.0).sqrt();
 
-    let center = 36.5f32;
+    let center = crate::net::server_map::DIST as f32 + 0.5;
     let dirs = [
         (pan_x + dir_y_iso, -pan_x + dir_y_iso),
         (pan_x - dir_y_iso, -pan_x - dir_y_iso),
@@ -978,8 +974,7 @@ pub fn set_env_mood(indoor: bool, is_night: bool) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
+pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     let host = cpal::default_host();
     let Some(device) = host.default_output_device() else {
         eprintln!("NOTE: Rust audio: no default output device found");
@@ -1073,16 +1068,14 @@ pub extern "C" fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     0
 }
 
-#[no_mangle]
-pub extern "C" fn sound_exit() {
+pub fn sound_exit() {
     if let Ok(mut guard) = audio_cell().lock() {
         *guard = None;
     }
 }
 
-#[no_mangle]
-pub extern "C" fn play_pak_sound(nr: i32, vol: i32, p: i32) {
-    if unsafe { enable_sound } == 0 || nr < 0 {
+pub fn play_pak_sound(nr: i32, vol: i32, p: i32) {
+    if unsafe { APP.enable_sound } == 0 || nr < 0 {
         return;
     }
     let vol = vol.clamp(-9999, 0);
@@ -1133,8 +1126,7 @@ pub extern "C" fn play_pak_sound(nr: i32, vol: i32, p: i32) {
     };
 }
 
-#[no_mangle]
-pub extern "C" fn sound_set_area_music(area_id: i32) {
+pub fn sound_set_area_music(area_id: i32) {
     let Ok(mut guard) = audio_cell().lock() else {
         return;
     };
@@ -1177,34 +1169,14 @@ pub extern "C" fn sound_set_area_music(area_id: i32) {
     };
 }
 
-#[no_mangle]
-pub extern "C" fn sound_adjust_sfx_volume(delta_pct: i32) {
+pub fn sound_adjust_sfx_volume(delta_pct: i32) {
     set_sfx_vol(get_sfx_vol() + delta_pct);
 }
 
-#[no_mangle]
-pub extern "C" fn sound_adjust_music_volume(delta_pct: i32) {
+pub fn sound_adjust_music_volume(delta_pct: i32) {
     set_music_vol(get_music_vol() + delta_pct);
 }
 
-#[no_mangle]
-pub extern "C" fn sound_get_sfx_volume() -> i32 {
-    get_sfx_vol()
-}
+pub fn sound_mood() {}
 
-#[no_mangle]
-pub extern "C" fn sound_get_music_volume() -> i32 {
-    get_music_vol()
-}
-
-#[no_mangle]
-pub extern "C" fn sound_mood() {}
-
-#[no_mangle]
-pub extern "C" fn sound_gc() {}
-
-#[no_mangle]
-pub extern "C" fn sound_display() {}
-
-#[no_mangle]
-pub extern "C" fn make_sound_pak() {}
+pub fn sound_gc() {}

@@ -1,6 +1,8 @@
 //! GPU Font Atlases: classic Astonia RLE bitmap font atlases (default)
 //! + optional Windows GDI antialiased TrueType glyph atlases (F8).
 
+pub use crate::display::window::DD_FONTS;
+pub use crate::font_data::{fonta, fontb, fontc, DdFont};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleDC, CreateFontW, DeleteDC, DeleteObject, GetGlyphOutlineW, GetTextMetricsW,
     SelectObject, ANTIALIASED_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
@@ -28,25 +30,6 @@ pub const DD_SMALL: i32 = 8;
 pub const DD_FRAME: i32 = 16;
 pub const DD_BIG: i32 = 32;
 
-/// Must match `struct ddfont` in dd.h
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct DdFont {
-    pub dim: u8,
-    pub raw: *const u8,
-}
-
-extern "C" {
-    pub static fonta: [DdFont; 128];
-    pub static fontb: [DdFont; 128];
-    pub static fontc: [DdFont; 128];
-    pub static fonta_shaded: *const DdFont;
-    pub static fontb_shaded: *const DdFont;
-    pub static fontc_shaded: *const DdFont;
-    pub static fonta_framed: *const DdFont;
-    pub static fontb_framed: *const DdFont;
-    pub static fontc_framed: *const DdFont;
-}
 
 pub unsafe fn metric_font_ptr(font_idx: usize) -> *const DdFont {
     match font_idx {

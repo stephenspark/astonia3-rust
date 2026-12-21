@@ -190,30 +190,6 @@ fn fbm3(p_in: vec2<f32>) -> f32 {
     return v;
 }
 
-// GPU-side edge-aware subpixel upscaling filter (sharpens pixel/sprite diagonals in WGSL)
-fn sample_sprite_upscaled(uv: vec2<f32>, strength: f32) -> vec4<f32> {
-    let base = textureSampleLevel(t_sprite, s_sprite, uv, 0.0);
-    if (strength <= 0.01) {
-        return base;
-    }
-    let dims = vec2<f32>(textureDimensions(t_sprite, 0));
-    let inv = vec2<f32>(1.0) / max(dims, vec2<f32>(1.0));
-    let n = textureSampleLevel(t_sprite, s_sprite, uv + vec2<f32>(0.0, -inv.y), 0.0);
-    let s = textureSampleLevel(t_sprite, s_sprite, uv + vec2<f32>(0.0,  inv.y), 0.0);
-    let w = textureSampleLevel(t_sprite, s_sprite, uv + vec2<f32>(-inv.x, 0.0), 0.0);
-    let e = textureSampleLevel(t_sprite, s_sprite, uv + vec2<f32>( inv.x, 0.0), 0.0);
-
-    let mn = min(base.rgb, min(min(n.rgb, s.rgb), min(w.rgb, e.rgb)));
-    let mx = max(base.rgb, max(max(n.rgb, s.rgb), max(w.rgb, e.rgb)));
-    let avg = (n.rgb + s.rgb + w.rgb + e.rgb) * 0.25;
-    let detail = base.rgb - avg;
-    // Edge-guided contrast lift without ringing outside local min/max
-    let sharp = clamp(base.rgb + detail * (0.85 * strength), mn * 0.92, mx * 1.06);
-    // Crisp alpha silhouette edge tightening
-    let a_sharp = clamp(base.a + (base.a - 0.5) * (0.28 * strength), 0.0, 1.0);
-    return vec4<f32>(sharp, mix(base.a, a_sharp, step(0.05, base.a)));
-}
-
 // Auto-generate 2.5D tangent-space surface normal from sprite luminance Sobel gradient
 fn estimate_sprite_normal(uv: vec2<f32>, strength: f32) -> vec3<f32> {
     let dims = vec2<f32>(textureDimensions(t_sprite, 0));
@@ -340,8 +316,8 @@ fn fs_quad(in: QuadVertexOut) -> @location(0) vec4<f32> {
     }
 
     let is_world = in.params.w > 0.5;
-    let up_str = select(0.0, scene.fx_ctrl.z, is_world && mode == 0);
-    let tex = sample_sprite_upscaled(sample_uv, up_str);
+// Native sprite texture sampling (no software/AI upscaling)
+    let tex = textureSampleLevel(t_sprite, s_sprite, sample_uv, 0.0);
     let col = tex * in.color;
 
     // Interactive shader rim-outline around hovered/lootable/interactive world sprites

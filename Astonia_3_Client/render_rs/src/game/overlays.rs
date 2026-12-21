@@ -1,0 +1,601 @@
+//! Game HUD overlays, bubbles, coordinate projection, and top-level frame display.
+//! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/game.c`.
+
+use crate::{hd_draw_unit_bar};
+use crate::display::color::{dd_copysprite};
+use crate::display::text::{dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect};
+use crate::display::window::{DD_CFG, DD_STATS, VIEW};
+use crate::game::display_list::{dl_autogrid, dl_next_set, DL_BUF};
+use crate::game::scene_build::{display_game_map, display_game_spells, display_game_spells2};
+use crate::gui::math::{mtos, MAP_SCROLL};
+use crate::gui::state::{GUI_COLORS, GUI_PANEL};
+use crate::net::{SYNC, PLAYER_STATE, WORLD};
+use std::ffi::{c_char, CStr};
+use std::io::Write;
+
+use crate::game::help::do_display_help;
+use crate::game::map::{display_pents, get_sink};
+use crate::questlog::do_display_questlog;
+use crate::sprite::get_chr_height;
+use crate::net::server_map::CMap;
+
+const DIST: i32 = crate::net::server_map::DIST as i32;
+const MAPDX: usize = (DIST as usize) * 2 + 1;
+const MAPDY: usize = (DIST as usize) * 2 + 1;
+const MAXBUB: usize = 100;
+const FDY: i32 = 20;
+
+const GME_LAY: i32 = 110;
+const GNDSEL_LAY: i32 = 105;
+
+const DDFX_NLIGHT: i32 = 15;
+const DD_CENTER: i32 = 1;
+const DD_NORMAL: i32 = 2;
+const DD_SMALL: i32 = 8;
+const DD_FRAME: i32 = 16;
+
+const PAC_IDLE: i32 = 0;
+const PAC_MOVE: i32 = 1;
+const PAC_TAKE: i32 = 2;
+const PAC_DROP: i32 = 3;
+const PAC_KILL: i32 = 4;
+const PAC_USE: i32 = 5;
+const PAC_BLESS: i32 = 6;
+const PAC_HEAL: i32 = 7;
+const PAC_FREEZE: i32 = 8;
+const PAC_FIREBALL: i32 = 9;
+const PAC_BALL: i32 = 10;
+const PAC_MAGICSHIELD: i32 = 11;
+const PAC_FLASH: i32 = 12;
+const PAC_WARCRY: i32 = 13;
+const PAC_LOOK_MAP: i32 = 14;
+const PAC_GIVE: i32 = 15;
+const PAC_BERSERK: i32 = 16;
+
+#[inline]
+const fn irgb(r: i32, g: i32, b: i32) -> usize {
+    (((r) << 10) | ((g) << 5) | (b)) as usize
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct CDdfx {
+    pub sprite: i32,
+    pub sink: i8,
+    pub scale: u8,
+    pub cr: i8,
+    pub cg: i8,
+    pub cb: i8,
+    pub clight: i8,
+    pub sat: i8,
+    pub c1: u16,
+    pub c2: u16,
+    pub c3: u16,
+    pub shine: u16,
+    pub light: i8,
+    pub freeze: i8,
+    pub grid: i8,
+    pub ml: i8,
+    pub ll: i8,
+    pub rl: i8,
+    pub ul: i8,
+    pub dl: i8,
+    pub align: i8,
+    pub clipsx: i16,
+    pub clipex: i16,
+    pub clipsy: i16,
+    pub clipey: i16,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct CDl {
+    pub layer: i32,
+    pub x: i32,
+    pub y: i32,
+    pub h: i32,
+    pub ddfx: CDdfx,
+    pub highlight: u8,
+    pub call: i8,
+    pub call_x1: i32,
+    pub call_y1: i32,
+    pub call_x2: i32,
+    pub call_y2: i32,
+    pub call_x3: i32,
+    pub sub_x: f32,
+    pub sub_y: f32,
+}
+
+const _: () = assert!(std::mem::size_of::<CDdfx>() == 40);
+const _: () = assert!(std::mem::size_of::<CDl>() == 88);
+
+#[derive(Copy, Clone)]
+struct Bubble {
+    bub_type: i32,
+    origx: i32,
+    origy: i32,
+    cx: i32,
+    cy: i32,
+    state: i32,
+}
+
+const EMPTY_BUBBLE: Bubble = Bubble {
+    bub_type: 0,
+    origx: 0,
+    origy: 0,
+    cx: 0,
+    cy: 0,
+    state: 0,
+};
+
+pub struct UiState {
+    bubbles: [Bubble; MAXBUB],
+    pub namesize: i32,
+}
+
+pub static mut UI_STATE: UiState = UiState {
+    bubbles: [EMPTY_BUBBLE; MAXBUB],
+    namesize: DD_SMALL,
+};
+
+use crate::util::c_rand as rand;
+
+#[inline]
+fn mapmn(x: i32, y: i32) -> i32 {
+    if x < 0 || y < 0 || x >= (MAPDX as i32) || y >= (MAPDY as i32) {
+        return -1;
+    }
+    x + y * (MAPDX as i32)
+}
+
+#[inline]
+unsafe fn random_n(a: i32) -> i32 {
+    rand() % a
+}
+
+pub fn add_bubble(x: i32, y: i32, h: i32) {
+    unsafe {
+        let mut offx = 0i32;
+        let mut offy = 0i32;
+        mtos(PLAYER_STATE.originx, PLAYER_STATE.originy, &mut offx, &mut offy);
+        offx -= MAP_SCROLL.mapaddx * 2;
+        offy -= MAP_SCROLL.mapaddy * 2;
+
+        let list = &mut *(&raw mut UI_STATE.bubbles);
+        for b in list.iter_mut() {
+            if b.state == 0 {
+                b.state = 1;
+                b.origx = x + offx;
+                b.origy = y + offy;
+                b.cx = x + offx;
+                b.cy = y - h + offy;
+                b.bub_type = random_n(3);
+                return;
+            }
+        }
+    }
+}
+
+pub fn show_bubbles() {
+    unsafe {
+        let mut offx = 0i32;
+        let mut offy = 0i32;
+        mtos(PLAYER_STATE.originx, PLAYER_STATE.originy, &mut offx, &mut offy);
+        offx -= MAP_SCROLL.mapaddx * 2;
+        offy -= MAP_SCROLL.mapaddy * 2;
+
+        let list = &mut *(&raw mut UI_STATE.bubbles);
+        for b in list.iter_mut() {
+            if b.state == 0 {
+                continue;
+            }
+            let mut spr = (b.state - 1) % 6;
+            if spr > 3 {
+                spr = 3 - (spr - 3);
+            }
+            spr += b.bub_type * 3;
+
+            let dl = dl_next_set(GME_LAY, 1140 + spr, b.cx - offx, b.origy - offy, DDFX_NLIGHT);
+            if !dl.is_null() {
+                (*dl).h = b.origy - b.cy;
+            }
+            b.state += 1;
+            b.cx += 2 - random_n(5);
+            b.cy -= 1 + random_n(3);
+            if b.cy < 1 {
+                b.state = 0;
+            }
+            if b.state > 50 {
+                b.state = 0;
+            }
+        }
+    }
+}
+
+pub fn trans_x(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) -> i32 {
+    unsafe {
+        let mut dx = tox - frx;
+        let mut dy = toy - fry;
+        if dx.abs() > dy.abs() {
+            dy = dy * step / dx.abs();
+            dx = dx * step / dx.abs();
+        } else {
+            dx = dx * step / dy.abs();
+            dy = dy * step / dy.abs();
+        }
+
+        let mut x = frx * 1024 + 512;
+        let mut y = fry * 1024 + 512;
+
+        x += dx * (SYNC.tick - start);
+        y += dy * (SYNC.tick - start);
+        if crate::RENDER_CFG.interp_enabled != 0 {
+            x += (dx as f32 * crate::RENDER_CFG.subtick_alpha) as i32;
+            y += (dy as f32 * crate::RENDER_CFG.subtick_alpha) as i32;
+        }
+
+        x -= (PLAYER_STATE.originx - DIST) * 1024;
+        y -= (PLAYER_STATE.originy - DIST) * 1024;
+
+        (x - y) * 20 / 1024 + MAP_SCROLL.mapoffx + MAP_SCROLL.mapaddx
+    }
+}
+
+pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) -> i32 {
+    unsafe {
+        let mut dx = tox - frx;
+        let mut dy = toy - fry;
+        if dx.abs() > dy.abs() {
+            dy = dy * step / dx.abs();
+            dx = dx * step / dx.abs();
+        } else {
+            dx = dx * step / dy.abs();
+            dy = dy * step / dy.abs();
+        }
+
+        let mut x = frx * 1024 + 512;
+        let mut y = fry * 1024 + 512;
+
+        x += dx * (SYNC.tick - start);
+        y += dy * (SYNC.tick - start);
+        if crate::RENDER_CFG.interp_enabled != 0 {
+            x += (dx as f32 * crate::RENDER_CFG.subtick_alpha) as i32;
+            y += (dy as f32 * crate::RENDER_CFG.subtick_alpha) as i32;
+        }
+
+        x -= (PLAYER_STATE.originx - DIST) * 1024;
+        y -= (PLAYER_STATE.originy - DIST) * 1024;
+
+        (x + y) * 10 / 1024 + MAP_SCROLL.mapoffy + MAP_SCROLL.mapaddy - FDY / 2
+    }
+}
+
+fn format_roman(mut nr: i32, buf: &mut [u8; 80]) -> *const c_char {
+    if nr > 399 {
+        return c"???".as_ptr();
+    }
+    let mut len = 0usize;
+    let mut push = |b: u8| {
+        if len < 79 {
+            buf[len] = b;
+            len += 1;
+        }
+    };
+
+    let mut h = nr / 100;
+    nr -= h * 100;
+    let mut t = nr / 10;
+    nr -= t * 10;
+    let mut o = nr;
+
+    while h > 0 {
+        push(b'C');
+        h -= 1;
+    }
+    if t == 9 {
+        push(b'X');
+        push(b'C');
+        t = 0;
+    }
+    if t > 4 {
+        push(b'L');
+        t -= 5;
+    }
+    if t == 4 {
+        push(b'X');
+        push(b'L');
+        t = 0;
+    }
+    while t > 0 {
+        push(b'X');
+        t -= 1;
+    }
+    if o == 9 {
+        push(b'I');
+        push(b'X');
+        o = 0;
+    }
+    if o > 4 {
+        push(b'V');
+        o -= 5;
+    }
+    if o == 4 {
+        push(b'I');
+        push(b'V');
+        o = 0;
+    }
+    while o > 0 {
+        push(b'I');
+        o -= 1;
+    }
+    buf[len] = 0;
+    buf.as_ptr() as *const c_char
+}
+
+pub fn display_game_names() {
+    unsafe {
+        let mut clancolor = [0u16; 33];
+        let pal = crate::display::cache::rgb2scr_slice();
+        clancolor[1] = pal[irgb(31, 0, 0)];
+        clancolor[2] = pal[irgb(0, 31, 0)];
+        clancolor[3] = pal[irgb(0, 0, 31)];
+        clancolor[4] = pal[irgb(31, 31, 0)];
+        clancolor[5] = pal[irgb(31, 0, 31)];
+        clancolor[6] = pal[irgb(0, 31, 31)];
+        clancolor[7] = pal[irgb(31, 16, 16)];
+        clancolor[8] = pal[irgb(16, 16, 31)];
+
+        clancolor[9] = pal[irgb(24, 8, 8)];
+        clancolor[10] = pal[irgb(8, 24, 8)];
+        clancolor[11] = pal[irgb(8, 8, 24)];
+        clancolor[12] = pal[irgb(24, 24, 8)];
+        clancolor[13] = pal[irgb(24, 8, 24)];
+        clancolor[14] = pal[irgb(8, 24, 24)];
+        clancolor[15] = pal[irgb(24, 24, 24)];
+        clancolor[16] = pal[irgb(16, 16, 16)];
+
+        clancolor[17] = pal[irgb(31, 24, 24)];
+        clancolor[18] = pal[irgb(24, 31, 24)];
+        clancolor[19] = pal[irgb(24, 24, 31)];
+        clancolor[20] = pal[irgb(31, 31, 24)];
+        clancolor[21] = pal[irgb(31, 24, 31)];
+        clancolor[22] = pal[irgb(24, 31, 31)];
+        clancolor[23] = pal[irgb(31, 8, 8)];
+        clancolor[24] = pal[irgb(8, 8, 31)];
+
+        clancolor[25] = pal[irgb(16, 8, 8)];
+        clancolor[26] = pal[irgb(8, 16, 8)];
+        clancolor[27] = pal[irgb(8, 8, 16)];
+        clancolor[28] = pal[irgb(16, 16, 8)];
+        clancolor[29] = pal[irgb(16, 8, 16)];
+        clancolor[30] = pal[irgb(8, 16, 16)];
+        clancolor[31] = pal[irgb(8, 31, 8)];
+        clancolor[32] = pal[irgb(31, 8, 31)];
+
+        let qptr = (&mut (*(&raw mut DL_BUF.quick_vec))).as_mut_ptr();
+        let mq = DL_BUF.maxquick.max(0) as usize;
+        if qptr.is_null() {
+            return;
+        }
+        let qslice = std::slice::from_raw_parts(qptr, mq);
+        let map_cells = &*(&raw const WORLD.map);
+        let players = &*(&raw const WORLD.player);
+        let mut roman_buf = [0u8; 80];
+        let mut name_buf = [0u8; 128];
+
+        for q in qslice {
+            let mn = q.mn[4] as usize;
+            let cell = &map_cells[mn];
+            let scrx = MAP_SCROLL.mapaddx + q.cx;
+            let scry = MAP_SCROLL.mapaddy + q.cy;
+
+            if cell.rlight == 0 || cell.rlight >= 14 {
+                continue;
+            }
+            if cell.csprite == 0 {
+                continue;
+            }
+            if cell.gsprite == 51066 || cell.gsprite == 51067 {
+                continue;
+            }
+
+            let mut x = scrx + cell.xadd as i32;
+            let mut y = scry + 4 + cell.yadd as i32 + get_chr_height(cell.csprite as i32) - 25
+                + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap);
+
+            let p = &players[cell.cn as usize];
+            let mut col = GUI_COLORS.white;
+            if p.clan != 0 && (p.clan as usize) < clancolor.len() {
+                col = clancolor[p.clan as usize];
+            }
+
+            let sign = match p.pk_status {
+                5 => b" **".as_slice(),
+                4 => b" *".as_slice(),
+                3 => b" ++".as_slice(),
+                2 => b" +".as_slice(),
+                1 => b" -".as_slice(),
+                _ => b"".as_slice(),
+            };
+
+            let pname = CStr::from_ptr(p.name.as_ptr() as *const c_char).to_bytes();
+            let mut w = &mut name_buf[..127];
+            let _ = w.write_all(pname);
+            let _ = w.write_all(sign);
+            let written = 127 - w.len();
+            name_buf[written] = 0;
+
+            if UI_STATE.namesize != DD_SMALL {
+                y -= 3;
+            }
+            dd_drawtext(
+                x,
+                y,
+                col,
+                DD_CENTER | UI_STATE.namesize | DD_FRAME,
+                name_buf.as_ptr() as *const c_char,
+            );
+
+            if UI_STATE.namesize != DD_SMALL {
+                y += 3;
+            }
+            y += 12;
+            dd_drawtext(
+                x,
+                y,
+                GUI_COLORS.white,
+                DD_CENTER | DD_SMALL | DD_FRAME,
+                format_roman(p.level as i32, &mut roman_buf),
+            );
+
+            x -= 12;
+            y -= 6;
+            let hp_p = if cell.health > 1 {
+                cell.health as f32 / 100.0
+            } else {
+                0.0
+            };
+            let sh_p = if cell.shield > 1 {
+                cell.shield as f32 / 100.0
+            } else {
+                0.0
+            };
+            let mn_p = if cell.mana > 1 {
+                cell.mana as f32 / 100.0
+            } else {
+                0.0
+            };
+            let cst_p = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
+                cell.step as f32 / cell.duration as f32
+            } else {
+                0.0
+            };
+            if hd_draw_unit_bar(
+                (x + 12) as f32,
+                (y - 1) as f32,
+                hp_p,
+                sh_p,
+                mn_p,
+                cst_p,
+                VIEW.x_offset,
+                VIEW.y_offset,
+                DD_CFG.clipsx,
+                DD_CFG.clipsy,
+                DD_CFG.clipex,
+                DD_CFG.clipey,
+            ) == 0
+            {
+                if cell.health > 1 {
+                    dd_rect(x, y, x + 25, y + 1, GUI_COLORS.black);
+                    dd_rect(x, y, x + (cell.health as i32) / 4, y + 1, GUI_COLORS.health);
+                    y += 1;
+                }
+                if cell.shield > 1 {
+                    dd_rect(x, y, x + 25, y + 1, GUI_COLORS.black);
+                    dd_rect(x, y, x + (cell.shield as i32) / 4, y + 1, GUI_COLORS.shield);
+                    y += 1;
+                }
+                if cell.mana > 1 {
+                    dd_rect(x, y, x + 25, y + 1, GUI_COLORS.black);
+                    dd_rect(x, y, x + (cell.mana as i32) / 4, y + 1, GUI_COLORS.mana);
+                }
+            }
+        }
+    }
+}
+
+pub fn display_game_act() {
+    unsafe {
+        let (acttyp, actstr): (i32, Option<&std::ffi::CStr>) = match PLAYER_STATE.act {
+            PAC_MOVE => (0, Some(c"")),
+            PAC_FIREBALL => (1, Some(c"fireball")),
+            PAC_BALL => (1, Some(c"ball")),
+            PAC_LOOK_MAP => (1, Some(c"look")),
+            PAC_DROP => (1, Some(c"drop")),
+            PAC_TAKE => (2, Some(c"take")),
+            PAC_USE => (2, Some(c"use")),
+            PAC_KILL => (3, Some(c"attack")),
+            PAC_HEAL => (3, Some(c"heal")),
+            PAC_BLESS => (3, Some(c"bless")),
+            PAC_FREEZE => (3, Some(c"freeze")),
+            PAC_GIVE => (3, Some(c"give")),
+            PAC_IDLE | PAC_MAGICSHIELD | PAC_FLASH | PAC_WARCRY | PAC_BERSERK => (-1, None),
+            _ => (-1, None),
+        };
+
+        if acttyp != -1 {
+            if let Some(s) = actstr {
+                let mn = mapmn(
+                    PLAYER_STATE.actx - PLAYER_STATE.originx + (MAPDX as i32) / 2,
+                    PLAYER_STATE.acty - PLAYER_STATE.originy + (MAPDY as i32) / 2,
+                );
+                let mapx = mn % (MAPDX as i32);
+                let mapy = mn / (MAPDX as i32);
+                let mut scrx = 0i32;
+                let mut scry = 0i32;
+                mtos(mapx, mapy, &mut scrx, &mut scry);
+                if acttyp == 0 {
+                    dl_next_set(GNDSEL_LAY, 5, scrx, scry, DDFX_NLIGHT);
+                    dl_autogrid();
+                } else {
+                    dd_drawtext(
+                        scrx,
+                        scry,
+                        GUI_COLORS.text,
+                        DD_CENTER | DD_SMALL | DD_FRAME,
+                        s.as_ptr(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+pub fn display_game() {
+    unsafe {
+        DD_STATS.dd_tick += 1;
+
+        if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+            dd_push_clip();
+            dd_more_clip(110, 0, 800 - 110, 600);
+            VIEW.x_offset += 110;
+        }
+
+        display_game_spells();
+        display_game_spells2();
+        display_game_map((*(&raw mut WORLD.map)).as_mut_ptr());
+        display_game_names();
+
+        if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+            VIEW.x_offset -= 110;
+            dd_pop_clip();
+
+            dd_copysprite(995, 0, 40, DDFX_NLIGHT, DD_NORMAL);
+
+            if GUI_PANEL.display_help != 0 {
+                do_display_help(GUI_PANEL.display_help);
+            }
+            if GUI_PANEL.display_quest != 0 {
+                do_display_questlog(GUI_PANEL.display_quest);
+            }
+        }
+        display_pents();
+    }
+}
+
+pub fn exit_game() {
+    unsafe {
+        let qv = &mut *(&raw mut DL_BUF.quick_vec);
+        qv.clear();
+        qv.shrink_to_fit();
+        DL_BUF.maxquick = 0;
+        let dlv = &mut *(&raw mut DL_BUF.dllist_vec);
+        dlv.clear();
+        dlv.shrink_to_fit();
+        let dsv = &mut *(&raw mut DL_BUF.dlsort_vec);
+        dsv.clear();
+        dsv.shrink_to_fit();
+        DL_BUF.dlused = 0;
+        DL_BUF.dlmax = 0;
+    }
+}

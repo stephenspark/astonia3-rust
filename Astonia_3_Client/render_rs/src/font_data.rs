@@ -1,4 +1,4 @@
-﻿//! Classic bitmap font tables (`fonta`, `fontb`, `fontc`).
+//! Classic bitmap font tables (`fonta`, `fontb`, `fontc`).
 //! Generated verbatim from `Astonia_3_Client/moac/font.c`.
 
 #[repr(C)]
@@ -400,7 +400,6 @@ static FONTC_125: &[u8] = &[255];
 static FONTC_126: &[u8] = &[254, 254, 254, 254, 1, 1, 3, 254, 0, 3, 1, 255];
 static FONTC_127: &[u8] = &[255];
 
-#[no_mangle]
 pub static fontb: [DdFont; 128] = [
     glyph(0, FONTB_000),
     glyph(0, FONTB_001),
@@ -532,7 +531,6 @@ pub static fontb: [DdFont; 128] = [
     glyph(0, FONTB_127),
 ];
 
-#[no_mangle]
 pub static fonta: [DdFont; 128] = [
     glyph(0, FONTA_000),
     glyph(0, FONTA_001),
@@ -664,7 +662,6 @@ pub static fonta: [DdFont; 128] = [
     glyph(0, FONTA_127),
 ];
 
-#[no_mangle]
 pub static fontc: [DdFont; 128] = [
     glyph(0, FONTC_000),
     glyph(0, FONTC_001),

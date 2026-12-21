@@ -186,111 +186,6 @@ fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
 }
 
 #[inline]
-fn color_dist(a: &[u8], b: &[u8]) -> i32 {
-    let da = (a[3] as i32 - b[3] as i32).abs();
-    if a[3] == 0 && b[3] == 0 {
-        return 0;
-    }
-    if da > 48 {
-        return 9999;
-    }
-    let dr = a[0] as i32 - b[0] as i32;
-    let dg = a[1] as i32 - b[1] as i32;
-    let db = a[2] as i32 - b[2] as i32;
-    (dr * dr * 3 + dg * dg * 6 + db * db * 2) / 11 + da * da * 2
-}
-
-#[inline]
-fn blend_premul(a: &[u8], b: &[u8], wa: i32, wb: i32) -> [u8; 4] {
-    let totw = wa + wb;
-    let a_num = a[3] as i32 * wa + b[3] as i32 * wb;
-    let out_a = (a_num + totw / 2) / totw;
-    if out_a <= 0 || a_num <= 0 {
-        return [0, 0, 0, 0];
-    }
-    let r_num = a[0] as i32 * a[3] as i32 * wa + b[0] as i32 * b[3] as i32 * wb;
-    let g_num = a[1] as i32 * a[3] as i32 * wa + b[1] as i32 * b[3] as i32 * wb;
-    let b_num = a[2] as i32 * a[3] as i32 * wa + b[2] as i32 * b[3] as i32 * wb;
-    [
-        ((r_num + a_num / 2) / a_num).min(255) as u8,
-        ((g_num + a_num / 2) / a_num).min(255) as u8,
-        ((b_num + a_num / 2) / a_num).min(255) as u8,
-        out_a.min(255) as u8,
-    ]
-}
-
-pub fn upscale_2x_rgba(src: &[u8], w: usize, h: usize) -> Vec<u8> {
-    let dw = w * 2;
-    let dh = h * 2;
-    let mut dst = vec![0u8; dw * dh * 4];
-    const THRESH: i32 = 900;
-
-    for y in 0..h {
-        let ym = y.saturating_sub(1);
-        let yp = (y + 1).min(h - 1);
-        for x in 0..w {
-            let xm = x.saturating_sub(1);
-            let xp = (x + 1).min(w - 1);
-
-            let c = &src[(y * w + x) * 4..(y * w + x) * 4 + 4];
-            let u = &src[(ym * w + x) * 4..(ym * w + x) * 4 + 4];
-            let d = &src[(yp * w + x) * 4..(yp * w + x) * 4 + 4];
-            let l = &src[(y * w + xm) * 4..(y * w + xm) * 4 + 4];
-            let r = &src[(y * w + xp) * 4..(y * w + xp) * 4 + 4];
-
-            let mut q00 = [c[0], c[1], c[2], c[3]];
-            let mut q10 = q00;
-            let mut q01 = q00;
-            let mut q11 = q00;
-
-            let eq_ud = color_dist(u, d) < THRESH;
-            let eq_lr = color_dist(l, r) < THRESH;
-
-            if !eq_ud && !eq_lr {
-                if color_dist(u, l) < THRESH {
-                    q00 = blend_premul(c, u, 1, 3);
-                }
-                if color_dist(u, r) < THRESH {
-                    q10 = blend_premul(c, u, 1, 3);
-                }
-                if color_dist(d, l) < THRESH {
-                    q01 = blend_premul(c, d, 1, 3);
-                }
-                if color_dist(d, r) < THRESH {
-                    q11 = blend_premul(c, d, 1, 3);
-                }
-            } else {
-                if color_dist(c, u) < THRESH && color_dist(c, l) < THRESH {
-                    let tmp = blend_premul(u, l, 1, 1);
-                    q00 = blend_premul(c, &tmp, 3, 1);
-                }
-                if color_dist(c, u) < THRESH && color_dist(c, r) < THRESH {
-                    let tmp = blend_premul(u, r, 1, 1);
-                    q10 = blend_premul(c, &tmp, 3, 1);
-                }
-                if color_dist(c, d) < THRESH && color_dist(c, l) < THRESH {
-                    let tmp = blend_premul(d, l, 1, 1);
-                    q01 = blend_premul(c, &tmp, 3, 1);
-                }
-                if color_dist(c, d) < THRESH && color_dist(c, r) < THRESH {
-                    let tmp = blend_premul(d, r, 1, 1);
-                    q11 = blend_premul(c, &tmp, 3, 1);
-                }
-            }
-
-            let i00 = ((y * 2) * dw + (x * 2)) * 4;
-            let i10 = ((y * 2) * dw + (x * 2 + 1)) * 4;
-            let i01 = ((y * 2 + 1) * dw + (x * 2)) * 4;
-            let i11 = ((y * 2 + 1) * dw + (x * 2 + 1)) * 4;
-            dst[i00..i00 + 4].copy_from_slice(&q00);
-            dst[i10..i10 + 4].copy_from_slice(&q10);
-            dst[i01..i01 + 4].copy_from_slice(&q01);
-            dst[i11..i11 + 4].copy_from_slice(&q11);
-        }
-    }
-    dst
-}
-
 /// Transfers dynamic lighting, 4-corner shading, armor colorization, freeze, infravision,
 /// underwater tint, and grid from the 1x SYSTEMCACHE RGBA buffer onto an HD (2x/4x) PNG
 /// from gfx_hd/ using bilinear color sampling + high-frequency HD micro-detail transfer.
@@ -421,7 +316,7 @@ pub fn apply_fx_to_hd_png(
 }
 
 /// Unpack Astonia's 16-bit SYSTEMCACHE + APIX into 32-bit RGBA8888, then apply
-/// HD override / 2x edge-aware upscale if enabled.
+/// custom `gfx_hd/` PNG override if present and enabled.
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn build_sprite_rgba(
     cache: &mut PngDiskCache,
@@ -494,10 +389,6 @@ pub unsafe fn build_sprite_rgba(
                 let out = apply_fx_to_hd_png(hd_rgba, hw as usize, hh as usize, &base, w, h);
                 return (hw, hh, out);
             }
-        }
-        if w <= 512 && h <= 512 {
-            let out = upscale_2x_rgba(&base, w, h);
-            return ((w * 2) as u32, (h * 2) as u32, out);
         }
     }
 

@@ -18,8 +18,9 @@ Astonia_3_Client/render_rs/target/
 Astonia_3_Client/gfx_hd/
 Astonia_3_Client/gfx_raw/
 Astonia_3_Client/sfx_raw/
+Astonia_3_Client/explored/
 tools/realesrgan/
-game/
+/game/
 
 # Server build artifacts & runtime logs
 Astonia_3_Server/.obj/

@@ -29,10 +29,11 @@ All core multipliers are **env-var configurable at runtime** (defaults in [Aston
 - **Solo AI Companion / Mercenary (`/companion`)** ([Astonia_3_Server/companion.c](Astonia_3_Server/companion.c)): summon a level-scaled **Companion Knight** (`/companion warrior` — tanks with Warcry & two-handed melee) or **Companion Mage** (`/companion mage` — auto-Heals & Blesses you, casts Magic Shield, Fireball, Lightning & Freeze), switch stances (`/companion aggressive | defensive | passive | dismiss`), credits all kills/XP/loot to you, and automatically follows you across zone teleporters via persistent character PPD.
 - **Macro Daemon disabled** ([Astonia_3_Server/base.c](Astonia_3_Server/base.c))
 
-### Modern 64-Bit Windows Client & Rust `wgpu` HD Remaster (MSVC + CMake + Rust)
-- **Borland C++ 5.5 & SDL2 retired**: builds natively as a standalone 64-bit Windows executable via MSVC + CMake + Ninja + Cargo ([Astonia_3_Client/moac/CMakeLists.txt](Astonia_3_Client/moac/CMakeLists.txt), [Astonia_3_Client/render_rs/Cargo.toml](Astonia_3_Client/render_rs/Cargo.toml), [build_client.bat](build_client.bat)) with statically linked `zlib`, `libpng`, and `astonia_render.lib`.
-- **Rust `wgpu` + WGSL HDR Shader Engine** ([Astonia_3_Client/render_rs/src/renderer.rs](Astonia_3_Client/render_rs/src/renderer.rs), [Astonia_3_Client/render_rs/src/shaders.wgsl](Astonia_3_Client/render_rs/src/shaders.wgsl), [Astonia_3_Client/render_rs/src/atlas.rs](Astonia_3_Client/render_rs/src/atlas.rs)): attaches directly to the Win32 `HWND` over native **Vulkan / DirectX 12** with a 7-stage `Rgba16Float` HDR pipeline:
-  - **2048×2048 GPU Dynamic Texture Atlas** (with 1px extruded edge gutters) + automatic `gfx_hd/` HD PNG overrides + optional **WGSL GPU edge-aware upscaler** (`F10`).
+### Modern 64-Bit Pure Rust Windows Client (`wgpu` HD Remaster)
+- **Borland C++ 5.5, CMake, Ninja & SDL2 retired**: the entire client (`moac.exe`) is now **pure Rust** with zero C runtime source files, building natively as a standalone 64-bit Windows executable via Cargo ([Astonia_3_Client/render_rs/Cargo.toml](Astonia_3_Client/render_rs/Cargo.toml), [build_client.bat](build_client.bat)) with `resource.rc` compiled via `build.rs`.
+- **Clean modular Rust architecture** (`Astonia_3_Client/render_rs/src/`): organized into `display/` (cache, color, bitmap text/chat buffer, Win32 windowing), `gui/` (actions, commands, frame loop, HUD, layout, math, panels, picking, popups, state), `game/` (display list, help, map, scene builder, overlays), `net/` (TCP/zlib, protocol, server packet handlers), `renderer/` (`wgpu` HDR pipeline, scene, UI, tests), and `sprite/` (world/character sprite transforms).
+- **Rust `wgpu` + WGSL HDR Shader Engine** ([Astonia_3_Client/render_rs/src/renderer/](Astonia_3_Client/render_rs/src/renderer/), [Astonia_3_Client/render_rs/src/shaders.wgsl](Astonia_3_Client/render_rs/src/shaders.wgsl), [Astonia_3_Client/render_rs/src/atlas.rs](Astonia_3_Client/render_rs/src/atlas.rs)): attaches directly to the Win32 `HWND` over native **Vulkan / DirectX 12** with a 7-stage `Rgba16Float` HDR pipeline:
+  - **2048×2048 GPU Dynamic Texture Atlas** (with 1px extruded edge gutters) + automatic `gfx_hd/` PNG overrides with native `wgpu` scaling.
   - **2.5D GPU Ray-Traced Shadows, Multi-Bounce Path-Traced GI & Auto-Normal Maps**: 146×146 ping-pong HDR path-traced GI + RT-AO, up to **64 dynamic colored point lights** with 14-step tile-space shadow rays, **24-hour rotating directional sun & moon shadows + time-of-day grading**, and **live Sobel 2.5D tangent-space normals + specular highlights**.
   - **Planar Water Reflections, Volumetric Ground Fog & GPU Compute Particles** ([particles.rs](Astonia_3_Client/render_rs/src/particles.rs)): real-time mirrored/rippled water reflections, world-anchored FBM volumetric mist with sun/torch light shafts, and a **4,096-slot `@compute` particle & roof-aware weather engine** (rain with splash rings, snow, volcanic ash, and wall-bouncing spell sparks).
   - **HDR Procedural VFX, Screen-Space Distortion & Combat Feedback**: branching HDR GPU lightning bolts, glowing magic pulse rings, expanding blast shockwaves & lava/fireball heat-haze refraction, micro camera shake, low-HP crimson pulse & freeze frost vignettes, and shader rim-outlines on hovered targets/loot/objects.
@@ -40,7 +41,7 @@ All core multipliers are **env-var configurable at runtime** (defaults in [Aston
   - **Forged-Iron & Brass Modern ARPG HUD, Live Radar Minimap & 3-Tab `F12` Panel**: full-screen world behind tactile forged-iron/brass vital bars, clickable action/menu buttons, dynamic edge-docked **Bag & Gear / Skills / Shop** drawers, compass-crowned 73×73 GPU radar minimap (`Ctrl+M`), **Alt Highlight**, **Tab Target Cycling** + Top-Center Target Frame, **Smart Interact (`Ctrl+E`/`Ctrl+Space`)**, live shader debug visualizers (RT-GI, RT-AO, Occluders, Auto-Normals, Bloom), **Photo Mode (`Ctrl+P`)**, **Live WGSL Shader Hot-Reload (`Ctrl+R`)**, and live **XP/hr & Gold/hr** HUD pill.
   - **Hardware Camera Zoom** (`Ctrl + Mouse Wheel` `0.75×`–`2.0×`, `Ctrl + 0` reset) with zoom-aware world mouse picking while keeping the HUD crisp at 1:1.
 - **Pure-Rust WASAPI Audio, 3D Ray-Traced Wall Occlusion & Spatial Reverb DSP** ([Astonia_3_Client/render_rs/src/audio.rs](Astonia_3_Client/render_rs/src/audio.rs)): 32-voice stereo `cpal` WASAPI mixer with **acoustic ray-tracing through the live wall grid** (muffling distant sounds behind stone walls via per-voice low-pass filtering), pure-Rust **Schroeder stereo reverb**, built-in procedural dark-fantasy ambient score, `sfx_hd/%03d.wav` overrides, `sound.pak` fallback, and smoothly crossfaded per-area looping music (`music/area_<id>.wav` → `music/default.wav`).
-- **HD Asset Upconversion Pipeline** ([Astonia_3_Client/moac/pak_tool.c](Astonia_3_Client/moac/pak_tool.c), [upscale_assets.ps1](upscale_assets.ps1)): extracts all 49,401 sprites from `gfx/*.pak` and all 50 SFX from `sound.pak`, and batch-upscales sprites into `Astonia_3_Client/gfx_hd/` using either the fast built-in 2× edge-aware upscaler (`-Mode fast`) or GPU-accelerated **Real-ESRGAN** via Vulkan (`-Mode ai`).
+- **Custom Asset Extraction & Override Pipeline** ([Astonia_3_Client/moac/pak_tool.c](Astonia_3_Client/moac/pak_tool.c)): extracts all 49,401 sprites from `gfx/*.pak` and all 50 SFX from `sound.pak` as reference templates; drop replacement RGBA PNGs into `Astonia_3_Client/gfx_hd/` to override any sprite individually.
 - **High-Refresh QPC Frame Pacing & Low-Latency Networking**: `QueryPerformanceCounter` sub-tick interpolation automatically matches native monitor refresh rates up to 360 Hz (120 FPS floor, replacing the legacy 15.6 ms `GetTickCount()` 64 FPS cap), paired with `TCP_NODELAY` on client/server sockets, removed 500 ms dial-up jitter buffer (0–1 ticks / ~41 ms), `timeBeginPeriod(1)`, and no unfocused Alt-Tab throttle.
 - Pre-configured to connect to `127.0.0.1` in developer (`NO_UPDATE`) mode.
 
@@ -88,21 +89,16 @@ Override defaults in `docker-compose.yml` or a `.env` file (restart the `server`
 
 ## Quick Start: Building & Running the Client (Windows)
 
-1. **Prerequisites**: Visual Studio 2019+ (or Visual Studio Build Tools with C++ & CMake) and **Rust (`cargo` / `rustc`)**.
-2. **Build `moac.exe` & `pak_tool.exe`**:
+1. **Prerequisites**: Visual Studio 2019+ (or Visual Studio Build Tools with C++ / `rc.exe`) and **Rust (`cargo` / `rustc`)**.
+2. **Build `moac.exe`**:
    ```powershell
    .\build_client.bat
    ```
-   Builds `astonia_render.lib` (Rust `wgpu` + `cpal`) via Cargo and statically links it alongside `zlib` and `libpng` into standalone 64-bit `Astonia_3_Client\moac\moac.exe` and `pak_tool.exe`.
-3. **(Optional) Batch-Upscale Art Assets to `Astonia_3_Client\gfx_hd\`**:
+   Compiles the pure Rust client (`Astonia_3_Client\render_rs\`) via Cargo in release mode and copies it to `Astonia_3_Client\moac\moac.exe`.
+3. **Run unit tests**:
    ```powershell
-   # Fast 2x edge-aware upscaling of all 49,401 sprites (~1 min on CPU)
-   .\upscale_assets.ps1 -Mode fast
-
-   # AI GPU 2x/4x upscaling via Real-ESRGAN (Vulkan, recommended on RTX/Radeon GPUs)
-   .\upscale_assets.ps1 -Mode ai
+   .\test_client.bat
    ```
-   *(Even without pre-generated `gfx_hd/` PNGs, the 32-bit GPU renderer applies real-time 2× edge-aware upscaling automatically.)*
 4. **Play**:
    - Double-click **[play.bat](play.bat)** (`moac.exe -w -s`) — opens automatically in **Dynamic Native** mode scaled to your monitor's aspect ratio (16:9, 21:9, 32:9, etc.) and dynamically expands the rendered world area whenever you resize, maximize, or toggle borderless fullscreen (`F11`).
 
@@ -114,7 +110,7 @@ Override defaults in `docker-compose.yml` or a `.env` file (restart the `server`
 | `F7` | Toggle live FPS, GPU backend & zoom pill |
 | `F8` | Toggle TrueType vs classic bitmap fonts |
 | `F9` | Toggle Viewport Mode (`Dynamic Native (expands on resize)` ↔ `Classic 4:3 (800×600)`) |
-| `F10` | Toggle HD Upscale & `gfx_hd/` overrides (live A/B comparison) |
+| `F10` | Toggle custom `gfx_hd/` sprite overrides (live A/B comparison) |
 | `F11` / `Alt+Enter` | Toggle borderless fullscreen |
 | `F12` | Toggle 3-tab frosted-glass Remaster, VFX & Debug Tuning panel |
 | `Ctrl + M` | Toggle live GPU Corner Radar Minimap |
@@ -132,7 +128,7 @@ Override defaults in `docker-compose.yml` or a `.env` file (restart the `server`
 | `Mouse Wheel` (over chat) | Scroll chat log up / down |
 
 ### Custom Asset Override Folders
-- **HD Sprites**: `Astonia_3_Client/gfx_hd/<bucket>/<sprite_id>.png` (32-bit RGBA PNG at 2× or 4× resolution; bucket = `floor(sprite_id / 1000)`)
+- **Custom Sprites**: `Astonia_3_Client/gfx_hd/<bucket>/<sprite_id>.png` (32-bit RGBA PNG at native, 2×, or 4× resolution; bucket = `floor(sprite_id / 1000)`)
 - **HD Sound Effects**: `Astonia_3_Client/sfx_hd/%03d.wav` (e.g. `001.wav`..`050.wav`; run `pak_tool.exe extract-sfx Astonia_3_Client\moac\sound.pak Astonia_3_Client\sfx_raw` to inspect originals)
 - **Ambient Area Music**: `Astonia_3_Client/music/area_<id>.wav` (falls back to `Astonia_3_Client/music/default.wav`)
 
