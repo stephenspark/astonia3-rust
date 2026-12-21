@@ -4,27 +4,30 @@
 use super::*;
 
 impl WgpuRenderer {
-    pub fn new(hwnd_raw: isize, width: u32, height: u32, max_sc: usize) -> Result<Self, String> {
-        let hwnd = NonZeroIsize::new(hwnd_raw).ok_or("null HWND")?;
-        let hinst_raw = unsafe { GetModuleHandleW(std::ptr::null()) } as isize;
-        let target = HwndTarget {
-            hwnd,
-            hinstance: NonZeroIsize::new(hinst_raw),
-        };
-
+    pub fn new_from_window(
+        window: std::sync::Arc<winit::window::Window>,
+        width: u32,
+        height: u32,
+        max_sc: usize,
+    ) -> Result<Self, String> {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN,
+            backends: wgpu::Backends::PRIMARY,
             ..Default::default()
         });
+        let surface = instance
+            .create_surface(window)
+            .map_err(|e| format!("create_surface: {e}"))?;
+        Self::new_from_surface(instance, surface, width, height, max_sc)
+    }
 
-        let surface = unsafe {
-            instance
-                .create_surface_unsafe(
-                    wgpu::SurfaceTargetUnsafe::from_window(&target)
-                        .map_err(|e| format!("from_window: {e}"))?,
-                )
-                .map_err(|e| format!("create_surface: {e}"))?
-        };
+    pub fn new_from_surface(
+        instance: wgpu::Instance,
+        surface: wgpu::Surface<'static>,
+        width: u32,
+        height: u32,
+        max_sc: usize,
+    ) -> Result<Self, String> {
+        let _ = &instance;
 
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -719,6 +722,17 @@ impl WgpuRenderer {
             login_fonts: std::array::from_fn(|_| TtfSlot::default()),
             login_bg: None,
             login_banner: None,
+            ui_action_bar: None,
+            ui_login_panel: None,
+            ui_crest_astonia: None,
+            ui_radar_frame: None,
+            ui_top_strip: None,
+            ui_chat_frame: None,
+            ui_button_crimson: None,
+            ui_button_iron: None,
+            ui_bar_frame: None,
+            ui_drawer_panel: None,
+            ui_globe_frame: None,
             bmp_fonts_ready: false,
             ttf_fonts_ready: false,
             login_assets_ready: false,

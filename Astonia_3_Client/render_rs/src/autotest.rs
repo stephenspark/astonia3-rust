@@ -16,6 +16,7 @@
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::app::APP;
@@ -23,6 +24,7 @@ use crate::net::protocol::{cmd_move, cmd_text};
 use crate::net::{NET, PLAYER_STATE};
 use crate::RENDER_CFG;
 
+#[derive(Debug, PartialEq)]
 enum Step {
     Wait(u64),
     Move(i32, i32),
@@ -55,7 +57,11 @@ impl AutoTestState {
     }
 }
 
-static mut AUTOTEST: AutoTestState = AutoTestState::new();
+static AUTOTEST: OnceLock<Mutex<AutoTestState>> = OnceLock::new();
+
+fn state() -> &'static Mutex<AutoTestState> {
+    AUTOTEST.get_or_init(|| Mutex::new(AutoTestState::new()))
+}
 
 fn parse_script(spec: &str) -> VecDeque<Step> {
     let mut out = VecDeque::new();
@@ -113,40 +119,42 @@ fn log_line(msg: &str) {
 }
 
 pub fn init_from_env() {
-    unsafe {
-        let st = &mut *(&raw mut AUTOTEST);
-        if st.initialized {
-            return;
-        }
-        st.initialized = true;
-        st.hidden = std::env::var("MOAC_HIDDEN")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
-        if let Ok(spec) = std::env::var("MOAC_AUTOTEST") {
-            let steps = parse_script(&spec);
-            if !steps.is_empty() {
-                st.enabled = true;
-                st.steps = steps;
-                let _ = std::fs::remove_file("autotest.log");
-                log_line(&format!("autotest: loaded {} steps (hidden={})", st.steps.len(), st.hidden));
-            }
+    let Ok(mut st) = state().lock() else {
+        return;
+    };
+    if st.initialized {
+        return;
+    }
+    st.initialized = true;
+    st.hidden = std::env::var("MOAC_HIDDEN")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if let Ok(spec) = std::env::var("MOAC_AUTOTEST") {
+        let steps = parse_script(&spec);
+        if !steps.is_empty() {
+            st.enabled = true;
+            st.steps = steps;
+            let _ = std::fs::remove_file("autotest.log");
+            log_line(&format!("autotest: loaded {} steps (hidden={})", st.steps.len(), st.hidden));
         }
     }
 }
 
 pub fn is_enabled() -> bool {
     init_from_env();
-    unsafe { AUTOTEST.enabled }
+    state().lock().map(|st| st.enabled).unwrap_or(false)
 }
 
 pub fn is_hidden() -> bool {
     init_from_env();
-    unsafe { AUTOTEST.hidden }
+    state().lock().map(|st| st.hidden).unwrap_or(false)
 }
 
 pub fn tick() {
+    let Ok(mut st) = state().lock() else {
+        return;
+    };
     unsafe {
-        let st = &mut *(&raw mut AUTOTEST);
         if !st.enabled || APP.quit != 0 {
             return;
         }
@@ -217,3 +225,7 @@ pub fn tick() {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "autotest_tests.rs"]
+mod tests;

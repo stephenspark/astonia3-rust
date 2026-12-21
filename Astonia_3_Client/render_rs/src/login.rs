@@ -64,48 +64,49 @@ impl LoginLayout {
         let card_h = 434.0f32.min(log_h - 32.0);
         let cx = ((log_w - card_w) * 0.5).floor();
         let cy = ((log_h - card_h) * 0.5).floor();
-        let pad = 22.0;
+        let pad = 30.0;
         let ix = cx + pad;
         let inner_w = card_w - pad * 2.0;
-        let half_w = (inner_w - 10.0) * 0.5;
+        let half_w = (inner_w - 14.0) * 0.5;
 
         Self {
             card: Rect { x: cx, y: cy, w: card_w, h: card_h },
-            banner: Rect { x: cx + 8.0, y: cy + 8.0, w: card_w - 16.0, h: 56.0 },
+            banner: Rect { x: cx + 14.0, y: cy + 12.0, w: card_w - 28.0, h: 62.0 },
             ix,
             inner_w,
-            profiles_y: cy + 78.0,
-            user_box: Rect { x: ix, y: cy + 124.0, w: inner_w, h: 28.0 },
-            pass_box: Rect { x: ix, y: cy + 176.0, w: inner_w - 60.0, h: 28.0 },
-            show_pass_btn: Rect { x: ix + inner_w - 54.0, y: cy + 176.0, w: 54.0, h: 28.0 },
-            server_box: Rect { x: ix, y: cy + 228.0, w: inner_w, h: 28.0 },
-            btn_windowed: Rect { x: ix, y: cy + 272.0, w: half_w, h: 25.0 },
-            btn_widescreen: Rect { x: ix + half_w + 10.0, y: cy + 272.0, w: half_w, h: 25.0 },
-            btn_sound: Rect { x: ix, y: cy + 304.0, w: half_w, h: 25.0 },
-            btn_save_pwd: Rect { x: ix + half_w + 10.0, y: cy + 304.0, w: half_w, h: 25.0 },
-            status_y: cy + 344.0,
-            btn_play: Rect { x: ix, y: cy + 372.0, w: inner_w - 114.0, h: 38.0 },
-            btn_quit: Rect { x: ix + inner_w - 104.0, y: cy + 372.0, w: 104.0, h: 38.0 },
+            profiles_y: cy + 88.0,
+            user_box: Rect { x: ix, y: cy + 138.0, w: inner_w, h: 28.0 },
+            pass_box: Rect { x: ix, y: cy + 188.0, w: inner_w - 66.0, h: 28.0 },
+            show_pass_btn: Rect { x: ix + inner_w - 58.0, y: cy + 188.0, w: 58.0, h: 28.0 },
+            server_box: Rect { x: ix, y: cy + 238.0, w: inner_w, h: 28.0 },
+            btn_windowed: Rect { x: ix, y: cy + 284.0, w: half_w, h: 24.0 },
+            btn_widescreen: Rect { x: ix + half_w + 14.0, y: cy + 284.0, w: half_w, h: 24.0 },
+            btn_sound: Rect { x: ix, y: cy + 312.0, w: half_w, h: 24.0 },
+            btn_save_pwd: Rect { x: ix + half_w + 14.0, y: cy + 312.0, w: half_w, h: 24.0 },
+            status_y: cy + 350.0,
+            btn_play: Rect { x: ix, y: cy + 374.0, w: inner_w - 116.0, h: 40.0 },
+            btn_quit: Rect { x: ix + inner_w - 102.0, y: cy + 374.0, w: 102.0, h: 40.0 },
         }
     }
 
     pub fn profile_rects(&self, count: usize) -> (Vec<(Rect, Rect)>, Rect) {
         let mut pills = Vec::with_capacity(count);
-        let mut x = self.ix;
         let y = self.profiles_y;
-        let h = 22.0;
-        let max_x = self.ix + self.inner_w - 58.0;
-        let pill_w = 76.0;
-        for _ in 0..count {
-            if x + pill_w > max_x {
-                break;
-            }
+        let h = 24.0;
+        let pill_w = 128.0;
+        let new_w = 58.0;
+        let gap = 8.0;
+        let max_fit = ((self.inner_w - new_w) / (pill_w + gap)).floor().max(0.0) as usize;
+        let n = count.min(max_fit);
+        let total_w = (n as f32) * (pill_w + gap) + new_w;
+        let mut x = self.ix + ((self.inner_w - total_w) * 0.5).max(0.0);
+        for _ in 0..n {
             let pill = Rect { x, y, w: pill_w, h };
-            let del = Rect { x: x + pill_w - 16.0, y: y + 2.0, w: 14.0, h: h - 4.0 };
+            let del = Rect { x: x + pill_w - 17.0, y: y + 2.0, w: 15.0, h: h - 4.0 };
             pills.push((pill, del));
-            x += pill_w + 6.0;
+            x += pill_w + gap;
         }
-        let new_btn = Rect { x, y, w: 54.0, h };
+        let new_btn = Rect { x, y, w: new_w, h };
         (pills, new_btn)
     }
 }
@@ -602,6 +603,7 @@ impl LoginState {
 }
 
 /// Read CF_TEXT from the Win32 clipboard without extra crate features.
+#[cfg(windows)]
 fn read_clipboard_ascii() -> Option<String> {
     const CF_TEXT: u32 = 1;
     #[link(name = "user32")]
@@ -639,4 +641,9 @@ fn read_clipboard_ascii() -> Option<String> {
         CloseClipboard();
         res
     }
+}
+
+#[cfg(not(windows))]
+fn read_clipboard_ascii() -> Option<String> {
+    None
 }

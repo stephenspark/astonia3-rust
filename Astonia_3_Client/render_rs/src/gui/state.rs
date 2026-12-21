@@ -6,23 +6,11 @@ use crate::game::display_list::{TARGET_LOCK};
 use crate::game::map::{set_map_values};
 use crate::app::{APP};
 use crate::net::protocol::{cmd_speed, cmd_stop};
+use crate::platform;
 use crate::sprite::PLR_GFX_OFF;
 use std::ffi::c_char;
 use std::io::Write;
-use std::ptr;
-
-use windows_sys::Win32::Foundation::POINT;
-use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
-use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState};
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, SetCursor, SetWindowTextA, HCURSOR,
-};
-
-extern "system" {
-    fn MessageBeep(utype: u32) -> i32;
-}
+use winit::window::CursorIcon;
 
 use crate::display::text::{dd_text_pagedown, dd_text_pageup};
 use crate::display::window::{dd_window_to_logical, VIEW};
@@ -201,12 +189,7 @@ const V_MAGICSHIELD: i32 = 31;
 const V_FLASH: i32 = 32;
 const V_FIREBALL: i32 = 33;
 
-const CF_TEXT: u32 = 1;
-
 const VK_BACK: i32 = 0x08;
-const VK_SHIFT: i32 = 0x10;
-const VK_CONTROL: i32 = 0x11;
-const VK_MENU: i32 = 0x12;
 const VK_ESCAPE: i32 = 0x1B;
 const VK_PRIOR: i32 = 0x21;
 const VK_NEXT: i32 = 0x22;
@@ -399,30 +382,7 @@ impl GuiColors {
     }
 }
 
-/// Custom Win32 cursors loaded from `resource.rc` in `main_init`.
-#[derive(Copy, Clone)]
-pub struct GuiCursors {
-    pub only: HCURSOR, pub take: HCURSOR, pub drop: HCURSOR, pub attack: HCURSOR,
-    pub raise: HCURSOR, pub give: HCURSOR, pub use_: HCURSOR, pub usewith: HCURSOR,
-    pub swap: HCURSOR, pub sell: HCURSOR, pub buy: HCURSOR, pub look: HCURSOR,
-    pub set: HCURSOR, pub spell: HCURSOR, pub pix: HCURSOR, pub say: HCURSOR,
-    pub junk: HCURSOR, pub get: HCURSOR, pub current: HCURSOR,
-}
-
-impl GuiCursors {
-    pub const fn new() -> Self {
-        Self {
-            only: ptr::null_mut(), take: ptr::null_mut(), drop: ptr::null_mut(), attack: ptr::null_mut(),
-            raise: ptr::null_mut(), give: ptr::null_mut(), use_: ptr::null_mut(), usewith: ptr::null_mut(),
-            swap: ptr::null_mut(), sell: ptr::null_mut(), buy: ptr::null_mut(), look: ptr::null_mut(),
-            set: ptr::null_mut(), spell: ptr::null_mut(), pix: ptr::null_mut(), say: ptr::null_mut(),
-            junk: ptr::null_mut(), get: ptr::null_mut(), current: ptr::null_mut(),
-        }
-    }
-}
-
 pub static mut GUI_COLORS: GuiColors = GuiColors::new();
-pub static mut GUI_CURSORS: GuiCursors = GuiCursors::new();
 
 /// Runtime GUI timer, quick-bar items, highlight state, and window title cache.
 pub struct GuiRuntime {
@@ -600,71 +560,66 @@ fn mapmn(x: usize, y: usize) -> usize {
 }
 
 pub fn gui_is_alt_down() -> i32 {
-    unsafe {
-        if GetForegroundWindow() == APP.mainwnd && (GetKeyState(VK_MENU) as u16 & 0x8000) != 0 {
-            1
-        } else {
-            0
-        }
+    if platform::is_focused() && platform::alt_down() {
+        1
+    } else {
+        0
     }
 }
 
 pub unsafe fn set_cmd_cursor(cmd: i32) {
-    let cursor = match cmd {
-        CMD_MAP_MOVE => GUI_CURSORS.only,
+    let icon = match cmd {
+        CMD_MAP_MOVE => CursorIcon::Default,
         CMD_MAP_DROP | CMD_INV_DROP | CMD_WEA_DROP | CMD_CON_DROP | CMD_CON_FASTDROP
-        | CMD_DROP_GOLD => GUI_CURSORS.drop,
+        | CMD_DROP_GOLD => CursorIcon::Grabbing,
         CMD_ITM_TAKE | CMD_INV_TAKE | CMD_WEA_TAKE | CMD_CON_TAKE | CMD_CON_FASTTAKE
-        | CMD_TAKE_GOLD | CMD_TELEPORT => GUI_CURSORS.take,
+        | CMD_TAKE_GOLD | CMD_TELEPORT => CursorIcon::Grab,
         CMD_ITM_USE | CMD_INV_USE | CMD_WEA_USE | CMD_HELP_NEXT | CMD_HELP_PREV
-        | CMD_HELP_CLOSE | CMD_HELP | CMD_QUEST | CMD_EXIT | CMD_NOLOOK | CMD_COLOR => GUI_CURSORS.use_,
-        CMD_ITM_USE_WITH | CMD_INV_USE_WITH | CMD_WEA_USE_WITH => GUI_CURSORS.usewith,
-        CMD_CHR_ATTACK => GUI_CURSORS.attack,
-        CMD_CHR_GIVE => GUI_CURSORS.give,
-        CMD_INV_SWAP | CMD_WEA_SWAP | CMD_CON_SWAP => GUI_CURSORS.swap,
-        CMD_CON_BUY | CMD_CON_FASTBUY => GUI_CURSORS.buy,
-        CMD_CON_SELL | CMD_CON_FASTSELL => GUI_CURSORS.sell,
+        | CMD_HELP_CLOSE | CMD_HELP | CMD_QUEST | CMD_EXIT | CMD_NOLOOK | CMD_COLOR => {
+            CursorIcon::Pointer
+        }
+        CMD_ITM_USE_WITH | CMD_INV_USE_WITH | CMD_WEA_USE_WITH => CursorIcon::Alias,
+        CMD_CHR_ATTACK => CursorIcon::Crosshair,
+        CMD_CHR_GIVE => CursorIcon::Copy,
+        CMD_INV_SWAP | CMD_WEA_SWAP | CMD_CON_SWAP => CursorIcon::Move,
+        CMD_CON_BUY | CMD_CON_FASTBUY | CMD_CON_SELL | CMD_CON_FASTSELL => CursorIcon::Pointer,
         CMD_MAP_LOOK | CMD_ITM_LOOK | CMD_CHR_LOOK | CMD_INV_LOOK | CMD_WEA_LOOK
-        | CMD_CON_LOOK => GUI_CURSORS.look,
+        | CMD_CON_LOOK => CursorIcon::Help,
         CMD_MAP_CAST_L | CMD_ITM_CAST_L | CMD_CHR_CAST_L | CMD_MAP_CAST_R | CMD_ITM_CAST_R
-        | CMD_CHR_CAST_R => GUI_CURSORS.spell,
+        | CMD_CHR_CAST_R => CursorIcon::Crosshair,
         CMD_SPL_SET_L | CMD_SPL_SET_R | CMD_SPEED0 | CMD_SPEED1 | CMD_SPEED2 | CMD_COMBAT0
-        | CMD_COMBAT1 | CMD_COMBAT2 => GUI_CURSORS.set,
-        CMD_SKL_RAISE => GUI_CURSORS.raise,
-        CMD_SAY_HITSEL => GUI_CURSORS.say,
-        CMD_JUNK_ITEM => GUI_CURSORS.junk,
+        | CMD_COMBAT1 | CMD_COMBAT2 => CursorIcon::Pointer,
+        CMD_SKL_RAISE => CursorIcon::Cell,
+        CMD_SAY_HITSEL => CursorIcon::Text,
+        CMD_JUNK_ITEM => CursorIcon::NotAllowed,
         CMD_HELP_MISC => {
             if SEL.helpsel != -1 || SEL.questsel != -1 {
-                GUI_CURSORS.use_
+                CursorIcon::Pointer
             } else {
-                GUI_CURSORS.only
+                CursorIcon::Default
             }
         }
-        _ => GUI_CURSORS.only,
+        _ => CursorIcon::Default,
     };
 
-    if GUI_CURSORS.current != cursor {
-        SetCursor(cursor);
-        GUI_CURSORS.current = cursor;
-    }
+    platform::set_cursor_icon(icon);
 }
 
 pub fn set_cmd_key_states() {
     unsafe {
-        INPUT.vk_shift = ((GetAsyncKeyState(VK_SHIFT) as i32) & 0x8000) | INPUT.shift_override;
-        INPUT.vk_control = ((GetAsyncKeyState(VK_CONTROL) as i32) & 0x8000) | INPUT.control_override;
-        INPUT.vk_alt = (GetAsyncKeyState(VK_MENU) as i32) & 0x8000;
+        INPUT.vk_shift = (if platform::shift_down() { 0x8000 } else { 0 }) | INPUT.shift_override;
+        INPUT.vk_control = (if platform::ctrl_down() { 0x8000 } else { 0 }) | INPUT.control_override;
+        INPUT.vk_alt = if platform::alt_down() { 0x8000 } else { 0 };
 
         INPUT.vk_char = INPUT.vk_control;
         INPUT.vk_item = INPUT.vk_shift;
         INPUT.vk_spell = INPUT.vk_alt;
 
-        let mut p = POINT { x: 0, y: 0 };
-        GetCursorPos(&mut p);
-        ScreenToClient(APP.mainwnd, &mut p);
-        dd_window_to_logical(p.x, p.y, &mut p.x, &mut p.y);
-        INPUT.mousex = p.x - VIEW.x_offset;
-        INPUT.mousey = p.y - VIEW.y_offset;
+        let (px, py) = platform::cursor_pos();
+        let (mut lx, mut ly) = (px, py);
+        dd_window_to_logical(px, py, &mut lx, &mut ly);
+        INPUT.mousex = lx - VIEW.x_offset;
+        INPUT.mousey = ly - VIEW.y_offset;
     }
 }
 
@@ -728,7 +683,9 @@ pub unsafe fn set_cmd_states() {
     let len = 255 - w.len();
     buf[len] = 0;
     if GUI_RT.title_cache[..=len] != buf[..=len] {
-        SetWindowTextA(APP.mainwnd, buf.as_ptr());
+        if let Ok(title) = std::str::from_utf8(&buf[..len]) {
+            platform::set_title(title);
+        }
         GUI_RT.title_cache = buf;
     }
 
@@ -1212,12 +1169,16 @@ pub unsafe fn set_cmd_states() {
     }
 }
 
+#[cfg(windows)]
 pub fn insert_text() {
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+    const CF_TEXT: u32 = 1;
     unsafe {
         if INPUT.vk_shift == 0 {
             return;
         }
-        OpenClipboard(APP.mainwnd);
+        OpenClipboard(platform::raw_hwnd_ptr());
         let h = GetClipboardData(CF_TEXT);
         if !h.is_null() {
             let mut ptr = GlobalLock(h) as *const u8;
@@ -1229,15 +1190,14 @@ pub fn insert_text() {
                     ptr = ptr.add(1);
                 }
                 GlobalUnlock(h);
-            } else {
-                MessageBeep(0xFFFFFFFF);
             }
-        } else {
-            MessageBeep(0xFFFFFFFF);
         }
         CloseClipboard();
     }
 }
+
+#[cfg(not(windows))]
+pub fn insert_text() {}
 
 pub fn gui_keyproc(mut wparam: i32) {
     unsafe {

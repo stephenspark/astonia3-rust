@@ -11,17 +11,10 @@
 //!   - Live WGSL shader hot-reload (Ctrl+R)
 //!   - Interactive clickable/draggable F12 Remaster & Shader panel + XP/hr & Gold/hr tracker
 
-use std::num::NonZeroIsize;
 use std::path::Path;
 use std::time::Instant;
 
 use bytemuck::{Pod, Zeroable};
-use raw_window_handle::{
-    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
-    RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle, WindowHandle,
-};
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 use crate::atlas::{AtlasRegion, SpriteAtlas};
 use crate::font::{
@@ -157,6 +150,17 @@ enum TexKey {
     LoginFont(usize),
     LoginBg,
     LoginBanner,
+    UiActionBar,
+    UiLoginPanel,
+    UiCrestAstonia,
+    UiRadarFrame,
+    UiTopStrip,
+    UiChatFrame,
+    UiButtonCrimson,
+    UiButtonIron,
+    UiBarFrame,
+    UiDrawerPanel,
+    UiGlobeFrame,
     Minimap,
 }
 
@@ -220,30 +224,6 @@ struct Popup {
     y: f32,
     start_ms: u32,
     dur_ms: u32,
-}
-
-struct HwndTarget {
-    hwnd: NonZeroIsize,
-    hinstance: Option<NonZeroIsize>,
-}
-
-unsafe impl Send for HwndTarget {}
-unsafe impl Sync for HwndTarget {}
-
-impl HasWindowHandle for HwndTarget {
-    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        let mut handle = Win32WindowHandle::new(self.hwnd);
-        handle.hinstance = self.hinstance;
-        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(handle)) })
-    }
-}
-
-impl HasDisplayHandle for HwndTarget {
-    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
-        Ok(unsafe {
-            DisplayHandle::borrow_raw(RawDisplayHandle::Windows(WindowsDisplayHandle::new()))
-        })
-    }
 }
 
 struct OffscreenTargets {
@@ -477,6 +457,17 @@ pub struct WgpuRenderer {
     login_fonts: [TtfSlot; 2],
     login_bg: Option<GpuTex>,
     login_banner: Option<GpuTex>,
+    ui_action_bar: Option<GpuTex>,
+    ui_login_panel: Option<GpuTex>,
+    ui_crest_astonia: Option<GpuTex>,
+    ui_radar_frame: Option<GpuTex>,
+    ui_top_strip: Option<GpuTex>,
+    ui_chat_frame: Option<GpuTex>,
+    ui_button_crimson: Option<GpuTex>,
+    ui_button_iron: Option<GpuTex>,
+    ui_bar_frame: Option<GpuTex>,
+    ui_drawer_panel: Option<GpuTex>,
+    ui_globe_frame: Option<GpuTex>,
     bmp_fonts_ready: bool,
     ttf_fonts_ready: bool,
     login_assets_ready: bool,

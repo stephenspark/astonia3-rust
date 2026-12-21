@@ -1,45 +1,43 @@
-//! Application entry point, Win32 window creation, CLI parsing, GPU login loop,
-//! crash filter, and globals previously owned by `Astonia_3_Client/moac/main.c`.
+//! Cross-platform application entry point, `winit` event loop, CLI parsing,
+//! login flow, and globals previously owned by `Astonia_3_Client/moac/main.c`.
 
-use std::ffi::{c_char, c_void, CStr, CString};
-use std::fs::OpenOptions;
-use std::io::Write;
+use std::ffi::{c_char, CStr};
 use std::net::{Ipv4Addr, ToSocketAddrs};
-use std::ptr;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, RECT};
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
-use windows_sys::Win32::System::Threading::Sleep;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AdjustWindowRect, CreateWindowExA, DestroyWindow, DispatchMessageA, GetForegroundWindow,
-    GetSystemMetrics, LoadIconA, MessageBoxA, PeekMessageA, RegisterClassA,
-    SetForegroundWindow, ShowWindow, SystemParametersInfoA, TranslateMessage, UnregisterClassA,
-    CS_HREDRAW, CS_VREDRAW, MB_APPLMODAL, MB_ICONSTOP, MB_OK, MSG, PM_REMOVE, SM_CXSCREEN,
-    SM_CYSCREEN, SPI_GETWORKAREA, SW_SHOW, WM_QUIT, WNDCLASSA, WS_OVERLAPPEDWINDOW, WS_POPUP,
-};
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::PhysicalKey;
+use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::audio::{init_sound, sound_exit};
 use crate::display::text::dd_set_textfont;
-use crate::display::window::{dd_exit, dd_init, dd_toggle_fullscreen, dd_toggle_widescreen, vid_init, DD_CFG, DD_STATS, VIEW};
+use crate::display::window::{
+    dd_exit, dd_init, dd_toggle_fullscreen, dd_toggle_widescreen, vid_init, DD_CFG, DD_STATS, VIEW,
+};
 use crate::game::overlays::UI_STATE;
 use crate::gui::cmd::update_user_keys;
-use crate::gui::event_loop::{main_exit, main_init, main_loop, main_wnd_proc};
-use crate::gui::state::{VERSION, GUI_CFG};
-use crate::util::{load_options, net_exit, net_init, rrandomize, save_options};
+use crate::gui::event_loop::{
+    handle_char, handle_key_down, handle_mouse_button, handle_mouse_move, handle_mouse_wheel,
+    handle_resize, main_exit, main_init, GameLoop,
+};
+use crate::gui::state::{GUI_CFG, VERSION};
 use crate::net::{NET, PLAYER_STATE};
+use crate::platform;
+use crate::util::{load_options, net_exit, net_init, rrandomize, save_options};
 
 // Resource IDs from `resource.h`
 const IDC_RES1024: i32 = 116;
 const IDC_RES1152: i32 = 117;
 const IDC_RES1280: i32 = 119;
 
-/// Application lifecycle, window handles, and user options previously in `main.c`.
+/// Application lifecycle and user options previously in `main.c`.
 pub struct AppState {
     pub quit: i32,
     pub quickstart: i32,
-    pub mainwnd: HWND,
-    pub instance: HINSTANCE,
     pub opt_res: i32,
     pub reduce_light: i32,
     pub reduce_anim: i32,
@@ -51,7 +49,6 @@ pub struct AppState {
     pub user_keys: [u8; 10],
     pub save_pwd: i32,
     pub enable_sound: i32,
-    lastwnd: HWND,
 }
 
 impl AppState {
@@ -66,8 +63,6 @@ impl AppState {
         Self {
             quit: 0,
             quickstart: 0,
-            mainwnd: ptr::null_mut(),
-            instance: ptr::null_mut(),
             opt_res: 800,
             reduce_light: 0,
             reduce_anim: 0,
@@ -79,23 +74,27 @@ impl AppState {
             user_keys: [b'Q', b'W', b'E', b'A', b'S', b'D', b'Z', b'X', b'C', b'V'],
             save_pwd: 1,
             enable_sound: 1,
-            lastwnd: ptr::null_mut(),
         }
     }
 }
 
 pub static mut APP: AppState = AppState::new();
 
+#[cfg(windows)]
 extern "system" {
     fn timeBeginPeriod(u_period: u32) -> u32;
     fn timeEndPeriod(u_period: u32) -> u32;
-    fn UpdateWindow(hwnd: HWND) -> i32;
     fn SetUnhandledExceptionFilter(
-        lp_top_level_exception_filter: Option<unsafe extern "system" fn(*const c_void) -> i32>,
-    ) -> *mut c_void;
+        lp_top_level_exception_filter: Option<
+            unsafe extern "system" fn(*const std::ffi::c_void) -> i32,
+        >,
+    ) -> *mut std::ffi::c_void;
 }
 
-unsafe extern "system" fn moac_crash_filter(_ep: *const c_void) -> i32 {
+#[cfg(windows)]
+unsafe extern "system" fn moac_crash_filter(_ep: *const std::ffi::c_void) -> i32 {
+    use std::fs::OpenOptions;
+    use std::io::Write;
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("moac_crash.log") {
         let _ = writeln!(f, "CRASH: unhandled exception in Rust moac.exe");
     }
@@ -122,18 +121,6 @@ fn resolve_ipv4(host: &str) -> Option<u32> {
         std::net::SocketAddr::V4(v4) => Some(u32::from(*v4.ip())),
         _ => None,
     })
-}
-
-fn show_error_box(hwnd: HWND, text: &str) {
-    let msg = CString::new(text).unwrap_or_else(|_| CString::new("Error").unwrap());
-    unsafe {
-        MessageBoxA(
-            hwnd,
-            msg.as_ptr() as *const u8,
-            b"Error\0".as_ptr(),
-            MB_APPLMODAL | MB_OK | MB_ICONSTOP,
-        );
-    }
 }
 
 unsafe fn parse_args() -> i32 {
@@ -225,119 +212,364 @@ unsafe fn parse_args() -> i32 {
     0
 }
 
-unsafe fn win_init(title: &str, width: i32, height: i32) -> i32 {
-    APP.lastwnd = GetForegroundWindow();
-
-    let class_name = b"MAINWNDMOAC\0";
-    let wc = WNDCLASSA {
-        style: CS_HREDRAW | CS_VREDRAW,
-        lpfnWndProc: Some(main_wnd_proc),
-        cbClsExtra: 0,
-        cbWndExtra: 0,
-        hInstance: APP.instance,
-        hIcon: LoadIconA(APP.instance, 1 as *const u8),
-        hCursor: ptr::null_mut(),
-        hbrBackground: ptr::null_mut(),
-        lpszMenuName: ptr::null(),
-        lpszClassName: class_name.as_ptr(),
-    };
-    RegisterClassA(&wc);
-
-    let title_c = CString::new(title).unwrap_or_else(|_| CString::new("Astonia 3").unwrap());
-    let wnd = if DD_CFG.windowed != 0 {
-        let style = WS_OVERLAPPEDWINDOW;
-        let mut wa = RECT {
-            left: 0,
-            top: 0,
-            right: GetSystemMetrics(SM_CXSCREEN),
-            bottom: GetSystemMetrics(SM_CYSCREEN),
-        };
-        SystemParametersInfoA(SPI_GETWORKAREA, 0, &mut wa as *mut RECT as *mut c_void, 0);
-
-        let (winw, winh) = if crate::RENDER_CFG.widescreen != 0 {
-            let waw = wa.right - wa.left;
-            let wah = wa.bottom - wa.top;
-            let mut w = (waw * 4) / 5;
-            let mut h = (wah * 4) / 5;
-            if w < 1066 {
-                w = waw.min(1066);
-            }
-            if h < 640 {
-                h = wah.min(640);
-            }
-            (w, h)
-        } else {
-            let mut r = RECT {
-                left: 0,
-                top: 0,
-                right: width * DD_CFG.scale,
-                bottom: height * DD_CFG.scale,
-            };
-            AdjustWindowRect(&mut r, style, 0);
-            (r.right - r.left, r.bottom - r.top)
-        };
-        let posx = (wa.left + ((wa.right - wa.left) - winw) / 2).max(wa.left);
-        let posy = (wa.top + ((wa.bottom - wa.top) - winh) / 2).max(wa.top);
-
-        CreateWindowExA(
-            0,
-            class_name.as_ptr(),
-            title_c.as_ptr() as *const u8,
-            style,
-            posx,
-            posy,
-            winw,
-            winh,
-            ptr::null_mut(),
-            ptr::null_mut(),
-            APP.instance,
-            ptr::null(),
-        )
-    } else {
-        let sw = GetSystemMetrics(SM_CXSCREEN);
-        let sh = GetSystemMetrics(SM_CYSCREEN);
-        CreateWindowExA(
-            0,
-            class_name.as_ptr(),
-            title_c.as_ptr() as *const u8,
-            WS_POPUP,
-            0,
-            0,
-            sw,
-            sh,
-            ptr::null_mut(),
-            ptr::null_mut(),
-            APP.instance,
-            ptr::null(),
-        )
-    };
-
-    if wnd.is_null() {
-        return -1;
-    }
-    APP.mainwnd = wnd;
-    if !crate::autotest::is_hidden() {
-        SetFocus(wnd);
-        ShowWindow(wnd, SW_SHOW);
-        UpdateWindow(wnd);
-    }
-    0
+enum ClientPhase {
+    Init,
+    Login,
+    Game(GameLoop),
+    Done,
 }
 
-unsafe fn win_exit() {
-    if !APP.mainwnd.is_null() {
-        DestroyWindow(APP.mainwnd);
+struct ClientApp {
+    title: String,
+    width: i32,
+    height: i32,
+    login_shot: Option<String>,
+    phase: ClientPhase,
+    window: Option<Arc<Window>>,
+    dd_initialized: bool,
+    game_initialized: bool,
+    next_login_ms: Instant,
+}
+
+impl ClientApp {
+    fn begin_game(&mut self, mut srv_host: String, mut srv_port: i32) -> bool {
+        unsafe {
+            if srv_host.is_empty() {
+                let ls = c_bytes_to_string(&*(&raw const APP.launcher_server));
+                if let Some((h, p)) = ls.rsplit_once(':') {
+                    if !h.is_empty() {
+                        srv_host = h.to_string();
+                    }
+                    if let Ok(pv) = p.parse::<i32>() {
+                        if pv > 0 {
+                            srv_port = pv;
+                        }
+                    }
+                } else if !ls.is_empty() {
+                    srv_host = ls;
+                } else {
+                    srv_host = String::from("127.0.0.1");
+                }
+            }
+
+            if let Some(ip) = resolve_ipv4(&srv_host) {
+                NET.base_server = ip as i32;
+                NET.target_server = ip as i32;
+            }
+            NET.target_port = srv_port;
+            let ts = NET.target_server as u32;
+            let tp = NET.target_port;
+            crate::log_note!(
+                "Launcher target server: {}.{}.{}.{}:{} ({})",
+                (ts >> 24) & 255,
+                (ts >> 16) & 255,
+                (ts >> 8) & 255,
+                ts & 255,
+                tp,
+                srv_host
+            );
+
+            if !crate::autotest::is_hidden() {
+                init_sound(std::ptr::null_mut());
+            }
+            vid_init();
+
+            if APP.largetext != 0 {
+                UI_STATE.namesize = 0;
+                dd_set_textfont(1);
+            }
+
+            if main_init() == -1 {
+                eprintln!("ERROR: Can't Initialize Program");
+                return false;
+            }
+            update_user_keys();
+            self.game_initialized = true;
+            self.phase = ClientPhase::Game(GameLoop::new());
+            true
+        }
     }
-    UnregisterClassA(b"MAINWNDMOAC\0".as_ptr(), APP.instance);
-    if DD_CFG.windowed == 0 && !APP.lastwnd.is_null() {
-        SetForegroundWindow(APP.lastwnd);
+
+    fn cleanup(&mut self) {
+        if let ClientPhase::Game(ref mut gl) = self.phase {
+            gl.shutdown();
+        }
+        if self.game_initialized {
+            main_exit();
+            sound_exit();
+            self.game_initialized = false;
+        }
+        if self.dd_initialized {
+            dd_exit();
+            self.dd_initialized = false;
+        }
+        platform::clear_window();
+        self.window = None;
+        self.phase = ClientPhase::Done;
+    }
+}
+
+impl ApplicationHandler for ClientApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let hidden = crate::autotest::is_hidden();
+        let windowed = unsafe { DD_CFG.windowed != 0 };
+        let widescreen = unsafe { crate::RENDER_CFG.widescreen != 0 };
+        let scale = unsafe { DD_CFG.scale.max(1) };
+
+        let (init_w, init_h) = if widescreen {
+            if let Some(mon) = event_loop.primary_monitor() {
+                let sz = mon.size();
+                let sf = mon.scale_factor();
+                let lw = (sz.width as f64 / sf) as i32;
+                let lh = (sz.height as f64 / sf) as i32;
+                (((lw * 4) / 5).max(1066), ((lh * 4) / 5).max(640))
+            } else {
+                (1280, 720)
+            }
+        } else {
+            (self.width * scale, self.height * scale)
+        };
+
+        let mut attrs = Window::default_attributes()
+            .with_title(&self.title)
+            .with_visible(!hidden)
+            .with_inner_size(LogicalSize::new(init_w as f64, init_h as f64));
+        if !windowed && !hidden {
+            attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
+        }
+
+        let win = match event_loop.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                eprintln!("ERROR: Can't Create a Window: {e}");
+                unsafe { APP.quit = 1 };
+                event_loop.exit();
+                return;
+            }
+        };
+
+        platform::set_window(win.clone(), !windowed && !hidden);
+        self.window = Some(win);
+
+        if dd_init(self.width, self.height) == -1 {
+            let err_s = unsafe { c_bytes_to_string(&*(&raw const DD_STATS.dderr)) };
+            eprintln!("ERROR: Can't Initialize Rust/wgpu Renderer\n{err_s}");
+            unsafe { APP.quit = 1 };
+            self.cleanup();
+            event_loop.exit();
+            return;
+        }
+        self.dd_initialized = true;
+
+        unsafe {
+            if self.login_shot.is_some() {
+                APP.quickstart = 0;
+            } else if crate::autotest::is_enabled() {
+                APP.quickstart = 1;
+            }
+
+            if APP.quickstart == 0 {
+                crate::hd_login_open(
+                    (&raw const PLAYER_STATE.username) as *const c_char,
+                    (&raw const PLAYER_STATE.password) as *const c_char,
+                    (&raw const APP.launcher_server) as *const c_char,
+                    APP.save_pwd,
+                    DD_CFG.windowed,
+                    crate::RENDER_CFG.widescreen,
+                    APP.enable_sound,
+                );
+                if let Some(shot_path) = self.login_shot.take() {
+                    crate::hd_login_render_frame();
+                    crate::hd_request_screenshot(&shot_path);
+                    crate::hd_login_render_frame();
+                    self.cleanup();
+                    event_loop.exit();
+                    return;
+                }
+                self.phase = ClientPhase::Login;
+                self.next_login_ms = Instant::now();
+            } else if !self.begin_game(String::new(), 5556) {
+                APP.quit = 1;
+                self.cleanup();
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => {
+                unsafe { APP.quit = 1 };
+                self.cleanup();
+                event_loop.exit();
+            }
+            WindowEvent::Resized(size) => {
+                handle_resize(size.width as i32, size.height as i32);
+            }
+            WindowEvent::Focused(focused) => {
+                platform::set_focused(focused);
+            }
+            WindowEvent::ModifiersChanged(mods) => {
+                let s = mods.state();
+                platform::set_modifiers(s.shift_key(), s.control_key(), s.alt_key());
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                handle_mouse_move(position.x as i32, position.y as i32);
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
+                let btn = match button {
+                    MouseButton::Left => Some(0),
+                    MouseButton::Right => Some(1),
+                    MouseButton::Middle => Some(2),
+                    _ => None,
+                };
+                if let Some(b) = btn {
+                    handle_mouse_button(b, state == ElementState::Pressed);
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let units = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => (y * 120.0) as i32,
+                    MouseScrollDelta::PixelDelta(pos) => (pos.y * 4.0) as i32,
+                };
+                handle_mouse_wheel(units);
+            }
+            WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed {
+                    if let PhysicalKey::Code(code) = event.physical_key {
+                        if let Some(vk) = platform::keycode_to_vk(code) {
+                            handle_key_down(vk);
+                        }
+                    }
+                    if !event.repeat {
+                        if let Some(text) = event.text {
+                            for ch in text.chars() {
+                                handle_char(ch);
+                            }
+                        }
+                    }
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                if matches!(self.phase, ClientPhase::Login) {
+                    crate::hd_login_render_frame();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if unsafe { APP.quit != 0 } {
+            self.cleanup();
+            event_loop.exit();
+            return;
+        }
+
+        match &mut self.phase {
+            ClientPhase::Login => {
+                unsafe {
+                    if crate::hd_login_active() == 0 {
+                        if crate::hd_login_result() != 1 {
+                            self.cleanup();
+                            event_loop.exit();
+                            return;
+                        }
+                        let mut host_buf = [0u8; 80];
+                        let mut srv_port = 5556i32;
+                        let mut login_wide = if crate::RENDER_CFG.widescreen != 0 { 1 } else { 0 };
+                        crate::hd_login_get_result(
+                            (&raw mut PLAYER_STATE.username) as *mut c_char,
+                            40,
+                            (&raw mut PLAYER_STATE.password) as *mut c_char,
+                            16,
+                            host_buf.as_mut_ptr() as *mut c_char,
+                            80,
+                            &mut srv_port,
+                            &raw mut APP.save_pwd,
+                            &raw mut DD_CFG.windowed,
+                            &mut login_wide,
+                            &raw mut APP.enable_sound,
+                        );
+                        if login_wide == 0 {
+                            crate::RENDER_CFG.widescreen = 0;
+                        } else if crate::RENDER_CFG.widescreen == 0 {
+                            crate::RENDER_CFG.widescreen = 1;
+                        }
+                        let srv_host = CStr::from_ptr(host_buf.as_ptr() as *const c_char)
+                            .to_string_lossy()
+                            .into_owned();
+                        let ls = format!("{srv_host}:{srv_port}");
+                        copy_str_to_buf(&mut *(&raw mut APP.launcher_server), &ls);
+                        save_options();
+                        VIEW.x_max = VIEW.x_offset + 800;
+                        VIEW.y_max = VIEW.y_offset + 600;
+
+                        if !self.begin_game(srv_host, srv_port) {
+                            APP.quit = 1;
+                            self.cleanup();
+                            event_loop.exit();
+                        } else {
+                            event_loop.set_control_flow(ControlFlow::Poll);
+                        }
+                        return;
+                    }
+
+                    let mut tog_fs = 0i32;
+                    let mut tog_wide = 0i32;
+                    crate::hd_login_poll_actions(&mut tog_fs, &mut tog_wide);
+                    if tog_fs != 0 {
+                        dd_toggle_fullscreen();
+                        crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
+                    }
+                    if tog_wide != 0 {
+                        dd_toggle_widescreen();
+                        crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
+                    }
+
+                    let now = Instant::now();
+                    if now >= self.next_login_ms {
+                        crate::hd_login_render_frame();
+                        self.next_login_ms = now + Duration::from_millis(14);
+                    }
+                    event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_login_ms));
+                }
+            }
+            ClientPhase::Game(gl) => {
+                let wake = gl.step();
+                if unsafe { APP.quit != 0 } {
+                    self.cleanup();
+                    event_loop.exit();
+                    return;
+                }
+                event_loop.set_control_flow(ControlFlow::WaitUntil(wake));
+            }
+            ClientPhase::Init | ClientPhase::Done => {}
+        }
     }
 }
 
 pub fn run_client() {
     unsafe {
+        #[cfg(windows)]
         SetUnhandledExceptionFilter(Some(moac_crash_filter));
-        APP.instance = GetModuleHandleA(ptr::null());
+
+        // Self-locate assets when launched from repo root (Astonia3.exe) or elsewhere.
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                let client_dir = dir.join("Astonia_3_Client").join("moac");
+                if client_dir.is_dir() {
+                    let _ = std::env::set_current_dir(&client_dir);
+                } else if dir.join("sound.pak").is_file() {
+                    let _ = std::env::set_current_dir(dir);
+                }
+            }
+        }
+        DD_CFG.usesysmem = 1;
 
         load_options();
         let ret = parse_args();
@@ -351,7 +583,7 @@ pub fn run_client() {
         }
 
         if net_init() == -1 {
-            show_error_box(ptr::null_mut(), "Can't Initialize Windows Networking Libraries.");
+            eprintln!("ERROR: Can't Initialize Networking Libraries.");
             return;
         }
 
@@ -394,163 +626,39 @@ pub fn run_client() {
             (VERSION >> 8) & 255,
             VERSION & 255
         );
-        if win_init(&title, width, height) == -1 {
-            win_exit();
-            show_error_box(ptr::null_mut(), "Can't Create a Window.");
-            return;
-        }
+        let login_shot = std::env::var("MOAC_LOGIN_SHOT")
+            .ok()
+            .filter(|v| !v.is_empty());
 
-        if dd_init(width, height) == -1 {
-            dd_exit();
-            let err_s = c_bytes_to_string(&*(&raw const DD_STATS.dderr));
-            show_error_box(
-                APP.mainwnd,
-                &format!("Can't Initialize Rust/wgpu Renderer\n{err_s}"),
-            );
-            win_exit();
-            net_exit();
-            return;
-        }
-
-        let mut srv_host = String::from("127.0.0.1");
-        let mut srv_port = 5556i32;
-
-        if crate::autotest::is_enabled() {
-            APP.quickstart = 1;
-        }
-        if APP.quickstart == 0 {
-            crate::hd_login_open(
-                (&raw const PLAYER_STATE.username) as *const c_char,
-                (&raw const PLAYER_STATE.password) as *const c_char,
-                (&raw const APP.launcher_server) as *const c_char,
-                APP.save_pwd,
-                DD_CFG.windowed,
-                crate::RENDER_CFG.widescreen,
-                APP.enable_sound,
-            );
-            let mut lmsg: MSG = std::mem::zeroed();
-            let mut tog_fs = 0i32;
-            let mut tog_wide = 0i32;
-            while crate::hd_login_active() != 0 && APP.quit == 0 {
-                while PeekMessageA(&mut lmsg, ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
-                    if lmsg.message == WM_QUIT {
-                        APP.quit = 1;
-                        break;
-                    }
-                    TranslateMessage(&lmsg);
-                    DispatchMessageA(&lmsg);
-                }
-                if APP.quit != 0 || crate::hd_login_active() == 0 {
-                    break;
-                }
-                crate::hd_login_poll_actions(&mut tog_fs, &mut tog_wide);
-                if tog_fs != 0 {
-                    dd_toggle_fullscreen();
-                    crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
-                }
-                if tog_wide != 0 {
-                    dd_toggle_widescreen();
-                    crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
-                }
-                crate::hd_login_render_frame();
-                Sleep(14);
-            }
-
-            if APP.quit != 0 || crate::hd_login_result() != 1 {
-                dd_exit();
-                win_exit();
+        let event_loop = match EventLoop::new() {
+            Ok(el) => el,
+            Err(e) => {
+                eprintln!("ERROR: Failed to create winit event loop: {e}");
                 net_exit();
                 return;
             }
+        };
 
-            let mut host_buf = [0u8; 80];
-            let mut login_wide = if crate::RENDER_CFG.widescreen != 0 { 1 } else { 0 };
-            crate::hd_login_get_result(
-                (&raw mut PLAYER_STATE.username) as *mut c_char,
-                40,
-                (&raw mut PLAYER_STATE.password) as *mut c_char,
-                16,
-                host_buf.as_mut_ptr() as *mut c_char,
-                80,
-                &mut srv_port,
-                &raw mut APP.save_pwd,
-                &raw mut DD_CFG.windowed,
-                &mut login_wide,
-                &raw mut APP.enable_sound,
-            );
-            if login_wide == 0 {
-                crate::RENDER_CFG.widescreen = 0;
-            } else if crate::RENDER_CFG.widescreen == 0 {
-                crate::RENDER_CFG.widescreen = 1;
-            }
-            srv_host = CStr::from_ptr(host_buf.as_ptr() as *const c_char)
-                .to_string_lossy()
-                .into_owned();
-            let ls = format!("{srv_host}:{srv_port}");
-            copy_str_to_buf(&mut *(&raw mut APP.launcher_server), &ls);
-            save_options();
-            VIEW.x_max = VIEW.x_offset + 800;
-            VIEW.y_max = VIEW.y_offset + 600;
-        } else {
-            let ls = c_bytes_to_string(&*(&raw const APP.launcher_server));
-            if let Some((h, p)) = ls.rsplit_once(':') {
-                if !h.is_empty() {
-                    srv_host = h.to_string();
-                }
-                if let Ok(pv) = p.parse::<i32>() {
-                    if pv > 0 {
-                        srv_port = pv;
-                    }
-                }
-            } else if !ls.is_empty() {
-                srv_host = ls;
-            }
-        }
-
-        if let Some(ip) = resolve_ipv4(&srv_host) {
-            NET.base_server = ip as i32;
-            NET.target_server = ip as i32;
-        }
-        NET.target_port = srv_port;
-        let ts = NET.target_server as u32;
-        let tp = NET.target_port;
-        crate::log_note!(
-            "Launcher target server: {}.{}.{}.{}:{} ({})",
-            (ts >> 24) & 255,
-            (ts >> 16) & 255,
-            (ts >> 8) & 255,
-            ts & 255,
-            tp,
-            srv_host
-        );
-
-        if !crate::autotest::is_hidden() {
-            init_sound(APP.mainwnd as *mut c_void);
-        }
-        vid_init();
-
-        if APP.largetext != 0 {
-            UI_STATE.namesize = 0;
-            dd_set_textfont(1);
-        }
-
-        if main_init() == -1 {
-            dd_exit();
-            win_exit();
-            net_exit();
-            show_error_box(ptr::null_mut(), "Can't Initialize Program");
-            return;
-        }
-        update_user_keys();
-
+        #[cfg(windows)]
         timeBeginPeriod(1);
-        main_loop();
+
+        let mut app = ClientApp {
+            title,
+            width,
+            height,
+            login_shot,
+            phase: ClientPhase::Init,
+            window: None,
+            dd_initialized: false,
+            game_initialized: false,
+            next_login_ms: Instant::now(),
+        };
+        let _ = event_loop.run_app(&mut app);
+        app.cleanup();
+
+        #[cfg(windows)]
         timeEndPeriod(1);
 
-        main_exit();
-        sound_exit();
-        dd_exit();
-        win_exit();
         net_exit();
     }
 }

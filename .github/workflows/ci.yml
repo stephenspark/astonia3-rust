@@ -1,0 +1,90 @@
+name: Cross-Platform Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Which platform(s) to check
+        type: choice
+        default: all
+        options:
+          - all
+          - linux
+          - windows
+          - macos
+      profile:
+        description: Cargo build profile
+        type: choice
+        default: debug
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  MANIFEST: Astonia_3_Client/render_rs/Cargo.toml
+
+jobs:
+  check:
+    name: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.os == 'all' && '["windows-latest","ubuntu-latest","macos-latest"]' || inputs.os == 'linux' && '["ubuntu-latest"]' || inputs.os == 'windows' && '["windows-latest"]' || '["macos-latest"]') }}
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Astonia_3_Client/render_rs
+
+      - name: Setup MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libasound2-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libx11-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxcursor-dev \
+            mesa-vulkan-drivers
+
+      - name: Build client
+        shell: pwsh
+        run: |
+          if ("${{ inputs.profile }}" -eq "release") {
+            cargo build --release --manifest-path $env:MANIFEST
+          } else {
+            cargo build --manifest-path $env:MANIFEST
+          }
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          if ("${{ inputs.profile }}" -eq "release") {
+            cargo test --release --manifest-path $env:MANIFEST --lib -- --test-threads=1
+          } else {
+            cargo test --manifest-path $env:MANIFEST --lib -- --test-threads=1
+          }

@@ -208,7 +208,6 @@ pub fn rgb2scr_at(idx: usize) -> u16 {
     unsafe { (&(*(&raw const CACHE_TABLES.rgb2scr_vec)))[idx] }
 }
 
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 pub fn dd_init_cache() -> i32 {
     unsafe {
@@ -544,7 +543,7 @@ unsafe fn sc_last(sidx: i32) {
 }
 
 unsafe fn ic_load(sprite: i32) -> i32 {
-    let start = GetTickCount();
+    let start = crate::util::ticks_ms();
     if sprite > MAXSPRITE || sprite < 0 {
         crate::log_note!("illegal sprite {} wanted in ic_load", sprite);
         return IIDX_NONE;
@@ -614,7 +613,7 @@ unsafe fn ic_load(sprite: i32) -> i32 {
     e.hnext = top;
     *(&mut (*(&raw mut CACHE_TABLES.ima_hash_vec))).as_mut_ptr().add(bucket) = iidx;
 
-    DD_STATS.im_time += GetTickCount().wrapping_sub(start) as i32;
+    DD_STATS.im_time += crate::util::ticks_ms().wrapping_sub(start) as i32;
     iidx
 }
 
@@ -1113,7 +1112,7 @@ unsafe fn sc_load(
     }
 
     let img = &(*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(iidx as usize)).image;
-    let start = GetTickCount();
+    let start = crate::util::ticks_ms();
     if scale != 100 || ll != ml || rl != ml || ul != ml || dl != ml || grid != 0 || sink != 0 {
         sc_make_slow(
             sidx as usize,
@@ -1156,7 +1155,7 @@ unsafe fn sc_load(
             ml as i8,
         );
     }
-    DD_STATS.sc_time += GetTickCount().wrapping_sub(start) as i32;
+    DD_STATS.sc_time += crate::util::ticks_ms().wrapping_sub(start) as i32;
     DD_STATS.sm_cnt += 1;
 
     e.sprite = sprite;

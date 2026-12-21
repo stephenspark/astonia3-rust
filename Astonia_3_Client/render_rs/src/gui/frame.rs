@@ -97,11 +97,10 @@ impl PerfState {
 pub static mut PERF: PerfState = PerfState::new();
 
 
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 pub fn display() {
     unsafe {
-        let start = GetTickCount();
+        let start = crate::util::ticks_ms();
         let t = (crate::util::unix_time() - NET.socktimeout as i64) as i32;
         if NET.sockstate < 4 && (t > 10 || PLAYER_STATE.originx == 0) {
             dd_rect(0, 0, 800, 600, GUI_COLORS.black);
@@ -376,7 +375,7 @@ pub fn display() {
         let plen = 255 - pw.len();
         pt[plen] = 0;
 
-        let tt_time = GetTickCount().wrapping_sub(start) as i32;
+        let tt_time = crate::util::ticks_ms().wrapping_sub(start) as i32;
         let mis_time = 0i32;
 
         CACHE_STATS.sc_hit = 0;

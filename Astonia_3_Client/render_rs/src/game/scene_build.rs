@@ -122,15 +122,14 @@ fn apply_neighbor_lights(
     ddfx.dl = pick(7);
 }
 
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 pub fn display_game_spells() {
     unsafe {
-        let start = GetTickCount();
+        let start = crate::util::ticks_ms();
         let qptr = (&mut (*(&raw mut DL_BUF.quick_vec))).as_mut_ptr();
         let mq = DL_BUF.maxquick.max(0) as usize;
         if qptr.is_null() {
-            DL_STATS.ds_time = GetTickCount().wrapping_sub(start) as i32;
+            DL_STATS.ds_time = crate::util::ticks_ms().wrapping_sub(start) as i32;
             return;
         }
         let qslice = std::slice::from_raw_parts(qptr, mq);
@@ -567,7 +566,7 @@ pub fn display_game_spells() {
             }
         }
 
-        DL_STATS.ds_time = GetTickCount().wrapping_sub(start) as i32;
+        DL_STATS.ds_time = crate::util::ticks_ms().wrapping_sub(start) as i32;
     }
 }
 
@@ -693,7 +692,7 @@ pub fn display_game_map(cmap: *mut CMap) {
         return;
     }
     unsafe {
-        let start = GetTickCount();
+        let start = crate::util::ticks_ms();
         let qptr = (&mut (*(&raw mut DL_BUF.quick_vec))).as_mut_ptr();
         let mq = DL_BUF.maxquick.max(0) as usize;
         let map_ptr = (*(&raw mut WORLD.map)).as_mut_ptr();
@@ -969,7 +968,7 @@ pub fn display_game_map(cmap: *mut CMap) {
 
                     dl_call_shadow(GND_LAY + 8, cx, cy + 2, 13, 6, 38);
                     if ch_locked {
-                        let pulse = 0.65 + 0.35 * (GetTickCount() as f64 * 0.008).sin() as f32;
+                        let pulse = 0.65 + 0.35 * (crate::util::ticks_ms() as f64 * 0.008).sin() as f32;
                         let (r, g, b) = if is_fr != 0 {
                             (0.30, 0.85, 1.0)
                         } else {
@@ -1122,7 +1121,7 @@ pub fn display_game_map(cmap: *mut CMap) {
         }
 
         show_bubbles();
-        DL_STATS.dg_time += GetTickCount().wrapping_sub(start) as i32;
+        DL_STATS.dg_time += crate::util::ticks_ms().wrapping_sub(start) as i32;
 
         if is_main_map {
             if SEL.mapsel != -1 {

@@ -1493,7 +1493,7 @@ impl WgpuRenderer {
         if text.is_empty() {
             return;
         }
-        let now = unsafe { GetTickCount() };
+        let now = crate::util::ticks_ms();
         let mut slot = 0usize;
         let mut oldest = u32::MAX;
         for (i, p) in self.popups.iter().enumerate() {
@@ -1519,7 +1519,7 @@ impl WgpuRenderer {
     }
 
     pub fn update_fps(&mut self) {
-        let now = unsafe { GetTickCount() };
+        let now = crate::util::ticks_ms();
         self.fps_frames += 1;
         if self.fps_last_ms == 0 {
             self.fps_last_ms = now;

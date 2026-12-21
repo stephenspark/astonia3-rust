@@ -10,7 +10,6 @@ use std::io::{Read, Seek, SeekFrom};
 use std::sync::Mutex;
 
 use flate2::{Decompress, FlushDecompress, Status};
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 const GFXPATH: &str = "../gfx/";
 const MAXSPRITE: i32 = 250_000;
@@ -390,7 +389,7 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     if pidx >= state.cache.len() {
         return Err(format!("gfx_load_pak: increase max_pak to {}/1000", sprite));
     }
-    let now = unsafe { GetTickCount() };
+    let now = crate::util::ticks_ms();
 
     if state.cache[pidx].file.is_some() {
         state.cache[pidx].use_time = now;

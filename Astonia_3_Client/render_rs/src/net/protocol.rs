@@ -314,7 +314,7 @@ pub fn is_char_ceffect(effect_type: i32) -> i32 {
 pub fn svl_ping(buf: *const u8) -> i32 {
     if !buf.is_null() {
         let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }
+        let diff = crate::util::ticks_ms()
             .wrapping_sub(t) as i32;
         if let Ok(msg) = CString::new(format!("RTT1: {:.2}ms", diff as f64 / 1000.0)) {
             crate::log::addline_str(&msg.to_string_lossy());
@@ -326,7 +326,7 @@ pub fn svl_ping(buf: *const u8) -> i32 {
 pub fn sv_ping(buf: *const u8) -> i32 {
     if !buf.is_null() {
         let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }
+        let diff = crate::util::ticks_ms()
             .wrapping_sub(t) as i32;
         if let Ok(msg) = CString::new(format!("RTT2: {:.2}ms", diff as f64 / 1000.0)) {
             crate::log::addline_str(&msg.to_string_lossy());

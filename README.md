@@ -1,6 +1,6 @@
-# Astonia 3 Modded (Docker Edition)
+# Astonia 3 Rust
 
-A modded, Dockerized fork of [eddoww/astonia3](https://github.com/eddoww/astonia3) designed to run a local or private **Astonia 3** server in minutes without fighting legacy CentOS 7 / MySQL 3.23 setups—paired with a native 64-bit Rust `wgpu` HD remaster, dynamic ultrawide viewport, forged-iron modern HUD, and solo AI companions.
+A pure-Rust 64-bit `wgpu` HD remaster client for **Astonia 3** paired with a Dockerized server stack (MariaDB 10.11) — zero C runtime files, zero SDL2, zero CMake, zero `.bat`/`.sh` wrapper scripts. Uses cross-platform **`winit 0.30`**, **`fontdue`**, and **`cpal`** audio. Includes an illustrated dark-fantasy ARPG HUD (flanking HP/MP globes, carved-stone/gold-filigree frames, matching login screen), dynamic ultrawide viewport, expanded `DIST=60` (`121×121`) live view range, and solo AI companions.
 
 ![Astonia 3 Modded — Rust wgpu Remaster & Modern Forged-Iron HUD](docs/screenshot_remaster.jpg)
 *21:9 Dynamic Native viewport in Cameron at dusk — Vulkan HDR lighting, 2.5D ray-traced shadows, floating GPU particles, live radar minimap, and the forged-iron & brass Modern HUD.*
@@ -29,20 +29,22 @@ All core multipliers are **env-var configurable at runtime** (defaults in [Aston
 - **Solo AI Companion / Mercenary (`/companion`)** ([Astonia_3_Server/companion.c](Astonia_3_Server/companion.c)): summon a level-scaled **Companion Knight** (`/companion warrior` — tanks with Warcry & two-handed melee) or **Companion Mage** (`/companion mage` — auto-Heals & Blesses you, casts Magic Shield, Fireball, Lightning & Freeze), switch stances (`/companion aggressive | defensive | passive | dismiss`), credits all kills/XP/loot to you, and automatically follows you across zone teleporters via persistent character PPD.
 - **Macro Daemon disabled** ([Astonia_3_Server/base.c](Astonia_3_Server/base.c))
 
-### Modern 64-Bit Pure Rust Windows Client (`wgpu` HD Remaster)
-- **Borland C++ 5.5, CMake, Ninja & SDL2 retired**: the entire client (`moac.exe`) is now **pure Rust** with zero C runtime source files, building natively as a standalone 64-bit Windows executable via Cargo ([Astonia_3_Client/render_rs/Cargo.toml](Astonia_3_Client/render_rs/Cargo.toml), [build_client.bat](build_client.bat)) with `resource.rc` compiled via `build.rs`.
-- **Clean modular Rust architecture** (`Astonia_3_Client/render_rs/src/`): organized into `display/` (cache, color, bitmap text/chat buffer, Win32 windowing), `gui/` (actions, commands, frame loop, HUD, layout, math, panels, picking, popups, state), `game/` (display list, help, map, scene builder, overlays), `net/` (TCP/zlib, protocol, server packet handlers), `renderer/` (`wgpu` HDR pipeline, scene, UI, tests), and `sprite/` (world/character sprite transforms).
-- **Rust `wgpu` + WGSL HDR Shader Engine** ([Astonia_3_Client/render_rs/src/renderer/](Astonia_3_Client/render_rs/src/renderer/), [Astonia_3_Client/render_rs/src/shaders.wgsl](Astonia_3_Client/render_rs/src/shaders.wgsl), [Astonia_3_Client/render_rs/src/atlas.rs](Astonia_3_Client/render_rs/src/atlas.rs)): attaches directly to the Win32 `HWND` over native **Vulkan / DirectX 12** with a 7-stage `Rgba16Float` HDR pipeline:
+### Modern 64-Bit Pure Rust Client (`wgpu` HD Remaster)
+- **Borland C++ 5.5, CMake, Ninja, SDL2 & `.bat`/`.sh` wrappers retired**: the entire client (`Astonia3.exe` / `moac.exe`) is **pure Rust** with zero C runtime source files, built and tested via idiomatic cross-platform **`cargo xtask`** ([xtask/](xtask/), [.cargo/config.toml](.cargo/config.toml)).
+- **Clean modular Rust architecture** (`Astonia_3_Client/render_rs/src/`): organized into `display/` (cache, color, bitmap text/chat buffer, viewport/fullscreen), `gui/` (actions, commands, event loop, frame, HUD, layout, math, panels, picking, popups, state), `game/` (display list, help, map, scene builder, overlays), `net/` (TCP/zlib, protocol, server packet handlers), `renderer/` (`wgpu` HDR pipeline, scene, UI, tests), `sprite/` (world/character sprite transforms), and `platform.rs` (`winit 0.30` window/input bridge).
+- **Cross-platform `winit 0.30` + `fontdue` typography**: portable windowing, input, borderless fullscreen, and antialiased serif/sans TrueType font atlases rasterized via `fontdue` (loading system TTFs on Windows/Linux/macOS with optional `res/ui_*.ttf` overrides) — zero Win32 GDI or Win32 windowing dependency.
+- **Expanded live view range (`DIST=60`, `121×121` grid)**: synchronized between server (`Astonia_3_Server/{client.h,server.h,los.h}`) and client (`net::server_map::DIST`) so zoomed-out widescreen viewports (`0.75×` default) fill cleanly edge-to-edge with no black seams or fog-cache artifacts.
+- **Rust `wgpu` + WGSL HDR Shader Engine** ([Astonia_3_Client/render_rs/src/renderer/](Astonia_3_Client/render_rs/src/renderer/), [Astonia_3_Client/render_rs/src/shaders.wgsl](Astonia_3_Client/render_rs/src/shaders.wgsl), [Astonia_3_Client/render_rs/src/atlas.rs](Astonia_3_Client/render_rs/src/atlas.rs)): renders to a cross-platform `winit` surface over native **Vulkan / DirectX 12 / Metal** (`wgpu::Backends::PRIMARY`) with a 7-stage `Rgba16Float` HDR pipeline:
   - **2048×2048 GPU Dynamic Texture Atlas** (with 1px extruded edge gutters) + automatic `gfx_hd/` PNG overrides with native `wgpu` scaling.
   - **2.5D GPU Ray-Traced Shadows, Multi-Bounce Path-Traced GI & Auto-Normal Maps**: 146×146 ping-pong HDR path-traced GI + RT-AO, up to **64 dynamic colored point lights** with 14-step tile-space shadow rays, **24-hour rotating directional sun & moon shadows + time-of-day grading**, and **live Sobel 2.5D tangent-space normals + specular highlights**.
   - **Planar Water Reflections, Volumetric Ground Fog & GPU Compute Particles** ([particles.rs](Astonia_3_Client/render_rs/src/particles.rs)): real-time mirrored/rippled water reflections, world-anchored FBM volumetric mist with sun/torch light shafts, and a **4,096-slot `@compute` particle & roof-aware weather engine** (rain with splash rings, snow, volcanic ash, and wall-bouncing spell sparks).
   - **HDR Procedural VFX, Screen-Space Distortion & Combat Feedback**: branching HDR GPU lightning bolts, glowing magic pulse rings, expanding blast shockwaves & lava/fireball heat-haze refraction, micro camera shake, low-HP crimson pulse & freeze frost vignettes, and shader rim-outlines on hovered targets/loot/objects.
   - **4-Level Dual-Kawase HDR Bloom, Tilt-Shift HD-2D DoF & True HDR10 Output**: multi-mip Dual-Kawase bloom pyramid + **AMD FidelityFX CAS** sharpening + toggleable **Tilt-Shift Depth of Field** diorama blur + optional **HDR10 / scRGB** swapchain output (`F5` cycles Full / CAS Only / Raw).
-  - **Forged-Iron & Brass Modern ARPG HUD, Live Radar Minimap & 3-Tab `F12` Panel**: full-screen world behind tactile forged-iron/brass vital bars, clickable action/menu buttons, dynamic edge-docked **Bag & Gear / Skills / Shop** drawers, compass-crowned 73×73 GPU radar minimap (`Ctrl+M`), **Alt Highlight**, **Tab Target Cycling** + Top-Center Target Frame, **Smart Interact (`Ctrl+E`/`Ctrl+Space`)**, live shader debug visualizers (RT-GI, RT-AO, Occluders, Auto-Normals, Bloom), **Photo Mode (`Ctrl+P`)**, **Live WGSL Shader Hot-Reload (`Ctrl+R`)**, and live **XP/hr & Gold/hr** HUD pill.
+  - **Illustrated Dark-Fantasy ARPG HUD, Globes, Radar & Login Screen**: carved-obsidian, hammered wrought-iron, and antique-gold filigree UI suite embedded directly in the binary — flanking circular Ruby `HP` (with Magic Shield arc) and Sapphire `MP` globes, focused combat dock (`F1–F4` quickslots, `Walk`/`Fast`/`Sneak` stance, `Interact`, `EN` bar, `XP` hairline, hover tooltips), bottom-right `Bag`/`Skills`/`Menu` strip, clear `Day`/`Night` + `Gold` status header, compass-crowned `121×121` GPU radar minimap (`Ctrl+M`), matching Gothic login screen with chiseled **ASTONIA III** emblem, **Alt Highlight**, **Tab Target Cycling** + Target Frame, **Photo Mode (`Ctrl+P`)**, **Live WGSL Hot-Reload (`Ctrl+R`)**, and live **XP/hr & Gold/hr** pill.
   - **Hardware Camera Zoom** (`Ctrl + Mouse Wheel` `0.75×`–`2.0×`, `Ctrl + 0` reset) with zoom-aware world mouse picking while keeping the HUD crisp at 1:1.
 - **Pure-Rust WASAPI Audio, 3D Ray-Traced Wall Occlusion & Spatial Reverb DSP** ([Astonia_3_Client/render_rs/src/audio.rs](Astonia_3_Client/render_rs/src/audio.rs)): 32-voice stereo `cpal` WASAPI mixer with **acoustic ray-tracing through the live wall grid** (muffling distant sounds behind stone walls via per-voice low-pass filtering), pure-Rust **Schroeder stereo reverb**, built-in procedural dark-fantasy ambient score, `sfx_hd/%03d.wav` overrides, `sound.pak` fallback, and smoothly crossfaded per-area looping music (`music/area_<id>.wav` → `music/default.wav`).
 - **Custom Asset Extraction & Override Pipeline** ([Astonia_3_Client/moac/pak_tool.c](Astonia_3_Client/moac/pak_tool.c)): extracts all 49,401 sprites from `gfx/*.pak` and all 50 SFX from `sound.pak` as reference templates; drop replacement RGBA PNGs into `Astonia_3_Client/gfx_hd/` to override any sprite individually.
-- **High-Refresh QPC Frame Pacing & Low-Latency Networking**: `QueryPerformanceCounter` sub-tick interpolation automatically matches native monitor refresh rates up to 360 Hz (120 FPS floor, replacing the legacy 15.6 ms `GetTickCount()` 64 FPS cap), paired with `TCP_NODELAY` on client/server sockets, removed 500 ms dial-up jitter buffer (0–1 ticks / ~41 ms), `timeBeginPeriod(1)`, and no unfocused Alt-Tab throttle.
+- **High-Refresh Frame Pacing & Low-Latency Networking**: monotonic `std::time::Instant` sub-tick interpolation driven by `winit` `ControlFlow::WaitUntil` automatically matches native monitor refresh rates up to 360 Hz (replacing the legacy 15.6 ms `GetTickCount()` 64 FPS cap), paired with `TCP_NODELAY` on client/server sockets, removed 500 ms dial-up jitter buffer (0–1 ticks / ~41 ms), `timeBeginPeriod(1)` on Windows, and no unfocused Alt-Tab throttle.
 - Pre-configured to connect to `127.0.0.1` in developer (`NO_UPDATE`) mode.
 
 ---
@@ -87,20 +89,25 @@ Override defaults in `docker-compose.yml` or a `.env` file (restart the `server`
 
 ---
 
-## Quick Start: Building & Running the Client (Windows)
+## Quick Start: Building & Running the Client
 
-1. **Prerequisites**: Visual Studio 2019+ (or Visual Studio Build Tools with C++ / `rc.exe`) and **Rust (`cargo` / `rustc`)**.
-2. **Build `moac.exe`**:
+1. **Prerequisites**: **Rust (`cargo` / `rustc`)**, plus Visual Studio Build Tools (`rc.exe`) on Windows (auto-located by `cargo xtask`).
+2. **Build**:
    ```powershell
-   .\build_client.bat
+   cargo xtask build
    ```
-   Compiles the pure Rust client (`Astonia_3_Client\render_rs\`) via Cargo in release mode and copies it to `Astonia_3_Client\moac\moac.exe`.
+   Compiles release mode and places self-locating **`Astonia3.exe`** at the repo root (and `Astonia_3_Client\moac\moac.exe`).
 3. **Run unit tests**:
    ```powershell
-   .\test_client.bat
+   cargo xtask test
    ```
 4. **Play**:
-   - Double-click **[play.bat](play.bat)** (`moac.exe -w -s`) — opens automatically in **Dynamic Native** mode scaled to your monitor's aspect ratio (16:9, 21:9, 32:9, etc.) and dynamically expands the rendered world area whenever you resize, maximize, or toggle borderless fullscreen (`F11`).
+   - Double-click **`Astonia3.exe`** (or run `cargo xtask play`) — opens in **Dynamic Native** mode scaled to your monitor's aspect ratio (16:9, 21:9, 32:9, etc.) and dynamically expands on resize or fullscreen (`F11`).
+5. **Headless QA verification**:
+   ```powershell
+   cargo xtask qa [path/to/shot.png]
+   ```
+   Runs completely hidden and silent as the dedicated `QATest` account.
 
 ### In-Game Remaster Hotkeys
 | Key | Action |
@@ -122,7 +129,7 @@ Override defaults in `docker-compose.yml` or a `.env` file (restart the `server`
 | `Ctrl + E` / `Ctrl + Space` | **Smart Interact**: loot nearby item, open/use door/chest/shrine, attack locked enemy, or greet NPC (also bare `E` / `Space` when **Action Keys** is toggled ON in `F12`) |
 | `Ctrl + R` | Live hot-reload `shaders.wgsl` from disk without restarting |
 | `Ctrl + Mouse Wheel` | Hardware camera zoom (`0.75×`–`2.0×`) |
-| `Ctrl + 0` | Reset camera zoom to `1.00×` |
+| `Ctrl + 0` | Reset camera zoom to `0.75×` |
 | `Ctrl + =` / `Ctrl + -` | Increase / decrease SFX volume |
 | `Ctrl + ]` / `Ctrl + [` | Increase / decrease Music volume |
 | `Mouse Wheel` (over chat) | Scroll chat log up / down |

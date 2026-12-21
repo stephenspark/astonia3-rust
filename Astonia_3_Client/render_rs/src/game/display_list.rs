@@ -116,7 +116,6 @@ impl DlBuffers {
 
 pub static mut DL_BUF: DlBuffers = DlBuffers::new();
 
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 pub fn dl_next() -> *mut CDl {
     unsafe {
@@ -419,7 +418,7 @@ pub fn draw_pixel(x: i32, y: i32, color: i32) {
 
 pub fn dl_play() {
     unsafe {
-        let start = GetTickCount();
+        let start = crate::util::ticks_ms();
         let map_cells = &*(&raw const WORLD.map);
         let rt_grid = &mut *(&raw mut DL_BUF.rt_grid);
         let mut map_torches = 0i32;
@@ -615,7 +614,7 @@ pub fn dl_play() {
                     .then_with(|| a.ddfx.sprite.cmp(&b.ddfx.sprite))
             });
         }
-        DL_STATS.qs_time += GetTickCount().wrapping_sub(start) as i32;
+        DL_STATS.qs_time += crate::util::ticks_ms().wrapping_sub(start) as i32;
 
         let mut num_buf = [0u8; 32];
         for d in 0..DL_BUF.dlused {
@@ -774,7 +773,7 @@ pub fn make_quick(game: i32) {
             }
         }
 
-        let t = GetTickCount();
+        let t = crate::util::ticks_ms();
         qslice[..i].sort_unstable_by(|a, b| {
             let ord = quick_qcmp(
                 a as *const CQuick as *const c_void,
@@ -784,10 +783,10 @@ pub fn make_quick(game: i32) {
         });
         crate::log_note!(
             "quicktime sort={:.2}",
-            GetTickCount().wrapping_sub(t) as f64 / 1000.0,
+            crate::util::ticks_ms().wrapping_sub(t) as f64 / 1000.0,
         );
 
-        let t = GetTickCount();
+        let t = crate::util::ticks_ms();
         let mut cnt = 0i32;
         for qi in 0..i {
             let cur_x = qslice[qi].mapx;
@@ -837,7 +836,7 @@ pub fn make_quick(game: i32) {
         }
         crate::log_note!(
             "quicktime find={:.2} (cnt={})",
-            GetTickCount().wrapping_sub(t) as f64 / 1000.0,
+            crate::util::ticks_ms().wrapping_sub(t) as f64 / 1000.0,
             cnt,
         );
 

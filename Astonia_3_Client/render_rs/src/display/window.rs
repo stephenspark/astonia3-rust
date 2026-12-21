@@ -2,23 +2,11 @@
 //! and `dd_init`/`dd_exit`/`dd_flip` bridge into the `wgpu` renderer.
 //! Direct ABI-compatible port of the remaining section of `Astonia_3_Client/moac/dd.c`.
 
-use crate::{hd_init, hd_present, hd_resize, hd_set_viewport, hd_shutdown};
-use crate::app::{APP};
+use crate::{hd_init_window, hd_present, hd_resize, hd_set_viewport, hd_shutdown};
+use crate::platform;
 use std::ffi::{c_char, c_void};
 use std::io::Write;
 use std::ptr;
-
-use windows_sys::Win32::Foundation::RECT;
-use windows_sys::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-};
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AdjustWindowRect, GetClientRect, GetSystemMetrics, GetWindowLongW, GetWindowPlacement,
-    SetWindowLongW, SetWindowPlacement, SetWindowPos, SystemParametersInfoW, GWL_EXSTYLE,
-    GWL_STYLE, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    WINDOWPLACEMENT, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
-};
 
 use crate::display::cache::{dd_init_cache, CACHE};
 use crate::display::text::{dd_black, dd_create_font, dd_init_text, TEXT_STATE};
@@ -146,7 +134,7 @@ impl ViewState {
     }
 }
 
-/// Private Win32 window, backbuffer, and fullscreen restore state.
+/// Private window, backbuffer, and fullscreen state.
 struct WinState {
     ddbs_pixels: Vec<u16>,
     ddbs_ready: bool,
@@ -155,9 +143,6 @@ struct WinState {
     win_h: i32,
     dst_rect: Rect2D,
     fullscreen: bool,
-    saved_style: i32,
-    saved_exstyle: i32,
-    saved_wp: WINDOWPLACEMENT,
 }
 
 impl WinState {
@@ -175,21 +160,6 @@ impl WinState {
                 h: 600,
             },
             fullscreen: false,
-            saved_style: 0,
-            saved_exstyle: 0,
-            saved_wp: WINDOWPLACEMENT {
-                length: 0,
-                flags: 0,
-                showCmd: 0,
-                ptMinPosition: windows_sys::Win32::Foundation::POINT { x: 0, y: 0 },
-                ptMaxPosition: windows_sys::Win32::Foundation::POINT { x: 0, y: 0 },
-                rcNormalPosition: RECT {
-                    left: 0,
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                },
-            },
         }
     }
 }
@@ -231,59 +201,72 @@ unsafe fn dd_error(txt: &str, err: i32) -> i32 {
     -1
 }
 
-unsafe fn dd_update_dst_rect(cw: i32, ch: i32) {
-    if cw <= 0 || ch <= 0 || VIEW.XRES <= 0 || VIEW.YRES <= 0 {
-        return;
-    }
-    let sx = cw as f64 / VIEW.XRES as f64;
-    let sy = ch as f64 / VIEW.YRES as f64;
+fn compute_dst_rect(cw: i32, ch: i32, xres: i32, yres: i32) -> Rect2D {
+    let sx = cw as f64 / xres as f64;
+    let sy = ch as f64 / yres as f64;
     let s = sx.min(sy);
-    let dw = ((VIEW.XRES as f64 * s + 0.5) as i32).clamp(1, cw);
-    let dh = ((VIEW.YRES as f64 * s + 0.5) as i32).clamp(1, ch);
-    WIN.dst_rect = Rect2D {
+    let dw = ((xres as f64 * s + 0.5) as i32).clamp(1, cw);
+    let dh = ((yres as f64 * s + 0.5) as i32).clamp(1, ch);
+    Rect2D {
         x: (cw - dw) / 2,
         y: (ch - dh) / 2,
         w: dw,
         h: dh,
-    };
+    }
+}
+
+fn compute_viewport_size(cw: i32, ch: i32, widescreen: bool, view_scale: f32, modern_hud: bool) -> (i32, i32) {
+    if !widescreen || cw <= 0 || ch <= 0 {
+        return (800, 600);
+    }
+    let sc = view_scale.clamp(1.0, 2.5) as f64;
+    let min_h = if modern_hud { 540.0 } else { 600.0 };
+    let max_w = 1360.0;
+    let max_h = 670.0;
+    let mut fw = cw as f64 / sc;
+    let mut fh = ch as f64 / sc;
+
+    if fw < 800.0 {
+        let k = 800.0 / fw;
+        fw *= k;
+        fh *= k;
+    }
+    if fh < min_h {
+        let k = min_h / fh;
+        fw *= k;
+        fh *= k;
+    }
+    if fw > max_w {
+        let k = max_w / fw;
+        fw *= k;
+        fh *= k;
+    }
+    if fh > max_h {
+        let k = max_h / fh;
+        fw *= k;
+        fh *= k;
+    }
+
+    let w = (((fw + 0.5) as i32) & !1).clamp(800, max_w as i32);
+    let h = (((fh + 0.5) as i32) & !1).clamp(min_h as i32, max_h as i32);
+    (w, h)
+}
+
+unsafe fn dd_update_dst_rect(cw: i32, ch: i32) {
+    if cw <= 0 || ch <= 0 || VIEW.XRES <= 0 || VIEW.YRES <= 0 {
+        return;
+    }
+    WIN.dst_rect = compute_dst_rect(cw, ch, VIEW.XRES, VIEW.YRES);
 }
 
 unsafe fn dd_apply_viewport(cw: i32, ch: i32) {
-    let (new_w, new_h) = if crate::RENDER_CFG.widescreen != 0 && cw > 0 && ch > 0 {
-        let sc = crate::RENDER_CFG.view_scale.clamp(1.0, 2.5) as f64;
-        let min_h = if crate::RENDER_CFG.modern_hud != 0 { 540.0 } else { 600.0 };
-        let max_w = 1360.0;
-        let max_h = 670.0;
-        let mut fw = cw as f64 / sc;
-        let mut fh = ch as f64 / sc;
-
-        if fw < 800.0 {
-            let k = 800.0 / fw;
-            fw *= k;
-            fh *= k;
-        }
-        if fh < min_h {
-            let k = min_h / fh;
-            fw *= k;
-            fh *= k;
-        }
-        if fw > max_w {
-            let k = max_w / fw;
-            fw *= k;
-            fh *= k;
-        }
-        if fh > max_h {
-            let k = max_h / fh;
-            fw *= k;
-            fh *= k;
-        }
-
-        let w = (((fw + 0.5) as i32) & !1).clamp(800, max_w as i32);
-        let h = (((fh + 0.5) as i32) & !1).clamp(min_h as i32, max_h as i32);
-        (w, h)
-    } else {
-        (800, 600)
-    };
+    let (new_w, new_h) = compute_viewport_size(
+        cw,
+        ch,
+        crate::RENDER_CFG.widescreen != 0,
+        crate::RENDER_CFG.view_scale,
+        crate::RENDER_CFG.modern_hud != 0,
+    );
 
     if new_w != VIEW.XRES || new_h != VIEW.YRES {
         VIEW.XRES = new_w;
@@ -317,7 +300,7 @@ unsafe fn dd_apply_viewport(cw: i32, ch: i32) {
 }
 
 unsafe fn dd_resize_gpu(cw: i32, ch: i32) -> i32 {
-    if APP.mainwnd.is_null() || VIEW.XRES <= 0 || VIEW.YRES <= 0 {
+    if !platform::has_window() || VIEW.XRES <= 0 || VIEW.YRES <= 0 {
         return -1;
     }
     if cw <= 0 || ch <= 0 {
@@ -395,92 +378,12 @@ pub fn dd_logical_to_window(lx: i32, ly: i32, wx: *mut i32, wy: *mut i32) {
 
 pub fn dd_toggle_fullscreen() {
     unsafe {
-        if APP.mainwnd.is_null() {
+        if !platform::has_window() {
             return;
         }
-        if !WIN.fullscreen {
-            WIN.saved_style = GetWindowLongW(APP.mainwnd, GWL_STYLE);
-            WIN.saved_exstyle = GetWindowLongW(APP.mainwnd, GWL_EXSTYLE);
-            WIN.saved_wp.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
-            GetWindowPlacement(APP.mainwnd, &raw mut WIN.saved_wp);
-
-            let mon = MonitorFromWindow(APP.mainwnd, MONITOR_DEFAULTTONEAREST);
-            let mut mi: MONITORINFO = std::mem::zeroed();
-            mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-            if GetMonitorInfoW(mon, &mut mi) != 0 {
-                SetWindowLongW(APP.mainwnd, GWL_STYLE, (WS_POPUP | WS_VISIBLE) as i32);
-                SetWindowLongW(APP.mainwnd, GWL_EXSTYLE, 0);
-                SetWindowPos(
-                    APP.mainwnd,
-                    HWND_TOP,
-                    mi.rcMonitor.left,
-                    mi.rcMonitor.top,
-                    mi.rcMonitor.right - mi.rcMonitor.left,
-                    mi.rcMonitor.bottom - mi.rcMonitor.top,
-                    SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
-                );
-                WIN.fullscreen = true;
-                DD_CFG.windowed = 0;
-            }
-        } else {
-            let style = if WIN.saved_style != 0 {
-                WIN.saved_style
-            } else {
-                (WS_OVERLAPPEDWINDOW | WS_VISIBLE) as i32
-            };
-            SetWindowLongW(APP.mainwnd, GWL_STYLE, style);
-            SetWindowLongW(APP.mainwnd, GWL_EXSTYLE, WIN.saved_exstyle);
-            if WIN.saved_style != 0 {
-                SetWindowPlacement(APP.mainwnd, &raw const WIN.saved_wp);
-                SetWindowPos(
-                    APP.mainwnd,
-                    ptr::null_mut(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED
-                        | SWP_SHOWWINDOW,
-                );
-            } else {
-                let mut wa = RECT {
-                    left: 0,
-                    top: 0,
-                    right: GetSystemMetrics(SM_CXSCREEN),
-                    bottom: GetSystemMetrics(SM_CYSCREEN),
-                };
-                SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut wa as *mut RECT as *mut c_void, 0);
-                let (ww, wh) = if crate::RENDER_CFG.widescreen != 0 {
-                    let waw = wa.right - wa.left;
-                    let wah = wa.bottom - wa.top;
-                    let w = ((waw * 4) / 5).max(waw.min(1066));
-                    let h = ((wah * 4) / 5).max(wah.min(640));
-                    (w, h)
-                } else {
-                    let mut rc = RECT {
-                        left: 0,
-                        top: 0,
-                        right: 800 * DD_CFG.scale,
-                        bottom: 600 * DD_CFG.scale,
-                    };
-                    AdjustWindowRect(&mut rc, WS_OVERLAPPEDWINDOW, 0);
-                    (rc.right - rc.left, rc.bottom - rc.top)
-                };
-                let px = wa.left + ((wa.right - wa.left) - ww) / 2;
-                let py = wa.top + ((wa.bottom - wa.top) - wh) / 2;
-                SetWindowPos(
-                    APP.mainwnd,
-                    HWND_TOP,
-                    px,
-                    py,
-                    ww,
-                    wh,
-                    SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
-                );
-            }
-            WIN.fullscreen = false;
-            DD_CFG.windowed = 1;
-        }
+        WIN.fullscreen = !WIN.fullscreen;
+        DD_CFG.windowed = if WIN.fullscreen { 0 } else { 1 };
+        platform::set_fullscreen(WIN.fullscreen);
     }
 }
 
@@ -492,43 +395,16 @@ pub fn dd_toggle_widescreen() {
             3 => 0,
             _ => 1,
         };
-        let (mut cw, mut ch) = (0, 0);
-        if !APP.mainwnd.is_null() {
-            let mut cr: RECT = std::mem::zeroed();
-            GetClientRect(APP.mainwnd, &mut cr);
-            cw = cr.right - cr.left;
-            ch = cr.bottom - cr.top;
-        }
+        let (mut cw, mut ch) = platform::inner_size();
         dd_apply_viewport(cw, ch);
 
-        if !APP.mainwnd.is_null() && !WIN.fullscreen && crate::RENDER_CFG.widescreen != 1 {
-            let mut rc = RECT {
-                left: 0,
-                top: 0,
-                right: VIEW.XRES * DD_CFG.scale,
-                bottom: VIEW.YRES * DD_CFG.scale,
-            };
-            let style = GetWindowLongW(APP.mainwnd, GWL_STYLE) as u32;
-            let monw = GetSystemMetrics(SM_CXSCREEN);
-            let monh = GetSystemMetrics(SM_CYSCREEN);
-            AdjustWindowRect(&mut rc, style, 0);
-            let winw = (rc.right - rc.left).min(monw - 20);
-            let winh = (rc.bottom - rc.top).min(monh - 60);
-            let posx = ((monw - winw) / 2).max(0);
-            let posy = ((monh - winh) / 2).max(0);
-            SetWindowPos(
-                APP.mainwnd,
-                ptr::null_mut(),
-                posx,
-                posy,
-                winw,
-                winh,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-            let mut cr: RECT = std::mem::zeroed();
-            GetClientRect(APP.mainwnd, &mut cr);
-            cw = cr.right - cr.left;
-            ch = cr.bottom - cr.top;
+        if platform::has_window() && !WIN.fullscreen && crate::RENDER_CFG.widescreen != 1 {
+            platform::set_inner_size(VIEW.XRES * DD_CFG.scale, VIEW.YRES * DD_CFG.scale);
+            let (nw, nh) = platform::inner_size();
+            if nw > 0 && nh > 0 {
+                cw = nw;
+                ch = nh;
+            }
         }
 
         dd_update_dst_rect(cw, ch);
@@ -577,15 +453,14 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
         WIN.ddbs_pixels = vec![0u16; (VIEW.XRES * VIEW.YRES) as usize];
         WIN.ddbs_ready = true;
 
-        let mut cr: RECT = std::mem::zeroed();
-        GetClientRect(APP.mainwnd, &mut cr);
-        let cw = if cr.right - cr.left > 0 {
-            cr.right - cr.left
+        let (raw_w, raw_h) = platform::inner_size();
+        let cw = if raw_w > 0 {
+            raw_w
         } else {
             VIEW.XRES * DD_CFG.scale
         };
-        let ch = if cr.bottom - cr.top > 0 {
-            cr.bottom - cr.top
+        let ch = if raw_h > 0 {
+            raw_h
         } else {
             VIEW.YRES * DD_CFG.scale
         };
@@ -603,7 +478,7 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
             if DD_CFG.windowed != 0 {
                 "WINDOWED"
             } else {
-                "BORDERLESS WIN.fullscreen"
+                "BORDERLESS FULLSCREEN"
             },
             xr,
             yr,
@@ -612,8 +487,11 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
         );
         WIN.win_w = cw;
         WIN.win_h = ch;
-        if hd_init(APP.mainwnd as *mut c_void, cw, ch, CACHE.max_systemcache) != 0 {
-            return dd_error("hd_init(wgpu)", -1);
+        let Some(win) = platform::window_arc() else {
+            return dd_error("hd_init_window(no window)", -1);
+        };
+        if hd_init_window(win, cw, ch, CACHE.max_systemcache) != 0 {
+            return dd_error("hd_init_window(wgpu)", -1);
         }
         WIN.gpu_ready = true;
         let r = WIN.dst_rect;
@@ -665,13 +543,10 @@ pub fn dd_unlock_ptr() -> i32 {
 
 pub fn dd_flip() {
     unsafe {
-        if !WIN.ddbs_ready || (*(&raw const WIN.ddbs_pixels)).is_empty() || APP.mainwnd.is_null() {
+        if !WIN.ddbs_ready || (*(&raw const WIN.ddbs_pixels)).is_empty() || !platform::has_window() {
             return;
         }
-        let mut cr: RECT = std::mem::zeroed();
-        GetClientRect(APP.mainwnd, &mut cr);
-        let cw = cr.right - cr.left;
-        let ch = cr.bottom - cr.top;
+        let (cw, ch) = platform::inner_size();
         if cw <= 0 || ch <= 0 || !WIN.gpu_ready {
             return;
         }
@@ -703,3 +578,7 @@ pub fn dd_restore() -> i32 {
 }
 
 pub fn vid_init() {}
+
+#[cfg(test)]
+#[path = "window_tests.rs"]
+mod tests;

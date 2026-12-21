@@ -78,7 +78,6 @@ impl TextState {
 
 pub static mut TEXT_STATE: TextState = TextState::new();
 
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 #[inline]
 unsafe fn active_textfont() -> *mut DdFont {
@@ -346,7 +345,7 @@ pub fn dd_draw_rain_pix(
 
 pub fn dd_draw_bless(x: i32, y: i32, ticker: i32, strength: i32, front: i32) {
     unsafe {
-        let start = GetTickCount();
+        let start = crate::util::ticks_ms();
         ensure_bless_tables();
         let ptr = dd_lock_ptr();
         if ptr.is_null() {
@@ -371,7 +370,7 @@ pub fn dd_draw_bless(x: i32, y: i32, ticker: i32, strength: i32, front: i32) {
         }
 
         dd_unlock_ptr();
-        DD_STATS.bless_time += GetTickCount().wrapping_sub(start) as i32;
+        DD_STATS.bless_time += crate::util::ticks_ms().wrapping_sub(start) as i32;
     }
 }
 

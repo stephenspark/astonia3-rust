@@ -16,6 +16,12 @@ extern "C" {
     fn rand() -> i32;
 }
 
+/// Monotonic millisecond counter replacing Win32 `GetTickCount()` on all platforms.
+pub fn ticks_ms() -> u32 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u32
+}
+
 pub fn unix_time() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

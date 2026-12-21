@@ -17,6 +17,7 @@ mod game;
 mod gui;
 mod net;
 mod particles;
+pub mod platform;
 mod questlog;
 mod renderer;
 mod skill;
@@ -110,20 +111,22 @@ unsafe fn read_cstr_lossy(ptr: *const c_char) -> String {
     CStr::from_ptr(ptr).to_string_lossy().into_owned()
 }
 
-pub fn hd_init(hwnd: *mut c_void, width: i32, height: i32, max_sc: i32) -> i32 {
+pub fn hd_init_window(
+    window: std::sync::Arc<winit::window::Window>,
+    width: i32,
+    height: i32,
+    max_sc: i32,
+) -> i32 {
     std::panic::set_hook(Box::new(|info| {
         let msg = format!("RUST PANIC: {}\n", info);
         eprintln!("{}", msg);
         let _ = std::fs::write("moac_crash.log", msg);
     }));
-    if hwnd.is_null() {
-        return -1;
-    }
     let w = width.max(1) as u32;
     let h = height.max(1) as u32;
     let sc = max_sc.max(1) as usize;
 
-    match WgpuRenderer::new(hwnd as isize, w, h, sc) {
+    match WgpuRenderer::new_from_window(window, w, h, sc) {
         Ok(r) => {
             println!(
                 "NOTE: Rust wgpu renderer initialized: {} ({}) [{}x{} HDR + PointLights + Particles + CAS]",

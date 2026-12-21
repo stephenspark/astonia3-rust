@@ -18,12 +18,13 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use flate2::{Decompress, FlushDecompress, Status};
+#[cfg(windows)]
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+#[cfg(windows)]
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyA, RegQueryValueExA, RegSetValueExA, HKEY, HKEY_CURRENT_USER,
     REG_DWORD,
 };
-use windows_sys::Win32::System::SystemInformation::GetTickCount;
 
 use crate::net::protocol::decrypt;
 use crate::questlog::{CQuest, CShrinePpd};
@@ -434,6 +435,37 @@ fn cstr_slice_len(buf: &[u8]) -> usize {
 // Registry persistence (`save_unique`, `load_unique`, `sv_unique`)
 // -------------------------------------------------------------------------
 
+#[cfg(not(windows))]
+fn save_unique() {
+    unsafe {
+        NET.unique ^= 0xFE2A_BC82;
+        NET.usum = NET.unique ^ 0x3E5F_BA04;
+        let mut buf = [0u8; 8];
+        buf[..4].copy_from_slice(&NET.unique.to_le_bytes());
+        buf[4..].copy_from_slice(&NET.usum.to_le_bytes());
+        let _ = std::fs::write("unique.dat", buf);
+    }
+}
+
+#[cfg(not(windows))]
+fn load_unique() {
+    unsafe {
+        if let Ok(buf) = std::fs::read("unique.dat") {
+            if buf.len() == 8 {
+                NET.unique = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
+                NET.usum = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
+            }
+        }
+        if (NET.unique ^ 0x3E5F_BA04) != NET.usum {
+            NET.unique = 0;
+            NET.usum = 0;
+        } else {
+            NET.unique ^= 0xFE2A_BC82;
+        }
+    }
+}
+
+#[cfg(windows)]
 fn save_unique() {
     unsafe {
         let mut hk: HKEY = std::ptr::null_mut();
@@ -467,6 +499,7 @@ fn save_unique() {
     }
 }
 
+#[cfg(windows)]
 fn load_unique() {
     unsafe {
         let mut hk: HKEY = std::ptr::null_mut();
@@ -642,7 +675,7 @@ pub fn poll_network() -> i32 {
 
         // State 0: create socket and connect
         if NET.sockstate == 0 && NET.kicked_out == 0 {
-            if GetTickCount() < NET.socktime {
+            if crate::util::ticks_ms() < NET.socktime {
                 return 0;
             }
 
@@ -701,7 +734,7 @@ pub fn poll_network() -> i32 {
                     let msg = format!("connect failed ({})\0", e);
                     crate::log::note_str(&msg);
                     NET.sockstate = 0;
-                    NET.socktime = GetTickCount().wrapping_add(5000);
+                    NET.socktime = crate::util::ticks_ms().wrapping_add(5000);
                     return -1;
                 }
             }

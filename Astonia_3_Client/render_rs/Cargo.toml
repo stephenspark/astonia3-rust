@@ -21,18 +21,15 @@ flate2 = "1.0"
 png = "0.17"
 cpal = "0.15"
 hound = "3.5"
+fontdue = "0.9"
+winit = "0.30"
+
+[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
-    "Win32_Graphics_Gdi",
     "Win32_System_DataExchange",
-    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
-    "Win32_System_Performance",
     "Win32_System_Registry",
-    "Win32_System_SystemInformation",
-    "Win32_System_Threading",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]

@@ -185,30 +185,37 @@ impl WgpuRenderer {
 
     /// Layout rects for Modern HUD widgets in logical (0..log_w, 0..log_h) coordinates.
     /// Returns (top_strip, chat_box, action_bar, target_frame)
+    fn nav_strip_rect(&self) -> [f32; 4] {
+        let w = 188.0f32;
+        let h = 28.0f32;
+        [self.log_w as f32 - w - 14.0, self.log_h as f32 - h - 14.0, w, h]
+    }
+
     fn modern_hud_rects(&self) -> ([f32; 4], [f32; 4], [f32; 4], [f32; 4]) {
         let lw = self.log_w as f32;
         let lh = self.log_h as f32;
 
-        let top_strip = [10.0, 8.0, 396.0, 24.0];
+        let top_strip = [12.0, 10.0, 368.0, 26.0];
 
-        let bar_w = 516.0f32.min(lw - 16.0);
-        let bar_h = 74.0f32;
-        let bar_y = lh - bar_h - 8.0;
+        // Focused combat dock flanked by circular HP & MP globes (96px each)
+        let bar_w = 316.0f32.min(lw - 220.0).max(240.0);
+        let bar_h = 64.0f32;
+        let bar_y = lh - bar_h - 16.0;
         let ideal_bar_x = ((lw - bar_w) * 0.5).floor();
-        let chat_w = if ideal_bar_x >= 390.0 {
-            372.0
+        let chat_w = if ideal_bar_x >= 470.0 {
+            344.0
         } else {
-            (ideal_bar_x - 18.0).clamp(220.0, 360.0)
+            (ideal_bar_x - 118.0).clamp(210.0, 336.0)
         };
-        let bar_x = ideal_bar_x.max(chat_w + 18.0).min((lw - bar_w - 8.0).max(8.0));
+        let bar_x = ideal_bar_x.max(chat_w + 114.0).min((lw - bar_w - 104.0).max(10.0));
         let action_bar = [bar_x, bar_y, bar_w, bar_h];
 
-        let chat_h = 164.0f32;
-        let chat_box = [10.0, lh - chat_h - 8.0, chat_w, chat_h];
+        let chat_h = 152.0f32;
+        let chat_box = [12.0, lh - chat_h - 12.0, chat_w, chat_h];
 
-        let tf_w = 286.0f32;
-        let tf_h = 46.0f32;
-        let target_frame = [((lw - tf_w) * 0.5).floor(), 8.0, tf_w, tf_h];
+        let tf_w = 264.0f32;
+        let tf_h = 44.0f32;
+        let target_frame = [((lw - tf_w) * 0.5).floor(), 10.0, tf_w, tf_h];
 
         (top_strip, chat_box, action_bar, target_frame)
     }
@@ -364,8 +371,10 @@ impl WgpuRenderer {
             let in_top = Self::point_in_rect(lx, ly, top_strip);
             let in_chat = Self::point_in_rect(lx, ly, chat_box);
             let in_bar = Self::point_in_rect(lx, ly, action_bar);
+            let nav_strip = self.nav_strip_rect();
+            let in_nav = Self::point_in_rect(lx, ly, nav_strip);
             let in_tf = self.target_frame.active && self.target_frame.locked && Self::point_in_rect(lx, ly, target_frame);
-            let in_any = in_top || in_chat || in_bar || in_tf;
+            let in_any = in_top || in_chat || in_bar || in_nav || in_tf;
 
             if event == 2 {
                 let was = self.hud_mouse_captured;
@@ -378,8 +387,8 @@ impl WgpuRenderer {
             if event == 1 && in_any {
                 self.hud_mouse_captured = true;
                 if in_top {
-                    let qx = top_strip[0] + top_strip[2] - 48.0;
-                    let hx = qx - 44.0;
+                    let qx = top_strip[0] + top_strip[2] - 46.0;
+                    let hx = qx - 42.0;
                     if lx >= qx {
                         self.hud_pending_action = 21;
                     } else if lx >= hx {
@@ -395,27 +404,31 @@ impl WgpuRenderer {
                     self.hud_pending_action = 16;
                     return true;
                 }
+                if in_nav {
+                    let rx = lx - nav_strip[0];
+                    if rx < 62.0 {
+                        self.hud_pending_action = 11; // Bag
+                    } else if rx < 125.0 {
+                        self.hud_pending_action = 12; // Skills
+                    } else {
+                        self.hud_pending_action = 14; // Menu (F12)
+                    }
+                    return true;
+                }
                 if in_bar {
-                    // Action buttons row sits at bar_y + 32 .. bar_y + 56
-                    let by = action_bar[1] + 30.0;
-                    if ly >= by && ly <= by + 28.0 {
+                    let by = action_bar[1] + 6.0;
+                    if ly >= by && ly <= by + 30.0 {
                         let rx = lx - (action_bar[0] + 10.0);
                         if rx >= 0.0 {
-                            if rx < 132.0 {
-                                let slot = (rx / 33.0) as i32;
+                            if rx < 148.0 {
+                                let slot = (rx / 37.0) as i32;
                                 if (0..4).contains(&slot) {
                                     self.hud_pending_action = 1 + slot;
                                 }
-                            } else if rx < 200.0 {
-                                self.hud_pending_action = 10; // Speed cycle
-                            } else if rx < 270.0 {
-                                self.hud_pending_action = 13; // Smart Interact
-                            } else if rx < 362.0 {
-                                self.hud_pending_action = 11; // Toggle Bag & Gear drawer
-                            } else if rx < 436.0 {
-                                self.hud_pending_action = 12; // Toggle Skills drawer
-                            } else {
-                                self.hud_pending_action = 14; // Toggle F12 menu
+                            } else if rx >= 158.0 && rx < 224.0 {
+                                self.hud_pending_action = 10; // Movement stance cycle
+                            } else if rx >= 228.0 {
+                                self.hud_pending_action = 13; // Smart Interact [E]
                             }
                         }
                     }
@@ -611,47 +624,89 @@ impl WgpuRenderer {
             },
         );
 
-        let size = 104.0f32;
+        let size = 112.0f32;
         let mx = self.log_w as f32 - size - 12.0;
         let my = if self.tuning.show_rpg_stats && (self.session_exp > 0 || self.session_gold > 0) {
-            54.0
+            66.0
         } else {
-            36.0
+            48.0
         };
 
-        self.draw_ornate_frame(
-            mx - 5.0,
-            my - 5.0,
-            size + 10.0,
-            size + 22.0,
-            [0.055, 0.048, 0.044, 0.86],
-            [0.72, 0.58, 0.34, 0.90],
-            sc,
-        );
+        let radar_hov = Self::point_in_rect(self.hover_mx, self.hover_my, [mx - 4.0, my - 4.0, size + 8.0, size + 8.0]);
         let px0 = self.map_raw_lx(mx);
         let py0 = self.map_raw_ly(my);
         let px1 = self.map_raw_lx(mx + size);
         let py1 = self.map_raw_ly(my + size);
-        self.push_quad_px(
-            TexKey::Minimap,
-            BlendKind::Alpha,
-            sc,
-            px0,
-            py0,
-            px1,
-            py1,
-            0.0,
-            0.0,
-            1.0,
-            1.0,
-            [1.0, 1.0, 1.0, 0.96],
-            [0.0, 0.0, 0.0, 0.0],
-        );
-        // Gleaming brass North compass crest at top-center of radar
+        if self.ui_radar_frame.is_some() {
+            // Draw radar backing & live map, then overlay the carved-stone compass frame cutout
+            self.draw_hud_fill(mx - 2.0, my - 2.0, size + 4.0, size + 4.0, [0.02, 0.02, 0.025, 0.92], sc);
+            self.push_quad_px(
+                TexKey::Minimap,
+                BlendKind::Alpha,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.96],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            let pad_x = 12.0;
+            let pad_top = 20.0;
+            let pad_bot = 12.0;
+            let fx = mx - pad_x;
+            let fy = my - pad_top;
+            let fw = size + pad_x * 2.0;
+            let fh = size + pad_top + pad_bot;
+            self.push_quad_px(
+                TexKey::UiRadarFrame,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                mx - 3.0,
+                my - 3.0,
+                size + 6.0,
+                size + 6.0,
+                [0.035, 0.034, 0.036, 0.90],
+                [0.46, 0.39, 0.28, 0.70],
+                sc,
+            );
+            self.push_quad_px(
+                TexKey::Minimap,
+                BlendKind::Alpha,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.96],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        }
         let ncx = mx + size * 0.5;
-        self.draw_ui_box(ncx - 8.0, my - 9.0, 16.0, 12.0, [0.14, 0.10, 0.06, 0.98], [0.88, 0.72, 0.36, 0.98], sc);
-        self.draw_overlay_text_centered(1, ncx, my - 8.5, [1.0, 0.90, 0.56, 1.0], sc, "N");
-        self.draw_overlay_text_centered(1, ncx, my + size + 2.5, [0.86, 0.78, 0.62, 0.95], sc, "Radar [Ctrl+M]");
+        if radar_hov {
+            self.draw_overlay_text_centered(0, ncx, my + size + 14.0, [0.88, 0.80, 0.64, 0.90], sc, "Ctrl+M to hide");
+        }
     }
 
     fn measure_ttf_text(&self, font_idx: usize, text: &str) -> f32 {
@@ -697,8 +752,8 @@ impl WgpuRenderer {
         self.draw_overlay_text(font_idx, (cx - tw * 0.5).floor(), ly, color, sc, text);
     }
 
-    /// Forged-iron & antique-brass medieval CRPG panel frame with drop shadow, subtle depth sheen,
-    /// double iron/gold borders, and ornate corner brackets + brass rivets.
+    /// Sleek smoked-obsidian & muted antique-bronze panel frame with soft shadow,
+    /// translucent vertical depth, 1px hairline border, and subtle 3px corner ticks.
     unsafe fn draw_ornate_frame(
         &mut self,
         lx: f32,
@@ -706,47 +761,49 @@ impl WgpuRenderer {
         lw: f32,
         lh: f32,
         bg: [f32; 4],
-        brass: [f32; 4],
+        accent: [f32; 4],
         sc: [u32; 4],
     ) {
-        // Soft drop shadow
-        self.draw_hud_fill(lx + 2.5, ly + 3.0, lw, lh, [0.0, 0.0, 0.0, 0.52 * bg[3]], sc);
-        // Frosted obsidian-bronze core + outer dark hammered-iron rim
-        self.draw_frosted_box(lx, ly, lw, lh, bg, [0.16, 0.13, 0.10, 0.96 * bg[3].max(0.5)], sc);
-        // Subtle warm vertical top-to-bottom depth & top metallic sheen
-        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, (lh * 0.38).min(24.0), [0.36, 0.28, 0.20, 0.13 * bg[3]], sc);
-        self.draw_hud_fill(lx + 1.0, ly + lh - 10.0, lw - 2.0, 9.0, [0.0, 0.0, 0.0, 0.24 * bg[3]], sc);
+        let a = bg[3].clamp(0.0, 1.0);
+        // Soft ambient drop shadow
+        self.draw_hud_fill(lx + 1.0, ly + 2.5, lw, lh, [0.0, 0.0, 0.0, 0.42 * a], sc);
+        // Smoked-obsidian body with ultra-subtle outer dark rim
+        self.draw_frosted_box(lx, ly, lw, lh, bg, [0.02, 0.02, 0.02, 0.72 * a], sc);
+        // Subtle top-to-bottom lighting gradient (very quiet glass sheen, dark base)
+        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, (lh * 0.45).min(26.0), [1.0, 0.96, 0.88, 0.035 * a], sc);
+        self.draw_hud_fill(lx + 1.0, ly + lh - 12.0, lw - 2.0, 11.0, [0.0, 0.0, 0.0, 0.16 * a], sc);
 
-        // Burnished brass inner frame (1.5px inset)
-        let bx = lx + 1.5;
-        let by = ly + 1.5;
-        let bw = (lw - 3.0).max(2.0);
-        let bh = (lh - 3.0).max(2.0);
-        let dim_brass = [brass[0] * 0.72, brass[1] * 0.72, brass[2] * 0.72, brass[3] * 0.82];
-        self.draw_hud_fill(bx, by, bw, 1.0, brass, sc);
-        self.draw_hud_fill(bx, by + bh - 1.0, bw, 1.0, dim_brass, sc);
-        self.draw_hud_fill(bx, by, 1.0, bh, dim_brass, sc);
-        self.draw_hud_fill(bx + bw - 1.0, by, 1.0, bh, dim_brass, sc);
+        // Clean 1px muted-bronze hairline border inset by 1px
+        let bx = lx + 1.0;
+        let by = ly + 1.0;
+        let bw = (lw - 2.0).max(2.0);
+        let bh = (lh - 2.0).max(2.0);
+        let side = [accent[0] * 0.75, accent[1] * 0.75, accent[2] * 0.75, accent[3] * 0.50];
+        let bot = [accent[0] * 0.55, accent[1] * 0.55, accent[2] * 0.55, accent[3] * 0.42];
+        let top = [accent[0], accent[1], accent[2], accent[3] * 0.65];
+        self.draw_hud_fill(bx, by, bw, 1.0, top, sc);
+        self.draw_hud_fill(bx, by + bh - 1.0, bw, 1.0, bot, sc);
+        self.draw_hud_fill(bx, by, 1.0, bh, side, sc);
+        self.draw_hud_fill(bx + bw - 1.0, by, 1.0, bh, side, sc);
 
-        // Forged brass L-brackets & bright corner studs
-        let cap = 7.0f32.min(lw * 0.22).min(lh * 0.35);
-        let hi_brass = [(brass[0] * 1.25).min(1.0), (brass[1] * 1.22).min(1.0), (brass[2] * 1.15).min(1.0), brass[3]];
-        // Top-left
-        self.draw_hud_fill(lx, ly, cap, 2.0, hi_brass, sc);
-        self.draw_hud_fill(lx, ly, 2.0, cap, hi_brass, sc);
-        // Top-right
-        self.draw_hud_fill(lx + lw - cap, ly, cap, 2.0, hi_brass, sc);
-        self.draw_hud_fill(lx + lw - 2.0, ly, 2.0, cap, hi_brass, sc);
-        // Bottom-left
-        self.draw_hud_fill(lx, ly + lh - 2.0, cap, 2.0, brass, sc);
-        self.draw_hud_fill(lx, ly + lh - cap, 2.0, cap, brass, sc);
-        // Bottom-right
-        self.draw_hud_fill(lx + lw - cap, ly + lh - 2.0, cap, 2.0, brass, sc);
-        self.draw_hud_fill(lx + lw - 2.0, ly + lh - cap, 2.0, cap, brass, sc);
+        // Subtle 1px highlight glint at the top edge
+        self.draw_hud_fill(bx + 8.0, by + 1.0, (bw - 16.0).max(0.0), 1.0, [1.0, 0.95, 0.84, 0.06 * a], sc);
+
+        // Refined 4px bronze corner ticks (delicate, never chunky)
+        let tick = 4.0f32.min(lw * 0.12).min(lh * 0.25);
+        let hi = [(accent[0] * 1.18).min(1.0), (accent[1] * 1.15).min(1.0), (accent[2] * 1.10).min(1.0), accent[3] * 0.85];
+        self.draw_hud_fill(bx, by, tick, 1.0, hi, sc);
+        self.draw_hud_fill(bx, by, 1.0, tick, hi, sc);
+        self.draw_hud_fill(bx + bw - tick, by, tick, 1.0, hi, sc);
+        self.draw_hud_fill(bx + bw - 1.0, by, 1.0, tick, hi, sc);
+        self.draw_hud_fill(bx, by + bh - 1.0, tick, 1.0, top, sc);
+        self.draw_hud_fill(bx, by + bh - tick, 1.0, tick, top, sc);
+        self.draw_hud_fill(bx + bw - tick, by + bh - 1.0, tick, 1.0, top, sc);
+        self.draw_hud_fill(bx + bw - 1.0, by + bh - tick, 1.0, tick, top, sc);
     }
 
-    /// Bevelled forged-iron interactive button with warm gold hover glow, active gilded state,
-    /// subtle top metallic bevel, and optional glowing jewel indicator pip.
+    /// Refined dark-slate interactive button with soft hover illumination, active amber underline,
+    /// and crisp optional glowing indicator dot.
     #[allow(clippy::too_many_arguments)]
     unsafe fn draw_ornate_button(
         &mut self,
@@ -762,42 +819,69 @@ impl WgpuRenderer {
     ) {
         let hovered = self.hover_mx >= lx && self.hover_mx <= lx + lw && self.hover_my >= ly && self.hover_my <= ly + lh;
         let bg = if active {
-            if hovered { [0.28, 0.21, 0.11, 0.98] } else { [0.22, 0.16, 0.085, 0.96] }
+            if hovered { [0.18, 0.145, 0.095, 0.96] } else { [0.14, 0.115, 0.08, 0.94] }
         } else if hovered {
-            [0.18, 0.15, 0.12, 0.96]
+            [0.14, 0.125, 0.11, 0.94]
         } else {
-            [0.095, 0.084, 0.076, 0.94]
+            [0.075, 0.070, 0.068, 0.90]
         };
         let bdr = if active {
-            [0.98, 0.80, 0.36, 0.98]
+            [0.78, 0.62, 0.34, 0.90]
         } else if hovered {
-            [(accent[0] * 1.15).min(1.0), (accent[1] * 1.15).min(1.0), (accent[2] * 1.15).min(1.0), 0.98]
+            [(accent[0] * 1.1).min(1.0), (accent[1] * 1.1).min(1.0), (accent[2] * 1.1).min(1.0), 0.78]
         } else {
-            accent
+            [accent[0] * 0.70, accent[1] * 0.70, accent[2] * 0.70, 0.42]
         };
 
-        // Subtle recessed button shadow + body
-        self.draw_hud_fill(lx + 1.0, ly + 1.5, lw, lh, [0.0, 0.0, 0.0, 0.45], sc);
-        self.draw_ui_box(lx, ly, lw, lh, bg, bdr, sc);
-        // Top metallic specular sheen + bottom forged bevel
-        self.draw_hud_fill(lx + 1.5, ly + 1.5, lw - 3.0, lh * 0.40, [1.0, 0.94, 0.82, if hovered || active { 0.14 } else { 0.07 }], sc);
-        self.draw_hud_fill(lx + 1.5, ly + lh - 2.5, lw - 3.0, 1.5, [0.0, 0.0, 0.0, 0.35], sc);
+        if self.ui_button_iron.is_some() {
+            let tint = if active {
+                if hovered { [1.22, 1.12, 0.92, 1.0] } else { [1.08, 0.98, 0.80, 1.0] }
+            } else if hovered {
+                [1.14, 1.08, 0.98, 1.0]
+            } else {
+                [0.92, 0.90, 0.86, 0.98]
+            };
+            self.push_quad_px(
+                TexKey::UiButtonIron,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(lx),
+                self.map_raw_ly(ly),
+                self.map_raw_lx(lx + lw),
+                self.map_raw_ly(ly + lh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            if active {
+                self.draw_hud_fill(lx + 4.0, ly + lh - 2.0, (lw - 8.0).max(2.0), 1.5, [0.95, 0.74, 0.32, 0.96], sc);
+            }
+        } else {
+            self.draw_ui_box(lx, ly, lw, lh, bg, bdr, sc);
+            self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, (lh * 0.42).min(9.0), [1.0, 0.96, 0.88, if hovered || active { 0.07 } else { 0.03 }], sc);
+            if active {
+                // Clean amber bottom indicator line for active state
+                self.draw_hud_fill(lx + 4.0, ly + lh - 2.0, (lw - 8.0).max(2.0), 1.5, [0.92, 0.72, 0.32, 0.95], sc);
+            }
+        }
 
         let txt_col = if active || hovered {
-            [1.0, 0.95, 0.80, 1.0]
+            [0.98, 0.94, 0.84, 1.0]
         } else {
-            [0.90, 0.86, 0.78, 1.0]
+            [0.82, 0.78, 0.72, 0.95]
         };
         if let Some(pcol) = pip {
-            self.draw_hud_fill(lx + 6.0, ly + lh * 0.5 - 2.5, 5.0, 5.0, pcol, sc);
-            self.draw_hud_fill(lx + 7.0, ly + lh * 0.5 - 1.5, 2.0, 2.0, [1.0, 1.0, 1.0, 0.65], sc);
-            self.draw_overlay_text_centered(1, lx + lw * 0.5 + 4.0, ly + (lh - 10.5) * 0.5, txt_col, sc, label);
+            self.draw_hud_fill(lx + 7.0, ly + lh * 0.5 - 2.0, 4.0, 4.0, pcol, sc);
+            self.draw_overlay_text_centered(0, lx + lw * 0.5 + 3.5, ly + (lh - 10.0) * 0.5, txt_col, sc, label);
         } else {
-            self.draw_overlay_text_centered(1, lx + lw * 0.5, ly + (lh - 10.5) * 0.5, txt_col, sc, label);
+            self.draw_overlay_text_centered(0, lx + lw * 0.5, ly + (lh - 10.0) * 0.5, txt_col, sc, label);
         }
     }
 
-    /// Sculpted jewel-toned glass-tube vital bar (ruby HP + cyan shield sheen, sapphire MP, emerald EN)
+    /// Rich dark-fantasy glass-tube vital bar with muted jewel gradient & subtle shield sheen.
     #[allow(clippy::too_many_arguments)]
     unsafe fn draw_vital_bar(
         &mut self,
@@ -813,39 +897,124 @@ impl WgpuRenderer {
         label: &str,
         sc: [u32; 4],
     ) {
-        // Outer iron casing + brass rim
-        self.draw_ui_box(lx, ly, lw, lh, trough, rim, sc);
-        // Inner dark glass shadow
-        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, 3.0, [0.0, 0.0, 0.0, 0.42], sc);
+        // Recessed obsidian trough + jewel liquid fill
+        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, lh - 2.0, trough, sc);
+        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, 2.5, [0.0, 0.0, 0.0, 0.48], sc);
 
-        let fill_w = ((lw - 2.0) * frac.clamp(0.0, 1.0)).max(0.0);
+        let fill_w = ((lw - 4.0) * frac.clamp(0.0, 1.0)).max(0.0);
         if fill_w > 0.5 {
-            // Deep lower jewel tone
-            let deep = [core[0] * 0.62, core[1] * 0.62, core[2] * 0.62, core[3]];
-            let bright = [(core[0] * 1.28).min(1.0), (core[1] * 1.28).min(1.0), (core[2] * 1.28).min(1.0), core[3]];
-            self.draw_hud_fill(lx + 1.0, ly + 1.0, fill_w, lh - 2.0, deep, sc);
-            self.draw_hud_fill(lx + 1.0, ly + 1.5, fill_w, (lh - 3.0) * 0.68, core, sc);
-            // Upper glass specular liquid highlight
-            self.draw_hud_fill(lx + 1.0, ly + 2.0, fill_w, 3.5, bright, sc);
-            self.draw_hud_fill(lx + 1.0, ly + 2.0, fill_w, 1.5, [1.0, 1.0, 1.0, 0.30], sc);
+            let deep = [core[0] * 0.46, core[1] * 0.46, core[2] * 0.46, core[3]];
+            let mid = [core[0] * 0.86, core[1] * 0.86, core[2] * 0.86, core[3]];
+            let sheen = [(core[0] * 1.18).min(1.0), (core[1] * 1.18).min(1.0), (core[2] * 1.18).min(1.0), core[3]];
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, lh - 4.0, deep, sc);
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, (lh - 4.0) * 0.62, mid, sc);
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, (lh - 4.0) * 0.28, sheen, sc);
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, 1.0, [1.0, 0.96, 0.90, 0.22], sc);
         }
 
-        // Arcane cyan Magic Shield crystal band + edge sparkle
+        // Translucent ice-cyan Magic Shield overlay along top rim
         if shield_frac > 0.01 {
-            let sw = (lw - 2.0) * shield_frac.clamp(0.0, 1.0);
-            self.draw_hud_fill(lx + 1.0, ly + 1.0, sw, 4.5, [0.36, 0.86, 1.0, 0.92], sc);
-            self.draw_hud_fill(lx + 1.0, ly + 1.0, sw, 1.5, [0.85, 0.98, 1.0, 0.85], sc);
-            self.draw_hud_fill(lx + 1.0 + sw - 1.5, ly + 1.0, 1.5, lh - 2.0, [0.55, 0.94, 1.0, 0.80], sc);
+            let sw = (lw - 4.0) * shield_frac.clamp(0.0, 1.0);
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, sw, 3.0, [0.42, 0.82, 0.98, 0.86], sc);
+            self.draw_hud_fill(lx + 2.0, ly + 2.0, sw, 1.0, [0.82, 0.96, 1.0, 0.80], sc);
         }
 
-        // Subtle engraved brass quarter ticks (25%, 50%, 75%)
-        for q in 1..4 {
-            let tx = lx + lw * (q as f32 * 0.25);
-            self.draw_hud_fill(tx, ly + 1.0, 1.0, 3.0, [0.0, 0.0, 0.0, 0.32], sc);
-            self.draw_hud_fill(tx, ly + lh - 4.0, 1.0, 3.0, [0.0, 0.0, 0.0, 0.32], sc);
+        if self.ui_bar_frame.is_some() {
+            // Illustrated antique-bronze & wrought-iron bezel cutout over the liquid bar
+            self.push_quad_px(
+                TexKey::UiBarFrame,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(lx - 4.0),
+                self.map_raw_ly(ly - 2.0),
+                self.map_raw_lx(lx + lw + 4.0),
+                self.map_raw_ly(ly + lh + 2.0),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.98],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ui_box(lx, ly, lw, lh, [0.0, 0.0, 0.0, 0.0], [rim[0], rim[1], rim[2], rim[3] * 0.55], sc);
         }
 
-        self.draw_overlay_text_centered(1, lx + lw * 0.5, ly + (lh - 10.5) * 0.5, [1.0, 0.98, 0.95, 1.0], sc, label);
+        self.draw_overlay_text_centered(0, lx + lw * 0.5, ly + (lh - 9.5) * 0.5, [0.98, 0.94, 0.86, 1.0], sc, label);
+    }
+
+    /// Classic ARPG circular glass vital orb (Ruby HP or Sapphire MP) framed by `ui_globe_frame.png`.
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn draw_vital_globe(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        outer_sz: f32,
+        frac: f32,
+        shield_frac: f32,
+        deep: [f32; 4],
+        mid: [f32; 4],
+        bright: [f32; 4],
+        title: &str,
+        val_lbl: &str,
+        sc: [u32; 4],
+    ) {
+        let r = outer_sz * 0.345;
+        let fill_top = cy + r - (r * 2.0 * frac.clamp(0.0, 1.0));
+        let step = 1.5f32;
+        let mut y = cy - r;
+        while y <= cy + r {
+            let dy = y - cy;
+            let hw = (r * r - dy * dy).max(0.0).sqrt();
+            if hw > 0.5 {
+                // Dark smoked-glass backing
+                self.draw_hud_fill(cx - hw, y, hw * 2.0, step + 0.5, [0.03, 0.028, 0.032, 0.96], sc);
+                if y >= fill_top {
+                    let depth = ((y - fill_top) / (r * 1.4).max(1.0)).clamp(0.0, 1.0);
+                    let col = if (y - fill_top) < 3.0 {
+                        bright
+                    } else {
+                        [
+                            mid[0] * (1.0 - depth * 0.48) + deep[0] * (depth * 0.48),
+                            mid[1] * (1.0 - depth * 0.48) + deep[1] * (depth * 0.48),
+                            mid[2] * (1.0 - depth * 0.48) + deep[2] * (depth * 0.48),
+                            0.98,
+                        ]
+                    };
+                    self.draw_hud_fill(cx - hw, y, hw * 2.0, step + 0.5, col, sc);
+                }
+                if shield_frac > 0.01 && dy < -r * (1.0 - shield_frac.clamp(0.0, 1.0) * 0.55) {
+                    self.draw_hud_fill(cx - hw * 0.94, y, hw * 1.88, step + 0.5, [0.42, 0.84, 1.0, 0.42], sc);
+                }
+            }
+            y += step;
+        }
+        // Subtle hand-blown curved specular glass glint in upper-left quadrant
+        self.draw_hud_fill(cx - r * 0.48, cy - r * 0.50, r * 0.28, r * 0.14, [1.0, 0.98, 0.95, 0.22], sc);
+        self.draw_hud_fill(cx - r * 0.54, cy - r * 0.36, r * 0.14, r * 0.22, [1.0, 0.98, 0.95, 0.14], sc);
+
+        // Ornate Gothic wrought-iron & gold filigree globe bezel
+        if self.ui_globe_frame.is_some() {
+            let half = outer_sz * 0.5;
+            self.push_quad_px(
+                TexKey::UiGlobeFrame,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(cx - half),
+                self.map_raw_ly(cy - half),
+                self.map_raw_lx(cx + half),
+                self.map_raw_ly(cy + half),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        }
+
+        self.draw_overlay_text_centered(0, cx, cy - 11.0, [0.96, 0.88, 0.68, 0.94], sc, title);
+        self.draw_overlay_text_centered(0, cx, cy + 1.0, [1.0, 0.98, 0.94, 1.0], sc, val_lbl);
     }
 
     unsafe fn draw_hud_fill(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, color: [f32; 4], sc: [u32; 4]) {
@@ -917,7 +1086,26 @@ impl WgpuRenderer {
             4 => ([0.30, 0.90, 0.52, 0.92], [0.22, 0.80, 0.44, 0.95], [0.78, 1.0, 0.84, 1.0]),
             _ => ([0.92, 0.32, 0.30, 0.94], [0.80, 0.16, 0.18, 0.96], [1.0, 0.86, 0.84, 1.0]),
         };
-        self.draw_ornate_frame(x, y, w, h, [0.055, 0.045, 0.045, 0.88], bdr, sc);
+        if self.ui_top_strip.is_some() {
+            self.push_quad_px(
+                TexKey::UiTopStrip,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(x - 10.0),
+                self.map_raw_ly(y - 5.0),
+                self.map_raw_lx(x + w + 10.0),
+                self.map_raw_ly(y + h + 5.0),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.98],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            self.draw_hud_fill(x + 8.0, y + h - 2.0, w - 16.0, 1.5, bdr, sc);
+        } else {
+            self.draw_ornate_frame(x, y, w, h, [0.055, 0.045, 0.045, 0.88], bdr, sc);
+        }
 
         let title = if self.target_frame.level > 0 {
             format!("{}   (Lv. {})", self.target_frame.name, self.target_frame.level)
@@ -951,41 +1139,83 @@ impl WgpuRenderer {
         if crate::RENDER_CFG.modern_hud == 0 || self.world_batch_end == 0 {
             return;
         }
+        self.ensure_login_assets();
         let (top_strip, chat_box, action_bar, _) = self.modern_hud_rects();
         let st = self.hud_state.clone();
 
-        // 1. Top-Left Forged Character Crest Strip
-        self.draw_ornate_frame(
-            top_strip[0],
-            top_strip[1],
-            top_strip[2],
-            top_strip[3],
-            [0.052, 0.046, 0.042, 0.86],
-            [0.72, 0.58, 0.34, 0.88],
-            sc,
-        );
-        // Gilded level crest pill on left
-        let lv_lbl = format!("Lv. {}", st.level);
-        self.draw_ui_box(
-            top_strip[0] + 4.0,
-            top_strip[1] + 4.0,
-            46.0,
-            16.0,
-            [0.24, 0.17, 0.07, 0.96],
-            [0.94, 0.76, 0.34, 0.96],
-            sc,
-        );
-        self.draw_overlay_text_centered(1, top_strip[0] + 27.0, top_strip[1] + 6.5, [1.0, 0.94, 0.70, 1.0], sc, &lv_lbl);
+        // 1. Top-Left Illustrated Carved-Stone Character Strip
+        if self.ui_top_strip.is_some() {
+            let fx = top_strip[0] - 10.0;
+            let fy = top_strip[1] - 4.0;
+            let fw = top_strip[2] + 20.0;
+            let fh = top_strip[3] + 8.0;
+            self.push_quad_px(
+                TexKey::UiTopStrip,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.98],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                top_strip[0],
+                top_strip[1],
+                top_strip[2],
+                top_strip[3],
+                [0.038, 0.036, 0.038, 0.84],
+                [0.48, 0.41, 0.30, 0.68],
+                sc,
+            );
+        }
+        // Forged gilded level badge
+        let lv_lbl = format!("Lv.{}", st.level);
+        if self.ui_button_iron.is_some() {
+            self.push_quad_px(
+                TexKey::UiButtonIron,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(top_strip[0] + 5.0),
+                self.map_raw_ly(top_strip[1] + 4.5),
+                self.map_raw_lx(top_strip[0] + 43.0),
+                self.map_raw_ly(top_strip[1] + 21.5),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.16, 1.04, 0.78, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ui_box(
+                top_strip[0] + 5.0,
+                top_strip[1] + 5.0,
+                38.0,
+                16.0,
+                [0.18, 0.14, 0.08, 0.92],
+                [0.68, 0.55, 0.30, 0.78],
+                sc,
+            );
+        }
+        self.draw_overlay_text_centered(0, top_strip[0] + 24.0, top_strip[1] + 8.0, [0.98, 0.88, 0.62, 1.0], sc, &lv_lbl);
 
         let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" { "Adventurer" } else { st.rank_name.as_str() };
-        let top_txt = format!("{}  |  {}  |  {}g", rank_short, st.clock_text, st.gold);
-        self.draw_overlay_text(1, top_strip[0] + 58.0, top_strip[1] + 6.5, [0.95, 0.90, 0.78, 1.0], sc, &top_txt);
+        let phase = if self.is_night { "Night" } else { "Day" };
+        let top_txt = format!("{}  |  {} {}  |  {} Gold", rank_short, phase, st.clock_text, st.gold);
+        self.draw_overlay_text(0, top_strip[0] + 50.0, top_strip[1] + 8.0, [0.90, 0.85, 0.74, 0.98], sc, &top_txt);
 
-        // Tactile forged [Help] and [Quest] buttons
-        let qx = top_strip[0] + top_strip[2] - 48.0;
-        let hx = qx - 44.0;
-        self.draw_ornate_button(hx, top_strip[1] + 3.5, 40.0, 17.0, false, [0.56, 0.50, 0.42, 0.86], None, "Help", sc);
-        self.draw_ornate_button(qx, top_strip[1] + 3.5, 44.0, 17.0, false, [0.76, 0.62, 0.34, 0.90], None, "Quest", sc);
+        // Compact understated [Help] and [Quest] buttons
+        let qx = top_strip[0] + top_strip[2] - 46.0;
+        let hx = qx - 42.0;
+        self.draw_ornate_button(hx, top_strip[1] + 4.5, 38.0, 17.0, false, [0.46, 0.42, 0.36, 0.65], None, "Help", sc);
+        self.draw_ornate_button(qx, top_strip[1] + 4.5, 41.0, 17.0, false, [0.60, 0.50, 0.34, 0.70], None, "Quest", sc);
 
         // 2. Bottom-Left Atmospheric Chat Chronicle
         let mut sig: u64 = self.hud_chat_lines.len() as u64;
@@ -1009,17 +1239,39 @@ impl WgpuRenderer {
             (0.88 - (idle_sec - 8.0) * 0.08).max(0.58)
         };
 
-        self.draw_ornate_frame(
-            chat_box[0],
-            chat_box[1],
-            chat_box[2],
-            chat_box[3],
-            [0.044, 0.040, 0.038, 0.84 * chat_alpha],
-            [0.64, 0.52, 0.32, 0.82 * chat_alpha],
-            sc,
-        );
+        if self.ui_chat_frame.is_some() {
+            let fx = chat_box[0] - 6.0;
+            let fy = chat_box[1] - 6.0;
+            let fw = chat_box[2] + 12.0;
+            let fh = chat_box[3] + 12.0;
+            self.push_quad_px(
+                TexKey::UiChatFrame,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, (0.76 + 0.24 * chat_alpha).min(0.98)],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                chat_box[0],
+                chat_box[1],
+                chat_box[2],
+                chat_box[3],
+                [0.032, 0.031, 0.033, 0.72 * chat_alpha],
+                [0.44, 0.38, 0.28, 0.58 * chat_alpha],
+                sc,
+            );
+        }
 
-        let max_px = chat_box[2] - 18.0;
+        let max_px = chat_box[2] - 28.0;
         let mut wrapped: Vec<(String, [f32; 4])> = Vec::with_capacity(self.hud_chat_lines.len() + 4);
         for (line, mut col) in self.hud_chat_lines.iter().cloned() {
             col[3] = (0.72 + 0.28 * chat_alpha).min(1.0);
@@ -1045,28 +1297,27 @@ impl WgpuRenderer {
                 wrapped.push((cur, col));
             }
         }
-        let line_count = wrapped.len().min(9);
+        let line_count = wrapped.len().min(8);
         let skip_n = wrapped.len().saturating_sub(line_count);
-        let start_y = chat_box[1] + 7.0;
+        let start_y = chat_box[1] + 13.0;
         for (i, (line, col)) in wrapped.into_iter().skip(skip_n).enumerate() {
             let ly = start_y + i as f32 * 14.0;
-            self.draw_overlay_text(0, chat_box[0] + 9.0, ly, col, sc, &line);
+            self.draw_overlay_text(0, chat_box[0] + 15.0, ly, col, sc, &line);
         }
 
-        // Engraved brass separator & recessed chat input box
-        let inp_y = chat_box[1] + chat_box[3] - 25.0;
-        self.draw_hud_fill(chat_box[0] + 6.0, inp_y - 3.0, chat_box[2] - 12.0, 1.0, [0.68, 0.54, 0.30, 0.50 * chat_alpha], sc);
+        // Subtle input well along bottom of chat
+        let inp_y = chat_box[1] + chat_box[3] - 29.0;
         let inp_bdr = if chat_typing {
-            [0.96, 0.78, 0.34, 0.98]
+            [0.78, 0.64, 0.36, 0.88]
         } else {
-            [0.44, 0.38, 0.30, 0.78 * chat_alpha]
+            [0.34, 0.30, 0.26, 0.48 * chat_alpha]
         };
         self.draw_ui_box(
-            chat_box[0] + 6.0,
+            chat_box[0] + 12.0,
             inp_y,
-            chat_box[2] - 12.0,
-            19.0,
-            [0.025, 0.022, 0.022, 0.92 * chat_alpha],
+            chat_box[2] - 24.0,
+            18.0,
+            [0.020, 0.020, 0.022, 0.78 * chat_alpha],
             inp_bdr,
             sc,
         );
@@ -1080,174 +1331,281 @@ impl WgpuRenderer {
             };
             format!("> {}{}", tail, if blink { "_" } else { "" })
         } else if crate::RENDER_CFG.action_keys != 0 {
-            "Enter or / to chat   |   E: Use   |   I: Bag   |   K: Skills".to_string()
+            "Enter to chat  |  E Use  |  I Bag  |  K Skills".to_string()
         } else {
-            "Type to chat   |   Tab: Target   |   Alt: Highlight".to_string()
+            "Press Enter to chat".to_string()
         };
         let p_col = if chat_typing {
-            [1.0, 0.95, 0.82, 1.0]
+            [0.98, 0.94, 0.84, 1.0]
         } else {
-            [0.72, 0.68, 0.60, 0.86 * chat_alpha]
+            [0.62, 0.59, 0.54, 0.72 * chat_alpha]
         };
-        self.draw_overlay_text(0, chat_box[0] + 11.0, inp_y + 4.0, p_col, sc, &prompt);
+        self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
 
-        // 3. Active Buff Medallions floating cleanly above the Bottom-Center ARPG Dock
-        let mut bx = action_bar[0] + 10.0;
-        let buff_y = action_bar[1] - 22.0;
+        // 3. Slim Active Buff Pills floating cleanly above the Action Dock
+        let mut bx = action_bar[0] + 8.0;
+        let buff_y = action_bar[1] - 21.0;
         let buffs: [(&str, f32, i32, [f32; 4]); 4] = [
-            ("Bless", st.bless_pct, st.bless_sec, [0.96, 0.78, 0.24, 0.96]),
-            ("Potion", st.potion_pct, st.potion_sec, [0.24, 0.88, 0.46, 0.96]),
-            ("Freeze", st.freeze_pct, st.freeze_sec, [0.36, 0.82, 1.0, 0.96]),
-            ("Rage", (st.rage as f32 / 100.0).clamp(0.0, 1.0), st.rage, [0.95, 0.28, 0.24, 0.96]),
+            ("Bless", st.bless_pct, st.bless_sec, [0.88, 0.70, 0.28, 0.90]),
+            ("Potion", st.potion_pct, st.potion_sec, [0.30, 0.80, 0.48, 0.90]),
+            ("Freeze", st.freeze_pct, st.freeze_sec, [0.42, 0.78, 0.95, 0.90]),
+            ("Rage", (st.rage as f32 / 100.0).clamp(0.0, 1.0), st.rage, [0.88, 0.34, 0.28, 0.90]),
         ];
         for (name, pct, sec, col) in buffs {
             if sec > 0 {
-                let bw = 82.0;
-                self.draw_ornate_frame(bx, buff_y, bw, 18.0, [0.06, 0.05, 0.045, 0.92], col, sc);
-                self.draw_hud_fill(bx + 3.0, buff_y + 14.0, (bw - 6.0) * pct.clamp(0.0, 1.0), 2.0, col, sc);
+                let bw = 72.0;
+                if self.ui_button_iron.is_some() {
+                    self.push_quad_px(
+                        TexKey::UiButtonIron,
+                        BlendKind::Alpha,
+                        sc,
+                        self.map_raw_lx(bx),
+                        self.map_raw_ly(buff_y),
+                        self.map_raw_lx(bx + bw),
+                        self.map_raw_ly(buff_y + 18.0),
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        [0.98, 0.94, 0.88, 0.98],
+                        [0.0, 0.0, 0.0, 0.0],
+                    );
+                } else {
+                    self.draw_ui_box(bx, buff_y, bw, 16.0, [0.04, 0.038, 0.040, 0.88], [col[0], col[1], col[2], 0.55], sc);
+                }
+                self.draw_hud_fill(bx + 3.0, buff_y + 15.0, (bw - 6.0) * pct.clamp(0.0, 1.0), 1.5, col, sc);
                 let txt = if name == "Rage" {
                     format!("Rage {}", sec)
                 } else {
                     format!("{} {}s", name, sec)
                 };
-                self.draw_overlay_text_centered(1, bx + bw * 0.5, buff_y + 3.0, [0.98, 0.96, 0.90, 1.0], sc, &txt);
-                bx += bw + 6.0;
+                self.draw_overlay_text_centered(0, bx + bw * 0.5, buff_y + 3.5, [0.96, 0.92, 0.82, 0.98], sc, &txt);
+                bx += bw + 5.0;
             }
         }
 
-        // 4. Bottom-Center Ornate Medieval Forged-Iron & Brass ARPG Dock
+        // 4. Option A — Classic ARPG Globes (HP left | Focused Combat Dock | MP right) + Bottom-Right Nav
         let (ax, ay, aw, ah) = (action_bar[0], action_bar[1], action_bar[2], action_bar[3]);
-        self.draw_ornate_frame(
-            ax,
-            ay,
-            aw,
-            ah,
-            [0.055, 0.048, 0.043, 0.92],
-            [0.78, 0.62, 0.34, 0.94],
+        let globe_sz = 104.0f32;
+        let globe_cy = ay + ah * 0.5 + 1.0;
+        let hp_cx = ax - 48.0;
+        let mp_cx = ax + aw + 48.0;
+
+        if self.ui_action_bar.is_some() {
+            let pad_x = 18.0;
+            let pad_top = 12.0;
+            let pad_bot = 11.0;
+            let fx = ax - pad_x;
+            let fy = ay - pad_top;
+            let fw = aw + pad_x * 2.0;
+            let fh = ah + pad_top + pad_bot;
+            self.push_quad_px(
+                TexKey::UiActionBar,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                ax,
+                ay,
+                aw,
+                ah,
+                [0.038, 0.036, 0.038, 0.90],
+                [0.52, 0.44, 0.32, 0.72],
+                sc,
+            );
+        }
+
+        // Hover tooltip tracking
+        let mut tip: Option<&str> = None;
+        let hm = (self.hover_mx, self.hover_my);
+        if (hm.0 - hp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.40 {
+            tip = Some(if st.shield > 0 { "Health & Magic Shield" } else { "Health (HP)" });
+        } else if (hm.0 - mp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.40 {
+            tip = Some("Mana (MP) — Used for spells");
+        }
+
+        // Row 1: Recessed Quickslots (F1-F4) | Stance (Walk/Fast/Sneak) | Interact [E]
+        let r1_y = ay + 7.0;
+        let slot_h = 26.0;
+        let slot_w = 34.0;
+        let mut px = ax + 10.0;
+        for i in 0..4 {
+            let has_item = st.fkey_items[i] != 0;
+            let slot_rect = [px, r1_y, slot_w, slot_h];
+            let hov = Self::point_in_rect(hm.0, hm.1, slot_rect);
+            if hov {
+                tip = Some(if has_item {
+                    "Quick Slot — Click or press F-key to use"
+                } else {
+                    "Empty Quick Slot — Bind an item for F-key use"
+                });
+            }
+            if self.ui_button_iron.is_some() {
+                let tint = if has_item {
+                    if hov { [1.22, 1.12, 0.90, 1.0] } else { [1.06, 0.96, 0.78, 1.0] }
+                } else if hov {
+                    [1.08, 1.02, 0.94, 1.0]
+                } else {
+                    [0.78, 0.76, 0.72, 0.95]
+                };
+                self.push_quad_px(
+                    TexKey::UiButtonIron,
+                    BlendKind::Alpha,
+                    sc,
+                    self.map_raw_lx(px),
+                    self.map_raw_ly(r1_y),
+                    self.map_raw_lx(px + slot_w),
+                    self.map_raw_ly(r1_y + slot_h),
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    tint,
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+            } else {
+                self.draw_ui_box(px, r1_y, slot_w, slot_h, [0.05, 0.048, 0.046, 0.92], [0.46, 0.38, 0.26, 0.72], sc);
+            }
+            if has_item {
+                // Warm amber gem indicator cleanly tucked lower-right of hotkey tag
+                self.draw_hud_fill(px + slot_w - 12.0, r1_y + 13.0, 7.0, 7.0, [0.92, 0.68, 0.24, 0.94], sc);
+                self.draw_hud_fill(px + slot_w - 10.0, r1_y + 14.5, 3.0, 3.0, [1.0, 0.94, 0.72, 0.88], sc);
+                self.draw_hud_fill(px + 4.0, r1_y + slot_h - 2.0, slot_w - 8.0, 1.5, [0.95, 0.74, 0.32, 0.96], sc);
+            } else {
+                self.draw_overlay_text_centered(0, px + slot_w * 0.5, r1_y + 12.5, [0.48, 0.44, 0.40, 0.65], sc, "-");
+            }
+            let fk = format!("F{}", i + 1);
+            self.draw_overlay_text(0, px + 4.0, r1_y + 2.0, [0.88, 0.76, 0.50, 0.96], sc, &fk);
+            px += 37.0;
+        }
+
+        // Subtle engraved vertical divider separating Quickslots from Actions
+        self.draw_hud_fill(px + 3.0, r1_y + 3.0, 1.0, slot_h - 6.0, [0.58, 0.48, 0.32, 0.55], sc);
+        px += 10.0;
+
+        let (spd_lbl, spd_pip) = match st.pspeed {
+            1 => ("Fast", [0.95, 0.76, 0.28, 1.0]),
+            2 => ("Sneak", [0.44, 0.78, 0.98, 1.0]),
+            _ => ("Walk", [0.50, 0.82, 0.54, 1.0]),
+        };
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 66.0, slot_h]) {
+            tip = Some("Movement Stance — Click to cycle Walk / Fast / Sneak");
+        }
+        self.draw_ornate_button(px, r1_y, 66.0, slot_h, false, [0.52, 0.45, 0.34, 0.78], Some(spd_pip), spd_lbl, sc);
+        px += 70.0;
+
+        let act_w = (ax + aw - 10.0 - px).max(62.0);
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
+            tip = Some("Interact [E] — Loot, open doors, or talk nearby");
+        }
+        self.draw_ornate_button(px, r1_y, act_w, slot_h, false, [0.42, 0.72, 0.50, 0.82], Some([0.38, 0.86, 0.54, 1.0]), "Interact", sc);
+
+        // Row 2: Full-width Endurance (EN) Bar + slim golden XP hairline
+        let en_x = ax + 10.0;
+        let en_y = ay + 38.0;
+        let en_w = aw - 20.0;
+        let en_h = 14.0;
+        if Self::point_in_rect(hm.0, hm.1, [en_x, en_y, en_w, en_h]) {
+            tip = Some("Endurance (EN) — Used for running & attacks");
+        }
+        let en_frac = (st.endurance as f32 / st.max_endurance.max(1) as f32).clamp(0.0, 1.0);
+        let en_lbl = format!("EN  {} / {}", st.endurance, st.max_endurance);
+        self.draw_vital_bar(
+            en_x, en_y, en_w, en_h, en_frac, 0.0,
+            [0.035, 0.075, 0.048, 0.94],
+            [0.18, 0.56, 0.32, 0.96],
+            [0.36, 0.58, 0.42, 0.85],
+            &en_lbl,
             sc,
         );
 
-        // Row 1: Sculpted Jewel Vital Bars (Ruby HP+Shield | Sapphire MP | Emerald EN)
-        let r1_y = ay + 7.0;
-        let r1_h = 20.0;
-        let inner_w = aw - 20.0;
-        let hp_w = (inner_w * 0.44).floor();
-        let mn_w = (inner_w * 0.27).floor();
-        let en_w = inner_w - hp_w - mn_w - 12.0;
+        let xp_y = ay + ah - 7.0;
+        self.draw_hud_fill(en_x, xp_y, en_w, 3.0, [0.02, 0.02, 0.02, 0.88], sc);
+        let xp_fw = en_w * st.exp_pct;
+        if xp_fw > 0.5 {
+            self.draw_hud_fill(en_x, xp_y, xp_fw, 3.0, [0.82, 0.64, 0.22, 0.96], sc);
+            self.draw_hud_fill(en_x, xp_y, xp_fw, 1.0, [1.0, 0.88, 0.52, 0.78], sc);
+        }
 
-        let hp_x = ax + 10.0;
+        // Flanking Ruby HP Globe (left) & Sapphire MP Globe (right)
         let hp_frac = (st.hp as f32 / st.max_hp.max(1) as f32).clamp(0.0, 1.0);
         let sh_frac = if st.max_shield > 0 {
             (st.shield as f32 / st.max_shield as f32).clamp(0.0, 1.0)
         } else {
             0.0
         };
-        let hp_lbl = if st.shield > 0 {
-            format!("HP {} / {}  (+{})", st.hp, st.max_hp, st.shield)
-        } else {
-            format!("HP {} / {}", st.hp, st.max_hp)
-        };
-        self.draw_vital_bar(
-            hp_x, r1_y, hp_w, r1_h, hp_frac, sh_frac,
-            [0.10, 0.035, 0.035, 0.96],
-            [0.76, 0.13, 0.16, 0.98],
-            [0.74, 0.44, 0.30, 0.92],
-            &hp_lbl,
+        let hp_val = format!("{}/{}", st.hp, st.max_hp);
+        self.draw_vital_globe(
+            hp_cx,
+            globe_cy,
+            globe_sz,
+            hp_frac,
+            sh_frac,
+            [0.30, 0.05, 0.06, 0.98],
+            [0.72, 0.14, 0.16, 0.98],
+            [0.98, 0.42, 0.38, 0.98],
+            "HP",
+            &hp_val,
             sc,
         );
 
-        let mn_x = hp_x + hp_w + 6.0;
         let mn_frac = (st.mana as f32 / st.max_mana.max(1) as f32).clamp(0.0, 1.0);
-        let mn_lbl = format!("MP {} / {}", st.mana, st.max_mana);
-        self.draw_vital_bar(
-            mn_x, r1_y, mn_w, r1_h, mn_frac, 0.0,
-            [0.035, 0.055, 0.13, 0.96],
-            [0.14, 0.42, 0.88, 0.98],
-            [0.44, 0.56, 0.78, 0.92],
-            &mn_lbl,
+        let mn_val = format!("{}/{}", st.mana, st.max_mana);
+        self.draw_vital_globe(
+            mp_cx,
+            globe_cy,
+            globe_sz,
+            mn_frac,
+            0.0,
+            [0.05, 0.12, 0.32, 0.98],
+            [0.16, 0.42, 0.86, 0.98],
+            [0.48, 0.76, 1.0, 0.98],
+            "MP",
+            &mn_val,
             sc,
         );
 
-        let en_x = mn_x + mn_w + 6.0;
-        let en_frac = (st.endurance as f32 / st.max_endurance.max(1) as f32).clamp(0.0, 1.0);
-        let en_lbl = format!("EN {} / {}", st.endurance, st.max_endurance);
-        self.draw_vital_bar(
-            en_x, r1_y, en_w, r1_h, en_frac, 0.0,
-            [0.035, 0.10, 0.05, 0.96],
-            [0.16, 0.66, 0.32, 0.98],
-            [0.42, 0.66, 0.44, 0.92],
-            &en_lbl,
-            sc,
-        );
-
-        // Engraved brass divider between vitals and action slots
-        self.draw_hud_fill(ax + 10.0, ay + 29.5, aw - 20.0, 1.0, [0.68, 0.54, 0.30, 0.55], sc);
-
-        // Row 2: Tactile Forged-Iron Action & Drawer Buttons (live hover + gilded active states!)
-        let r2_y = ay + 33.0;
-        let r2_h = 23.0;
-        let mut px = ax + 10.0;
-        for i in 0..4 {
-            let has_item = st.fkey_items[i] != 0;
-            let lbl = format!("F{}", i + 1);
-            self.draw_ornate_button(
-                px,
-                r2_y,
-                29.0,
-                r2_h,
-                has_item,
-                if has_item { [0.84, 0.68, 0.36, 0.94] } else { [0.40, 0.36, 0.32, 0.78] },
-                None,
-                &lbl,
-                sc,
-            );
-            px += 33.0;
-        }
-
-        let (spd_lbl, spd_pip) = match st.pspeed {
-            1 => ("Fast", [0.98, 0.78, 0.26, 1.0]),
-            2 => ("Sneak", [0.42, 0.78, 1.0, 1.0]),
-            _ => ("Walk", [0.56, 0.84, 0.52, 1.0]),
-        };
-        self.draw_ornate_button(px, r2_y, 64.0, r2_h, false, [0.58, 0.50, 0.38, 0.88], Some(spd_pip), spd_lbl, sc);
-        px += 68.0;
-
-        self.draw_ornate_button(px, r2_y, 66.0, r2_h, false, [0.36, 0.80, 0.50, 0.92], Some([0.34, 0.92, 0.54, 1.0]), "Use", sc);
-        px += 70.0;
-
+        // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Menu
+        let nav = self.nav_strip_rect();
         let bag_on = crate::RENDER_CFG.drawer_mode == 1 || st.con_cnt > 0;
-        self.draw_ornate_button(px, r2_y, 88.0, r2_h, bag_on, [0.76, 0.62, 0.34, 0.92], None, "Bag & Gear", sc);
-        px += 92.0;
-
         let skl_on = crate::RENDER_CFG.drawer_mode == 2;
-        self.draw_ornate_button(px, r2_y, 70.0, r2_h, skl_on, [0.52, 0.68, 0.86, 0.90], None, "Skills", sc);
-        px += 74.0;
-
-        let rem_w = (ax + aw - 10.0 - px).max(48.0);
         let f12_on = crate::RENDER_CFG.show_overlay != 0;
-        self.draw_ornate_button(px, r2_y, rem_w, r2_h, f12_on, [0.64, 0.58, 0.44, 0.90], None, "Menu", sc);
-
-        // Row 3: 10-Segment Golden Medieval XP Bar along bottom edge
-        let xp_x = ax + 10.0;
-        let xp_y = ay + ah - 11.0;
-        let xp_w = aw - 20.0;
-        let xp_h = 5.5;
-        self.draw_ui_box(xp_x, xp_y, xp_w, xp_h, [0.06, 0.05, 0.035, 0.98], [0.52, 0.42, 0.24, 0.85], sc);
-        let xp_fw = (xp_w - 2.0) * st.exp_pct;
-        if xp_fw > 0.5 {
-            self.draw_hud_fill(xp_x + 1.0, xp_y + 1.0, xp_fw, xp_h - 2.0, [0.88, 0.66, 0.16, 0.98], sc);
-            self.draw_hud_fill(xp_x + 1.0, xp_y + 1.0, xp_fw, 1.5, [1.0, 0.92, 0.55, 0.68], sc);
+        if Self::point_in_rect(hm.0, hm.1, [nav[0], nav[1], 60.0, nav[3]]) {
+            tip = Some("Inventory & Equipment [I]");
+        } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 64.0, nav[1], 60.0, nav[3]]) {
+            tip = Some("Character Skills [K]");
+        } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 128.0, nav[1], 60.0, nav[3]]) {
+            tip = Some("Engine & Graphics Settings [F12]");
         }
-        for s in 1..10 {
-            let sx = xp_x + xp_w * (s as f32 * 0.10);
-            self.draw_hud_fill(sx, xp_y + 1.0, 1.0, xp_h - 2.0, [0.04, 0.03, 0.02, 0.72], sc);
+        self.draw_ornate_button(nav[0], nav[1], 60.0, nav[3], bag_on, [0.64, 0.52, 0.32, 0.82], None, "Bag", sc);
+        self.draw_ornate_button(nav[0] + 64.0, nav[1], 60.0, nav[3], skl_on, [0.46, 0.58, 0.74, 0.82], None, "Skills", sc);
+        self.draw_ornate_button(nav[0] + 128.0, nav[1], 60.0, nav[3], f12_on, [0.54, 0.48, 0.38, 0.82], None, "Menu", sc);
+
+        // One-line contextual hover tooltip floating cleanly above the combat dock
+        if let Some(txt) = tip {
+            let tw = self.measure_ttf_text(0, txt) + 20.0;
+            let tx = (ax + aw * 0.5 - tw * 0.5).floor();
+            let ty = ay - 36.0;
+            self.draw_ui_box(tx, ty, tw, 18.0, [0.03, 0.028, 0.030, 0.92], [0.58, 0.48, 0.32, 0.78], sc);
+            self.draw_overlay_text_centered(0, tx + tw * 0.5, ty + 4.0, [0.96, 0.90, 0.76, 1.0], sc, txt);
         }
     }
 
     unsafe fn render_popups_and_overlay(&mut self) {
         self.ensure_fonts();
         let sc = self.full_viewport_scissor();
-        let now = GetTickCount();
+        let now = crate::util::ticks_ms();
 
         if self.tuning.photo_mode {
             return;
@@ -1288,17 +1646,35 @@ impl WgpuRenderer {
             self.draw_overlay_text(2, px, py, col, sc, &txt);
         }
 
-        // 2. Live FPS, GPU backend & Zoom pill (F7)
+        // 2. Quiet Top-Right FPS / Backend / Zoom Status Pill (F7)
         if crate::RENDER_CFG.show_fps != 0 {
             let z = crate::RENDER_CFG.zoom;
             let pill = format!(
-                "{:.0} FPS  |  {}  |  {:.2}x  |  F12",
+                "{:.0} FPS  |  {}  |  {:.2}x",
                 self.cur_fps, self.backend_name, z
             );
-            let w = 236.0f32;
-            let x = self.log_w as f32 - w - 10.0;
-            self.draw_ornate_frame(x, 8.0, w, 22.0, [0.052, 0.046, 0.042, 0.86], [0.68, 0.56, 0.34, 0.88], sc);
-            self.draw_overlay_text_centered(1, x + w * 0.5, 13.5, [0.95, 0.90, 0.78, 1.0], sc, &pill);
+            let w = 166.0f32;
+            let x = self.log_w as f32 - w - 12.0;
+            if self.ui_top_strip.is_some() {
+                self.push_quad_px(
+                    TexKey::UiTopStrip,
+                    BlendKind::Alpha,
+                    sc,
+                    self.map_raw_lx(x - 8.0),
+                    self.map_raw_ly(6.0),
+                    self.map_raw_lx(x + w + 8.0),
+                    self.map_raw_ly(33.0),
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    [0.92, 0.90, 0.86, 0.92],
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+            } else {
+                self.draw_ornate_frame(x, 10.0, w, 20.0, [0.035, 0.034, 0.036, 0.78], [0.42, 0.37, 0.29, 0.58], sc);
+            }
+            self.draw_overlay_text_centered(0, x + w * 0.5, 15.0, [0.88, 0.83, 0.72, 0.96], sc, &pill);
         }
 
         // 3. Compact RPG Session Telemetry Pill (XP/hr & Gold/hr)
@@ -1323,12 +1699,30 @@ impl WgpuRenderer {
         // 5. Interactive 3-Tab Ornate Medieval F12 Remaster & Shader Panel
         if crate::RENDER_CFG.show_overlay != 0 {
             let (ox, oy, pw, ph) = self.panel_rect();
-            self.draw_ornate_frame(ox, oy, pw, ph, [0.052, 0.046, 0.042, 0.93], [0.78, 0.62, 0.34, 0.94], sc);
+            if self.ui_drawer_panel.is_some() {
+                self.push_quad_px(
+                    TexKey::UiDrawerPanel,
+                    BlendKind::Alpha,
+                    sc,
+                    self.map_raw_lx(ox - 10.0),
+                    self.map_raw_ly(oy - 10.0),
+                    self.map_raw_lx(ox + pw + 10.0),
+                    self.map_raw_ly(oy + ph + 10.0),
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    [1.0, 1.0, 1.0, 0.98],
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+            } else {
+                self.draw_ornate_frame(ox, oy, pw, ph, [0.052, 0.046, 0.042, 0.93], [0.78, 0.62, 0.34, 0.94], sc);
+            }
             self.draw_overlay_text(
                 2,
                 ox + 12.0,
                 oy + 6.0,
-                [1.0, 0.88, 0.48, 1.0],
+                [0.98, 0.88, 0.58, 1.0],
                 sc,
                 "Astonia 3 Remaster Engine (F12)",
             );
@@ -1341,10 +1735,7 @@ impl WgpuRenderer {
             for (t, name) in tab_names.iter().enumerate() {
                 let tx = ox + 10.0 + t as f32 * (tab_w + 4.0);
                 let active = self.tuning.f12_tab == t;
-                let bg = if active { [0.16, 0.36, 0.54, 0.96] } else { [0.08, 0.10, 0.15, 0.88] };
-                let bdr = if active { [0.54, 0.86, 1.0, 0.98] } else { [0.36, 0.42, 0.54, 0.78] };
-                self.draw_ui_box(tx, tab_y, tab_w, tab_h, bg, bdr, sc);
-                self.draw_overlay_text_centered(1, tx + tab_w * 0.5, tab_y + 4.5, [0.96, 0.98, 1.0, 1.0], sc, name);
+                self.draw_ornate_button(tx, tab_y, tab_w, tab_h, active, [0.64, 0.54, 0.36, 0.85], None, name, sc);
             }
 
             let fx_str = match crate::RENDER_CFG.shader_mode {
@@ -1611,6 +2002,149 @@ impl WgpuRenderer {
             ));
         }
 
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_action_bar.png")) {
+            self.ui_action_bar = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_login_panel.png")) {
+            self.ui_login_panel = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_crest_astonia.png")) {
+            self.ui_crest_astonia = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_radar_frame.png")) {
+            self.ui_radar_frame = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_top_strip.png")) {
+            self.ui_top_strip = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_chat_frame.png")) {
+            self.ui_chat_frame = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_button_crimson.png")) {
+            self.ui_button_crimson = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_button_iron.png")) {
+            self.ui_button_iron = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_bar_frame.png")) {
+            self.ui_bar_frame = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_drawer_panel.png")) {
+            self.ui_drawer_panel = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
+        if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!("../../../moac/res/ui_globe_frame.png")) {
+            self.ui_globe_frame = Some(Self::upload_rgba_tex(
+                &self.device,
+                &self.queue,
+                &self.tex_bgl,
+                &self.sampler_linear,
+                &self.sampler_nearest,
+                w,
+                h,
+                &rgba,
+            ));
+        }
+
         self.login_assets_ready = true;
     }
 
@@ -1866,62 +2400,68 @@ impl WgpuRenderer {
             }
         }
 
-        // 2. Centered Hammered-Iron & Weathered Obsidian Stone Panel
-        // Soft drop shadow behind panel
-        self.push_quad_px(
-            TexKey::White,
-            BlendKind::Alpha,
-            sc,
-            self.map_raw_lx(lay.card.x - 6.0),
-            self.map_raw_ly(lay.card.y - 5.0),
-            self.map_raw_lx(lay.card.x + lay.card.w + 8.0),
-            self.map_raw_ly(lay.card.y + lay.card.h + 10.0),
-            0.0,
-            0.0,
-            1.0,
-            1.0,
-            [0.01, 0.008, 0.006, 0.72],
-            [0.0, 0.0, 1.0, 0.0],
-        );
-        // Outer iron casing
-        self.draw_forged_frame(
-            lay.card.x,
-            lay.card.y,
-            lay.card.w,
-            lay.card.h,
-            [0.075, 0.065, 0.055, 0.92],
-            [0.54, 0.43, 0.28, 0.92],
-            [0.18, 0.14, 0.10, 0.95],
-            true,
-            sc,
-        );
-        // Subtle recessed inner bronze trim line
-        self.draw_forged_frame(
-            lay.card.x + 4.0,
-            lay.card.y + 4.0,
-            lay.card.w - 8.0,
-            lay.card.h - 8.0,
-            [0.0, 0.0, 0.0, 0.0],
-            [0.22, 0.17, 0.12, 0.80],
-            [0.42, 0.33, 0.21, 0.72],
-            false,
-            sc,
-        );
+        // 2. Centered Illustrated Gothic Carved-Stone & Gold-Filigree Panel
+        if self.ui_login_panel.is_some() {
+            let pad_x = 30.0;
+            let pad_top = 48.0;
+            let pad_bot = 32.0;
+            let fx = lay.card.x - pad_x;
+            let fy = lay.card.y - pad_top;
+            let fw = lay.card.w + pad_x * 2.0;
+            let fh = lay.card.h + pad_top + pad_bot;
+            // Grounded shadow beneath the carved stone slab
+            self.draw_hud_fill(fx + 6.0, fy + 18.0, fw - 12.0, fh - 16.0, [0.0, 0.0, 0.0, 0.58], sc);
+            self.push_quad_px(
+                TexKey::UiLoginPanel,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                lay.card.x,
+                lay.card.y,
+                lay.card.w,
+                lay.card.h,
+                [0.042, 0.039, 0.038, 0.90],
+                [0.52, 0.44, 0.32, 0.78],
+                sc,
+            );
+        }
 
-        // 3. Authentic original Astonia 3 engraved logo banner (startup.bmp)
+        // 3. Hand-painted chiseled antique-gold "ASTONIA III" title crest
         let b = lay.banner;
-        self.draw_forged_frame(
-            b.x - 1.0,
-            b.y - 1.0,
-            b.w + 2.0,
-            b.h + 2.0,
-            [0.05, 0.04, 0.03, 0.95],
-            [0.24, 0.19, 0.13, 0.95],
-            [0.58, 0.46, 0.30, 0.90],
-            false,
-            sc,
-        );
-        if self.login_banner.is_some() {
+        if self.ui_crest_astonia.is_some() {
+            let aspect = 768.0 / 132.0;
+            let cw = (b.w - 18.0).min(380.0);
+            let ch = cw / aspect;
+            let cx = b.x + (b.w - cw) * 0.5;
+            let cy = b.y + (b.h - ch) * 0.5 + 2.0;
+            self.push_quad_px(
+                TexKey::UiCrestAstonia,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(cx),
+                self.map_raw_ly(cy),
+                self.map_raw_lx(cx + cw),
+                self.map_raw_ly(cy + ch),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else if self.login_banner.is_some() {
             self.push_quad_px(
                 TexKey::LoginBanner,
                 BlendKind::Opaque,
@@ -1934,64 +2474,119 @@ impl WgpuRenderer {
                 0.0,
                 1.0,
                 1.0,
-                [0.95, 0.92, 0.88, 1.0],
+                [0.78, 0.74, 0.68, 1.0],
                 [0.0, 0.0, 1.0, 0.0],
             );
+            // Soft top/bottom/side fade so the banner melts into the dark obsidian card
+            self.draw_hud_fill(b.x, b.y, b.w, 6.0, [0.04, 0.038, 0.036, 0.55], sc);
+            self.draw_hud_fill(b.x, b.y + b.h - 10.0, b.w, 10.0, [0.04, 0.038, 0.036, 0.78], sc);
+            self.draw_hud_fill(b.x, b.y, 18.0, b.h, [0.04, 0.038, 0.036, 0.45], sc);
+            self.draw_hud_fill(b.x + b.w - 18.0, b.y, 18.0, b.h, [0.04, 0.038, 0.036, 0.45], sc);
+            self.draw_hud_fill(b.x, b.y + b.h - 1.0, b.w, 1.0, [0.52, 0.44, 0.30, 0.55], sc);
         } else {
             let tw = self.measure_login_text(1, 1.75, "ASTONIA III");
             self.draw_login_text(1, 1.75, b.x + (b.w - tw) * 0.5, b.y + 14.0, [0.90, 0.85, 0.76, 1.0], sc, "ASTONIA III");
         }
 
-        // 4. Saved Character Iron Plaques
+        // 4. Saved Character Pills (full names, active amber underline)
         let (pills, new_btn) = lay.profile_rects(state.profiles.len());
         for (idx, (pill, del)) in pills.iter().enumerate() {
             if let Some(p) = state.profiles.get(idx) {
                 let selected = state.username.eq_ignore_ascii_case(&p.name);
                 let hovered = pill.contains(state.hover_x, state.hover_y);
                 let bg = if selected {
-                    [0.22, 0.16, 0.10, 0.96]
+                    [0.16, 0.13, 0.09, 0.96]
                 } else if hovered {
-                    [0.14, 0.12, 0.09, 0.95]
+                    [0.12, 0.105, 0.09, 0.92]
                 } else {
-                    [0.10, 0.085, 0.072, 0.92]
+                    [0.075, 0.070, 0.066, 0.88]
                 };
-                let hi = if selected {
-                    [0.72, 0.56, 0.34, 0.96]
+                let bdr = if selected {
+                    [0.74, 0.58, 0.32, 0.88]
+                } else if hovered {
+                    [0.44, 0.38, 0.30, 0.75]
                 } else {
-                    [0.36, 0.29, 0.20, 0.85]
+                    [0.28, 0.24, 0.20, 0.58]
                 };
-                let lo = [0.06, 0.05, 0.04, 0.95];
-                self.draw_forged_frame(pill.x, pill.y, pill.w, pill.h, bg, hi, lo, false, sc);
+                if self.ui_button_iron.is_some() {
+                    let tint = if selected {
+                        [1.16, 1.06, 0.86, 1.0]
+                    } else if hovered {
+                        [1.10, 1.04, 0.96, 1.0]
+                    } else {
+                        [0.88, 0.86, 0.82, 0.96]
+                    };
+                    self.push_quad_px(
+                        TexKey::UiButtonIron,
+                        BlendKind::Alpha,
+                        sc,
+                        self.map_raw_lx(pill.x),
+                        self.map_raw_ly(pill.y),
+                        self.map_raw_lx(pill.x + pill.w),
+                        self.map_raw_ly(pill.y + pill.h),
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        tint,
+                        [0.0, 0.0, 0.0, 0.0],
+                    );
+                    if selected {
+                        self.draw_hud_fill(pill.x + 6.0, pill.y + pill.h - 2.0, pill.w - 12.0, 1.5, [0.95, 0.74, 0.32, 0.96], sc);
+                    }
+                } else {
+                    self.draw_ui_box(pill.x, pill.y, pill.w, pill.h, bg, bdr, sc);
+                    if selected {
+                        self.draw_hud_fill(pill.x + 4.0, pill.y + pill.h - 2.0, pill.w - 8.0, 1.5, [0.92, 0.72, 0.32, 0.95], sc);
+                    }
+                }
 
-                let short_name: String = p.name.chars().take(8).collect();
+                let short_name: String = p.name.chars().take(14).collect();
                 let tc = if selected {
-                    [0.95, 0.88, 0.72, 1.0]
+                    [0.97, 0.92, 0.80, 1.0]
                 } else {
-                    [0.76, 0.70, 0.60, 1.0]
+                    [0.76, 0.71, 0.64, 1.0]
                 };
-                self.draw_login_text(0, 0.92, pill.x + 6.0, pill.y + 5.0, tc, sc, &short_name);
+                self.draw_login_text(0, 0.90, pill.x + 8.0, pill.y + 5.0, tc, sc, &short_name);
 
                 let del_col = if del.contains(state.hover_x, state.hover_y) {
                     [0.92, 0.36, 0.30, 1.0]
                 } else {
-                    [0.48, 0.42, 0.35, 0.85]
+                    [0.46, 0.41, 0.36, 0.80]
                 };
-                self.draw_login_text(0, 0.85, del.x + 3.0, pill.y + 5.0, del_col, sc, "x");
+                self.draw_login_text(0, 0.85, del.x + 4.0, pill.y + 5.0, del_col, sc, "x");
             }
         }
         let new_hov = new_btn.contains(state.hover_x, state.hover_y);
-        self.draw_forged_frame(
-            new_btn.x,
-            new_btn.y,
-            new_btn.w,
-            new_btn.h,
-            if new_hov { [0.16, 0.13, 0.10, 0.95] } else { [0.10, 0.085, 0.072, 0.90] },
-            [0.40, 0.32, 0.22, 0.85],
-            [0.06, 0.05, 0.04, 0.95],
-            false,
-            sc,
-        );
-        self.draw_login_text(0, 0.88, new_btn.x + 9.0, new_btn.y + 5.0, [0.80, 0.73, 0.62, 1.0], sc, "+ New");
+        if self.ui_button_iron.is_some() {
+            let tint = if new_hov { [1.14, 1.08, 0.96, 1.0] } else { [0.90, 0.88, 0.84, 0.96] };
+            self.push_quad_px(
+                TexKey::UiButtonIron,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(new_btn.x),
+                self.map_raw_ly(new_btn.y),
+                self.map_raw_lx(new_btn.x + new_btn.w),
+                self.map_raw_ly(new_btn.y + new_btn.h),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ui_box(
+                new_btn.x,
+                new_btn.y,
+                new_btn.w,
+                new_btn.h,
+                if new_hov { [0.14, 0.12, 0.10, 0.94] } else { [0.075, 0.070, 0.066, 0.86] },
+                if new_hov { [0.52, 0.44, 0.32, 0.82] } else { [0.28, 0.24, 0.20, 0.58] },
+                sc,
+            );
+        }
+        self.draw_login_text(0, 0.88, new_btn.x + 9.0, new_btn.y + 5.0, [0.80, 0.74, 0.64, 1.0], sc, "+ New");
 
         // 5. Recessed Obsidian Input Wells
         let blink_on = ((t * 2.0) as i32) % 2 == 0;
@@ -2062,17 +2657,36 @@ impl WgpuRenderer {
         // Show/Hide password iron button
         let sp = lay.show_pass_btn;
         let sp_hov = sp.contains(state.hover_x, state.hover_y);
-        self.draw_forged_frame(
-            sp.x,
-            sp.y,
-            sp.w,
-            sp.h,
-            if sp_hov { [0.18, 0.14, 0.11, 0.96] } else { [0.11, 0.09, 0.075, 0.94] },
-            [0.44, 0.35, 0.24, 0.88],
-            [0.08, 0.06, 0.05, 0.95],
-            false,
-            sc,
-        );
+        if self.ui_button_iron.is_some() {
+            let tint = if sp_hov { [1.14, 1.08, 0.96, 1.0] } else { [0.94, 0.90, 0.86, 0.98] };
+            self.push_quad_px(
+                TexKey::UiButtonIron,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(sp.x),
+                self.map_raw_ly(sp.y),
+                self.map_raw_lx(sp.x + sp.w),
+                self.map_raw_ly(sp.y + sp.h),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_forged_frame(
+                sp.x,
+                sp.y,
+                sp.w,
+                sp.h,
+                if sp_hov { [0.18, 0.14, 0.11, 0.96] } else { [0.11, 0.09, 0.075, 0.94] },
+                [0.44, 0.35, 0.24, 0.88],
+                [0.08, 0.06, 0.05, 0.95],
+                false,
+                sc,
+            );
+        }
         let sp_lbl = if state.show_password { "Hide" } else { "Show" };
         let sp_tw = self.measure_login_text(0, 0.92, sp_lbl);
         self.draw_login_text(0, 0.92, sp.x + (sp.w - sp_tw) * 0.5, sp.y + 7.5, [0.82, 0.75, 0.64, 1.0], sc, sp_lbl);
@@ -2091,35 +2705,20 @@ impl WgpuRenderer {
 
         for (r, txt, on) in toggles {
             let hov = r.contains(state.hover_x, state.hover_y);
-            let bg = if hov {
-                [0.14, 0.115, 0.092, 0.95]
-            } else {
-                [0.095, 0.080, 0.068, 0.90]
-            };
-            self.draw_forged_frame(
-                r.x,
-                r.y,
-                r.w,
-                r.h,
-                bg,
-                [0.34, 0.27, 0.19, 0.82],
-                [0.06, 0.05, 0.04, 0.95],
-                false,
-                sc,
-            );
-            // Small recessed brass checkbox square
-            let bx = r.x + 8.0;
+            if hov {
+                self.draw_hud_fill(r.x, r.y, r.w, r.h, [1.0, 0.96, 0.88, 0.04], sc);
+            }
+            // Minimal hairline checkbox square
+            let bx = r.x + 4.0;
             let by = r.y + 7.0;
             let bsz = 11.0;
-            self.draw_forged_frame(
+            self.draw_ui_box(
                 bx,
                 by,
                 bsz,
                 bsz,
-                [0.04, 0.035, 0.03, 0.98],
-                [0.16, 0.13, 0.10, 0.95],
-                [0.44, 0.35, 0.24, 0.90],
-                false,
+                [0.03, 0.028, 0.026, 0.96],
+                if on { [0.74, 0.58, 0.30, 0.92] } else { [0.36, 0.31, 0.26, 0.78] },
                 sc,
             );
             if on {
@@ -2127,20 +2726,20 @@ impl WgpuRenderer {
                     TexKey::White,
                     BlendKind::Alpha,
                     sc,
-                    self.map_raw_lx(bx + 2.6),
-                    self.map_raw_ly(by + 2.6),
-                    self.map_raw_lx(bx + bsz - 2.6),
-                    self.map_raw_ly(by + bsz - 2.6),
+                    self.map_raw_lx(bx + 2.5),
+                    self.map_raw_ly(by + 2.5),
+                    self.map_raw_lx(bx + bsz - 2.5),
+                    self.map_raw_ly(by + bsz - 2.5),
                     0.0,
                     0.0,
                     1.0,
                     1.0,
-                    [0.78, 0.58, 0.26, 0.96],
+                    [0.86, 0.66, 0.30, 0.96],
                     [0.0, 0.0, 1.0, 0.0],
                 );
             }
-            let tc = if on { [0.88, 0.82, 0.72, 1.0] } else { [0.62, 0.56, 0.48, 1.0] };
-            self.draw_login_text(0, 0.92, r.x + 26.0, r.y + 6.5, tc, sc, txt);
+            let tc = if on || hov { [0.90, 0.85, 0.76, 1.0] } else { [0.62, 0.57, 0.50, 1.0] };
+            self.draw_login_text(0, 0.90, r.x + 22.0, r.y + 6.5, tc, sc, txt);
         }
 
         // 7. Error message or quiet keybind hint
@@ -2156,76 +2755,120 @@ impl WgpuRenderer {
                 &state.error_msg,
             );
         } else {
-            let hint = "Enter: Play   -   Tab: Next Field   -   F11: Fullscreen   -   F12: Engine Menu";
-            let hw = self.measure_login_text(0, 0.84, hint);
+            let hint = "Enter: Play   |   Tab: Next Field   |   F11: Fullscreen   |   F12: Menu";
+            let hw = self.measure_login_text(0, 0.82, hint);
             self.draw_login_text(
                 0,
-                0.84,
+                0.82,
                 lay.ix + (lay.inner_w - hw) * 0.5,
                 lay.status_y + 2.0,
-                [0.54, 0.48, 0.40, 0.92],
+                [0.52, 0.47, 0.41, 0.88],
                 sc,
                 hint,
             );
         }
 
-        // 8. Forged Crimson "Enter World" Button + Dark Iron "Quit" Button
+        // 8. Illustrated Crimson "Enter World" Plate + Hammered-Iron "Quit" Plate
         let pb = lay.btn_play;
         let pb_hov = pb.contains(state.hover_x, state.hover_y);
-        self.draw_forged_frame(
-            pb.x,
-            pb.y,
-            pb.w,
-            pb.h,
-            if pb_hov { [0.46, 0.14, 0.10, 0.98] } else { [0.35, 0.10, 0.075, 0.96] },
-            if pb_hov { [0.86, 0.68, 0.40, 0.98] } else { [0.68, 0.53, 0.31, 0.95] },
-            [0.14, 0.05, 0.04, 0.98],
-            true,
-            sc,
-        );
+        if self.ui_button_crimson.is_some() {
+            let tint = if pb_hov { [1.18, 1.10, 1.04, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
+            self.push_quad_px(
+                TexKey::UiButtonCrimson,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(pb.x - 2.0),
+                self.map_raw_ly(pb.y - 4.0),
+                self.map_raw_lx(pb.x + pb.w + 2.0),
+                self.map_raw_ly(pb.y + pb.h + 4.0),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_hud_fill(pb.x + 1.0, pb.y + 2.0, pb.w, pb.h, [0.0, 0.0, 0.0, 0.42], sc);
+            self.draw_ui_box(
+                pb.x,
+                pb.y,
+                pb.w,
+                pb.h,
+                if pb_hov { [0.34, 0.095, 0.075, 0.98] } else { [0.26, 0.075, 0.060, 0.96] },
+                if pb_hov { [0.88, 0.68, 0.36, 0.95] } else { [0.68, 0.52, 0.28, 0.86] },
+                sc,
+            );
+            // Subtle vertical gradient sheen
+            self.draw_hud_fill(
+                pb.x + 1.0,
+                pb.y + 1.0,
+                pb.w - 2.0,
+                pb.h * 0.48,
+                if pb_hov { [0.68, 0.22, 0.14, 0.40] } else { [0.56, 0.17, 0.11, 0.32] },
+                sc,
+            );
+            self.draw_hud_fill(pb.x + 1.0, pb.y + 1.0, pb.w - 2.0, 1.0, [1.0, 0.88, 0.68, 0.22], sc);
+        }
         let play_txt = "Enter World";
-        let ptw = self.measure_login_text(1, 1.18, play_txt);
-        // Subtle text drop shadow for engraved lettering look
+        let ptw = self.measure_login_text(1, 1.15, play_txt);
         self.draw_login_text(
             1,
-            1.18,
+            1.15,
             pb.x + (pb.w - ptw) * 0.5 + 1.0,
-            pb.y + 11.5,
-            [0.04, 0.02, 0.01, 0.90],
+            pb.y + 12.0,
+            [0.04, 0.02, 0.01, 0.92],
             sc,
             play_txt,
         );
         self.draw_login_text(
             1,
-            1.18,
+            1.15,
             pb.x + (pb.w - ptw) * 0.5,
-            pb.y + 10.5,
-            [0.95, 0.89, 0.76, 1.0],
+            pb.y + 11.0,
+            [0.98, 0.92, 0.78, 1.0],
             sc,
             play_txt,
         );
 
         let qbtn = lay.btn_quit;
         let q_hov = qbtn.contains(state.hover_x, state.hover_y);
-        self.draw_forged_frame(
-            qbtn.x,
-            qbtn.y,
-            qbtn.w,
-            qbtn.h,
-            if q_hov { [0.19, 0.15, 0.12, 0.96] } else { [0.11, 0.095, 0.082, 0.94] },
-            if q_hov { [0.58, 0.46, 0.30, 0.95] } else { [0.38, 0.30, 0.21, 0.88] },
-            [0.05, 0.04, 0.035, 0.98],
-            false,
-            sc,
-        );
+        if self.ui_button_iron.is_some() {
+            let tint = if q_hov { [1.16, 1.08, 0.96, 1.0] } else { [0.96, 0.92, 0.88, 1.0] };
+            self.push_quad_px(
+                TexKey::UiButtonIron,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(qbtn.x),
+                self.map_raw_ly(qbtn.y),
+                self.map_raw_lx(qbtn.x + qbtn.w),
+                self.map_raw_ly(qbtn.y + qbtn.h),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ui_box(
+                qbtn.x,
+                qbtn.y,
+                qbtn.w,
+                qbtn.h,
+                if q_hov { [0.15, 0.13, 0.11, 0.95] } else { [0.078, 0.072, 0.068, 0.90] },
+                if q_hov { [0.52, 0.44, 0.32, 0.86] } else { [0.32, 0.28, 0.22, 0.64] },
+                sc,
+            );
+        }
         let q_lbl = "Quit";
-        let qbw = self.measure_login_text(1, 1.05, q_lbl);
+        let qbw = self.measure_login_text(1, 1.02, q_lbl);
         self.draw_login_text(
             1,
-            1.05,
+            1.02,
             qbtn.x + (qbtn.w - qbw) * 0.5,
-            qbtn.y + 11.5,
-            [0.82, 0.76, 0.66, 1.0],
+            qbtn.y + 12.0,
+            [0.82, 0.77, 0.68, 1.0],
             sc,
             q_lbl,
         );
@@ -2754,6 +3397,17 @@ impl WgpuRenderer {
                 TexKey::LoginFont(idx) => self.login_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginBg => self.login_bg.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginBanner => self.login_banner.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiActionBar => self.ui_action_bar.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiLoginPanel => self.ui_login_panel.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiCrestAstonia => self.ui_crest_astonia.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiRadarFrame => self.ui_radar_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiTopStrip => self.ui_top_strip.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiChatFrame => self.ui_chat_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiButtonCrimson => self.ui_button_crimson.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiButtonIron => self.ui_button_iron.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiBarFrame => self.ui_bar_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiDrawerPanel => self.ui_drawer_panel.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::Minimap => Some(&self.minimap_tex.bg_nearest),
             }
         };

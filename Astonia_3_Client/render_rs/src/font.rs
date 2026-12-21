@@ -1,14 +1,8 @@
 //! GPU Font Atlases: classic Astonia RLE bitmap font atlases (default)
-//! + optional Windows GDI antialiased TrueType glyph atlases (F8).
+//! + cross-platform antialiased TrueType glyph atlases via pure-Rust `fontdue`.
 
 pub use crate::display::window::DD_FONTS;
 pub use crate::font_data::{fonta, fontb, fontc, DdFont};
-use windows_sys::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, CreateFontW, DeleteDC, DeleteObject, GetGlyphOutlineW, GetTextMetricsW,
-    SelectObject, ANTIALIASED_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
-    FF_SWISS, FW_BOLD, FW_SEMIBOLD, GDI_ERROR, GGO_GRAY8_BITMAP, GLYPHMETRICS, MAT2,
-    OUT_TT_PRECIS, TEXTMETRICW,
-};
 
 pub const BMP_CELL: u32 = 16;
 pub const BMP_ATLAS_W: u32 = BMP_CELL * 16;
@@ -110,109 +104,120 @@ pub fn rasterize_ttf_atlas(pixel_h: i32, bold: bool, logical_h: f32) -> TtfAtlas
     rasterize_ttf_atlas_face("Segoe UI", pixel_h, bold, logical_h)
 }
 
+fn find_system_font(face_name: &str, bold: bool) -> Option<Vec<u8>> {
+    let want_serif = face_name.eq_ignore_ascii_case("Georgia")
+        || face_name.to_ascii_lowercase().contains("serif");
+    let candidates: &[&str] = if want_serif {
+        if bold {
+            &[
+                "res/ui_serif_bold.ttf",
+                "C:\\Windows\\Fonts\\georgiab.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+                "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+                "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+            ]
+        } else {
+            &[
+                "res/ui_serif.ttf",
+                "C:\\Windows\\Fonts\\georgia.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+                "/System/Library/Fonts/Supplemental/Georgia.ttf",
+                "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+            ]
+        }
+    } else if bold {
+        &[
+            "res/ui_sans_bold.ttf",
+            "C:\\Windows\\Fonts\\segoeuib.ttf",
+            "C:\\Windows\\Fonts\\arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        ]
+    } else {
+        &[
+            "res/ui_sans.ttf",
+            "C:\\Windows\\Fonts\\segoeui.ttf",
+            "C:\\Windows\\Fonts\\arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+        ]
+    };
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            return Some(bytes);
+        }
+    }
+    None
+}
+
 pub fn rasterize_ttf_atlas_face(face_name: &str, pixel_h: i32, bold: bool, logical_h: f32) -> TtfAtlasData {
     let aw = TTF_ATLAS_W as usize;
     let ah = TTF_ATLAS_H as usize;
     let mut pixels = vec![0u8; aw * ah * 4];
     let mut glyphs = [TtfGlyphInfo::default(); 128];
 
-    let face: Vec<u16> = face_name.encode_utf16().chain(std::iter::once(0)).collect();
-    let weight = if bold { FW_BOLD } else { FW_SEMIBOLD } as i32;
+    let Some(font_bytes) = find_system_font(face_name, bold) else {
+        return TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels };
+    };
+    let Ok(font) = fontdue::Font::from_bytes(font_bytes, fontdue::FontSettings::default()) else {
+        return TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels };
+    };
 
-    unsafe {
-        let hdc = CreateCompatibleDC(std::ptr::null_mut());
-        if !hdc.is_null() {
-            let hfont = CreateFontW(
-                -pixel_h,
-                0,
-                0,
-                0,
-                weight,
-                0,
-                0,
-                0,
-                DEFAULT_CHARSET as u32,
-                OUT_TT_PRECIS as u32,
-                CLIP_DEFAULT_PRECIS as u32,
-                ANTIALIASED_QUALITY as u32,
-                (DEFAULT_PITCH | FF_SWISS) as u32,
-                face.as_ptr(),
-            );
-            let old = SelectObject(hdc, hfont);
-            let mut tm: TEXTMETRICW = std::mem::zeroed();
-            GetTextMetricsW(hdc, &mut tm);
+    let px_size = pixel_h.max(8) as f32;
+    let ascent = font
+        .horizontal_line_metrics(px_size)
+        .map(|m| m.ascent)
+        .unwrap_or(px_size * 0.8);
 
-            let mut mat: MAT2 = std::mem::zeroed();
-            mat.eM11.value = 1;
-            mat.eM22.value = 1;
+    for c in 32u8..127u8 {
+        let ch = c as char;
+        let (metrics, bitmap) = font.rasterize(ch, px_size);
+        let cw = metrics.width.min((TTF_CELL_W - 2) as usize);
+        let ch_h = metrics.height.min((TTF_CELL_H - 2) as usize);
 
-            for c in 32u32..127u32 {
-                let mut gm: GLYPHMETRICS = std::mem::zeroed();
-                let sz = GetGlyphOutlineW(
-                    hdc,
-                    c,
-                    GGO_GRAY8_BITMAP,
-                    &mut gm,
-                    0,
-                    std::ptr::null_mut(),
-                    &mat,
-                );
-                if sz == GDI_ERROR as u32 {
-                    continue;
-                }
-                if sz == 0 {
-                    glyphs[c as usize].valid = true;
-                    glyphs[c as usize].adv_x = (gm.gmCellIncX as f32).max(pixel_h as f32 * 0.28);
-                    continue;
-                }
-                let mut buf = vec![0u8; sz as usize];
-                if GetGlyphOutlineW(
-                    hdc,
-                    c,
-                    GGO_GRAY8_BITMAP,
-                    &mut gm,
-                    sz,
-                    buf.as_mut_ptr() as *mut _,
-                    &mat,
-                ) != GDI_ERROR as u32
-                {
-                    let gw = gm.gmBlackBoxX as usize;
-                    let gh = gm.gmBlackBoxY as usize;
-                    let stride = (gw + 3) & !3;
-                    let base_y = (tm.tmAscent - gm.gmptGlyphOrigin.y).max(0);
-                    let base_x = gm.gmptGlyphOrigin.x.max(0);
-                    let cw = gw.min((TTF_CELL_W - 2) as usize);
-                    let ch = gh.min((TTF_CELL_H - 2) as usize);
+        if cw == 0 || ch_h == 0 {
+            glyphs[c as usize] = TtfGlyphInfo {
+                valid: true,
+                w: 0,
+                h: 0,
+                off_x: 0,
+                off_y: 0,
+                adv_x: metrics.advance_width.max(px_size * 0.28),
+            };
+            continue;
+        }
 
-                    let cell_x = (c as usize % TTF_COLS as usize) * TTF_CELL_W as usize;
-                    let cell_y = (c as usize / TTF_COLS as usize) * TTF_CELL_H as usize;
+        let cell_x = (c as usize % TTF_COLS as usize) * TTF_CELL_W as usize;
+        let cell_y = (c as usize / TTF_COLS as usize) * TTF_CELL_H as usize;
+        let base_y = (ascent - (metrics.ymin as f32 + metrics.height as f32)).round().max(0.0) as i32;
+        let base_x = metrics.xmin.max(0);
 
-                    glyphs[c as usize] = TtfGlyphInfo {
-                        valid: true,
-                        w: cw as u32,
-                        h: ch as u32,
-                        off_x: base_x,
-                        off_y: base_y,
-                        adv_x: if gm.gmCellIncX > 0 { gm.gmCellIncX as f32 } else { cw as f32 + 2.0 },
-                    };
+        glyphs[c as usize] = TtfGlyphInfo {
+            valid: true,
+            w: cw as u32,
+            h: ch_h as u32,
+            off_x: base_x,
+            off_y: base_y,
+            adv_x: if metrics.advance_width > 0.0 {
+                metrics.advance_width
+            } else {
+                cw as f32 + 2.0
+            },
+        };
 
-                    for gy in 0..ch {
-                        for gx in 0..cw {
-                            let gray = buf[gy * stride + gx] as u32;
-                            let alpha = if gray >= 64 { 255 } else { (gray * 255) / 64 } as u8;
-                            let idx = ((cell_y + gy) * aw + (cell_x + gx)) * 4;
-                            pixels[idx] = 255;
-                            pixels[idx + 1] = 255;
-                            pixels[idx + 2] = 255;
-                            pixels[idx + 3] = alpha;
-                        }
-                    }
-                }
+        for gy in 0..ch_h {
+            for gx in 0..cw {
+                let alpha = bitmap[gy * metrics.width + gx];
+                let idx = ((cell_y + gy) * aw + (cell_x + gx)) * 4;
+                pixels[idx] = 255;
+                pixels[idx + 1] = 255;
+                pixels[idx + 2] = 255;
+                pixels[idx + 3] = alpha;
             }
-
-            SelectObject(hdc, old);
-            DeleteObject(hfont);
-            DeleteDC(hdc);
         }
     }
 
