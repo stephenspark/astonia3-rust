@@ -210,6 +210,146 @@ pub fn display_wear() {
         let iprice = &*(&raw const CON.itemprice);
         let wt = &*(&raw const weatab);
         let wn = &*(&raw const weaname);
+        let modern = crate::RENDER_CFG.modern_hud != 0;
+
+        if modern {
+            let ([bx0, by0, bx1, by1], _, _) =
+                crate::gui::layout::compute_modern_drawer_rects(
+                    crate::display::window::VIEW.XRES,
+                    crate::display::window::VIEW.YRES,
+                    crate::display::window::VIEW.x_offset,
+                    crate::display::window::VIEW.y_offset,
+                );
+            let div_col = rgb565(92, 74, 48);
+            let conn_col = rgb565(56, 46, 32);
+            let hdr_col = rgb565(198, 166, 108);
+            let ghost_col = rgb565(120, 108, 86);
+            let chip_bg = rgb565(18, 16, 14);
+            let chip_lbl = rgb565(168, 144, 98);
+
+            // Section headers & crisp hairlines
+            dd_drawtext(bx0 + 80, by0 + 39, hdr_col, DD_CENTER | DD_SMALL, c"EQUIPMENT".as_ptr());
+            dd_rect(bx0 + 20, by0 + 48, bx0 + 140, by0 + 49, div_col);
+            dd_drawtext(bx0 + 246, by0 + 39, hdr_col, DD_CENTER | DD_SMALL, c"BACKPACK".as_ptr());
+            dd_rect(bx0 + 156, by0 + 48, bx0 + 338, by0 + 49, div_col);
+            dd_rect(bx0 + 148, by0 + 39, bx0 + 149, by0 + 227, div_col);
+            dd_rect(bx0 + 156, by0 + 203, bx0 + 338, by0 + 204, div_col);
+
+            // Subtle paper-doll silhouette connectors behind slot pads
+            let col_l = bx0 + 38;
+            let col_c = bx0 + 80;
+            let col_r = bx0 + 122;
+            let r0 = by0 + 68;
+            let r1 = by0 + 104;
+            let r2 = by0 + 140;
+            let r4 = by0 + 212;
+            dd_rect(col_c, r0, col_c + 1, r4, conn_col);
+            dd_rect(col_l, r1, col_r, r1 + 1, conn_col);
+            dd_rect(col_l, r2, col_r, r2 + 1, conn_col);
+
+            // Always-visible Junk button (modern footer)
+            let [jx0, jy0, jx1, jy1] = crate::gui::layout::modern_junk_rect(bx0, by0);
+            let hov_jnk = SEL.butsel == BUT_JNK as i32;
+            let holding = INPUT.vk_item != 0;
+            let j_bdr = if hov_jnk && holding {
+                rgb565(224, 96, 82)
+            } else if hov_jnk {
+                rgb565(184, 128, 72)
+            } else if holding {
+                rgb565(156, 62, 54)
+            } else {
+                div_col
+            };
+            let j_bg = if hov_jnk && holding {
+                rgb565(72, 22, 20)
+            } else if hov_jnk {
+                rgb565(48, 30, 22)
+            } else {
+                rgb565(24, 18, 16)
+            };
+            let j_txt = if hov_jnk && holding {
+                rgb565(252, 168, 152)
+            } else if hov_jnk {
+                rgb565(232, 188, 124)
+            } else if holding {
+                rgb565(212, 118, 106)
+            } else {
+                rgb565(156, 134, 98)
+            };
+            dd_rect(jx0, jy0, jx1, jy1, j_bdr);
+            dd_rect(jx0 + 1, jy0 + 1, jx1 - 1, jy1 - 1, j_bg);
+            dd_drawtext((jx0 + jx1) / 2, jy0 + 6, j_txt, DD_CENTER | DD_SMALL, c"JUNK".as_ptr());
+
+            // Live ARM / WPN stat chips flanking FEET (Row 4)
+            let arm_val = WORLD.value[0][V_ARMOR as usize] as f64 / 20.0;
+            let wpn_val = WORLD.value[0][V_WEAPON as usize];
+            let mut arm_buf = [0u8; 24];
+            let mut aw = &mut arm_buf[..23];
+            let _ = write!(aw, "{:.1}", arm_val);
+            let alen = 23 - aw.len();
+            arm_buf[alen] = 0;
+            let mut wpn_buf = [0u8; 24];
+            let mut ww = &mut wpn_buf[..23];
+            let _ = write!(ww, "{}", wpn_val);
+            let wlen = 23 - ww.len();
+            wpn_buf[wlen] = 0;
+
+            dd_rect(bx0 + 18, by0 + 199, bx0 + 58, by0 + 225, div_col);
+            dd_rect(bx0 + 19, by0 + 200, bx0 + 57, by0 + 224, chip_bg);
+            dd_drawtext(bx0 + 38, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"ARM".as_ptr());
+            dd_drawtext(bx0 + 38, by0 + 213, GUI_COLORS.white, DD_CENTER | DD_SMALL, arm_buf.as_ptr() as *const c_char);
+
+            dd_rect(bx0 + 102, by0 + 199, bx0 + 142, by0 + 225, div_col);
+            dd_rect(bx0 + 103, by0 + 200, bx0 + 141, by0 + 224, chip_bg);
+            dd_drawtext(bx0 + 122, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"WPN".as_ptr());
+            dd_drawtext(bx0 + 122, by0 + 213, GUI_COLORS.white, DD_CENTER | DD_SMALL, wpn_buf.as_ptr() as *const c_char);
+            let _ = (bx1, by1);
+
+            const GHOST_LABELS: [&std::ffi::CStr; 12] = [
+                c"RING", c"MAIN", c"OFF", c"RING", c"NECK", c"HEAD",
+                c"BACK", c"BODY", c"BELT", c"ARMS", c"LEGS", c"FEET",
+            ];
+
+            for b in BUT_WEA_BEG..=BUT_WEA_END {
+                let i = b - BUT_WEA_BEG;
+                let x = GUI_BUFS.but_vec[(b) as usize].x;
+                let y = GUI_BUFS.but_vec[(b) as usize].y;
+                let slot = wt[i] as usize;
+                let two_handed_locked = i == 2
+                    && items[wt[1] as usize] != 0
+                    && (iflags[wt[1] as usize] & IF_WNTWOHANDED as i32) != 0;
+
+                dd_copysprite(SPR_ITPAD, x, y, DDFX_NLIGHT, DD_CENTER);
+                if i as i32 == SEL.weasel {
+                    dd_copysprite(SPR_ITSEL, x, y, DDFX_NLIGHT, DD_CENTER);
+                }
+                if two_handed_locked {
+                    dd_rect(x - 16, y - 16, x + 16, y + 16, rgb565(138, 48, 44));
+                    dd_rect(x - 15, y - 15, x + 15, y + 15, rgb565(42, 14, 14));
+                    dd_drawtext(x, y - 4, rgb565(224, 110, 98), DD_CENTER | DD_SMALL, c"OFF".as_ptr());
+                    dd_drawtext(x, y + 4, rgb565(224, 110, 98), DD_CENTER | DD_SMALL, c"2H".as_ptr());
+                } else if items[slot] != 0 {
+                    let light = if i as i32 == SEL.weasel {
+                        FX_ITEMBRIGHT
+                    } else {
+                        FX_ITEMLIGHT
+                    };
+                    let mut fx = build_item_fx(items[slot], light, DD_CENTER as i8);
+                    crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
+                    dd_copysprite_fx(&mut fx, x, y);
+                } else {
+                    dd_drawtext(x, y - 3, ghost_col, DD_CENTER | DD_SMALL, GHOST_LABELS[i].as_ptr());
+                }
+
+                if SEL.butsel == b as i32 && INPUT.vk_item == 0 && SEL.capbut == -1 {
+                    dd_drawtext(x, y - 20, GUI_COLORS.white, DD_CENTER | DD_SMALL | DD_FRAME, GHOST_LABELS[i].as_ptr());
+                }
+                if CON.cnt != 0 && CON.kind == 2 && iprice[slot] != 0 {
+                    dx_drawtext_gold(x, y + 10, GUI_COLORS.text, iprice[slot]);
+                }
+            }
+            return;
+        }
 
         for b in BUT_WEA_BEG..=BUT_WEA_END {
             let i = b - BUT_WEA_BEG;
@@ -282,8 +422,13 @@ pub fn display_look() {
 
         for b in BUT_WEA_BEG..=BUT_WEA_END {
             let i = b - BUT_WEA_BEG;
-            let x = GUI_BUFS.but_vec[(b) as usize].x;
-            let y = GUI_BUFS.but_vec[(b) as usize].y + 50;
+            let (x, y) = if crate::RENDER_CFG.modern_hud != 0 {
+                let col = (i % 4) as i32;
+                let row = (i / 4) as i32;
+                (176 + col * 40, 260 + row * 40)
+            } else {
+                (GUI_BUFS.but_vec[(b) as usize].x, GUI_BUFS.but_vec[(b) as usize].y + 50)
+            };
             dd_copysprite(SPR_ITPAD, x, y, DDFX_NLIGHT, DD_CENTER);
             let slot = wt[i] as usize;
             if linv[slot] != 0 {
@@ -381,6 +526,9 @@ pub fn display_inventory() {
                     FX_ITEMLIGHT
                 };
                 let mut fx = build_item_fx(items[i], light, DD_CENTER as i8);
+                if crate::RENDER_CFG.modern_hud != 0 {
+                    crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
+                }
                 dd_copysprite_fx(&mut fx, x, y);
                 let add = additional_sprite(items[i], SYNC.tick);
                 if add != 0 {
@@ -389,13 +537,26 @@ pub fn display_inventory() {
                 }
             }
             if fkeys[c] == i as i32 {
-                dd_drawtext(
-                    x,
-                    y - 18,
-                    GUI_COLORS.text,
-                    DD_SMALL | DD_CENTER | DD_FRAME,
-                    FSTR[c].as_ptr(),
-                );
+                if crate::RENDER_CFG.modern_hud != 0 {
+                    // Inset top-left hotkey badge
+                    dd_rect(x - 16, y - 16, x - 1, y - 5, rgb565(18, 16, 14));
+                    dd_rect(x - 15, y - 6, x - 2, y - 5, rgb565(204, 168, 92));
+                    dd_drawtext(
+                        x - 8,
+                        y - 15,
+                        rgb565(242, 212, 138),
+                        DD_SMALL | DD_CENTER,
+                        FSTR[c].as_ptr(),
+                    );
+                } else {
+                    dd_drawtext(
+                        x,
+                        y - 18,
+                        GUI_COLORS.text,
+                        DD_SMALL | DD_CENTER | DD_FRAME,
+                        FSTR[c].as_ptr(),
+                    );
+                }
             }
             if CON.cnt != 0 && CON.kind == 2 && iprice[i] != 0 {
                 dx_drawtext_gold(x, yt, GUI_COLORS.text, iprice[i]);
@@ -406,27 +567,45 @@ pub fn display_inventory() {
 
 pub fn display_container() {
     unsafe {
-        let dx = GUI_BUFS.dot_vec[(DOT_CON) as usize].x;
-        let dy = GUI_BUFS.dot_vec[(DOT_CON) as usize].y;
-        dd_copysprite(SPR_TEXTF, dx - 20, dy - 55, DDFX_NLIGHT, DD_NORMAL);
-        let name_ptr = (*(&raw const CON.name)).as_ptr() as *const c_char;
-        if CON.kind == 1 {
-            dd_drawtext(dx, dy - 50 + 2, GUI_COLORS.text, DD_LEFT | DD_LARGE, name_ptr);
+        if crate::RENDER_CFG.modern_hud == 0 {
+            let dx = GUI_BUFS.dot_vec[(DOT_CON) as usize].x;
+            let dy = GUI_BUFS.dot_vec[(DOT_CON) as usize].y;
+            dd_copysprite(SPR_TEXTF, dx - 20, dy - 55, DDFX_NLIGHT, DD_NORMAL);
+            let name_ptr = (*(&raw const CON.name)).as_ptr() as *const c_char;
+            if CON.kind == 1 {
+                dd_drawtext(dx, dy - 50 + 2, GUI_COLORS.text, DD_LEFT | DD_LARGE, name_ptr);
+            } else {
+                let mut buf = [0u8; 100];
+                let name_bytes = std::ffi::CStr::from_ptr(name_ptr).to_bytes();
+                let mut w = &mut buf[..99];
+                let _ = w.write_all(name_bytes);
+                let _ = w.write_all(b"'s Shop");
+                let written = 99 - w.len();
+                buf[written] = 0;
+                dd_drawtext(
+                    dx,
+                    dy - 50 + 2,
+                    GUI_COLORS.text,
+                    DD_LEFT | DD_LARGE,
+                    buf.as_ptr() as *const c_char,
+                );
+            }
         } else {
-            let mut buf = [0u8; 100];
-            let name_bytes = std::ffi::CStr::from_ptr(name_ptr).to_bytes();
-            let mut w = &mut buf[..99];
-            let _ = w.write_all(name_bytes);
-            let _ = w.write_all(b"'s Shop");
-            let written = 99 - w.len();
-            buf[written] = 0;
-            dd_drawtext(
-                dx,
-                dy - 50 + 2,
-                GUI_COLORS.text,
-                DD_LEFT | DD_LARGE,
-                buf.as_ptr() as *const c_char,
-            );
+            let (_, [cx0, cy0, _, _], _) =
+                crate::gui::layout::compute_modern_drawer_rects(
+                    crate::display::window::VIEW.XRES,
+                    crate::display::window::VIEW.YRES,
+                    crate::display::window::VIEW.x_offset,
+                    crate::display::window::VIEW.y_offset,
+                );
+            let div_col = rgb565(92, 74, 48);
+            dd_rect(cx0 + 16, cy0 + 203, cx0 + 182, cy0 + 204, div_col);
+            let hint = if CON.kind == 2 {
+                c"Click: Buy | R-Click: Look"
+            } else {
+                c"Click: Take | R-Click: Look"
+            };
+            dd_drawtext(cx0 + 99, cy0 + 213, rgb565(172, 152, 114), DD_CENTER | DD_SMALL, hint.as_ptr());
         }
 
         let cont = &*(&raw const CON.items);
@@ -451,6 +630,9 @@ pub fn display_container() {
                     FX_ITEMLIGHT
                 };
                 let mut fx = build_item_fx(cont[i], light, DD_CENTER as i8);
+                if crate::RENDER_CFG.modern_hud != 0 {
+                    crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
+                }
                 dd_copysprite_fx(&mut fx, x, y);
             }
             if CON.kind == 2 && pr[i] != 0 {
@@ -567,7 +749,7 @@ pub fn display_scrollbars() {
 
 pub fn display_citem() {
     unsafe {
-        if INPUT.vk_item != 0 {
+        if crate::RENDER_CFG.modern_hud == 0 && INPUT.vk_item != 0 {
             let j = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_JNK) as usize];
             dd_copysprite(
                 25,
@@ -589,6 +771,9 @@ pub fn display_citem() {
         let mut fx = build_item_fx(PLAYER_STATE.csprite as i32, FX_ITEMLIGHT, DD_CENTER as i8);
         dd_push_clip();
         dd_more_clip(0, 0, 800, 600);
+        if crate::RENDER_CFG.modern_hud != 0 {
+            crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
+        }
         dd_copysprite_fx(&mut fx, x, y);
         let add = additional_sprite(PLAYER_STATE.csprite as i32, SYNC.tick);
         if add != 0 {

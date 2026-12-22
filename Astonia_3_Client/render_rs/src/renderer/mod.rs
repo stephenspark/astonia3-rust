@@ -188,6 +188,7 @@ struct SpriteSlot {
     atlas: Option<AtlasRegion>,
     tex: Option<GpuTex>,
     built_hd: i32,
+    is_hd_square: bool,
 }
 
 impl Default for SpriteSlot {
@@ -196,6 +197,7 @@ impl Default for SpriteSlot {
             atlas: None,
             tex: None,
             built_hd: -1,
+            is_hd_square: false,
         }
     }
 }
@@ -516,6 +518,7 @@ pub struct WgpuRenderer {
     next_highlight_kind: i32,
     next_sprite_sub_x: f32,
     next_sprite_sub_y: f32,
+    next_ui_icon_box: Option<(f32, f32, f32)>,
     pending_shot: Option<String>,
     shockwaves: Vec<ActiveShockwave>,
     frame_heat_zones: Vec<(f32, f32, f32, f32)>, // (uv_x, uv_y, rad_uv, strength)

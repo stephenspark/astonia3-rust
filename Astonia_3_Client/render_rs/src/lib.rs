@@ -282,6 +282,14 @@ pub fn hd_set_next_sprite_subpixel(fx: f32, fy: f32) {
     }
 }
 
+pub fn hd_set_next_ui_icon_box(cx: f32, cy: f32, size: f32) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_next_ui_icon_box(cx, cy, size);
+        }
+    }
+}
+
 pub fn hd_request_screenshot(path: &str) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {

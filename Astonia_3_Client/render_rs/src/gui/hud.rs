@@ -475,6 +475,48 @@ pub fn display_gold() {
         } else {
             DDFX_NLIGHT
         };
+        if crate::RENDER_CFG.modern_hud != 0 {
+            let ([bx0, by0, _, _], _, _) =
+                crate::gui::layout::compute_modern_drawer_rects(VIEW.XRES, VIEW.YRES, VIEW.x_offset, VIEW.y_offset);
+            let [gx0, gy0, gx1, gy1] = crate::gui::layout::modern_gold_rect(bx0, by0);
+            let hov = SEL.butsel == BUT_GLD as i32;
+            let bdr = if hov || SEL.capbut == BUT_GLD as i32 {
+                ((210u16 >> 3) << 11) | ((174u16 >> 2) << 5) | (98u16 >> 3)
+            } else {
+                ((92u16 >> 3) << 11) | ((74u16 >> 2) << 5) | (48u16 >> 3)
+            };
+            let bg = ((18u16 >> 3) << 11) | ((16u16 >> 2) << 5) | (14u16 >> 3);
+            crate::display::text::dd_rect(gx0, gy0, gx1, gy1, bdr);
+            crate::display::text::dd_rect(gx0 + 1, gy0 + 1, gx1 - 1, gy1 - 1, bg);
+            // Crisp pixel-centered metallic gold coin emblem inside footer box
+            let cx = bx0 + 168;
+            let cy = by0 + 216;
+            let rim = if light == DDFX_BRIGHT {
+                ((252u16 >> 3) << 11) | ((224u16 >> 2) << 5) | (124u16 >> 3)
+            } else {
+                ((168u16 >> 3) << 11) | ((124u16 >> 2) << 5) | (40u16 >> 3)
+            };
+            let fill = ((232u16 >> 3) << 11) | ((184u16 >> 2) << 5) | (64u16 >> 3);
+            let gleam = ((255u16 >> 3) << 11) | ((238u16 >> 2) << 5) | (162u16 >> 3);
+            crate::display::text::dd_rect(cx - 4, cy - 5, cx + 4, cy + 5, rim);
+            crate::display::text::dd_rect(cx - 5, cy - 4, cx + 5, cy + 4, rim);
+            crate::display::text::dd_rect(cx - 3, cy - 4, cx + 3, cy + 4, fill);
+            crate::display::text::dd_rect(cx - 4, cy - 3, cx + 4, cy + 3, fill);
+            crate::display::text::dd_rect(cx - 2, cy - 2, cx, cy - 1, gleam);
+            crate::display::text::dd_rect(cx - 1, cy - 3, cx + 1, cy - 2, gleam);
+            let mut buf = [0u8; 64];
+            let shown = if SEL.capbut == BUT_GLD as i32 { SEL.takegold } else { VITALS.gold };
+            let mut w = &mut buf[..63];
+            if shown > 99 {
+                let _ = write!(w, "{}.{:02}G", shown / 100, shown % 100);
+            } else {
+                let _ = write!(w, "{}s", shown);
+            }
+            let written = 63 - w.len();
+            buf[written] = 0;
+            dd_drawtext(bx0 + 182, by0 + 212, GUI_COLORS.text, DD_SMALL | DD_FRAME, buf.as_ptr() as *const c_char);
+            return;
+        }
         dd_copysprite(SPR_GOLD_BEG + 7, x, y, light, DD_CENTER);
         if SEL.capbut == BUT_GLD as i32 {
             dx_drawtext_gold(x, y, GUI_COLORS.text, SEL.takegold);

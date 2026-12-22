@@ -189,6 +189,19 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
         if (*(&raw const GUI_BUFS.but_vec)).is_empty() {
             return -1;
         }
+        // Exact rect hit-tests for Modern HUD Gold & Junk footer buttons
+        if crate::RENDER_CFG.modern_hud != 0 && (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0) {
+            let ([bx0, by0, _, _], _, _) =
+                crate::gui::layout::compute_modern_drawer_rects(VIEW.XRES, VIEW.YRES, VIEW.x_offset, VIEW.y_offset);
+            let [gx0, gy0, gx1, gy1] = crate::gui::layout::modern_gold_rect(bx0, by0);
+            if x >= gx0 && x <= gx1 && y >= gy0 && y <= gy1 {
+                return 67; // BUT_GLD
+            }
+            let [jx0, jy0, jx1, jy1] = crate::gui::layout::modern_junk_rect(bx0, by0);
+            if x >= jx0 && x <= jx1 && y >= jy0 && y <= jy1 {
+                return 68; // BUT_JNK
+            }
+        }
         let mut n = -1i32;
         let mut ndist = 1_000_000i32;
         for b in 0..MAX_BUT {

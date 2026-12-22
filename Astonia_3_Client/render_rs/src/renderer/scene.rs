@@ -95,6 +95,10 @@ impl WgpuRenderer {
         self.next_sprite_sub_y = fy;
     }
 
+    pub fn set_next_ui_icon_box(&mut self, cx: f32, cy: f32, size: f32) {
+        self.next_ui_icon_box = Some((cx, cy, size));
+    }
+
     pub fn trigger_shake(&mut self, intensity: f32) {
         if self.tuning.distortion_fx {
             self.shake_mag = (self.shake_mag + intensity).min(14.0);
@@ -557,6 +561,7 @@ impl WgpuRenderer {
             slot.atlas = None;
             slot.tex = None;
             slot.built_hd = -1;
+            slot.is_hd_square = false;
         }
     }
 
@@ -750,6 +755,7 @@ impl WgpuRenderer {
         self.next_highlight_kind = 0;
         let sub_x = self.next_sprite_sub_x;
         let sub_y = self.next_sprite_sub_y;
+        let ui_icon_box = self.next_ui_icon_box.take();
         self.next_sprite_sub_x = 0.0;
         self.next_sprite_sub_y = 0.0;
 
@@ -803,6 +809,7 @@ impl WgpuRenderer {
                 self.sprites[sidx].tex = Some(tex);
             }
             self.sprites[sidx].built_hd = hd_mode;
+            self.sprites[sidx].is_hd_square = hd_mode != 0 && tw == th && tw >= 64;
         }
 
         let (tex_key, u0, v0, u1, v1) = if let Some(reg) = self.sprites[sidx].atlas {
@@ -812,10 +819,24 @@ impl WgpuRenderer {
         };
 
         let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
-        let px0 = self.map_lx((scrx + x_offset) as f32 + sub_x);
-        let py0 = self.map_ly((scry + y_offset) as f32 + sub_y);
-        let px1 = self.map_lx((scrx + x_offset + w) as f32 + sub_x);
-        let py1 = self.map_ly((scry + y_offset + h) as f32 + sub_y);
+        let (px0, py0, px1, py1) = if let (Some((cx, cy, size)), true) =
+            (ui_icon_box, !self.in_world_pass && self.sprites[sidx].is_hd_square)
+        {
+            let half = size * 0.5;
+            (
+                self.map_lx(cx + x_offset as f32 - half),
+                self.map_ly(cy + y_offset as f32 - half),
+                self.map_lx(cx + x_offset as f32 + half),
+                self.map_ly(cy + y_offset as f32 + half),
+            )
+        } else {
+            (
+                self.map_lx((scrx + x_offset) as f32 + sub_x),
+                self.map_ly((scry + y_offset) as f32 + sub_y),
+                self.map_lx((scrx + x_offset + w) as f32 + sub_x),
+                self.map_ly((scry + y_offset + h) as f32 + sub_y),
+            )
+        };
 
         let is_world = if self.in_world_pass { 1.0 } else { 0.0 };
         let emissive = if self.in_world_pass && crate::RENDER_CFG.shader_mode == 2 {

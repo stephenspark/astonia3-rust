@@ -185,136 +185,6 @@ fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
     Some((w, h, rgba))
 }
 
-#[inline]
-/// Transfers dynamic lighting, 4-corner shading, armor colorization, freeze, infravision,
-/// underwater tint, and grid from the 1x SYSTEMCACHE RGBA buffer onto an HD (2x/4x) PNG
-/// from gfx_hd/ using bilinear color sampling + high-frequency HD micro-detail transfer.
-/// Preserves 100% authentic color/lighting even in very dark areas with zero grayscale drift.
-pub fn apply_fx_to_hd_png(
-    hd_rgba: &[u8],
-    hw: usize,
-    hh: usize,
-    sc_rgba: &[u8],
-    sc_w: usize,
-    sc_h: usize,
-) -> Vec<u8> {
-    let mut out = vec![0u8; hw * hh * 4];
-    if hw == 0 || hh == 0 || sc_w == 0 || sc_h == 0 {
-        return out;
-    }
-
-    // 1. Compute average RGB of the HD patch corresponding to each 1x SYSTEMCACHE texel
-    let mut patch_sum = vec![[0u32; 4]; sc_w * sc_h];
-    for y in 0..hh {
-        let sy = ((y * sc_h) / hh).min(sc_h - 1);
-        for x in 0..hw {
-            let sx = ((x * sc_w) / hw).min(sc_w - 1);
-            let hi = (y * hw + x) * 4;
-            let a = hd_rgba[hi + 3];
-            if a > 16 {
-                let p = &mut patch_sum[sy * sc_w + sx];
-                p[0] += hd_rgba[hi] as u32;
-                p[1] += hd_rgba[hi + 1] as u32;
-                p[2] += hd_rgba[hi + 2] as u32;
-                p[3] += 1;
-            }
-        }
-    }
-
-    // Helper: bilinearly sample sc_rgba ignoring transparent pixels so edges never bleed dark
-    let sample_sc_bilinear = |fx: f32, fy: f32, fallback_sx: usize, fallback_sy: usize| -> [f32; 4] {
-        let x0 = (fx.floor() as isize).clamp(0, (sc_w - 1) as isize) as usize;
-        let y0 = (fy.floor() as isize).clamp(0, (sc_h - 1) as isize) as usize;
-        let x1 = (x0 + 1).min(sc_w - 1);
-        let y1 = (y0 + 1).min(sc_h - 1);
-        let tx = (fx - x0 as f32).clamp(0.0, 1.0);
-        let ty = (fy - y0 as f32).clamp(0.0, 1.0);
-
-        let coords = [
-            (x0, y0, (1.0 - tx) * (1.0 - ty)),
-            (x1, y0, tx * (1.0 - ty)),
-            (x0, y1, (1.0 - tx) * ty),
-            (x1, y1, tx * ty),
-        ];
-        let mut r = 0.0f32;
-        let mut g = 0.0f32;
-        let mut b = 0.0f32;
-        let mut a = 0.0f32;
-        let mut wsum = 0.0f32;
-        for (cx, cy, w) in coords {
-            let si = (cy * sc_w + cx) * 4;
-            let sa = sc_rgba[si + 3] as f32;
-            a += sa * w;
-            if sa > 0.0 {
-                let cw = w * sa;
-                r += sc_rgba[si] as f32 * cw;
-                g += sc_rgba[si + 1] as f32 * cw;
-                b += sc_rgba[si + 2] as f32 * cw;
-                wsum += cw;
-            }
-        }
-        if wsum > 0.0 {
-            [r / wsum, g / wsum, b / wsum, a]
-        } else {
-            let si = (fallback_sy * sc_w + fallback_sx) * 4;
-            [
-                sc_rgba[si] as f32,
-                sc_rgba[si + 1] as f32,
-                sc_rgba[si + 2] as f32,
-                sc_rgba[si + 3] as f32,
-            ]
-        }
-    };
-
-    // 2. Transfer high-frequency HD micro-detail onto smooth bilinearly-lit SYSTEMCACHE color
-    for y in 0..hh {
-        let fy = ((y as f32 + 0.5) * sc_h as f32 / hh as f32) - 0.5;
-        let sy = ((y * sc_h) / hh).min(sc_h - 1);
-        for x in 0..hw {
-            let fx = ((x as f32 + 0.5) * sc_w as f32 / hw as f32) - 0.5;
-            let sx = ((x * sc_w) / hw).min(sc_w - 1);
-
-            let hi = (y * hw + x) * 4;
-            let hp = &hd_rgba[hi..hi + 4];
-            if hp[3] == 0 {
-                continue;
-            }
-
-            let sp = sample_sc_bilinear(fx, fy, sx, sy);
-            let out_a = ((hp[3] as f32 * sp[3]) / 255.0).round().clamp(0.0, 255.0) as u8;
-            if out_a == 0 {
-                continue;
-            }
-
-            let p = patch_sum[sy * sc_w + sx];
-            let (pr, pg, pb) = if p[3] > 0 {
-                let inv = 1.0 / p[3] as f32;
-                (p[0] as f32 * inv, p[1] as f32 * inv, p[2] as f32 * inv)
-            } else {
-                (hp[0] as f32, hp[1] as f32, hp[2] as f32)
-            };
-
-            let hd_lum = hp[0] as f32 * 0.299 + hp[1] as f32 * 0.587 + hp[2] as f32 * 0.114;
-            let p_lum = pr * 0.299 + pg * 0.587 + pb * 0.114;
-            let detail = ((hd_lum + 22.0) / (p_lum + 22.0)).clamp(0.55, 1.55);
-
-            // Preserve subtle HD local chroma sharpness scaled proportionally to current brightness
-            let sc_lum = sp[0] * 0.299 + sp[1] * 0.587 + sp[2] * 0.114;
-            let chroma_scale = (sc_lum / (p_lum + 16.0)).clamp(0.0, 1.1) * 0.35;
-
-            let r = sp[0] * detail + (hp[0] as f32 - pr) * chroma_scale;
-            let g = sp[1] * detail + (hp[1] as f32 - pg) * chroma_scale;
-            let b = sp[2] * detail + (hp[2] as f32 - pb) * chroma_scale;
-
-            out[hi] = r.round().clamp(0.0, 255.0) as u8;
-            out[hi + 1] = g.round().clamp(0.0, 255.0) as u8;
-            out[hi + 2] = b.round().clamp(0.0, 255.0) as u8;
-            out[hi + 3] = out_a;
-        }
-    }
-    out
-}
-
 /// Unpack Astonia's 16-bit SYSTEMCACHE + APIX into 32-bit RGBA8888, then apply
 /// custom `gfx_hd/` PNG override if present and enabled.
 #[allow(clippy::too_many_arguments)]
@@ -386,7 +256,15 @@ pub unsafe fn build_sprite_rgba(
     if hd_enabled {
         if let Some((hw, hh, hd_rgba)) = cache.lookup(sprite_id) {
             if hw > 0 && hh > 0 {
-                let out = apply_fx_to_hd_png(hd_rgba, hw as usize, hh as usize, &base, w, h);
+                let out = apply_replacement_hd_png(
+                    hd_rgba,
+                    hw as usize,
+                    hh as usize,
+                    grid,
+                    freeze,
+                    xoff,
+                    yoff,
+                );
                 return (hw, hh, out);
             }
         }
@@ -394,3 +272,47 @@ pub unsafe fn build_sprite_rgba(
 
     (w as u32, h as u32, base)
 }
+
+/// Applies custom replacement PNG art from `gfx_hd/` preserving its own crisp
+/// RGBA silhouette and painted colors while respecting invisibility grid and freeze tint.
+pub fn apply_replacement_hd_png(
+    hd_rgba: &[u8],
+    hw: usize,
+    hh: usize,
+    grid: i32,
+    freeze: i32,
+    xoff: i32,
+    yoff: i32,
+) -> Vec<u8> {
+    if grid == 0 && freeze <= 0 {
+        return hd_rgba.to_vec();
+    }
+    let mut out = hd_rgba.to_vec();
+    for y in 0..hh {
+        for x in 0..hw {
+            let i = (y * hw + x) * 4;
+            if out[i + 3] == 0 {
+                continue;
+            }
+            if grid == DDFX_LEFTGRID && ((xoff + x as i32 + yoff + y as i32) & 1) != 0 {
+                out[i + 3] = 0;
+                continue;
+            }
+            if grid == DDFX_RIGHTGRID && ((xoff + x as i32 + yoff + y as i32 + 1) & 1) != 0 {
+                out[i + 3] = 0;
+                continue;
+            }
+            if freeze > 0 {
+                let t = (freeze as f32 / DDFX_MAX_FREEZE as f32).clamp(0.0, 0.75);
+                out[i] = (out[i] as f32 * (1.0 - t * 0.48)).round().clamp(0.0, 255.0) as u8;
+                out[i + 1] = (out[i + 1] as f32 * (1.0 - t * 0.16)).round().clamp(0.0, 255.0) as u8;
+                out[i + 2] = (out[i + 2] as f32 * (1.0 + t * 0.35)).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "upscale_tests.rs"]
+mod tests;

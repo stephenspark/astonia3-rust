@@ -763,6 +763,7 @@ impl WgpuRenderer {
             next_highlight_kind: 0,
             next_sprite_sub_x: 0.0,
             next_sprite_sub_y: 0.0,
+            next_ui_icon_box: None,
             pending_shot: None,
             shockwaves: Vec::with_capacity(MAX_DISTORTIONS),
             frame_heat_zones: Vec::with_capacity(MAX_DISTORTIONS),

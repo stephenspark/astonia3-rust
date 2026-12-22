@@ -323,10 +323,19 @@ pub fn display() {
             }
             if CON.cnt > 0 {
                 let cname = &*(&raw const CON.name);
-                let title = if !CStr::from_ptr(cname.as_ptr() as *const c_char).to_bytes().is_empty() {
-                    cname.as_ptr() as *const c_char
-                } else {
+                let name_bytes = CStr::from_ptr(cname.as_ptr() as *const c_char).to_bytes();
+                let mut shop_buf = [0u8; 100];
+                let title = if name_bytes.is_empty() {
                     c"Container".as_ptr()
+                } else if CON.kind == 2 {
+                    let mut w = &mut shop_buf[..99];
+                    let _ = w.write_all(name_bytes);
+                    let _ = w.write_all(b"'s Shop");
+                    let written = 99 - w.len();
+                    shop_buf[written] = 0;
+                    shop_buf.as_ptr() as *const c_char
+                } else {
+                    cname.as_ptr() as *const c_char
                 };
                 hd_draw_frosted_panel(cx0, cy0, cx1, cy1, title, VIEW.x_offset, VIEW.y_offset);
                 display_container();
