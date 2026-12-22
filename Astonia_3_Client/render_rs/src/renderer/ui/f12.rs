@@ -82,9 +82,56 @@ impl WgpuRenderer {
                 }
                 (2, 6) => self.tuning.debug_view = (self.tuning.debug_view + 1) % 6,
                 (2, 7) => self.tuning.photo_mode = !self.tuning.photo_mode,
+                // Tab 3: World Rates (multipliers default to vanilla; skill_max=500 & auto_vip=true kept)
+                (3, 0) => {
+                    self.tuning.rate_auto_vip = !self.tuning.rate_auto_vip;
+                    let val = if self.tuning.rate_auto_vip { "on" } else { "off" };
+                    Self::send_rate_cmd("auto_vip", val);
+                }
+                (3, 1) => {
+                    self.tuning.rate_exp = 1;
+                    self.tuning.rate_gold = 1;
+                    self.tuning.rate_military = 1;
+                    self.tuning.rate_speed = 0;
+                    self.tuning.rate_skill_max = 500;
+                    self.tuning.rate_auto_vip = true;
+                    Self::send_raw_cmd("/rates reset");
+                }
+                (3, 2) => {
+                    self.tuning.rate_exp = if self.tuning.rate_exp >= 100 { 1 } else { 100 };
+                    Self::send_rate_cmd("exp", &self.tuning.rate_exp.to_string());
+                }
+                (3, 3) => {
+                    self.tuning.rate_gold = if self.tuning.rate_gold >= 50 { 1 } else { 50 };
+                    Self::send_rate_cmd("gold", &self.tuning.rate_gold.to_string());
+                }
+                (3, 4) => {
+                    self.tuning.rate_military = if self.tuning.rate_military >= 50 { 1 } else { 50 };
+                    Self::send_rate_cmd("military", &self.tuning.rate_military.to_string());
+                }
+                (3, 5) => {
+                    self.tuning.rate_speed = if self.tuning.rate_speed >= 360 { 0 } else { 360 };
+                    Self::send_rate_cmd("speed", &self.tuning.rate_speed.to_string());
+                }
+                (3, 6) => {
+                    Self::send_raw_cmd("/rates");
+                }
+                (3, 7) => {
+                    Self::send_raw_cmd("/reloadquests");
+                }
                 _ => {}
             }
         }
+    }
+
+    fn send_raw_cmd(cmd: &str) {
+        if let Ok(cs) = std::ffi::CString::new(cmd) {
+            crate::net::protocol::cmd_text(cs.as_ptr());
+        }
+    }
+
+    fn send_rate_cmd(key: &str, value: &str) {
+        Self::send_raw_cmd(&format!("/rates set {key} {value}"));
     }
 
     pub(super) fn apply_slider(&mut self, idx: usize, t: f32) {
@@ -111,6 +158,32 @@ impl WgpuRenderer {
             },
             (2, 1) => self.tuning.dof_strength = t,
             (2, 2) => unsafe { crate::RENDER_CFG.zoom = 0.75 + t * 1.25; },
+            // Tab 3: World Rates
+            (3, 0) => {
+                let v = (1.0 + t * 199.0).round() as u32;
+                self.tuning.rate_exp = v.clamp(1, 200);
+                Self::send_rate_cmd("exp", &self.tuning.rate_exp.to_string());
+            }
+            (3, 1) => {
+                let v = (1.0 + t * 199.0).round() as u32;
+                self.tuning.rate_gold = v.clamp(1, 200);
+                Self::send_rate_cmd("gold", &self.tuning.rate_gold.to_string());
+            }
+            (3, 2) => {
+                let v = (1.0 + t * 199.0).round() as u32;
+                self.tuning.rate_military = v.clamp(1, 200);
+                Self::send_rate_cmd("military", &self.tuning.rate_military.to_string());
+            }
+            (3, 3) => {
+                let v = (t * 600.0).round() as u32;
+                self.tuning.rate_speed = v.clamp(0, 600);
+                Self::send_rate_cmd("speed", &self.tuning.rate_speed.to_string());
+            }
+            (3, 4) => {
+                let v = (100.0 + t * 900.0).round() as u32;
+                self.tuning.rate_skill_max = v.clamp(100, 1000);
+                Self::send_rate_cmd("skill_max", &self.tuning.rate_skill_max.to_string());
+            }
             _ => {}
         }
     }
@@ -136,10 +209,10 @@ impl WgpuRenderer {
             "Astonia 3 Remaster Engine (F12)",
         );
 
-        // 3 Tab Buttons (visually distinct top-attached underline tabs vs recessed toggles)
-        let tab_names = ["1. Lighting & RT", "2. VFX & Post", "3. UI & Controls"];
+        // 4 Tab Buttons (visually distinct top-attached underline tabs vs recessed toggles)
+        let tab_names = ["1. Lighting", "2. VFX & Audio", "3. UI & Keys", "4. World Rates"];
         let tab_gap = 4.0;
-        let tab_w = (inner_w - tab_gap * 2.0) / 3.0;
+        let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
         self.draw_hud_fill(inner_x, tab_y + tab_h, inner_w, 1.0, [0.58, 0.48, 0.30, 0.50], sc);
         for (t, name) in tab_names.iter().enumerate() {
             let tx = inner_x + t as f32 * (tab_w + tab_gap);
@@ -218,7 +291,7 @@ impl WgpuRenderer {
                 (if self.tuning.audio_occlusion { "3D Audio RT: ON" } else { "3D Audio RT: OFF" }, self.tuning.audio_occlusion),
                 (if self.tuning.photo_mode { "Photo Mode: ON" } else { "Photo Mode [Ctrl+P]" }, self.tuning.photo_mode),
             ],
-            _ => [
+            2 => [
                 (if self.tuning.show_minimap { "Radar [Ctrl+M]: ON" } else { "Radar [Ctrl+M]: OFF" }, self.tuning.show_minimap),
                 (if self.tuning.native_unit_bars { "HD Unit Bars: ON" } else { "HD Unit Bars: OFF" }, self.tuning.native_unit_bars),
                 (if crate::RENDER_CFG.modern_hud != 0 { "Modern HUD [Ctrl+H]: ON" } else { "Modern HUD [Ctrl+H]: OFF" }, crate::RENDER_CFG.modern_hud != 0),
@@ -227,6 +300,16 @@ impl WgpuRenderer {
                 (vp_mode_str, crate::RENDER_CFG.widescreen > 0),
                 (dbg_str, self.tuning.debug_view > 0),
                 (if self.tuning.photo_mode { "Photo Mode: ON" } else { "Photo Mode [Ctrl+P]" }, self.tuning.photo_mode),
+            ],
+            _ => [
+                (if self.tuning.rate_auto_vip { "Auto-VIP: ON" } else { "Auto-VIP: OFF" }, self.tuning.rate_auto_vip),
+                ("Reset Defaults", false),
+                (if self.tuning.rate_exp > 1 { "EXP Boost: ON (100x)" } else { "EXP: Vanilla (1x)" }, self.tuning.rate_exp > 1),
+                (if self.tuning.rate_gold > 1 { "Gold Boost: ON (50x)" } else { "Gold: Vanilla (1x)" }, self.tuning.rate_gold > 1),
+                (if self.tuning.rate_military > 1 { "Mil Boost: ON (50x)" } else { "Military: Vanilla (1x)" }, self.tuning.rate_military > 1),
+                (if self.tuning.rate_speed > 0 { "Speed Bonus: +360" } else { "Speed: Vanilla (+0)" }, self.tuning.rate_speed > 0),
+                ("Sync / Show Rates", false),
+                ("Reload TOML Quests", false),
             ],
         };
 
@@ -274,7 +357,7 @@ impl WgpuRenderer {
                 ("Music Volume", mus as f32 / 100.0, format!("{}%", mus)),
                 ("Space Reverb", rev as f32 / 100.0, format!("{}%", rev)),
             ],
-            _ => {
+            2 => {
                 let vs = crate::RENDER_CFG.view_scale;
                 vec![
                     ("View Scale", (vs - 1.0).clamp(0.0, 1.0), format!("{:.2}x", vs)),
@@ -282,6 +365,13 @@ impl WgpuRenderer {
                     ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{:.2}x", z)),
                 ]
             }
+            _ => vec![
+                ("EXP Mult.", (self.tuning.rate_exp.saturating_sub(1) as f32) / 199.0, format!("{}x", self.tuning.rate_exp)),
+                ("Gold Mult.", (self.tuning.rate_gold.saturating_sub(1) as f32) / 199.0, format!("{}x", self.tuning.rate_gold)),
+                ("Military Mult.", (self.tuning.rate_military.saturating_sub(1) as f32) / 199.0, format!("{}x", self.tuning.rate_military)),
+                ("Speed Bonus", self.tuning.rate_speed as f32 / 600.0, format!("+{}", self.tuning.rate_speed)),
+                ("Skill Cap", (self.tuning.rate_skill_max.saturating_sub(100) as f32) / 900.0, format!("{}", self.tuning.rate_skill_max)),
+            ],
         };
 
         for (idx, (name, frac, val_str)) in sliders.iter().enumerate() {

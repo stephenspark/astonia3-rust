@@ -59,5 +59,21 @@ services:
       - "5556-5599:5556-5599"
       - "6214:6214"
 
+  # Pure-Rust server rewrite (SQLite WAL + TOML quests, zero MariaDB).
+  # Exposed on host port 5600 so it can run side-by-side with the legacy C server (5556-5599).
+  # Connect with `-server 127.0.0.1:5600` (or set server=127.0.0.1:5600 on the login screen).
+  server-rs:
+    build:
+      context: .
+      dockerfile: Dockerfile.rust
+    restart: unless-stopped
+    volumes:
+      - sqlite_data:/data
+      - ./data/quests:/app/data/quests:ro
+      - ./Astonia_3_Server/zones:/app/Astonia_3_Server/zones:ro
+    ports:
+      - "5600:5556"
+
 volumes:
   db_data:
+  sqlite_data:

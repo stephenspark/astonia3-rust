@@ -307,7 +307,14 @@ pub struct RenderTuning {
     pub photo_mode: bool,         // Hide HUD & boost Tilt-Shift DoF for screenshots
     pub debug_view: u32,          // 0=Normal, 1=RT-GI, 2=RT-AO, 3=Occluders, 4=Normals, 5=Bloom
     pub audio_occlusion: bool,    // 3D ray-traced audio wall occlusion via t_rt_grid
-    pub f12_tab: usize,           // 0=Lighting & RT, 1=VFX & Post, 2=UI & Debug
+    pub f12_tab: usize,           // 0=Lighting & RT, 1=VFX & Post, 2=UI & Debug, 3=World Rates
+    // Server world rates synced via /rates set <key> <val>
+    pub rate_exp: u32,            // 1..=1000 (default 1 = vanilla)
+    pub rate_gold: u32,           // 1..=1000 (default 1 = vanilla)
+    pub rate_military: u32,       // 1..=1000 (default 1 = vanilla)
+    pub rate_speed: u32,          // 0..=1000 (default 0 = vanilla)
+    pub rate_skill_max: u32,      // 100..=1000 (default 500 = cheat QoL default kept)
+    pub rate_auto_vip: bool,      // default true (cheat QoL default kept)
 }
 
 impl Default for RenderTuning {
@@ -339,6 +346,12 @@ impl Default for RenderTuning {
             debug_view: 0,
             audio_occlusion: true,
             f12_tab: 0,
+            rate_exp: 1,
+            rate_gold: 1,
+            rate_military: 1,
+            rate_speed: 0,
+            rate_skill_max: 500,
+            rate_auto_vip: true,
         }
     }
 }

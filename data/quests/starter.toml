@@ -1,0 +1,34 @@
+# Declarative Astonia 3 Quests (no compiled C needed!)
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "courtyard_welcome"
+title = "Orientation in the Courtyard"
+description = "Speak with James near the arcane pad to complete your orientation and receive a small pouch of gold and experience."
+npc = "James"
+trigger_words = ["hello", "hi", "quest", "help", "orientation"]
+requires_level = 1
+requires_flags = []
+grants_flags = ["courtyard_welcome_done"]
+reward_exp = 250
+reward_gold = 100
+start_text = "Welcome to the Rust realm, traveler! Say 'report' to finish your orientation."
+complete_words = ["report", "done", "ready", "thanks"]
+complete_text = "Fine work! Here is your starter purse. Try /rates to inspect or tune the world multipliers."
+already_done_text = "You have already completed your courtyard orientation. Safe travels!"
+
+[[quest]]
+id = "courtyard_scouts_report"
+title = "Scout the Courtyard"
+description = "Return to James after orienting yourself and mention the 'walls' to report the state of the ruined courtyard defenses."
+npc = "James"
+trigger_words = ["walls", "defenses", "scout"]
+requires_level = 1
+requires_flags = ["courtyard_welcome_done"]
+grants_flags = ["courtyard_scout_done"]
+reward_exp = 500
+reward_gold = 250
+start_text = "The old stone walls still stand. Say 'secure' to log your scout report."
+complete_words = ["secure", "clear", "intact"]
+complete_text = "Logged! The bastion holds. Quest rewards scale live with your EXP and Gold multipliers."
+already_done_text = "Your scout report is already filed with the bastion."

@@ -22,6 +22,11 @@ astonia_launcher.ini
 Astonia_3_Client/moac/build/
 Astonia_3_Client/render_rs/target/
 xtask/target/
+astonia_proto/target/
+astonia_server/target/
+*.db
+*.db-wal
+*.db-shm
 Astonia_3_Client/gfx_raw/
 Astonia_3_Client/sfx_raw/
 Astonia_3_Client/explored/

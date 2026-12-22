@@ -8,3 +8,9 @@ Astonia_3_Server/runtime
 Astonia_3_Server/*.log
 Astonia_3_Server/*.ilog
 Astonia_3_Server/*.elog
+astonia_proto/target
+astonia_server/target
+xtask/target
+*.db
+*.db-wal
+*.db-shm

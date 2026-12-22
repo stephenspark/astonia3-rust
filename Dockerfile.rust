@@ -1,0 +1,21 @@
+# Multi-stage build for the pure-Rust Astonia 3 server (embedded SQLite, zero MariaDB)
+FROM rust:1-bookworm AS builder
+
+WORKDIR /src
+COPY astonia_proto ./astonia_proto
+COPY astonia_server ./astonia_server
+
+RUN cargo build --release --manifest-path astonia_server/Cargo.toml
+
+FROM debian:bookworm-slim
+
+WORKDIR /app
+COPY --from=builder /src/astonia_server/target/release/astonia_server /usr/local/bin/astonia_server
+COPY data/quests /app/data/quests
+
+RUN mkdir -p /data
+VOLUME ["/data"]
+EXPOSE 5556
+
+ENTRYPOINT ["/usr/local/bin/astonia_server"]
+CMD ["--port", "5556", "--db", "/data/astonia.db", "--map", "/app/Astonia_3_Server/zones/1/above1.map", "--quests", "/app/data/quests"]

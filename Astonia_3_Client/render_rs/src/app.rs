@@ -136,6 +136,11 @@ unsafe fn parse_args() -> i32 {
         if lower == "ultrawide" || lower == "wide" {
             crate::RENDER_CFG.widescreen = 1;
             DD_CFG.windowed = 1;
+        } else if lower == "server" {
+            if let Some(val) = args.get(i + 1) {
+                copy_str_to_buf(&mut *(&raw mut APP.launcher_server), val);
+                i += 1;
+            }
         } else if lower == "w" {
             DD_CFG.windowed = 1;
         } else if lower == "s" {

@@ -165,6 +165,44 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
     ok
 }
 
+fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
+    let manifest = root.join("astonia_server").join("Cargo.toml");
+    let build_args = vec![
+        "build".to_string(),
+        "--release".to_string(),
+        "--manifest-path".to_string(),
+        manifest.display().to_string(),
+    ];
+    println!("Building pure Rust Astonia 3 server (SQLite)...");
+    if !run_cargo(&build_args) {
+        return false;
+    }
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let exe = root
+        .join("astonia_server")
+        .join("target")
+        .join("release")
+        .join(format!("astonia_server{ext}"));
+    Command::new(exe)
+        .current_dir(root)
+        .args(extra)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn cmd_test_server(root: &Path) -> bool {
+    let proto_manifest = root.join("astonia_proto").join("Cargo.toml");
+    let srv_manifest = root.join("astonia_server").join("Cargo.toml");
+    println!("Running astonia_proto unit tests...");
+    let ok1 = run_cargo(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
+    if !ok1 {
+        return false;
+    }
+    println!("Running astonia_server unit tests...");
+    run_cargo(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
+}
+
 fn cmd_server(root: &Path) -> bool {
     Command::new("docker")
         .current_dir(root)
@@ -184,7 +222,9 @@ fn print_help() {
     println!("  test               Run client unit tests (--release --lib --test-threads=1)");
     println!("  play [args...]     Launch Astonia3");
     println!("  qa [shot.png]      Run silent headless QA check as QATest");
-    println!("  server             Rebuild and start Docker server + MariaDB");
+    println!("  server             Rebuild and start legacy Docker server + MariaDB");
+    println!("  server-rs [args]   Build and run pure-Rust server (SQLite, no Docker)");
+    println!("  test-server        Run astonia_proto and astonia_server unit tests");
 }
 
 fn main() -> ExitCode {
@@ -201,6 +241,8 @@ fn main() -> ExitCode {
         "play" => cmd_play(&root, rest),
         "qa" => cmd_qa(&root, rest),
         "server" => cmd_server(&root),
+        "server-rs" => cmd_server_rs(&root, rest),
+        "test-server" => cmd_test_server(&root),
         "-h" | "--help" | "help" => {
             print_help();
             true

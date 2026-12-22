@@ -124,11 +124,11 @@ impl WgpuRenderer {
             if event == 1 && in_panel {
                 self.panel_mouse_captured = true;
 
-                // Check 3 Tab buttons
-                let tab_gap = 6.0;
-                let tab_w = (inner_w - tab_gap * 2.0) / 3.0;
+                // Check 4 Tab buttons
+                let tab_gap = 4.0;
+                let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
                 if ly >= tab_y && ly <= tab_y + tab_h {
-                    for t in 0..3 {
+                    for t in 0..4 {
                         let tx = inner_x + t as f32 * (tab_w + tab_gap);
                         if lx >= tx && lx <= tx + tab_w {
                             self.tuning.f12_tab = t;
@@ -159,7 +159,8 @@ impl WgpuRenderer {
                 let slider_count = match self.tuning.f12_tab {
                     0 => 6,
                     1 => 7,
-                    _ => 3,
+                    2 => 3,
+                    _ => 5,
                 };
                 for idx in 0..slider_count {
                     let sy = slider_y0 + idx as f32 * slider_step;
