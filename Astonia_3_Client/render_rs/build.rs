@@ -15,6 +15,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed={}", rc_path.display());
     println!("cargo:rerun-if-changed={}", moac_dir.join("resource.h").display());
+    println!("cargo:rerun-if-changed={}", moac_dir.join("res").join("moa3.ico").display());
 
     // Compile Windows resources (app icon + custom game cursors) via rc.exe
     let status = Command::new("rc.exe")

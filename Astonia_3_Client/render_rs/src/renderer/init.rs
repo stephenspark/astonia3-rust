@@ -733,6 +733,10 @@ impl WgpuRenderer {
             ui_bar_frame: None,
             ui_drawer_panel: None,
             ui_globe_frame: None,
+            ui_class_warrior: None,
+            ui_class_mage: None,
+            ui_warning_crest: None,
+            ui_card_bezel: None,
             bmp_fonts_ready: false,
             ttf_fonts_ready: false,
             login_assets_ready: false,
@@ -793,6 +797,7 @@ impl WgpuRenderer {
             hud_pending_action: 0,
             hud_mouse_captured: false,
             in_game_frame: false,
+            companion: ui::companion::CompanionUiState::default(),
         })
     }
 

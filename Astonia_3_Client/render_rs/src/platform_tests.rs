@@ -53,3 +53,17 @@ fn cursor_position_and_refresh_ms_behave_sensibly() {
     let ms = refresh_frame_ms();
     assert!(ms > 0.0 && ms <= 1000.0 / 60.0 + 0.01);
 }
+
+#[test]
+fn embedded_icon_and_cursors_decode_cleanly() {
+    assert!(load_app_icon().is_some());
+    for (bytes, label) in [
+        (include_bytes!("../../moac/res/cursor_default.png").as_slice(), "default"),
+        (include_bytes!("../../moac/res/cursor_attack.png").as_slice(), "attack"),
+        (include_bytes!("../../moac/res/cursor_spell.png").as_slice(), "spell"),
+    ] {
+        let (w, h, rgba) = decode_png_rgba(bytes).unwrap_or_else(|| panic!("{label} cursor failed to decode"));
+        assert_eq!((w, h), (40, 40), "{label} cursor size");
+        assert_eq!(rgba.len(), (w * h * 4) as usize);
+    }
+}

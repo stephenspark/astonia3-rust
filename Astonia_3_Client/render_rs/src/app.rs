@@ -337,7 +337,8 @@ impl ApplicationHandler for ClientApp {
         let mut attrs = Window::default_attributes()
             .with_title(&self.title)
             .with_visible(!hidden)
-            .with_inner_size(LogicalSize::new(init_w as f64, init_h as f64));
+            .with_inner_size(LogicalSize::new(init_w as f64, init_h as f64))
+            .with_window_icon(platform::load_app_icon());
         if !windowed && !hidden {
             attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
         }
@@ -353,6 +354,7 @@ impl ApplicationHandler for ClientApp {
         };
 
         platform::set_window(win.clone(), !windowed && !hidden);
+        platform::init_custom_cursors(event_loop);
         self.window = Some(win);
 
         if dd_init(self.width, self.height) == -1 {

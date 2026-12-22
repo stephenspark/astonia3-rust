@@ -3,6 +3,7 @@
 
 use super::*;
 
+pub(crate) mod companion;
 mod f12;
 mod frame;
 mod hud;
@@ -80,6 +81,9 @@ impl WgpuRenderer {
                 return true;
             }
             if self.target_frame.active && self.target_frame.locked && Self::point_in_rect(lx, ly, target_frame) {
+                return true;
+            }
+            if self.companion_captures_point(lx, ly) {
                 return true;
             }
         }
@@ -195,6 +199,9 @@ impl WgpuRenderer {
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
         if unsafe { crate::RENDER_CFG.modern_hud } != 0 && !self.tuning.photo_mode && self.in_game_frame {
+            if self.handle_companion_mouse(lx, ly, event) {
+                return true;
+            }
             let (top_strip, chat_box, action_bar, target_frame) = self.modern_hud_rects();
             let in_top = Self::point_in_rect(lx, ly, top_strip);
             let in_chat = Self::point_in_rect(lx, ly, chat_box);
@@ -283,6 +290,7 @@ impl WgpuRenderer {
         self.render_world_labels(sc);
         self.render_target_frame(sc);
         self.render_modern_hud(sc);
+        self.render_companion_frame(sc);
 
         // 1. Floating XP / Gold / HP popups
         let active_popups: Vec<(String, f32, f32, [f32; 4])> = self

@@ -539,6 +539,14 @@ pub fn sv_server(buf: *const u8) {
     }
 }
 
+pub fn sv_companion(buf: *const u8) {
+    if buf.is_null() {
+        return;
+    }
+    let slice = unsafe { std::slice::from_raw_parts(buf, 20) };
+    crate::hd_set_companion_packet(slice);
+}
+
 #[cfg(test)]
 #[path = "server_state_tests.rs"]
 mod tests;

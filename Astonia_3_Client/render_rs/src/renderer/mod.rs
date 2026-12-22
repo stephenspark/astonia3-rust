@@ -162,6 +162,10 @@ enum TexKey {
     UiBarFrame,
     UiDrawerPanel,
     UiGlobeFrame,
+    UiClassWarrior,
+    UiClassMage,
+    UiWarningCrest,
+    UiCardBezel,
     Minimap,
 }
 
@@ -478,6 +482,10 @@ pub struct WgpuRenderer {
     ui_bar_frame: Option<GpuTex>,
     ui_drawer_panel: Option<GpuTex>,
     ui_globe_frame: Option<GpuTex>,
+    ui_class_warrior: Option<GpuTex>,
+    ui_class_mage: Option<GpuTex>,
+    ui_warning_crest: Option<GpuTex>,
+    ui_card_bezel: Option<GpuTex>,
     bmp_fonts_ready: bool,
     ttf_fonts_ready: bool,
     login_assets_ready: bool,
@@ -551,6 +559,7 @@ pub struct WgpuRenderer {
     hud_pending_action: i32,
     hud_mouse_captured: bool,
     in_game_frame: bool,
+    companion: ui::companion::CompanionUiState,
 }
 
 /// Detect animated water/lava sprites by verified Astonia 3 tileset IDs (from ice.pre / final_lava.pre / sprite.c)
@@ -575,7 +584,7 @@ fn classify_env_sprite(sprite_id: i32, underwater: bool) -> f32 {
 
 mod init;
 mod scene;
-mod ui;
+pub(crate) mod ui;
 
 #[cfg(test)]
 mod tests;

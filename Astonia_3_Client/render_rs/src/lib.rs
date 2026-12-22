@@ -547,6 +547,16 @@ pub fn hd_hud_poll_action() -> i32 {
     0
 }
 
+pub fn hd_set_companion_packet(buf: &[u8]) {
+    if let Some(snap) = renderer::ui::companion::CompanionSnapshot::parse_packet(buf) {
+        if let Ok(mut guard) = ren_cell().lock() {
+            if let Some(r) = guard.as_mut() {
+                r.set_companion_state(snap);
+            }
+        }
+    }
+}
+
 pub fn hd_draw_frosted_panel(
     sx: i32,
     sy: i32,
@@ -1010,6 +1020,7 @@ pub fn hd_login_result() -> i32 {
 
 pub fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide: *mut i32) {
     if let Ok(mut st) = login_cell().lock() {
+        st.poll_pending();
         unsafe {
             if !out_toggle_fs.is_null() {
                 *out_toggle_fs = if st.pending_toggle_fullscreen { 1 } else { 0 };

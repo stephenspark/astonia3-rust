@@ -523,6 +523,10 @@ impl WgpuRenderer {
                 TexKey::UiBarFrame => self.ui_bar_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiDrawerPanel => self.ui_drawer_panel.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassWarrior => self.ui_class_warrior.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassMage => self.ui_class_mage.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiWarningCrest => self.ui_warning_crest.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiCardBezel => self.ui_card_bezel.as_ref().map(|t| &t.bg_linear),
                 TexKey::Minimap => Some(&self.minimap_tex.bg_nearest),
             }
         };

@@ -26,7 +26,7 @@ use crate::gui::panels::{
     display_scrollbars, display_skill, display_wear,
 };
 use crate::gui::popups::{display_color, display_teleport, display_tutor};
-use crate::net::protocol::{cmd_speed, cmd_use_inv, exp2level, level2exp};
+use crate::net::protocol::{cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp};
 use crate::net::server_effects::find_cn_ceffect;
 
 const DIST: usize = crate::net::server_map::DIST;
@@ -185,6 +185,12 @@ pub fn display() {
                     GUI_PANEL.display_help = 0;
                 }
             }
+            30 => cmd_text(c"/companion warrior".as_ptr()),
+            31 => cmd_text(c"/companion mage".as_ptr()),
+            32 => cmd_text(c"/companion aggressive".as_ptr()),
+            33 => cmd_text(c"/companion defensive".as_ptr()),
+            34 => cmd_text(c"/companion passive".as_ptr()),
+            35 => cmd_text(c"/companion dismiss".as_ptr()),
             _ => {}
         }
 

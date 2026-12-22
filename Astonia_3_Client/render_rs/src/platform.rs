@@ -3,8 +3,9 @@
 use std::sync::{Arc, Mutex, OnceLock};
 
 use winit::dpi::LogicalSize;
+use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::KeyCode;
-use winit::window::{CursorIcon, Fullscreen, Window};
+use winit::window::{Cursor, CursorIcon, CustomCursor, Fullscreen, Icon, Window};
 
 pub const VK_BACK: i32 = 0x08;
 pub const VK_TAB: i32 = 0x09;
@@ -45,6 +46,20 @@ pub const VK_OEM_MINUS: i32 = 0xBD;
 pub const VK_OEM_4: i32 = 0xDB;
 pub const VK_OEM_6: i32 = 0xDD;
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum GameCursor {
+    Default,
+    Attack,
+    Spell,
+    System(CursorIcon),
+}
+
+struct CustomCursors {
+    default: Option<CustomCursor>,
+    attack: Option<CustomCursor>,
+    spell: Option<CustomCursor>,
+}
+
 struct PlatformState {
     window: Option<Arc<Window>>,
     shift: bool,
@@ -55,7 +70,8 @@ struct PlatformState {
     cursor_y: i32,
     fullscreen: bool,
     last_title: String,
-    last_cursor: Option<CursorIcon>,
+    last_cursor: Option<GameCursor>,
+    custom_cursors: CustomCursors,
     cached_frame_ms: f64,
 }
 
@@ -72,6 +88,11 @@ impl Default for PlatformState {
             fullscreen: false,
             last_title: String::new(),
             last_cursor: None,
+            custom_cursors: CustomCursors {
+                default: None,
+                attack: None,
+                spell: None,
+            },
             cached_frame_ms: 0.0,
         }
     }
@@ -167,20 +188,90 @@ pub fn set_fullscreen(enable: bool) {
     }
 }
 
-pub fn set_cursor_icon(icon: CursorIcon) {
-    let win = {
+fn decode_png_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = dec.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => raw.to_vec(),
+        png::ColorType::Rgb => raw
+            .chunks_exact(3)
+            .flat_map(|c| [c[0], c[1], c[2], 255])
+            .collect(),
+        _ => return None,
+    };
+    Some((info.width, info.height, rgba))
+}
+
+/// Decodes the embedded dark-fantasy shield crest PNG for the cross-platform window/taskbar icon.
+pub fn load_app_icon() -> Option<Icon> {
+    let (w, h, rgba) = decode_png_rgba(include_bytes!("../../moac/res/app_icon.png"))?;
+    Icon::from_rgba(rgba, w, h).ok()
+}
+
+/// Creates and caches custom dark-fantasy mouse cursors (gauntlet, broadsword, arcane reticle).
+pub fn init_custom_cursors(event_loop: &ActiveEventLoop) {
+    let make = |bytes: &[u8], hx: u16, hy: u16| -> Option<CustomCursor> {
+        let (w, h, rgba) = decode_png_rgba(bytes)?;
+        let src = CustomCursor::from_rgba(rgba, w as u16, h as u16, hx, hy).ok()?;
+        Some(event_loop.create_custom_cursor(src))
+    };
+    let default = make(include_bytes!("../../moac/res/cursor_default.png"), 1, 1);
+    let attack = make(include_bytes!("../../moac/res/cursor_attack.png"), 1, 1);
+    let spell = make(include_bytes!("../../moac/res/cursor_spell.png"), 20, 20);
+    if let Ok(mut st) = state().lock() {
+        st.custom_cursors = CustomCursors {
+            default,
+            attack,
+            spell,
+        };
+        st.last_cursor = None;
+    }
+    set_game_cursor(GameCursor::Default);
+}
+
+pub fn set_game_cursor(cursor: GameCursor) {
+    let (win, resolved): (Option<Arc<Window>>, Cursor) = {
         let Ok(mut st) = state().lock() else {
             return;
         };
-        if st.last_cursor == Some(icon) {
+        if st.last_cursor == Some(cursor) {
             return;
         }
-        st.last_cursor = Some(icon);
-        st.window.clone()
+        st.last_cursor = Some(cursor);
+        let c = match cursor {
+            GameCursor::Default => st
+                .custom_cursors
+                .default
+                .clone()
+                .map(Cursor::Custom)
+                .unwrap_or(Cursor::Icon(CursorIcon::Default)),
+            GameCursor::Attack => st
+                .custom_cursors
+                .attack
+                .clone()
+                .map(Cursor::Custom)
+                .unwrap_or(Cursor::Icon(CursorIcon::Crosshair)),
+            GameCursor::Spell => st
+                .custom_cursors
+                .spell
+                .clone()
+                .map(Cursor::Custom)
+                .unwrap_or(Cursor::Icon(CursorIcon::Crosshair)),
+            GameCursor::System(icon) => Cursor::Icon(icon),
+        };
+        (st.window.clone(), c)
     };
     if let Some(w) = win {
-        w.set_cursor(icon);
+        w.set_cursor(resolved);
     }
+}
+
+pub fn set_cursor_icon(icon: CursorIcon) {
+    set_game_cursor(GameCursor::System(icon));
 }
 
 pub fn set_cursor_visible(visible: bool) {

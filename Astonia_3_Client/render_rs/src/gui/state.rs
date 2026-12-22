@@ -529,41 +529,46 @@ pub fn gui_is_alt_down() -> i32 {
 }
 
 pub unsafe fn set_cmd_cursor(cmd: i32) {
-    let icon = match cmd {
-        CMD_MAP_MOVE => CursorIcon::Default,
+    use platform::GameCursor;
+    let cursor = match cmd {
+        CMD_MAP_MOVE => GameCursor::Default,
         CMD_MAP_DROP | CMD_INV_DROP | CMD_WEA_DROP | CMD_CON_DROP | CMD_CON_FASTDROP
-        | CMD_DROP_GOLD => CursorIcon::Grabbing,
+        | CMD_DROP_GOLD => GameCursor::System(CursorIcon::Grabbing),
         CMD_ITM_TAKE | CMD_INV_TAKE | CMD_WEA_TAKE | CMD_CON_TAKE | CMD_CON_FASTTAKE
-        | CMD_TAKE_GOLD | CMD_TELEPORT => CursorIcon::Grab,
+        | CMD_TAKE_GOLD | CMD_TELEPORT => GameCursor::System(CursorIcon::Grab),
         CMD_ITM_USE | CMD_INV_USE | CMD_WEA_USE | CMD_HELP_NEXT | CMD_HELP_PREV
         | CMD_HELP_CLOSE | CMD_HELP | CMD_QUEST | CMD_EXIT | CMD_NOLOOK | CMD_COLOR => {
-            CursorIcon::Pointer
+            GameCursor::System(CursorIcon::Pointer)
         }
-        CMD_ITM_USE_WITH | CMD_INV_USE_WITH | CMD_WEA_USE_WITH => CursorIcon::Alias,
-        CMD_CHR_ATTACK => CursorIcon::Crosshair,
-        CMD_CHR_GIVE => CursorIcon::Copy,
-        CMD_INV_SWAP | CMD_WEA_SWAP | CMD_CON_SWAP => CursorIcon::Move,
-        CMD_CON_BUY | CMD_CON_FASTBUY | CMD_CON_SELL | CMD_CON_FASTSELL => CursorIcon::Pointer,
+        CMD_ITM_USE_WITH | CMD_INV_USE_WITH | CMD_WEA_USE_WITH => {
+            GameCursor::System(CursorIcon::Alias)
+        }
+        CMD_CHR_ATTACK => GameCursor::Attack,
+        CMD_CHR_GIVE => GameCursor::System(CursorIcon::Copy),
+        CMD_INV_SWAP | CMD_WEA_SWAP | CMD_CON_SWAP => GameCursor::System(CursorIcon::Move),
+        CMD_CON_BUY | CMD_CON_FASTBUY | CMD_CON_SELL | CMD_CON_FASTSELL => {
+            GameCursor::System(CursorIcon::Pointer)
+        }
         CMD_MAP_LOOK | CMD_ITM_LOOK | CMD_CHR_LOOK | CMD_INV_LOOK | CMD_WEA_LOOK
-        | CMD_CON_LOOK => CursorIcon::Help,
+        | CMD_CON_LOOK => GameCursor::System(CursorIcon::Help),
         CMD_MAP_CAST_L | CMD_ITM_CAST_L | CMD_CHR_CAST_L | CMD_MAP_CAST_R | CMD_ITM_CAST_R
-        | CMD_CHR_CAST_R => CursorIcon::Crosshair,
+        | CMD_CHR_CAST_R => GameCursor::Spell,
         CMD_SPL_SET_L | CMD_SPL_SET_R | CMD_SPEED0 | CMD_SPEED1 | CMD_SPEED2 | CMD_COMBAT0
-        | CMD_COMBAT1 | CMD_COMBAT2 => CursorIcon::Pointer,
-        CMD_SKL_RAISE => CursorIcon::Cell,
-        CMD_SAY_HITSEL => CursorIcon::Text,
-        CMD_JUNK_ITEM => CursorIcon::NotAllowed,
+        | CMD_COMBAT1 | CMD_COMBAT2 => GameCursor::System(CursorIcon::Pointer),
+        CMD_SKL_RAISE => GameCursor::System(CursorIcon::Cell),
+        CMD_SAY_HITSEL => GameCursor::System(CursorIcon::Text),
+        CMD_JUNK_ITEM => GameCursor::System(CursorIcon::NotAllowed),
         CMD_HELP_MISC => {
             if SEL.helpsel != -1 || SEL.questsel != -1 {
-                CursorIcon::Pointer
+                GameCursor::System(CursorIcon::Pointer)
             } else {
-                CursorIcon::Default
+                GameCursor::Default
             }
         }
-        _ => CursorIcon::Default,
+        _ => GameCursor::Default,
     };
 
-    platform::set_cursor_icon(icon);
+    platform::set_game_cursor(cursor);
 }
 
 pub fn set_cmd_key_states() {

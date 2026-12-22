@@ -1,0 +1,97 @@
+use super::*;
+
+#[test]
+fn create_packet_encodes_magic_flags_and_obfuscated_password() {
+    let pkt = encode_create_packet(
+        "Aldric",
+        "secret",
+        "hero@example.com",
+        CharClass::Mage,
+        CharGender::Female,
+    );
+    assert_eq!(pkt.len(), CREATE_PKT_LEN);
+    assert_eq!(&pkt[0..3], &[0xA3, 0x01, ACCT_OP_CREATE]);
+    assert_eq!(pkt[3], 3); // Female (1) | Mage (2)
+    assert_eq!(&pkt[4..10], b"Aldric");
+    assert_eq!(pkt[10], 0);
+    assert_eq!(&pkt[60..76], b"hero@example.com");
+
+    // Decrypting round-trip recovers the original password
+    let mut pw = [0u8; 16];
+    pw.copy_from_slice(&pkt[44..60]);
+    crate::net::protocol::decrypt(
+        pkt[4..44].as_ptr() as *const std::ffi::c_char,
+        pw.as_mut_ptr() as *mut std::ffi::c_char,
+    );
+    assert_eq!(&pw[..6], b"secret");
+    assert_eq!(pw[6], 0);
+}
+
+#[test]
+fn delete_packet_encodes_magic_and_credentials() {
+    let pkt = encode_delete_packet("Aldric", "pw123");
+    assert_eq!(pkt.len(), DELETE_PKT_LEN);
+    assert_eq!(&pkt[0..4], &[0xA3, 0x01, ACCT_OP_DELETE, 0]);
+    assert_eq!(&pkt[4..10], b"Aldric");
+
+    let mut pw = [0u8; 16];
+    pw.copy_from_slice(&pkt[44..60]);
+    crate::net::protocol::decrypt(
+        pkt[4..44].as_ptr() as *const std::ffi::c_char,
+        pw.as_mut_ptr() as *mut std::ffi::c_char,
+    );
+    assert_eq!(&pw[..5], b"pw123");
+    assert_eq!(pw[5], 0);
+}
+
+#[test]
+fn parse_account_response_skips_leading_realtime_bytes() {
+    let mut raw = vec![0x45, 36, 1, 2, 3, 4]; // simulated framed SV_REALTIME
+    let msg = b"Character created.";
+    raw.extend_from_slice(&[0xA3, 0xAC, 0, msg.len() as u8]);
+    raw.extend_from_slice(msg);
+    assert_eq!(
+        parse_account_response(&raw),
+        Some((0, "Character created.".to_string()))
+    );
+
+    // Incomplete trailer returns None
+    assert_eq!(parse_account_response(&raw[..raw.len() - 3]), None);
+    // Error status preserved
+    let mut err = vec![0xA3, 0xAC, 2, 5];
+    err.extend_from_slice(b"Taken");
+    assert_eq!(parse_account_response(&err), Some((2, "Taken".to_string())));
+}
+
+#[test]
+fn delete_arms_only_on_exact_name_and_password() {
+    let mut st = LoginState::default();
+    st.delete_name = "Aldric".to_string();
+    st.delete_password = "pw".to_string();
+    assert!(!st.is_delete_armed());
+
+    st.delete_confirm = "aldric".to_string(); // wrong case
+    assert!(!st.is_delete_armed());
+
+    st.delete_confirm = "Aldric".to_string();
+    assert!(st.is_delete_armed());
+
+    st.delete_password.clear();
+    assert!(!st.is_delete_armed());
+}
+
+#[test]
+fn layouts_fit_within_safe_bounds_across_aspect_ratios() {
+    for &(w, h) in &[(800.0, 600.0), (1280.0, 720.0), (2560.0, 1080.0)] {
+        let ll = LoginLayout::compute(w, h);
+        let cl = CreateLayout::compute(w, h);
+        let dl = DeleteLayout::compute(w, h);
+
+        for c in [ll.card, cl.card, dl.card] {
+            assert!(c.x >= 42.0 && c.y >= 48.0, "card too close to edge at {w}x{h}: {c:?}");
+            assert!(c.x + c.w <= w - 42.0 && c.y + c.h <= h - 48.0, "card overflows at {w}x{h}: {c:?}");
+        }
+        assert!(cl.btn_create.x + cl.btn_create.w < cl.btn_back.x);
+        assert!(dl.btn_cancel.x + dl.btn_cancel.w < dl.btn_confirm_delete.x);
+    }
+}
