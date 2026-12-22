@@ -11,3 +11,4 @@ pub mod panels;
 pub mod pick;
 pub mod popups;
 pub mod state;
+pub mod tooltip;

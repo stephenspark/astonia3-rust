@@ -573,6 +573,7 @@ impl WgpuRenderer {
         self.overlay_verts.clear();
         self.overlay_batches.clear();
         self.world_labels.clear();
+        self.world_unit_plates.clear();
         self.world_batch_end = 0;
     }
 
@@ -1153,12 +1154,46 @@ impl WgpuRenderer {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_unit_plate(
+        &mut self,
+        scrx: f32,
+        scry: f32,
+        x_offset: i32,
+        y_offset: i32,
+        mut plate: WorldUnitPlate,
+    ) {
+        if self.world_unit_plates.len() >= 128 {
+            return;
+        }
+        let z = unsafe { crate::RENDER_CFG.zoom };
+        let piv_x = self.zoom_pivot_x();
+        let piv_y = self.zoom_pivot_y();
+        let base_x = scrx + x_offset as f32 + self.cam_sub_x;
+        let base_y = scry + y_offset as f32 + self.cam_sub_y;
+        let lx = piv_x + (base_x - piv_x) * z;
+        let ly = piv_y + (base_y - piv_y) * z;
+        if lx < -80.0 || lx > self.log_w as f32 + 80.0 || ly < -40.0 || ly > self.log_h as f32 + 40.0 {
+            return;
+        }
+        plate.lx = lx;
+        plate.ly = ly;
+        self.world_unit_plates.push(plate);
+    }
+
     pub(super) unsafe fn ensure_fonts(&mut self) {
         if !self.ttf_fonts_ready {
-            // High-DPI crisp TrueType atlases for Modern HUD, F12 menu, chat & optional F8 HD text
-            let specs = [(34, false, 11.2f32), (30, true, 10.2f32), (40, true, 13.5f32)];
-            for (i, (px, bold, lh)) in specs.into_iter().enumerate() {
-                let data = font::rasterize_ttf_atlas(px, bold, lh);
+            // High-DPI semantic TrueType atlases:
+            //   0 = Body (sans regular), 1 = Label/Bold (sans bold),
+            //   2 = Title (Georgia serif bold), 3 = Micro/Keycap (sans bold small)
+            let specs: [(&str, i32, bool, f32); 4] = [
+                ("Segoe UI", 34, false, 11.0),
+                ("Segoe UI", 32, true, 10.2),
+                ("Georgia", 42, true, 13.8),
+                ("Segoe UI", 26, true, 8.8),
+            ];
+            for (i, (face, px, bold, lh)) in specs.into_iter().enumerate() {
+                let data = font::rasterize_ttf_atlas_face(face, px, bold, lh);
                 let tex = Self::upload_rgba_tex(
                     &self.device,
                     &self.queue,
@@ -1290,9 +1325,12 @@ impl WgpuRenderer {
             if b == 0 || b == DDT {
                 break;
             }
-            let adv = font::char_dim(font_idx, b) as f32;
+            let mut adv = font::char_dim(font_idx, b) as f32;
             if (32..127).contains(&b) {
                 let g = self.ttf_fonts[font_idx].glyphs[b as usize];
+                if g.valid {
+                    adv = g.adv_x * fscale;
+                }
                 if g.valid && g.w > 0 && g.h > 0 {
                     let cx = (b as u32 % TTF_COLS) * TTF_CELL_W;
                     let cy = (b as u32 / TTF_COLS) * TTF_CELL_H;
@@ -1350,7 +1388,7 @@ impl WgpuRenderer {
         scissor: [u32; 4],
         text: &str,
     ) {
-        let fi = font_idx.min(2);
+        let fi = font_idx.min(3);
         let fscale = self.ttf_fonts[fi].logical_h / self.ttf_fonts[fi].raster_px.max(1) as f32;
         let inv_w = 1.0 / TTF_ATLAS_W as f32;
         let inv_h = 1.0 / TTF_ATLAS_H as f32;
@@ -1418,21 +1456,48 @@ impl WgpuRenderer {
         clipex: i32,
         clipey: i32,
     ) -> i32 {
-        let font_idx = if (flags & DD_SMALL) != 0 {
+        let use_ttf = crate::RENDER_CFG.fonts_enabled != 0 || crate::RENDER_CFG.modern_hud != 0;
+        let bmp_font_idx = if (flags & DD_SMALL) != 0 {
             1
         } else if (flags & DD_BIG) != 0 {
             2
         } else {
             0
         };
+        let font_idx = if use_ttf && (flags & DD_SMALL) != 0 {
+            3 // Crisp 8.8px sans bold micro font for labels/chips/badges
+        } else {
+            bmp_font_idx
+        };
 
-        let mut width = 0;
-        for &b in bytes {
-            if b == 0 || b == DDT {
-                break;
+        self.ensure_fonts();
+
+        let width = if use_ttf {
+            let slot = &self.ttf_fonts[font_idx];
+            let fscale = slot.logical_h / slot.raster_px.max(1) as f32;
+            let mut w = 0.0f32;
+            for &b in bytes {
+                if b == 0 || b == DDT {
+                    break;
+                }
+                if (32..127).contains(&b) {
+                    let g = slot.glyphs[b as usize];
+                    if g.valid {
+                        w += g.adv_x * fscale;
+                    }
+                }
             }
-            width += font::char_dim(font_idx, b);
-        }
+            w.round() as i32
+        } else {
+            let mut w = 0;
+            for &b in bytes {
+                if b == 0 || b == DDT {
+                    break;
+                }
+                w += font::char_dim(bmp_font_idx, b);
+            }
+            w
+        };
 
         if (flags & DD_CENTER) != 0 {
             sx -= width / 2;
@@ -1444,14 +1509,13 @@ impl WgpuRenderer {
             return sx + width;
         }
 
-        self.ensure_fonts();
         let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
         let [r, g, b] = upscale::rgb565_to_rgb8(color565);
         let col = [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0];
         let lx = (sx + x_offset) as f32;
         let ly = (sy + y_offset) as f32;
 
-        if crate::RENDER_CFG.fonts_enabled != 0 {
+        if use_ttf {
             if (flags & DD_FRAME) != 0 {
                 let blk = [0.0, 0.0, 0.0, 0.86];
                 self.draw_ttf_run(font_idx, lx - 0.8, ly, blk, sc, bytes, true);
@@ -1501,7 +1565,7 @@ impl WgpuRenderer {
         let lx = (sx + x_offset) as f32;
         let ly = (sy + y_offset) as f32;
 
-        if crate::RENDER_CFG.fonts_enabled != 0 {
+        if crate::RENDER_CFG.fonts_enabled != 0 || crate::RENDER_CFG.modern_hud != 0 {
             self.draw_ttf_run(font_idx, lx + 0.7, ly + 0.7, [0.0, 0.0, 0.0, 0.78], sc, &tmp, true);
             self.draw_ttf_run(font_idx, lx, ly, col, sc, &tmp, true);
         } else {

@@ -18,6 +18,38 @@ impl WgpuRenderer {
         self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px1 - t, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
     }
 
+    /// Horizontal 3-slice renderer so brass end caps & rivets never stretch on wide/narrow buttons & strips.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_horiz_three_slice(
+        &mut self,
+        tex: TexKey,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        cap_uv: f32,
+        cap_aspect: f32,
+        tint: [f32; 4],
+        sc: [u32; 4],
+    ) {
+        let cap_w = (lh * cap_aspect).min(lw * 0.42);
+        let xs = [lx, lx + cap_w, lx + lw - cap_w, lx + lw];
+        let us = [0.0, cap_uv, 1.0 - cap_uv, 1.0];
+        let py0 = self.map_raw_ly(ly);
+        let py1 = self.map_raw_ly(ly + lh);
+        if py1 <= py0 {
+            return;
+        }
+        for col in 0..3 {
+            let px0 = self.map_raw_lx(xs[col]);
+            let px1 = self.map_raw_lx(xs[col + 1]);
+            if px1 <= px0 {
+                continue;
+            }
+            self.push_quad_px(tex, BlendKind::Alpha, sc, px0, py0, px1, py1, us[col], 0.0, us[col + 1], 1.0, tint, [0.0, 0.0, 0.0, 0.0]);
+        }
+    }
+
     /// True 9-slice renderer for `ui_drawer_panel.png` (504x1097) so corner gold filigree,
     /// riveted iron rails, and the inner gold pinstripe keep identical unstretched thickness
     /// on every drawer size (Bag, Skills, Container, Help, Quest, and F12).
@@ -87,7 +119,7 @@ impl WgpuRenderer {
     }
 
     pub(super) fn measure_ttf_text(&self, font_idx: usize, text: &str) -> f32 {
-        let slot = &self.ttf_fonts[font_idx.min(2)];
+        let slot = &self.ttf_fonts[font_idx.min(3)];
         let fscale = slot.logical_h / slot.raster_px.max(1) as f32;
         let mut w = 0.0f32;
         for b in text.bytes() {
@@ -99,6 +131,104 @@ impl WgpuRenderer {
             }
         }
         w
+    }
+
+    pub(super) fn wrap_ttf_lines(&self, font_idx: usize, text: &str, max_w: f32) -> Vec<String> {
+        let mut out = Vec::new();
+        for para in text.split('\n') {
+            if para.trim().is_empty() {
+                out.push(String::new());
+                continue;
+            }
+            let mut cur = String::new();
+            for word in para.split_whitespace() {
+                let cand = if cur.is_empty() {
+                    word.to_string()
+                } else {
+                    format!("{cur} {word}")
+                };
+                if !cur.is_empty() && self.measure_ttf_text(font_idx, &cand) > max_w {
+                    out.push(cur);
+                    cur = word.to_string();
+                } else {
+                    cur = cand;
+                }
+            }
+            if !cur.is_empty() {
+                out.push(cur);
+            }
+        }
+        out
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn draw_wrapped_text(
+        &mut self,
+        font_idx: usize,
+        lx: f32,
+        mut ly: f32,
+        max_w: f32,
+        line_h: f32,
+        color: [f32; 4],
+        sc: [u32; 4],
+        text: &str,
+    ) -> f32 {
+        for line in self.wrap_ttf_lines(font_idx, text, max_w) {
+            if !line.is_empty() {
+                self.draw_overlay_text(font_idx, lx, ly, color, sc, &line);
+            }
+            ly += line_h;
+        }
+        ly
+    }
+
+    /// Right-aligned fixed-advance numeric draw so live stats/gold never jitter horizontally.
+    pub(super) unsafe fn draw_tabular_right(
+        &mut self,
+        font_idx: usize,
+        right_x: f32,
+        ly: f32,
+        color: [f32; 4],
+        sc: [u32; 4],
+        text: &str,
+    ) {
+        let idx = font_idx.min(3);
+        let items: Vec<(u8, f32, f32)> = {
+            let slot = &self.ttf_fonts[idx];
+            let fscale = slot.logical_h / slot.raster_px.max(1) as f32;
+            let digit_w = (b'0'..=b'9')
+                .map(|d| {
+                    let g = slot.glyphs[d as usize];
+                    if g.valid { g.adv_x * fscale } else { 6.0 }
+                })
+                .fold(0.0f32, f32::max);
+            text.bytes()
+                .map(|b| {
+                    let g_adv = if (32..127).contains(&b) {
+                        let g = slot.glyphs[b as usize];
+                        if g.valid { g.adv_x * fscale } else { digit_w * 0.6 }
+                    } else {
+                        0.0
+                    };
+                    let adv = if (b'0'..=b'9').contains(&b) { digit_w } else { g_adv };
+                    (b, adv, g_adv)
+                })
+                .collect()
+        };
+        let total_w: f32 = items.iter().map(|it| it.1).sum();
+        let mut cx = (right_x - total_w).floor();
+        let sh = [0.0, 0.0, 0.0, (color[3] * 0.88).clamp(0.0, 0.92)];
+        for (b, adv, gw) in items {
+            if (33..127).contains(&b) {
+                let ch = [b];
+                if let Ok(s) = std::str::from_utf8(&ch) {
+                    let ox = cx + (adv - gw) * 0.5;
+                    self.draw_ui_ttf_run(idx, ox + 0.9, ly + 1.0, sh, sc, s);
+                    self.draw_ui_ttf_run(idx, ox, ly, color, sc, s);
+                }
+            }
+            cx += adv;
+        }
     }
 
     pub(super) unsafe fn draw_overlay_text(
@@ -127,6 +257,19 @@ impl WgpuRenderer {
     ) {
         let tw = self.measure_ttf_text(font_idx, text);
         self.draw_overlay_text(font_idx, (cx - tw * 0.5).floor(), ly, color, sc, text);
+    }
+
+    pub(super) unsafe fn draw_overlay_text_right(
+        &mut self,
+        font_idx: usize,
+        right_x: f32,
+        ly: f32,
+        color: [f32; 4],
+        sc: [u32; 4],
+        text: &str,
+    ) {
+        let tw = self.measure_ttf_text(font_idx, text);
+        self.draw_overlay_text(font_idx, (right_x - tw).floor(), ly, color, sc, text);
     }
 
     /// Sleek smoked-obsidian & muted antique-bronze panel frame with soft shadow,
@@ -212,27 +355,13 @@ impl WgpuRenderer {
 
         if self.ui_button_iron.is_some() {
             let tint = if active {
-                if hovered { [1.22, 1.12, 0.92, 1.0] } else { [1.08, 0.98, 0.80, 1.0] }
+                if hovered { [1.26, 1.14, 0.90, 1.0] } else { [1.14, 1.02, 0.80, 1.0] }
             } else if hovered {
                 [1.14, 1.08, 0.98, 1.0]
             } else {
-                [0.92, 0.90, 0.86, 0.98]
+                [0.86, 0.84, 0.80, 0.96]
             };
-            self.push_quad_px(
-                TexKey::UiButtonIron,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(lx),
-                self.map_raw_ly(ly),
-                self.map_raw_lx(lx + lw),
-                self.map_raw_ly(ly + lh),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
-                tint,
-                [0.0, 0.0, 0.0, 0.0],
-            );
+            self.draw_horiz_three_slice(TexKey::UiButtonIron, lx, ly, lw, lh, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
             if active {
                 self.draw_hud_fill(lx + 4.0, ly + lh - 2.0, (lw - 8.0).max(2.0), 1.5, [0.95, 0.74, 0.32, 0.96], sc);
             }
@@ -536,10 +665,8 @@ impl WgpuRenderer {
             );
         }
 
-        // Crisp dark-shadowed text centered cleanly inside the glass sphere
-        self.draw_overlay_text_centered(0, cx + 1.0, cy - 10.0, [0.0, 0.0, 0.0, 0.80], sc, title);
-        self.draw_overlay_text_centered(0, cx, cy - 11.0, [0.98, 0.90, 0.72, 0.96], sc, title);
-        self.draw_overlay_text_centered(0, cx + 1.0, cy + 2.0, [0.0, 0.0, 0.0, 0.85], sc, val_lbl);
+        // Crisp single-shadow text centered cleanly inside the glass sphere (draw_overlay_text_centered adds its own shadow)
+        self.draw_overlay_text_centered(0, cx, cy - 11.0, [0.98, 0.90, 0.72, 0.98], sc, title);
         self.draw_overlay_text_centered(0, cx, cy + 1.0, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
     }
 

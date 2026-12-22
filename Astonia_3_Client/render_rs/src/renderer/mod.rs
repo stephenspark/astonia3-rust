@@ -166,6 +166,10 @@ enum TexKey {
     UiClassMage,
     UiWarningCrest,
     UiCardBezel,
+    UiSlotWell,
+    UiPortraitFrame,
+    UiTeleportMap,
+    FkeyIcon(usize),
     Minimap,
 }
 
@@ -328,7 +332,7 @@ impl Default for RenderTuning {
             distortion_fx: true,
             gpu_upscale: 0.0,
             show_minimap: true,
-            native_unit_bars: false,
+            native_unit_bars: true,
             frosted_ui: true,
             hdr_output: false,
             photo_mode: false,
@@ -337,6 +341,26 @@ impl Default for RenderTuning {
             f12_tab: 0,
         }
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct WorldUnitPlate {
+    pub lx: f32,
+    pub ly: f32,
+    pub name: String,
+    pub level: i32,
+    pub pk_sign: String,
+    pub clan: u8,
+    pub is_self: bool,
+    pub is_friendly: bool,
+    pub is_companion: bool,
+    pub is_hovered: bool,
+    pub is_locked: bool,
+    pub hp_pct: f32,
+    pub shield_pct: f32,
+    pub mana_pct: f32,
+    pub cast_pct: f32,
+    pub highlight_all: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -393,6 +417,7 @@ struct ModernHudState {
     _con_name: String,
     cmdline: String,
     fkey_items: [i32; 4],
+    fkey_sprites: [i32; 4],
     hotkey_title: String,
     hotkey_slots: Vec<HotkeySlotInfo>,
 }
@@ -469,7 +494,7 @@ pub struct WgpuRenderer {
     sprites: Vec<SpriteSlot>,
     png_cache: PngDiskCache,
     bmp_fonts: [Option<GpuTex>; 9],
-    ttf_fonts: [TtfSlot; 3],
+    ttf_fonts: [TtfSlot; 4],
     login_fonts: [TtfSlot; 2],
     login_bg: Option<GpuTex>,
     login_banner: Option<GpuTex>,
@@ -488,6 +513,10 @@ pub struct WgpuRenderer {
     ui_class_mage: Option<GpuTex>,
     ui_warning_crest: Option<GpuTex>,
     ui_card_bezel: Option<GpuTex>,
+    ui_slot_well: Option<GpuTex>,
+    ui_portrait_frame: Option<GpuTex>,
+    ui_teleport_map: Option<GpuTex>,
+    fkey_tex: [(i32, Option<GpuTex>); 4],
     bmp_fonts_ready: bool,
     ttf_fonts_ready: bool,
     login_assets_ready: bool,
@@ -554,6 +583,7 @@ pub struct WgpuRenderer {
 
     // World labels (Alt highlight / Tab lock), Top-Center Target Frame & Modern ARPG HUD
     world_labels: Vec<WorldLabel>,
+    world_unit_plates: Vec<WorldUnitPlate>,
     target_frame: TargetFrameState,
     hud_state: ModernHudState,
     hud_chat_lines: Vec<(String, [f32; 4])>,

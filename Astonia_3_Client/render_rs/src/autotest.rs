@@ -39,6 +39,8 @@ enum Step {
     Alt(bool),
     Ctrl(bool),
     Trace(u64),
+    Popup(String),
+    Hover(String),
     Quit,
 }
 
@@ -152,6 +154,16 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
             "trace" => {
                 if let Ok(ms) = rest.parse::<u64>() {
                     out.push_back(Step::Trace(ms));
+                }
+            }
+            "popup" => {
+                if !rest.is_empty() {
+                    out.push_back(Step::Popup(rest.to_string()));
+                }
+            }
+            "hover" => {
+                if !rest.is_empty() {
+                    out.push_back(Step::Hover(rest.to_string()));
                 }
             }
             "quit" => out.push_back(Step::Quit),
@@ -324,6 +336,90 @@ pub fn tick() {
                     st.trace_lines.clear();
                     st.trace_until = Some(Instant::now() + Duration::from_millis(ms));
                     log_line(&format!("autotest: trace {ms}ms"));
+                }
+                Step::Popup(kind) => {
+                    let pop = &mut *(&raw mut crate::gui::popups::POPUP_STATE);
+                    match kind.as_str() {
+                        "color" => {
+                            pop.show_color = 1;
+                            pop.show_cur = 0;
+                            pop.show_color_c = [
+                                (20 << 10) | (6 << 5) | 6,
+                                (6 << 10) | (10 << 5) | 18,
+                                (24 << 10) | (18 << 5) | 8,
+                            ];
+                        }
+                        "tutor" => {
+                            let msg = b"Welcome to Astonia!$Use LEFT-CLICK to walk and SHIFT+LEFT-CLICK to loot chests or speak with NPCs nearby.\0";
+                            pop.tutor_text[..msg.len()].copy_from_slice(msg);
+                            pop.show_tutor = 1;
+                        }
+                        "tele" => {
+                            crate::net::WORLD.may_teleport[0] = 1;
+                            crate::net::WORLD.may_teleport[2] = 1;
+                            crate::net::WORLD.may_teleport[17] = 1;
+                            crate::net::WORLD.may_teleport[64] = 1;
+                            crate::net::SYNC.newmirror = 1;
+                            pop.teleporter = 1;
+                        }
+                        "look" => {
+                            let lk = &mut *(&raw mut crate::net::LOOK);
+                            let name = b"James the Guide\0";
+                            let desc = b"A weathered knight stationed in Cameron's courtyard. Speak with him to begin your first quest and recover Lydia's stolen potion.\0";
+                            lk.name[..name.len()].copy_from_slice(name);
+                            lk.desc[..desc.len()].copy_from_slice(desc);
+                            let map_mid = (crate::net::server_map::DIST * 2 + 1) * (crate::net::server_map::DIST * 2 + 1) / 2;
+                            lk.sprite = crate::net::WORLD.map[map_mid].csprite as i32;
+                            if lk.sprite == 0 {
+                                lk.sprite = 1;
+                            }
+                            crate::gui::state::GUI_PANEL.show_look = 1;
+                        }
+                        "quests" => {
+                            crate::net::WORLD.quest[0].bits = 1 | (1 << 6); // Open, 1 done
+                            crate::net::WORLD.quest[1].bits = 2 | (2 << 6); // Done, 2 done (Re-Open)
+                            crate::net::WORLD.quest[2].bits = 1 | (2 << 6); // Done, 1 done
+                            crate::gui::state::GUI_PANEL.display_help = 0;
+                            crate::gui::state::GUI_PANEL.display_quest = 1;
+                        }
+                        "shop" => {
+                            let con = &mut *(&raw mut crate::net::CON);
+                            con.kind = 2;
+                            con.cnt = 6;
+                            let cname = b"Gwendylon\0";
+                            con.name[..cname.len()].copy_from_slice(cname);
+                            let sample = [10100, 10200, 10300, 10400, 10110, 10210];
+                            for (i, &spr) in sample.iter().enumerate() {
+                                con.items[i] = spr;
+                                con.price[i] = (i as i32 + 1) * 150;
+                            }
+                            RENDER_CFG.drawer_mode = 1;
+                        }
+                        "clear" => {
+                            pop.show_color = 0;
+                            pop.show_tutor = 0;
+                            pop.teleporter = 0;
+                            crate::gui::state::GUI_PANEL.show_look = 0;
+                            crate::gui::state::GUI_PANEL.display_help = 0;
+                            crate::gui::state::GUI_PANEL.display_quest = 0;
+                            crate::net::CON.cnt = 0;
+                            crate::net::CON.kind = 0;
+                            RENDER_CFG.drawer_mode = 0;
+                        }
+                        _ => {}
+                    }
+                    log_line(&format!("autotest: popup {kind}"));
+                }
+                Step::Hover(spec) => {
+                    let mut parts = spec.split_whitespace();
+                    let kind = parts.next().unwrap_or("");
+                    let idx = parts.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+                    match kind {
+                        "inv" => crate::gui::tooltip::set_forced_hover(Some(crate::gui::tooltip::ItemTipKey::Inv(idx))),
+                        "con" => crate::gui::tooltip::set_forced_hover(Some(crate::gui::tooltip::ItemTipKey::Con(idx))),
+                        _ => crate::gui::tooltip::set_forced_hover(None),
+                    }
+                    log_line(&format!("autotest: hover {spec}"));
                 }
                 Step::Quit => {
                     log_line("autotest: quit");

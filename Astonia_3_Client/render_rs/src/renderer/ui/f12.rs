@@ -136,14 +136,33 @@ impl WgpuRenderer {
             "Astonia 3 Remaster Engine (F12)",
         );
 
-        // 3 Tab Buttons
+        // 3 Tab Buttons (visually distinct top-attached underline tabs vs recessed toggles)
         let tab_names = ["1. Lighting & RT", "2. VFX & Post", "3. UI & Controls"];
-        let tab_gap = 6.0;
+        let tab_gap = 4.0;
         let tab_w = (inner_w - tab_gap * 2.0) / 3.0;
+        self.draw_hud_fill(inner_x, tab_y + tab_h, inner_w, 1.0, [0.58, 0.48, 0.30, 0.50], sc);
         for (t, name) in tab_names.iter().enumerate() {
             let tx = inner_x + t as f32 * (tab_w + tab_gap);
             let active = self.tuning.f12_tab == t;
-            self.draw_ornate_button(tx, tab_y, tab_w, tab_h, active, [0.64, 0.54, 0.36, 0.85], None, name, sc);
+            let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [tx, tab_y, tab_w, tab_h]);
+            let tbg = if active {
+                [0.14, 0.11, 0.072, 0.96]
+            } else if hov {
+                [0.09, 0.08, 0.070, 0.88]
+            } else {
+                [0.04, 0.036, 0.034, 0.72]
+            };
+            let tbdr = if active {
+                [0.82, 0.66, 0.36, 0.92]
+            } else {
+                [0.36, 0.32, 0.26, 0.45]
+            };
+            self.draw_ui_box(tx, tab_y, tab_w, tab_h, tbg, tbdr, sc);
+            if active {
+                self.draw_hud_fill(tx + 1.0, tab_y + tab_h - 1.0, tab_w - 2.0, 2.0, [0.96, 0.78, 0.34, 1.0], sc);
+            }
+            let tcol = if active { [0.98, 0.90, 0.64, 1.0] } else if hov { [0.90, 0.86, 0.78, 1.0] } else { [0.68, 0.64, 0.58, 0.90] };
+            self.draw_overlay_text_centered(0, tx + tab_w * 0.5, tab_y + 6.0, tcol, sc, name);
         }
 
         let fx_str = match crate::RENDER_CFG.shader_mode {
@@ -276,7 +295,8 @@ impl WgpuRenderer {
             let kx = slider_x + slider_w * f - 3.5;
             self.draw_ui_box(kx, sy + 1.5, 7.0, 13.0, [0.88, 0.74, 0.44, 1.0], [0.24, 0.18, 0.10, 1.0], sc);
             self.draw_hud_fill(kx + 1.5, sy + 2.5, 4.0, 2.0, [1.0, 0.94, 0.72, 0.82], sc);
-            self.draw_overlay_text(0, slider_x + slider_w + 10.0, sy + 2.5, [0.96, 0.88, 0.64, 1.0], sc, val_str);
+            let val_w = self.measure_ttf_text(0, val_str);
+            self.draw_overlay_text(0, inner_x + inner_w - val_w, sy + 2.5, [0.96, 0.88, 0.64, 1.0], sc, val_str);
         }
 
         // Live GPU Telemetry readout on Tab 2
@@ -305,27 +325,17 @@ impl WgpuRenderer {
         let hov_reload = Self::point_in_rect(self.hover_mx, self.hover_my, [inner_x, act_y, half_act, act_h]);
         let hov_reset = Self::point_in_rect(self.hover_mx, self.hover_my, [inner_x + half_act + col_gap, act_y, half_act, act_h]);
         if self.ui_button_iron.is_some() {
-            let tint = if hov_reload { [1.14, 1.22, 1.08, 1.0] } else { [0.96, 1.06, 0.94, 1.0] };
-            self.push_quad_px(
-                TexKey::UiButtonIron, BlendKind::Alpha, sc,
-                self.map_raw_lx(inner_x), self.map_raw_ly(act_y),
-                self.map_raw_lx(inner_x + half_act), self.map_raw_ly(act_y + act_h),
-                0.0, 0.0, 1.0, 1.0, tint, [0.0, 0.0, 0.0, 0.0],
-            );
+            let tint = if hov_reload { [1.14, 1.08, 0.96, 1.0] } else { [0.94, 0.90, 0.84, 1.0] };
+            self.draw_horiz_three_slice(TexKey::UiButtonIron, inner_x, act_y, half_act, act_h, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
         } else {
-            self.draw_ui_box(inner_x, act_y, half_act, act_h, [0.10, 0.16, 0.11, 0.94], [0.46, 0.72, 0.48, 0.90], sc);
+            self.draw_ui_box(inner_x, act_y, half_act, act_h, [0.10, 0.09, 0.08, 0.94], [0.58, 0.48, 0.32, 0.90], sc);
         }
-        self.draw_overlay_text_centered(1, inner_x + half_act * 0.5, act_y + 6.5, [0.90, 0.98, 0.88, 1.0], sc, "Reload Shaders [Ctrl+R]");
+        self.draw_overlay_text_centered(1, inner_x + half_act * 0.5, act_y + 6.5, [0.94, 0.88, 0.76, 1.0], sc, "Reload Shaders [Ctrl+R]");
 
         let rx = inner_x + half_act + col_gap;
         if self.ui_button_crimson.is_some() {
             let tint = if hov_reset { [1.16, 1.06, 1.04, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-            self.push_quad_px(
-                TexKey::UiButtonCrimson, BlendKind::Alpha, sc,
-                self.map_raw_lx(rx), self.map_raw_ly(act_y),
-                self.map_raw_lx(rx + half_act), self.map_raw_ly(act_y + act_h),
-                0.0, 0.0, 1.0, 1.0, tint, [0.0, 0.0, 0.0, 0.0],
-            );
+            self.draw_horiz_three_slice(TexKey::UiButtonCrimson, rx, act_y, half_act, act_h, 38.0 / 512.0, 38.0 / 123.0, tint, sc);
         } else {
             self.draw_ui_box(rx, act_y, half_act, act_h, [0.24, 0.10, 0.11, 0.94], [0.76, 0.36, 0.36, 0.90], sc);
         }

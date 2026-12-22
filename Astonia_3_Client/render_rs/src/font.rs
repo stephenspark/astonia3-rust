@@ -100,10 +100,6 @@ pub struct TtfAtlasData {
     pub pixels: Vec<u8>,
 }
 
-pub fn rasterize_ttf_atlas(pixel_h: i32, bold: bool, logical_h: f32) -> TtfAtlasData {
-    rasterize_ttf_atlas_face("Segoe UI", pixel_h, bold, logical_h)
-}
-
 fn find_system_font(face_name: &str, bold: bool) -> Option<Vec<u8>> {
     let want_serif = face_name.eq_ignore_ascii_case("Georgia")
         || face_name.to_ascii_lowercase().contains("serif");

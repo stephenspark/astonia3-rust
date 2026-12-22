@@ -334,6 +334,7 @@ fn format_roman(mut nr: i32, buf: &mut [u8; 80]) -> *const c_char {
 
 pub fn display_game_names() {
     unsafe {
+        let modern = crate::RENDER_CFG.modern_hud != 0;
         let mut clancolor = [0u16; 33];
         let pal = crate::display::cache::rgb2scr_slice();
         clancolor[1] = pal[irgb(31, 0, 0)];
@@ -404,6 +405,59 @@ pub fn display_game_names() {
                 + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap);
 
             let p = &players[cell.cn as usize];
+            if modern {
+                let is_self = mn == (MAPDX * MAPDY / 2);
+                let is_hovered = crate::gui::state::SEL.chrsel == mn as i32;
+                let is_locked = crate::game::display_list::TARGET_LOCK.kind == 1
+                    && crate::game::display_list::TARGET_LOCK.cn == cell.cn;
+                let is_friendly = crate::game::map::hd_is_friendly_char(mn as i32) != 0;
+                let pname = CStr::from_ptr(p.name.as_ptr() as *const c_char).to_bytes();
+                let name_s = String::from_utf8_lossy(pname).into_owned();
+                let is_companion = name_s.starts_with("Companion ");
+                let pk_sign = match p.pk_status {
+                    5 => "**",
+                    4 => "*",
+                    3 => "++",
+                    2 => "+",
+                    1 => "-",
+                    _ => "",
+                };
+                let hp_pct = if cell.health > 1 { (cell.health as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+                let shield_pct = if cell.shield > 1 { (cell.shield as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+                let mana_pct = if cell.mana > 1 { (cell.mana as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+                let cast_pct = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
+                    (cell.step as f32 / cell.duration as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let head_y = scry + cell.yadd as i32 + get_chr_height(cell.csprite as i32) - 18
+                    + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap);
+                crate::hd_push_unit_plate(
+                    x as f32,
+                    head_y as f32,
+                    VIEW.x_offset,
+                    VIEW.y_offset,
+                    crate::renderer::WorldUnitPlate {
+                        lx: 0.0,
+                        ly: 0.0,
+                        name: name_s,
+                        level: p.level as i32,
+                        pk_sign: pk_sign.to_string(),
+                        clan: p.clan as u8,
+                        is_self,
+                        is_friendly,
+                        is_companion,
+                        is_hovered,
+                        is_locked,
+                        hp_pct,
+                        shield_pct,
+                        mana_pct,
+                        cast_pct,
+                        highlight_all: crate::RENDER_CFG.highlight_all != 0,
+                    },
+                );
+                continue;
+            }
             let mut col = GUI_COLORS.white;
             if p.clan != 0 && (p.clan as usize) < clancolor.len() {
                 col = clancolor[p.clan as usize];

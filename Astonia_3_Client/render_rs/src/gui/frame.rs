@@ -150,6 +150,7 @@ pub fn display() {
         hd_begin_world_pass(VIEW.x_offset, VIEW.y_offset);
         display_game();
         hd_end_world_pass();
+        crate::hd_flush_world_plates();
         dd_pop_clip();
 
         display_screen();
@@ -281,6 +282,11 @@ pub fn display() {
                 fk[2],
                 fk[3],
             );
+            let inv = &*(&raw const WORLD.item);
+            let fk_spr = |idx: i32| -> i32 {
+                if idx > 0 && (idx as usize) < inv.len() { inv[idx as usize] } else { 0 }
+            };
+            crate::hd_set_fkey_sprites([fk_spr(fk[0]), fk_spr(fk[1]), fk_spr(fk[2]), fk_spr(fk[3])]);
             dd_sync_modern_chat();
         }
 
@@ -315,7 +321,7 @@ pub fn display() {
                 &mut sx0, &mut sy0, &mut sx1, &mut sy1,
             );
 
-            if crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0 {
+            if (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0) && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0 {
                 hd_draw_frosted_panel(bx0, by0, bx1, by1, c"Equipment & Bag".as_ptr(), VIEW.x_offset, VIEW.y_offset);
                 display_wear();
                 display_inventory();
@@ -347,31 +353,34 @@ pub fn display() {
                 display_scrollbars();
             }
             if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
-                let px0 = sx0;
-                let py0 = sy0;
-                let px1 = px0 + 244;
-                let py1 = py0 + 356;
-                let title = if GUI_PANEL.display_help != 0 {
-                    c"Help & Controls".as_ptr()
-                } else {
-                    c"Quest Log".as_ptr()
-                };
-                hd_draw_frosted_panel(px0, py0, px1, py1, title, VIEW.x_offset, VIEW.y_offset);
-                let old_ox = VIEW.x_offset;
-                let old_oy = VIEW.y_offset;
-                // Exact 9-slice inner canvas starts at +13px L/R and +35px top (header bar).
-                VIEW.x_offset += px0 + 14;
-                VIEW.y_offset += py0 - 5;
+                // Anchor Help & Quest drawers in the RIGHT zone clear of Companion (top-left) and Chat (bottom-left)
+                let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_help_quest_rect(
+                    VIEW.XRES,
+                    VIEW.YRES,
+                    VIEW.x_offset,
+                    VIEW.y_offset,
+                );
                 if GUI_PANEL.display_help != 0 {
-                    crate::game::help::do_display_help(GUI_PANEL.display_help);
+                    crate::hd_draw_help_drawer(
+                        px0,
+                        py0,
+                        px1,
+                        py1,
+                        GUI_PANEL.display_help,
+                        VIEW.x_offset,
+                        VIEW.y_offset,
+                    );
                 } else {
-                    crate::questlog::do_display_questlog(GUI_PANEL.display_quest);
+                    crate::hd_draw_quest_drawer(
+                        px0,
+                        py0,
+                        px1,
+                        py1,
+                        GUI_PANEL.display_quest,
+                        VIEW.x_offset,
+                        VIEW.y_offset,
+                    );
                 }
-                dd_drawtext(208, 23, GUI_COLORS.white, DD_CENTER, c"X".as_ptr());
-                dd_drawtext(166, 338, GUI_COLORS.text, DD_CENTER | DD_SMALL, c"Prev".as_ptr());
-                dd_drawtext(196, 338, GUI_COLORS.text, DD_CENTER | DD_SMALL, c"Next".as_ptr());
-                VIEW.x_offset = old_ox;
-                VIEW.y_offset = old_oy;
             }
         }
         display_teleport();
@@ -492,6 +501,14 @@ pub fn display() {
         DL_STATS.isprite_cnt = 0;
         DL_STATS.csprite_cnt = 0;
 
-        display_mouseover();
+        if crate::RENDER_CFG.modern_hud == 0 {
+            display_mouseover();
+        } else if let Some(tip) = crate::gui::tooltip::poll_active_tooltip() {
+            let (ax, ay) = crate::gui::tooltip::forced_hover_anchor().unwrap_or((
+                (INPUT.mousex + VIEW.x_offset) as f32,
+                (INPUT.mousey + VIEW.y_offset) as f32,
+            ));
+            crate::hd_draw_item_tooltip(&tip, ax, ay);
+        }
     }
 }

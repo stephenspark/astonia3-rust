@@ -69,6 +69,9 @@ impl WgpuRenderer {
         load_ui_png!(ui_class_mage, "../../../../moac/res/ui_class_mage.png");
         load_ui_png!(ui_warning_crest, "../../../../moac/res/ui_warning_crest.png");
         load_ui_png!(ui_card_bezel, "../../../../moac/res/ui_card_bezel.png");
+        load_ui_png!(ui_slot_well, "../../../../moac/res/ui_slot_well.png");
+        load_ui_png!(ui_portrait_frame, "../../../../moac/res/ui_portrait_frame.png");
+        load_ui_png!(ui_teleport_map, "../../../../moac/res/ui_teleport_map.png");
 
         self.login_assets_ready = true;
     }

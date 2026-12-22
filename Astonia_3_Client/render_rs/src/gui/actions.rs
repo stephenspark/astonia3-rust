@@ -149,9 +149,9 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             CMD_MAP_LOOK => cmd_look_map(wx(SEL.mapsel), wy(SEL.mapsel)),
             CMD_ITM_LOOK => cmd_look_item(wx(SEL.itmsel), wy(SEL.itmsel)),
             CMD_CHR_LOOK => cmd_look_char(cells[SEL.chrsel as usize].cn as i32),
-            CMD_INV_LOOK => cmd_look_inv(SEL.invsel),
-            CMD_WEA_LOOK => cmd_look_inv(wt[SEL.weasel as usize]),
-            CMD_CON_LOOK => cmd_look_con(SEL.consel),
+            CMD_INV_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_inv(SEL.invsel); }
+            CMD_WEA_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_inv(wt[SEL.weasel as usize]); }
+            CMD_CON_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_con(SEL.consel); }
 
             CMD_MAP_CAST_L => cmd_some_spell(CL_FIREBALL, wx(SEL.mapsel), wy(SEL.mapsel), 0),
             CMD_ITM_CAST_L => cmd_some_spell(CL_FIREBALL, wx(SEL.itmsel), wy(SEL.itmsel), 0),
@@ -220,7 +220,7 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             }
 
             CMD_TELEPORT => {
-                if SEL.telsel == 1042 {
+                if SEL.telsel == 1099 { POPUP_STATE.teleporter = 0; } else if SEL.telsel == 1098 { } else if SEL.telsel == 1042 {
                     POPUP_STATE.clan_offset = 16 - POPUP_STATE.clan_offset;
                 } else if { let ts = SEL.telsel; (64..=100).contains(&ts) } {
                     cmd_teleport(SEL.telsel + POPUP_STATE.clan_offset);
@@ -267,7 +267,11 @@ pub fn exec_cmd(cmd: i32, a: i32) {
                 if SEL.helpsel > 0 && SEL.helpsel <= MAXHELP && GUI_PANEL.display_help != 0 {
                     GUI_PANEL.display_help = SEL.helpsel;
                 }
-                if SEL.questsel != -1 {
+                if SEL.questsel == -2 {
+                    GUI_PANEL.display_quest = 1;
+                } else if SEL.questsel == -3 {
+                    GUI_PANEL.display_quest = 10;
+                } else if SEL.questsel != -1 {
                     quest_select(SEL.questsel);
                 }
             }

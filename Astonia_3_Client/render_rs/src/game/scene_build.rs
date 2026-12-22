@@ -1022,6 +1022,7 @@ pub fn display_game_map(cmap: *mut CMap) {
                         (*dl).highlight = if is_fr != 0 { 3 } else { 2 };
                     }
                     if is_main_map
+                        && crate::RENDER_CFG.modern_hud == 0
                         && !is_self
                         && (SEL.chrsel == mn
                             || ch_locked

@@ -114,6 +114,7 @@ impl WgpuRenderer {
             _con_name: con_name,
             cmdline,
             fkey_items,
+            fkey_sprites: self.hud_state.fkey_sprites,
             hotkey_title: prev_title,
             hotkey_slots: prev_slots,
         };
@@ -261,9 +262,9 @@ impl WgpuRenderer {
         let size = 112.0f32;
         let mx = self.log_w as f32 - size - 12.0;
         let my = if self.tuning.show_rpg_stats && (self.session_exp > 0 || self.session_gold > 0) {
-            66.0
+            72.0
         } else {
-            48.0
+            58.0
         };
 
         let radar_hov = Self::point_in_rect(self.hover_mx, self.hover_my, [mx - 4.0, my - 4.0, size + 8.0, size + 8.0]);
@@ -343,14 +344,202 @@ impl WgpuRenderer {
         }
     }
 
-    pub(super) unsafe fn render_world_labels(&mut self, sc: [u32; 4]) {
+    pub(super) fn unit_plate_visibility(p: &WorldUnitPlate) -> (bool, bool, bool, bool, bool) {
+        let damaged = p.hp_pct > 0.01 && p.hp_pct < 0.99;
+        let has_shield = p.shield_pct > 0.01;
+        let casting = p.cast_pct > 0.01;
+        let mana_low = p.mana_pct > 0.01 && p.mana_pct < 0.99;
+        let active_focus = p.is_locked || p.is_hovered || p.highlight_all;
+        let show_hp = p.hp_pct > 0.01 && (damaged || has_shield || active_focus || (!p.is_friendly && !p.is_self && p.is_locked));
+        let show_mana = p.mana_pct > 0.01 && (mana_low || (active_focus && !p.is_self));
+        let show_cast = casting;
+        let show_pill_bg = damaged || has_shield || casting || active_focus;
+        let show_name = if p.is_self {
+            damaged || has_shield || casting || p.highlight_all
+        } else {
+            true
+        };
+        (show_name, show_pill_bg, show_hp || has_shield, show_mana, show_cast)
+    }
+
+    pub(super) unsafe fn render_world_unit_plates(&mut self, sc: [u32; 4]) -> Vec<[f32; 4]> {
+        let mut placed: Vec<[f32; 4]> = Vec::with_capacity(self.world_unit_plates.len() + self.world_labels.len());
+        if self.world_unit_plates.is_empty() {
+            return placed;
+        }
+        let plates = std::mem::take(&mut self.world_unit_plates);
+        let t = self.start_time.elapsed().as_secs_f32();
+        let z = crate::RENDER_CFG.zoom;
+        let bar_w = (46.0 * (0.85 + 0.15 * z)).clamp(38.0, 56.0).round();
+        let show_bars_cfg = self.tuning.native_unit_bars;
+
+        // Priority: TargetLock (0) > Self (1) > Hostile (2) > Companion (3) > Hovered (4) > NPC (5)
+        let mut order: Vec<usize> = (0..plates.len()).collect();
+        order.sort_by_key(|&i| {
+            let p = &plates[i];
+            if p.is_locked { 0 }
+            else if p.is_self { 1 }
+            else if !p.is_friendly { 2 }
+            else if p.is_companion { 3 }
+            else if p.is_hovered { 4 }
+            else { 5 }
+        });
+
+        for idx in order {
+            let p = &plates[idx];
+            let (show_name, show_pill_bg, mut show_hp, mut show_mana, mut show_cast) = Self::unit_plate_visibility(p);
+            if !show_bars_cfg {
+                show_hp = false;
+                show_mana = false;
+                show_cast = false;
+            }
+            if !show_name && !show_hp && !show_mana && !show_cast {
+                continue;
+            }
+
+            let name_txt = p.name.as_str();
+            let lv_txt = if p.level > 0 { format!("Lv.{}", p.level) } else { String::new() };
+            let name_w = if show_name { self.measure_ttf_text(1, name_txt) } else { 0.0 };
+            let pk_w = if show_name && !p.pk_sign.is_empty() { self.measure_ttf_text(3, &p.pk_sign) + 3.0 } else { 0.0 };
+            let lv_w = if show_name && !lv_txt.is_empty() { self.measure_ttf_text(3, &lv_txt) + 5.0 } else { 0.0 };
+            let pill_w = if show_name { (name_w + pk_w + lv_w + 12.0).clamp(40.0, 176.0) } else { 0.0 };
+            let pill_h = if show_name { 14.0 } else { 0.0 };
+
+            let mut stack_h = 0.0f32;
+            if show_cast { stack_h += 4.0; }
+            if show_mana { stack_h += 3.5; }
+            if show_hp { stack_h += 6.0; }
+            if show_name {
+                if stack_h > 0.0 { stack_h += 2.0; }
+                stack_h += pill_h;
+            }
+            let total_w = pill_w.max(if show_hp || show_mana || show_cast { bar_w + 2.0 } else { 0.0 });
+            let px = (p.lx - total_w * 0.5).clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0)).floor();
+            let mut base_y = (p.ly - 4.0).clamp(stack_h + 4.0, (self.log_h as f32 - 4.0).max(stack_h + 4.0)).floor();
+
+            for _ in 0..4 {
+                let top_y = base_y - stack_h;
+                let hit = placed.iter().any(|r| {
+                    px < r[0] + r[2] + 3.0
+                        && px + total_w + 3.0 > r[0]
+                        && top_y < r[1] + r[3] + 2.0
+                        && base_y + 2.0 > r[1]
+                });
+                if !hit {
+                    break;
+                }
+                base_y = (base_y - (stack_h + 3.0)).max(stack_h + 4.0);
+            }
+            placed.push([px, base_y - stack_h, total_w, stack_h]);
+
+            let center_x = (px + total_w * 0.5).floor();
+            let bx = (center_x - bar_w * 0.5).floor();
+            let mut cy = base_y;
+
+            // Optional caret for Tab-locked target
+            if p.is_locked {
+                self.draw_hud_fill(center_x - 3.0, cy + 1.0, 6.0, 1.5, [0.98, 0.80, 0.30, 0.96], sc);
+                self.draw_hud_fill(center_x - 1.5, cy + 2.5, 3.0, 1.5, [0.98, 0.80, 0.30, 0.96], sc);
+            }
+
+            // 1. Cast bar (bottom-most, only while casting)
+            if show_cast {
+                cy -= 3.0;
+                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 5.0, [0.03, 0.026, 0.028, 0.90], sc);
+                self.draw_hud_fill(bx, cy, bar_w, 3.0, [0.08, 0.06, 0.04, 0.90], sc);
+                let fw = (bar_w * p.cast_pct.clamp(0.0, 1.0)).max(1.0);
+                self.draw_hud_fill(bx, cy, fw, 3.0, [0.96, 0.58, 0.16, 0.96], sc);
+                self.draw_hud_fill((bx + fw - 2.0).max(bx), cy, 2.0, 3.0, [1.0, 0.90, 0.56, 1.0], sc);
+                cy -= 1.0;
+            }
+            // 2. Mana bar (sapphire)
+            if show_mana {
+                cy -= 2.5;
+                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 4.5, [0.03, 0.026, 0.032, 0.90], sc);
+                self.draw_hud_fill(bx, cy, bar_w, 2.5, [0.04, 0.06, 0.12, 0.88], sc);
+                let fw = (bar_w * p.mana_pct.clamp(0.0, 1.0)).max(1.0);
+                self.draw_hud_fill(bx, cy, fw, 2.5, [0.20, 0.54, 0.96, 0.96], sc);
+                cy -= 1.0;
+            }
+            // 3. HP bar + integrated crystalline ice-violet Shield overlay (distinct from amber HP!)
+            if show_hp {
+                cy -= 5.0;
+                let border_col = if p.shield_pct > 0.01 {
+                    [0.52, 0.72, 0.96, 0.96]
+                } else {
+                    [0.03, 0.026, 0.028, 0.92]
+                };
+                self.draw_hud_fill(bx - 1.0, cy, bar_w + 2.0, 7.0, [0.0, 0.0, 0.0, 0.42], sc);
+                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 7.0, border_col, sc);
+                self.draw_hud_fill(bx, cy, bar_w, 5.0, [0.06, 0.04, 0.04, 0.92], sc);
+                if p.hp_pct > 0.01 {
+                    let hp_col = if !p.is_friendly && !p.is_self {
+                        [0.86, 0.20, 0.22, 0.96]
+                    } else if p.hp_pct > 0.55 {
+                        [0.24, 0.78, 0.36, 0.96]
+                    } else if p.hp_pct > 0.25 {
+                        [0.94, 0.70, 0.18, 0.96]
+                    } else {
+                        let pulse = if p.hp_pct < 0.20 { 0.80 + 0.20 * (t * 6.0).sin() } else { 1.0 };
+                        [0.92 * pulse, 0.22, 0.20, 0.98]
+                    };
+                    let fw = (bar_w * p.hp_pct.clamp(0.0, 1.0)).max(1.0);
+                    self.draw_hud_fill(bx, cy, fw, 5.0, hp_col, sc);
+                    self.draw_hud_fill(bx, cy, fw, 1.0, [1.0, 1.0, 1.0, 0.20], sc);
+                    self.draw_hud_fill(bx, cy + 4.0, fw, 1.0, [0.0, 0.0, 0.0, 0.28], sc);
+                }
+                if p.shield_pct > 0.01 {
+                    let sw = (bar_w * p.shield_pct.clamp(0.0, 1.0)).max(2.0);
+                    self.draw_hud_fill(bx, cy, sw, 2.0, [0.68, 0.86, 1.0, 0.94], sc);
+                    self.draw_hud_fill(bx, cy, sw, 1.0, [0.92, 0.97, 1.0, 1.0], sc);
+                }
+                cy -= 2.0;
+            }
+            // 4. Name plate (TrueType + Arabic Lv.X + optional PK tag)
+            if show_name {
+                let ny = cy - pill_h;
+                let nx = (center_x - pill_w * 0.5).floor();
+                let (name_col, accent) = if p.is_locked {
+                    let pulse = 0.78 + 0.22 * (t * 4.8).sin();
+                    ([1.0, 0.94, 0.72, 1.0], [0.98, 0.80 * pulse, 0.30, 0.96])
+                } else if p.is_self {
+                    ([0.96, 0.93, 0.86, 1.0], [0.76, 0.62, 0.34, 0.78])
+                } else if p.is_companion {
+                    ([0.86, 0.95, 1.0, 1.0], [0.42, 0.78, 0.92, 0.84])
+                } else if !p.is_friendly {
+                    ([0.98, 0.80, 0.78, 1.0], [0.88, 0.30, 0.28, 0.86])
+                } else {
+                    ([0.88, 0.94, 0.98, 0.96], [0.42, 0.76, 0.90, 0.72])
+                };
+                if show_pill_bg {
+                    let bg_a = if p.is_locked { 0.88 } else { 0.76 };
+                    self.draw_hud_fill(nx, ny + 1.0, pill_w, pill_h, [0.0, 0.0, 0.0, 0.36], sc);
+                    self.draw_hud_fill(nx, ny, pill_w, pill_h, [0.028, 0.026, 0.030, bg_a], sc);
+                    self.draw_hud_fill(nx + 2.0, ny + pill_h - 1.0, pill_w - 4.0, 1.0, accent, sc);
+                    if p.is_locked {
+                        self.draw_hud_fill(nx + 2.0, ny, pill_w - 4.0, 1.0, accent, sc);
+                    }
+                }
+                let tx = nx + 6.0;
+                self.draw_overlay_text(1, tx, ny + 2.0, name_col, sc, name_txt);
+                if !p.pk_sign.is_empty() {
+                    let pk_col = if p.pk_sign.contains('*') { [0.98, 0.34, 0.32, 1.0] } else { [0.96, 0.82, 0.38, 1.0] };
+                    self.draw_overlay_text(3, tx + name_w + 3.0, ny + 3.0, pk_col, sc, &p.pk_sign);
+                }
+                if !lv_txt.is_empty() && (show_pill_bg || p.is_companion || !p.is_friendly) {
+                    self.draw_overlay_text(3, tx + name_w + pk_w + 5.0, ny + 3.0, [0.86, 0.73, 0.44, 0.96], sc, &lv_txt);
+                }
+            }
+        }
+        placed
+    }
+
+    pub(super) unsafe fn render_world_labels(&mut self, sc: [u32; 4], placed: &mut Vec<[f32; 4]>) {
         if self.world_labels.is_empty() {
             return;
         }
         let t = self.start_time.elapsed().as_secs_f32();
         let labels = std::mem::take(&mut self.world_labels);
-        // Track placed rects so nearby NPC/item nameplates declutter cleanly instead of overlapping.
-        let mut placed: Vec<[f32; 4]> = Vec::with_capacity(labels.len());
         let mut order: Vec<usize> = (0..labels.len()).collect();
         order.sort_by_key(|&i| if labels[i].kind == 5 { 0 } else { 1 });
 
@@ -452,9 +641,9 @@ impl WgpuRenderer {
             return;
         }
         let title = match self.hud_state.hotkey_title.as_str() {
-            "ALT  SPELLS" => "ALT  |  Spells".to_string(),
-            "CTRL  CHAR" => "CTRL  |  Target".to_string(),
-            "SHIFT  ITEMS" => "SHIFT  |  Items".to_string(),
+            "ALT  SPELLS" => "ALT | Spells".to_string(),
+            "CTRL  CHAR" => "CTRL | Target".to_string(),
+            "SHIFT  ITEMS" => "SHIFT | Items".to_string(),
             other => other.to_string(),
         };
         let slots: Vec<(String, String, bool, f32, f32)> = self
@@ -558,20 +747,30 @@ impl WgpuRenderer {
                         sc,
                     );
                 }
-                let entry_w = kw + 6.0 + nw;
+                let entry_w = kw + 8.0 + nw;
                 if *active {
                     self.draw_hud_fill(
                         x - 4.0,
                         ry + 1.0,
                         entry_w + 8.0,
                         row_h - 2.0,
-                        [0.18, 0.36, 0.58, 0.48],
+                        [0.44, 0.34, 0.14, 0.55],
                         sc,
                     );
                 }
-                // Minimal keycap chip (subtle warm hairline, no heavy box)
+                let school_col: [f32; 4] = match nice_name.to_ascii_lowercase().as_str() {
+                    s if s.contains("fire") => [0.98, 0.42, 0.24, 0.96],
+                    s if s.contains("lightning") || s.contains("flash") => [0.46, 0.78, 1.0, 0.96],
+                    s if s.contains("freeze") => [0.48, 0.90, 0.98, 0.96],
+                    s if s.contains("shield") || s.contains("pulse") => [0.72, 0.56, 1.0, 0.96],
+                    s if s.contains("heal") => [0.36, 0.88, 0.54, 0.96],
+                    s if s.contains("bless") => [0.96, 0.78, 0.34, 0.96],
+                    s if s.contains("warcry") => [0.96, 0.34, 0.34, 0.96],
+                    _ => [0.82, 0.68, 0.38, 0.78],
+                };
+                // Minimal keycap chip with school-colored accent bar
                 self.draw_hud_fill(x, ry + 3.5, *kw, row_h - 7.0, [0.10, 0.088, 0.072, 0.92], sc);
-                self.draw_hud_fill(x, ry + row_h - 4.5, *kw, 1.0, [0.82, 0.68, 0.38, 0.78], sc);
+                self.draw_hud_fill(x, ry + row_h - 4.5, *kw, 1.5, school_col, sc);
                 self.draw_overlay_text_centered(
                     0,
                     x + kw * 0.5,
@@ -581,11 +780,12 @@ impl WgpuRenderer {
                     key_lbl,
                 );
                 let name_col = if *active {
-                    [0.86, 0.96, 1.0, 1.0]
+                    [0.98, 0.92, 0.76, 1.0]
                 } else {
                     [0.92, 0.89, 0.84, 0.95]
                 };
-                self.draw_overlay_text(0, x + kw + 6.0, ry + 6.0, name_col, sc, nice_name);
+                self.draw_hud_fill(x + kw + 3.5, ry + 7.5, 2.0, row_h - 15.0, school_col, sc);
+                self.draw_overlay_text(0, x + kw + 8.0, ry + 6.0, name_col, sc, nice_name);
                 x += entry_w + item_gap;
             }
         }
@@ -604,20 +804,16 @@ impl WgpuRenderer {
             _ => ([0.92, 0.32, 0.30, 0.94], [0.80, 0.16, 0.18, 0.96], [1.0, 0.86, 0.84, 1.0], "ENEMY"),
         };
         if self.ui_top_strip.is_some() {
-            self.push_quad_px(
+            self.draw_horiz_three_slice(
                 TexKey::UiTopStrip,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(x - 10.0),
-                self.map_raw_ly(y - 5.0),
-                self.map_raw_lx(x + w + 10.0),
-                self.map_raw_ly(y + h + 5.0),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                x - 10.0,
+                y - 5.0,
+                w + 20.0,
+                h + 10.0,
+                64.0 / 1024.0,
+                64.0 / 165.0,
                 [1.0, 1.0, 1.0, 0.98],
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
             self.draw_hud_fill(x + 8.0, y + h - 2.0, w - 16.0, 1.5, bdr, sc);
         } else {
@@ -657,34 +853,62 @@ impl WgpuRenderer {
         );
     }
 
+    pub fn set_fkey_sprites(&mut self, sprites: [i32; 4]) {
+        self.hud_state.fkey_sprites = sprites;
+    }
+
+    pub(super) fn sync_fkey_textures(&mut self) {
+        for i in 0..4 {
+            let sid = self.hud_state.fkey_sprites[i];
+            if self.fkey_tex[i].0 == sid {
+                continue;
+            }
+            self.fkey_tex[i].0 = sid;
+            self.fkey_tex[i].1 = None;
+            if sid <= 0 {
+                continue;
+            }
+            let bucket = (sid / 1000) * 1000;
+            let path = format!("../gfx_hd/{:08}/{:08}.png", bucket, sid);
+            if let Ok(bytes) = std::fs::read(&path) {
+                if let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes) {
+                    let tex = Self::upload_rgba_tex(
+                        &self.device,
+                        &self.queue,
+                        &self.tex_bgl,
+                        &self.sampler_linear,
+                        &self.sampler_nearest,
+                        w,
+                        h,
+                        &rgba,
+                    );
+                    self.fkey_tex[i].1 = Some(tex);
+                }
+            }
+        }
+    }
+
     pub(super) unsafe fn render_modern_hud(&mut self, sc: [u32; 4]) {
         if crate::RENDER_CFG.modern_hud == 0 || self.world_batch_end == 0 {
             return;
         }
+        self.sync_fkey_textures();
         self.ensure_login_assets();
         let (top_strip, chat_box, action_bar, _) = self.modern_hud_rects();
         let st = self.hud_state.clone();
 
         // 1. Top-Left Illustrated Carved-Stone Character Strip
         if self.ui_top_strip.is_some() {
-            let fx = top_strip[0] - 10.0;
-            let fy = top_strip[1] - 4.0;
-            let fw = top_strip[2] + 20.0;
-            let fh = top_strip[3] + 8.0;
-            self.push_quad_px(
+            self.draw_horiz_three_slice(
                 TexKey::UiTopStrip,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(fx),
-                self.map_raw_ly(fy),
-                self.map_raw_lx(fx + fw),
-                self.map_raw_ly(fy + fh),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                top_strip[0] - 10.0,
+                top_strip[1] - 4.0,
+                top_strip[2] + 20.0,
+                top_strip[3] + 8.0,
+                64.0 / 1024.0,
+                64.0 / 165.0,
                 [1.0, 1.0, 1.0, 0.98],
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
         } else {
             self.draw_ornate_frame(
@@ -700,20 +924,16 @@ impl WgpuRenderer {
         // Forged gilded level badge
         let lv_lbl = format!("Lv.{}", st.level);
         if self.ui_button_iron.is_some() {
-            self.push_quad_px(
+            self.draw_horiz_three_slice(
                 TexKey::UiButtonIron,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(top_strip[0] + 5.0),
-                self.map_raw_ly(top_strip[1] + 4.5),
-                self.map_raw_lx(top_strip[0] + 43.0),
-                self.map_raw_ly(top_strip[1] + 21.5),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                top_strip[0] + 5.0,
+                top_strip[1] + 4.5,
+                38.0,
+                17.0,
+                32.0 / 384.0,
+                32.0 / 138.0,
                 [1.16, 1.04, 0.78, 1.0],
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
         } else {
             self.draw_ui_box(
@@ -730,12 +950,24 @@ impl WgpuRenderer {
 
         let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" { "Adventurer" } else { st.rank_name.as_str() };
         let phase = if self.is_night { "Night" } else { "Day" };
-        let top_txt = format!("{}  |  {} {}  |  {} Gold", rank_short, phase, st.clock_text, st.gold);
+        let gold_str = if st.gold > 99 {
+            format!("{}.{:02}G", st.gold / 100, st.gold % 100)
+        } else {
+            format!("{}s", st.gold)
+        };
+        let qx = top_strip[0] + top_strip[2] - 48.0;
+        let hx = qx - 42.0;
+        let max_top_w = (hx - (top_strip[0] + 50.0) - 8.0).max(80.0);
+        let mut top_txt = format!("{}  |  {} {}  |  {}", rank_short, phase, st.clock_text, gold_str);
+        if self.measure_ttf_text(0, &top_txt) > max_top_w {
+            while top_txt.len() > 6 && self.measure_ttf_text(0, &format!("{}...", top_txt)) > max_top_w {
+                top_txt.pop();
+            }
+            top_txt.push_str("...");
+        }
         self.draw_overlay_text(0, top_strip[0] + 50.0, top_strip[1] + 7.5, [0.90, 0.85, 0.74, 0.98], sc, &top_txt);
 
         // Compact understated [Help] and [Quest] buttons with comfortable border padding
-        let qx = top_strip[0] + top_strip[2] - 48.0;
-        let hx = qx - 42.0;
         self.draw_ornate_button(hx, top_strip[1] + 4.5, 38.0, 17.0, false, [0.46, 0.42, 0.36, 0.65], None, "Help", sc);
         self.draw_ornate_button(qx, top_strip[1] + 4.5, 41.0, 17.0, false, [0.60, 0.50, 0.34, 0.70], None, "Quest", sc);
 
@@ -819,12 +1051,12 @@ impl WgpuRenderer {
                 wrapped.push((cur, col));
             }
         }
-        let line_count = wrapped.len().min(8);
+        let line_count = wrapped.len().min(7);
         let skip_n = wrapped.len().saturating_sub(line_count);
-        let start_y = chat_box[1] + 13.0;
+        let start_y = chat_box[1] + 14.0;
         for (i, (line, col)) in wrapped.into_iter().skip(skip_n).enumerate() {
             let ly = start_y + i as f32 * 14.0;
-            self.draw_overlay_text(0, chat_box[0] + 15.0, ly, col, sc, &line);
+            self.draw_overlay_text(0, chat_box[0] + 15.0, ly, col, sc, line.trim_start());
         }
 
         // Subtle input well along bottom of chat
@@ -881,7 +1113,7 @@ impl WgpuRenderer {
                 } else {
                     format!("{}  {}s", name, sec)
                 };
-                let bw = (self.measure_ttf_text(0, &txt) + 18.0).clamp(58.0, 96.0);
+                let bw = (self.measure_ttf_text(0, &txt) + 26.0).clamp(66.0, 108.0);
                 (name, pct, sec, col, bw, txt)
             })
             .collect();
@@ -891,12 +1123,14 @@ impl WgpuRenderer {
                 + 6.0 * (active_buffs.len().saturating_sub(1) as f32);
             let mut bx = (action_bar[0] + (action_bar[2] - total_bw) * 0.5).floor();
             for (_, pct, _, col, bw, txt) in active_buffs {
-                self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 19.0, [0.0, 0.0, 0.0, 0.42], sc);
-                self.draw_hud_fill(bx, buff_y, bw, 19.0, [0.028, 0.025, 0.030, 0.86], sc);
+                self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 20.0, [0.0, 0.0, 0.0, 0.48], sc);
+                self.draw_ui_box(bx, buff_y, bw, 20.0, [0.032, 0.028, 0.030, 0.92], [0.64, 0.52, 0.30, 0.78], sc);
+                // Category-tinted left pip emblem
+                self.draw_hud_fill(bx + 5.0, buff_y + 6.5, 5.0, 5.0, col, sc);
                 // Duration bar along bottom edge
-                self.draw_hud_fill(bx + 1.0, buff_y + 17.5, bw - 2.0, 1.5, [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3, 0.55], sc);
-                self.draw_hud_fill(bx + 1.0, buff_y + 17.5, (bw - 2.0) * pct.clamp(0.0, 1.0), 1.5, col, sc);
-                self.draw_overlay_text_centered(0, bx + bw * 0.5, buff_y + 4.5, [0.96, 0.92, 0.84, 0.98], sc, &txt);
+                self.draw_hud_fill(bx + 1.0, buff_y + 18.0, bw - 2.0, 1.5, [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.55], sc);
+                self.draw_hud_fill(bx + 1.0, buff_y + 18.0, (bw - 2.0) * pct.clamp(0.0, 1.0), 1.5, col, sc);
+                self.draw_overlay_text_centered(0, bx + bw * 0.5 + 3.0, buff_y + 4.5, [0.96, 0.92, 0.84, 0.98], sc, &txt);
                 bx += bw + 6.0;
             }
         }
@@ -931,7 +1165,7 @@ impl WgpuRenderer {
         if Self::point_in_rect(hm.0, hm.1, [hx, top_strip[1] + 4.5, 38.0, 17.0]) {
             tip = Some(("Help & Controls [F11]", hx + 19.0, top_strip[1] + 30.0));
         } else if Self::point_in_rect(hm.0, hm.1, [qx, top_strip[1] + 4.5, 41.0, 17.0]) {
-            tip = Some(("Quest Log [F9]", qx + 20.5, top_strip[1] + 30.0));
+            tip = Some(("Quest Log", qx + 20.5, top_strip[1] + 30.0));
         } else if (hm.0 - hp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.32 {
             tip = Some((
                 if st.shield > 0 { "Health & Magic Shield" } else { "Health (HP)" },
@@ -970,34 +1204,39 @@ impl WgpuRenderer {
                 } else {
                     [0.78, 0.76, 0.72, 0.95]
                 };
-                self.push_quad_px(
-                    TexKey::UiButtonIron,
-                    BlendKind::Alpha,
-                    sc,
-                    self.map_raw_lx(px),
-                    self.map_raw_ly(r1_y),
-                    self.map_raw_lx(px + slot_w),
-                    self.map_raw_ly(r1_y + slot_h),
-                    0.0,
-                    0.0,
-                    1.0,
-                    1.0,
-                    tint,
-                    [0.0, 0.0, 0.0, 0.0],
-                );
+                self.draw_horiz_three_slice(TexKey::UiButtonIron, px, r1_y, slot_w, slot_h, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
             } else {
                 self.draw_ui_box(px, r1_y, slot_w, slot_h, [0.05, 0.048, 0.046, 0.92], [0.46, 0.38, 0.26, 0.72], sc);
             }
             if has_item {
-                // Warm amber gem indicator cleanly tucked lower-right of hotkey tag
-                self.draw_hud_fill(px + slot_w - 12.0, r1_y + 13.0, 7.0, 7.0, [0.92, 0.68, 0.24, 0.94], sc);
-                self.draw_hud_fill(px + slot_w - 10.0, r1_y + 14.5, 3.0, 3.0, [1.0, 0.94, 0.72, 0.88], sc);
+                if self.fkey_tex[i].1.is_some() {
+                    let isz = 18.0f32;
+                    let ix = px + slot_w - isz - 1.5;
+                    let iy = r1_y + 4.0;
+                    self.push_quad_px(
+                        TexKey::FkeyIcon(i),
+                        BlendKind::Alpha,
+                        sc,
+                        self.map_raw_lx(ix),
+                        self.map_raw_ly(iy),
+                        self.map_raw_lx(ix + isz),
+                        self.map_raw_ly(iy + isz),
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        [1.0, 1.0, 1.0, 1.0],
+                        [0.0, 0.0, 0.0, 0.0],
+                    );
+                } else {
+                    self.draw_hud_fill(px + slot_w - 11.0, r1_y + 12.0, 6.0, 6.0, [0.92, 0.68, 0.24, 0.94], sc);
+                }
                 self.draw_hud_fill(px + 4.0, r1_y + slot_h - 2.0, slot_w - 8.0, 1.5, [0.95, 0.74, 0.32, 0.96], sc);
             } else {
                 self.draw_overlay_text_centered(0, px + slot_w * 0.5, r1_y + 11.5, [0.48, 0.44, 0.40, 0.65], sc, "-");
             }
             let fk = format!("F{}", i + 1);
-            self.draw_overlay_text(0, px + 5.0, r1_y + 3.0, [0.88, 0.76, 0.50, 0.96], sc, &fk);
+            self.draw_overlay_text(0, px + 3.0, r1_y + 2.5, [0.96, 0.84, 0.52, 1.0], sc, &fk);
             px += 37.0;
         }
 
@@ -1114,3 +1353,8 @@ impl WgpuRenderer {
         }
     }
 }
+
+
+#[cfg(test)]
+#[path = "hud_tests.rs"]
+mod tests;

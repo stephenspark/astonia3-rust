@@ -414,14 +414,11 @@ impl WgpuRenderer {
                 [0.74, 0.58, 0.32, 0.88],
                 sc,
             );
-            self.draw_overlay_text_centered(
-                0,
-                r.frame[0] + 13.0,
-                r.frame[1] + 8.0,
-                [0.95, 0.82, 0.48, 1.0],
-                sc,
-                "+",
-            );
+            let c_plus = [0.95, 0.82, 0.48, 1.0];
+            let pcx = r.frame[0] + 13.0;
+            let pcy = r.frame[1] + 13.0;
+            self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, c_plus, sc);
+            self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, c_plus, sc);
             self.draw_overlay_text(
                 0,
                 r.frame[0] + 26.0,
@@ -430,14 +427,14 @@ impl WgpuRenderer {
                 sc,
                 "Summon Companion",
             );
-            self.draw_overlay_text_centered(
-                0,
-                r.frame[0] + r.frame[2] - 13.0,
-                r.frame[1] + 8.5,
-                [0.76, 0.68, 0.54, 0.92],
-                sc,
-                if pop_kind == CompanionPopover::SummonPicker { "^" } else { "v" },
-            );
+            let ch_up = pop_kind == CompanionPopover::SummonPicker;
+            let ccx = r.frame[0] + r.frame[2] - 13.0;
+            let ccy = r.frame[1] + 13.0;
+            let ccol = [0.78, 0.70, 0.54, 0.95];
+            let (y0, y1, y2) = if ch_up { (1.5, 0.0, -1.5) } else { (-2.0, -0.5, 1.0) };
+            self.draw_hud_fill(ccx - 3.0, ccy + y0, 6.0, 1.2, ccol, sc);
+            self.draw_hud_fill(ccx - 2.0, ccy + y1, 4.0, 1.2, ccol, sc);
+            self.draw_hud_fill(ccx - 1.0, ccy + y2, 2.0, 1.2, ccol, sc);
             if hov && pop_kind == CompanionPopover::None {
                 tip = Some((
                     "Summon a Knight or Mage companion".to_string(),
@@ -579,14 +576,11 @@ impl WgpuRenderer {
                 if ehov { [0.84, 0.68, 0.36, 0.92] } else { [0.44, 0.37, 0.28, 0.72] },
                 sc,
             );
-            self.draw_overlay_text_centered(
-                0,
-                r.collapse_toggle[0] + 8.0,
-                r.collapse_toggle[1] + 2.5,
-                [0.92, 0.86, 0.72, 1.0],
-                sc,
-                "+",
-            );
+            let pcx = r.collapse_toggle[0] + 8.0;
+            let pcy = r.collapse_toggle[1] + 7.5;
+            let pcol = [0.92, 0.86, 0.72, 1.0];
+            self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, pcol, sc);
+            self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, pcol, sc);
             if hov {
                 tip = Some((
                     "Expand companion frame".to_string(),
@@ -702,14 +696,13 @@ impl WgpuRenderer {
                 },
                 sc,
             );
-            self.draw_overlay_text_centered(
-                0,
-                r.swap_toggle[0] + 8.0,
-                r.swap_toggle[1] + 2.5,
-                [0.92, 0.84, 0.66, 1.0],
-                sc,
-                if pop_kind == CompanionPopover::SwapMenu { "^" } else { "v" },
-            );
+            let scx = r.swap_toggle[0] + 8.0;
+            let scy = r.swap_toggle[1] + 7.5;
+            let scol = [0.92, 0.84, 0.66, 1.0];
+            let (sy0, sy1, sy2) = if pop_kind == CompanionPopover::SwapMenu { (1.5, 0.0, -1.5) } else { (-2.0, -0.5, 1.0) };
+            self.draw_hud_fill(scx - 3.0, scy + sy0, 6.0, 1.2, scol, sc);
+            self.draw_hud_fill(scx - 2.0, scy + sy1, 4.0, 1.2, scol, sc);
+            self.draw_hud_fill(scx - 1.0, scy + sy2, 2.0, 1.2, scol, sc);
             if sw_hov {
                 tip = Some((
                     "Click to swap class or dismiss".to_string(),
@@ -728,14 +721,9 @@ impl WgpuRenderer {
                 if col_hov { [0.88, 0.72, 0.36, 0.94] } else { [0.44, 0.37, 0.28, 0.72] },
                 sc,
             );
-            self.draw_overlay_text_centered(
-                0,
-                r.collapse_toggle[0] + 8.0,
-                r.collapse_toggle[1] + 2.0,
-                [0.90, 0.84, 0.72, 1.0],
-                sc,
-                "-",
-            );
+            let mcx = r.collapse_toggle[0] + 8.0;
+            let mcy = r.collapse_toggle[1] + 7.5;
+            self.draw_hud_fill(mcx - 3.5, mcy - 0.75, 7.0, 1.5, [0.90, 0.84, 0.72, 1.0], sc);
             if col_hov {
                 tip = Some((
                     "Collapse companion frame".to_string(),

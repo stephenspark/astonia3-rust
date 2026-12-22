@@ -123,6 +123,7 @@ pub fn sv_setitem(buf: *const u8) {
         }
         WORLD.item[n] = read_u32(buf, 2) as i32;
         WORLD.item_flags[n] = read_u32(buf, 6) as i32;
+        crate::gui::tooltip::invalidate_inv(n);
     }
 }
 
@@ -196,6 +197,7 @@ pub fn sv_container(buf: *const u8) {
             std::process::exit(-1);
         }
         CON.items[nr] = read_u32(buf, 2) as i32;
+        crate::gui::tooltip::invalidate_con(nr);
     }
 }
 
@@ -349,6 +351,7 @@ pub fn sv_logindone() {
     unsafe {
         NET.login_done = 1;
         bzero_client(1);
+        crate::gui::tooltip::clear_hover();
     }
 }
 
@@ -409,7 +412,7 @@ pub fn sv_text(buf: *const u8) -> i32 {
                 }
             } else {
                 // Pass raw Latin-1 bytes directly so 0xB0 (DDT_BYTE) color escapes are preserved.
-                if crate::display::text::dd_text_init_done() != 0 {
+                if !crate::gui::tooltip::intercept_sv_text(line) && crate::display::text::dd_text_init_done() != 0 {
                     crate::display::text::dd_add_text_bytes(line);
                 }
             }

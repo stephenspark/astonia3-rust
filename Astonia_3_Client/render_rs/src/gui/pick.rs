@@ -363,7 +363,8 @@ pub fn set_skltab() {
         }
 
         GUI_PANEL.skltab_cnt = use_cnt as i32;
-        GUI_PANEL.max_skloff = (GUI_PANEL.skltab_cnt - SKLDY).max(0);
+        let skldy = if crate::RENDER_CFG.modern_hud != 0 { 12 } else { SKLDY };
+        GUI_PANEL.max_skloff = (GUI_PANEL.skltab_cnt - skldy).max(0);
         set_skloff(0, GUI_PANEL.skloff);
     }
 }
@@ -414,7 +415,8 @@ pub fn get_skl_look(x: i32, y: i32) -> i32 {
                 continue;
             }
             let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[(b) as usize];
-            if x > bt.x - 5 && x < bt.x + 70 && y > bt.y - 5 && y < bt.y + 5 {
+            let (dy_up, dy_dn) = if crate::RENDER_CFG.modern_hud != 0 { (5, 11) } else { (5, 5) };
+            if x > bt.x - 5 && x < bt.x + 190 && y > bt.y - dy_up && y < bt.y + dy_dn {
                 return GUI_BUFS.skltab_vec[(i) as usize].v;
             }
         }

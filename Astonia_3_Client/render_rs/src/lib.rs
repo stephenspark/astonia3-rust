@@ -437,6 +437,30 @@ pub fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
     }
 }
 
+pub fn hd_flush_world_plates() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe {
+                r.flush_world_plates();
+            }
+        }
+    }
+}
+
+pub fn hd_push_unit_plate(
+    scrx: f32,
+    scry: f32,
+    x_offset: i32,
+    y_offset: i32,
+    plate: renderer::WorldUnitPlate,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.push_unit_plate(scrx, scry, x_offset, y_offset, plate);
+        }
+    }
+}
+
 pub fn hd_draw_world_label(
     scrx: f32,
     scry: f32,
@@ -525,6 +549,14 @@ pub fn hd_update_hud_state(
                 bless_pct, bless_sec, freeze_pct, freeze_sec, potion_pct, potion_sec,
                 con_cnt, con_s, cmd_s, [fk0, fk1, fk2, fk3],
             );
+        }
+    }
+}
+
+pub fn hd_set_fkey_sprites(sprites: [i32; 4]) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_fkey_sprites(sprites);
         }
     }
 }
@@ -1129,6 +1161,130 @@ pub fn hd_login_get_result(
             if !out_sound.is_null() {
                 *out_sound = if st.enable_sound { 1 } else { 0 };
             }
+        }
+    }
+}
+
+
+pub fn hd_draw_help_drawer(
+    px0: i32,
+    py0: i32,
+    px1: i32,
+    py1: i32,
+    page: i32,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_help_drawer(px0, py0, px1, py1, page, x_offset, y_offset) };
+        }
+    }
+}
+
+pub fn hd_draw_quest_drawer(
+    px0: i32,
+    py0: i32,
+    px1: i32,
+    py1: i32,
+    page: i32,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_quest_drawer(px0, py0, px1, py1, page, x_offset, y_offset) };
+        }
+    }
+}
+
+pub fn hd_draw_modern_skills_rows(
+    sx0: i32,
+    sy0: i32,
+    sx1: i32,
+    sy1: i32,
+    x_offset: i32,
+    y_offset: i32,
+    rows: &[renderer::ui::drawers::ModernSkillRow],
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_modern_skills_rows(sx0, sy0, sx1, sy1, x_offset, y_offset, rows) };
+        }
+    }
+}
+
+pub fn hd_draw_modern_look_card(name: &str, desc: &str, x_offset: i32, y_offset: i32) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_modern_look_card(name, desc, x_offset, y_offset) };
+        }
+    }
+}
+
+
+pub fn hd_draw_modern_tutor_hint(text: &str) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_modern_tutor_hint(text) };
+        }
+    }
+}
+
+pub fn hd_draw_modern_color_toolbox(cur_tab: i32, r: i32, g: i32, b: i32, paused: bool) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(ren) = guard.as_mut() {
+            unsafe { ren.draw_modern_color_toolbox(cur_tab, r, g, b, paused) };
+        }
+    }
+}
+
+pub fn hd_draw_modern_teleport_frame(clan_offset: i32) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_modern_teleport_frame(clan_offset) };
+        }
+    }
+}
+
+pub fn hd_draw_modern_teleport_pins(
+    map_x0: i32,
+    map_y0: i32,
+    pins: &[renderer::ui::drawers::TeleportPin],
+    hover_label: &str,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_modern_teleport_pins(map_x0, map_y0, pins, hover_label) };
+        }
+    }
+}
+
+
+pub fn hd_draw_ui_slot_well(
+    cx: i32,
+    cy: i32,
+    size: i32,
+    selected: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_slot_well(cx, cy, size, selected, x_offset, y_offset);
+        }
+    }
+}
+
+
+pub fn hd_draw_item_tooltip(
+    data: &gui::tooltip::ItemTooltipData,
+    anchor_x: f32,
+    anchor_y: f32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            unsafe { r.draw_item_tooltip(data, anchor_x, anchor_y) };
         }
     }
 }

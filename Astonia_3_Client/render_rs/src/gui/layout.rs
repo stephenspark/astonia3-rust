@@ -102,6 +102,7 @@ pub fn set_but(
 }
 
 /// Pure rect tuple for Modern HUD drawers: (bag, con, skl), each `(x0, y0, x1, y1)`.
+/// All drawers live in the RIGHT zone clear of Companion (top-left) and Chat (bottom-left).
 pub fn compute_modern_drawer_rects(
     xres: i32,
     yres: i32,
@@ -112,7 +113,6 @@ pub fn compute_modern_drawer_rects(
     let mp_top_screen = yres - 108;
     let safe_b_edge = (mp_top_screen - 8) - y_offset;
     let b_edge = (yres - y_offset - 48).min(safe_b_edge);
-    let l_edge = -x_offset + 14;
     let t_edge = -y_offset + 46;
 
     // Exact 9-slice inner canvas starts at +13px L/R/B and +35px top (13.5px border + 21px header).
@@ -133,14 +133,332 @@ pub fn compute_modern_drawer_rects(
     let cy0 = by0;
     let cy1 = by1;
 
-    let sw = 218;
-    let sh = 214;
-    let sx0 = l_edge;
-    let sx1 = sx0 + sw;
-    let sy0 = t_edge;
-    let sy1 = sy0 + sh;
+    // Anchor Skills drawer in the RIGHT zone (aligned with Bag bottom/right, clear of minimap & Companion!)
+    let sw = 232;
+    let sh = 256;
+    let sx1 = r_edge;
+    let sx0 = sx1 - sw;
+    let mut sy1 = b_edge;
+    let mut sy0 = sy1 - sh;
+    if sy0 < t_edge {
+        sy0 = t_edge;
+        sy1 = sy0 + sh;
+    }
 
     ([bx0, by0, bx1, by1], [cx0, cy0, cx1, cy1], [sx0, sy0, sx1, sy1])
+}
+
+/// Pure rect for the Modern HUD Help & Quest Log drawer `(x0, y0, x1, y1)` in game-offset coords.
+/// Shared single source of truth across `gui/frame.rs`, `gui/state.rs`, and `renderer/ui/drawers.rs`.
+pub fn compute_modern_help_quest_rect(
+    xres: i32,
+    yres: i32,
+    x_offset: i32,
+    y_offset: i32,
+) -> [i32; 4] {
+    let pw = 332;
+    let ph = 376;
+    let px1 = xres - x_offset - 14;
+    let px0 = px1 - pw;
+    let screen_px0 = px0 + x_offset;
+    // Clear the MP globe on narrow viewports; on widescreen the drawer sits right of the MP globe above nav strip.
+    let mp_right_est = (xres / 2) + 278;
+    let safe_bottom = if screen_px0 >= mp_right_est + 8 {
+        yres - y_offset - 50
+    } else {
+        (yres - 116) - y_offset
+    };
+    let min_top = -y_offset + 188;
+    let py1 = safe_bottom.max(min_top + 220);
+    let py0 = (py1 - ph).max(min_top);
+    [px0, py0, px1, py1]
+}
+
+/// Pure screen-space rect `[x0, y0, x1, y1]` for the Modern HUD Color Toolbox (`316x252`).
+pub fn compute_modern_color_rect(xres: i32, yres: i32) -> [i32; 4] {
+    let pw = 316;
+    let ph = 252;
+    let px0 = ((xres - pw) / 2).max(8);
+    let max_y0 = (yres - ph - 52).max(46);
+    let py0 = ((yres - ph) / 2).clamp(46, max_y0);
+    [px0, py0, px0 + pw, py0 + ph]
+}
+
+/// Pure screen-space rect `[x0, y0, x1, y1]` for the Modern HUD Teleport Network (`548x398`).
+/// Map canvas (520x320) sits at exact 1:1 scale at `(px0 + 14, py0 + 38)`.
+pub fn compute_modern_teleport_rect(xres: i32, yres: i32) -> [i32; 4] {
+    let pw = 548;
+    let ph = 398;
+    let px0 = ((xres - pw) / 2).max(4);
+    let max_y0 = (yres - ph - 128).max(38);
+    let py0 = ((yres - ph - 88) / 2).clamp(38, max_y0);
+    [px0, py0, px0 + pw, py0 + ph]
+}
+
+/// Pure screen-space rect `[x0, y0, x1, y1]` for the Modern HUD Tutor Hint (top-center below Target Frame).
+pub fn compute_modern_tutor_rect(xres: i32, _yres: i32, target_active: bool, lines: usize) -> [i32; 4] {
+    let pw = (xres - 320).clamp(420, 480).min((xres - 16).max(200));
+    let ph = (lines as i32 * 14 + 34).clamp(52, 120);
+    let px0 = ((xres - pw) / 2).max(8);
+    let py0 = if target_active { 62 } else { 44 };
+    [px0, py0, px0 + pw, py0 + ph]
+}
+
+/// Hit-test Modern Color Toolbox in screen coordinates.
+/// Returns `(code, slider_val_1_to_31)`:
+/// `-1` outside, `0` inside, `1..=3` Shirt/Pants/Hair tab, `4..=6` R/G/B slider,
+/// `7` Cancel/Close `[X]`, `8` Apply, `9` rotate left, `10` rotate right.
+pub fn hit_test_modern_color(sx: i32, sy: i32, rect: [i32; 4]) -> (i32, i32) {
+    let [x0, y0, x1, y1] = rect;
+    if sx < x0 || sx > x1 || sy < y0 || sy > y1 {
+        return (-1, 0);
+    }
+    let lx = sx - x0;
+    let ly = sy - y0;
+    let pw = x1 - x0;
+    let ph = y1 - y0;
+    // Header [X]
+    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+        return (7, 0);
+    }
+    // Segmented tabs: Shirt | Pants | Hair (y: 44..66, x: 16..170)
+    if (44..=66).contains(&ly) {
+        for i in 0..3 {
+            let tx = 16 + i * 53;
+            if (tx..=tx + 48).contains(&lx) {
+                return (1 + i, 0);
+            }
+        }
+    }
+    // 3 horizontal RGB sliders (track x: 34..150, width 116, readout at 154..174)
+    for s in 0..3 {
+        let row_y = 82 + s * 26;
+        if (row_y - 3..=row_y + 17).contains(&ly) && (30..=154).contains(&lx) {
+            let t = ((lx - 34) as f32 / 116.0).clamp(0.0, 1.0);
+            let val = (1.0 + t * 30.0).round() as i32;
+            return (4 + s, val.clamp(1, 31));
+        }
+    }
+    // Preview rotate arrows (< | >) below portrait bay
+    if (192..=210).contains(&ly) {
+        if (184..=218).contains(&lx) {
+            return (9, 0);
+        }
+        if (264..=298).contains(&lx) {
+            return (10, 0);
+        }
+    }
+    // Footer Cancel / Apply
+    if ly >= ph - 40 && ly <= ph - 14 {
+        if (16..=92).contains(&lx) {
+            return (7, 0);
+        }
+        if (pw - 96..=pw - 16).contains(&lx) {
+            return (8, 0);
+        }
+    }
+    (0, 0)
+}
+
+/// Hit-test Modern Tutor Hint in screen coordinates (`1` = dismiss `[X]`, `0` = inside, `-1` = outside).
+pub fn hit_test_modern_tutor(sx: i32, sy: i32, rect: [i32; 4]) -> i32 {
+    let [x0, y0, x1, y1] = rect;
+    if sx < x0 || sx > x1 || sy < y0 || sy > y1 {
+        return -1;
+    }
+    if sx >= x1 - 24 && sx <= x1 - 4 && sy >= y0 + 4 && sy <= y0 + 24 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Single-source-of-truth pin position inside the painted `520x320` Modern Teleport map.
+/// `kind`: `0` = world `TELE[idx]`, `1` = clan slot `0..16`, `2` = mirror `0..26`.
+pub fn modern_teleport_pin_pos(kind: u8, idx: usize) -> Option<(i32, i32)> {
+    match kind {
+        0 => match idx {
+            // Island world waystones (aligned onto painted dark-fantasy landmass)
+            0 => Some((126, 248)),  // Cameron
+            2 => Some((150, 212)),  // Aston
+            9 => Some((146, 76)),   // Teufelheim
+            17 => Some((236, 78)),  // Nomads
+            20 => Some((186, 160)), // Exkordon
+            21 => Some((204, 186)), // Forest
+            22 => Some((220, 128)), // Brannington
+            23 => Some((188, 66)),  // Grimroot
+            24 => Some((172, 118)), // Caligar
+            25 => Some((194, 244)), // Waystone #25
+            // Ice 1..5 in right ledger col 1
+            12..=16 => Some((336, 166 + (idx as i32 - 12) * 12)),
+            // More dungeons in right ledger col 2
+            3..=8 => Some((408, 166 + (idx as i32 - 3) * 12)),
+            _ => None,
+        },
+        // Clan halls 1..16 (two columns in right ledger)
+        1 => {
+            if idx < 8 {
+                Some((336, 38 + idx as i32 * 13))
+            } else if idx < 16 {
+                Some((408, 38 + (idx as i32 - 8) * 13))
+            } else {
+                None
+            }
+        }
+        // Realm mirrors M1..M26 (compact 6x5 grid in right ledger — generous room for 2-digit labels)
+        2 => {
+            if idx < 26 {
+                let col = (idx % 6) as i32;
+                let row = (idx / 6) as i32;
+                Some((334 + col * 30, 254 + row * 12))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Authentic world/ledger label for Modern Teleport pins (no invented names).
+pub fn modern_teleport_world_label(idx: usize) -> Option<&'static str> {
+    match idx {
+        0 => Some("Cameron"),
+        2 => Some("Aston"),
+        3 => Some("Zalina"),
+        4 => Some("Zalina Ent."),
+        5 => Some("Cerasa Tun."),
+        6 => Some("Cerasa Maze"),
+        7 => Some("Cerasa"),
+        8 => Some("Isara"),
+        9 => Some("Teufelheim"),
+        12 => Some("Ice 1"),
+        13 => Some("Ice 2"),
+        14 => Some("Ice 3"),
+        15 => Some("Ice 4"),
+        16 => Some("Ice 5"),
+        17 => Some("Nomads"),
+        20 => Some("Exkordon"),
+        21 => Some("Forest"),
+        22 => Some("Brannington"),
+        23 => Some("Grimroot"),
+        24 => Some("Caligar"),
+        _ => None,
+    }
+}
+
+/// Hit-test Modern Teleport chrome in screen coordinates (`1` = close `[X]`, `2` = clan page toggle, `0` = inside, `-1` = outside).
+pub fn hit_test_modern_teleport_frame(sx: i32, sy: i32, rect: [i32; 4]) -> i32 {
+    let [x0, y0, x1, y1] = rect;
+    if sx < x0 || sx > x1 || sy < y0 || sy > y1 {
+        return -1;
+    }
+    let lx = sx - x0;
+    let ly = sy - y0;
+    let pw = x1 - x0;
+    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+        return 1;
+    }
+    if lx >= pw - 134 && lx <= pw - 42 && ly >= 14 && ly <= 33 {
+        return 2;
+    }
+    0
+}
+
+/// Shared hit-test target inside the Help/Quest drawer (local to `(px0, py0)`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum HelpQuestHit {
+    None,
+    Close,
+    Prev,
+    Next,
+    BackToIndex,
+    TabQuests,
+    TabShrines,
+    HelpTopic(i32), // page 2..=24
+    QuestReopen(i32), // slot 0..
+    Inside,
+}
+
+pub const MODERN_QUEST_CARDS_PER_PAGE: usize = 5;
+
+/// Shared hit-test math matching `renderer/ui/drawers.rs` pixel-for-pixel.
+pub fn hit_test_modern_help_quest(
+    lx: i32,
+    ly: i32,
+    pw: i32,
+    ph: i32,
+    display_help: i32,
+    display_quest: i32,
+    quest_reopen_mask: u16,
+    quest_total_pages: i32,
+) -> HelpQuestHit {
+    if lx < 0 || lx > pw || ly < 0 || ly > ph {
+        return HelpQuestHit::None;
+    }
+    // Close [X] in header bar (lx: pw-36..pw-12, ly: 12..34)
+    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+        return HelpQuestHit::Close;
+    }
+    let foot_y = ph - 34;
+    if display_help != 0 {
+        if ly >= foot_y && ly <= ph - 12 {
+            if lx >= pw - 118 && lx <= pw - 68 {
+                return HelpQuestHit::Prev;
+            }
+            if lx >= pw - 64 && lx <= pw - 14 {
+                return HelpQuestHit::Next;
+            }
+        }
+        if display_help == 1 {
+            // 2-column topic index below compact Controls card
+            let topic_y0 = 148;
+            let row_h = if ph < 360 { 12 } else { 15 };
+            let col_w = (pw - 40) / 2;
+            if ly >= topic_y0 && lx >= 16 && lx <= pw - 16 {
+                let row = (ly - topic_y0) / row_h;
+                let col = if lx >= 20 + col_w { 1 } else { 0 };
+                let idx = col * 12 + row;
+                if (0..12).contains(&row) && (0..23).contains(&idx) {
+                    return HelpQuestHit::HelpTopic(idx + 2);
+                }
+            }
+        } else if lx >= 16 && lx <= 82 && ly >= 38 && ly <= 58 {
+            return HelpQuestHit::BackToIndex;
+        }
+    } else if display_quest != 0 {
+        // Tabs: Quests | Shrines
+        if ly >= 37 && ly <= 58 {
+            if lx >= 16 && lx <= 104 {
+                return HelpQuestHit::TabQuests;
+            }
+            if lx >= 108 && lx <= 212 {
+                return HelpQuestHit::TabShrines;
+            }
+        }
+        if display_quest != 10 {
+            if quest_total_pages > 1 && ly >= foot_y && ly <= ph - 12 {
+                if lx >= pw - 118 && lx <= pw - 68 {
+                    return HelpQuestHit::Prev;
+                }
+                if lx >= pw - 64 && lx <= pw - 14 {
+                    return HelpQuestHit::Next;
+                }
+            }
+            let card_y0 = 66;
+            let card_h = 52;
+            let card_gap = 6;
+            for slot in 0..MODERN_QUEST_CARDS_PER_PAGE {
+                if (quest_reopen_mask & (1u16 << slot)) == 0 {
+                    continue;
+                }
+                let cy0 = card_y0 + slot as i32 * (card_h + card_gap);
+                if lx >= pw - 82 && lx <= pw - 24 && ly >= cy0 + 8 && ly <= cy0 + 26 {
+                    return HelpQuestHit::QuestReopen(slot as i32);
+                }
+            }
+        }
+    }
+    HelpQuestHit::Inside
 }
 
 /// Paper-doll equipment slot `(x, y)` inside the Modern HUD Bag drawer `(bx0, by0)`.
@@ -367,16 +685,22 @@ pub fn gui_update_top_layout() {
                     );
                 }
             }
+            let mut sy_row = sy0 + 46;
             for i in 0..16 {
                 let flags = GUI_BUFS.but_vec[(BUT_SKL_BEG + i) as usize].flags;
+                let sidx = (GUI_PANEL.skloff as usize) + i;
+                let is_empty = (sidx as i32) < GUI_PANEL.skltab_cnt
+                    && GUI_BUFS.skltab_vec[sidx].v == -1;
+                let ry = sy_row;
+                sy_row += if is_empty { 9 } else { 16 };
                 set_but(
                     (BUT_SKL_BEG + i) as i32,
-                    sx0 + 22,
-                    sy0 + 46 + i as i32 * LINEHEIGHT,
+                    sx0 + 20,
+                    ry,
                     40,
                     BUTID_SKL,
                     0,
-                    flags,
+                    if ry > sy1 - 18 { flags | 2 } else { flags },
                 );
             }
 

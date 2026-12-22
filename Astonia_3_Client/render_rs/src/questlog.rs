@@ -396,3 +396,173 @@ pub fn quest_select(nr: i32) {
         cmd_reopen_quest(selected);
     }
 }
+
+
+#[derive(Clone, Debug)]
+pub struct QuestCardSnapshot {
+    pub name: String,
+    pub giver: String,
+    pub area: String,
+    pub done: u8,
+    pub exp_pct: i32,
+    pub is_done: bool,
+    pub repeatable: bool,
+    pub can_reopen: bool,
+    pub is_xrepeat_done: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct QuestPageSnapshot {
+    pub total_pages: i32,
+    pub reopen_mask: u16,
+    pub cards: Vec<QuestCardSnapshot>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ShrineRowSnapshot {
+    pub label: &'static str,
+    pub tokens: Vec<(String, bool)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ShrineSnapshot {
+    pub continuity: i16,
+    pub rows: Vec<ShrineRowSnapshot>,
+}
+
+fn ensure_quest_init_and_fetch() -> [usize; MAXQUEST] {
+    let mut need_fetch = false;
+    let sorted = {
+        let mut st = STATE.lock().unwrap();
+        if !st.questinit {
+            let count = QUESTLOG.len();
+            for n in 0..count {
+                st.questlist[n] = n;
+            }
+            st.questlist[..count].sort_by(|&a, &b| {
+                QUESTLOG[b]
+                    .minlevel
+                    .cmp(&QUESTLOG[a].minlevel)
+                    .then_with(|| QUESTLOG[b].maxlevel.cmp(&QUESTLOG[a].maxlevel))
+                    .then_with(|| a.cmp(&b))
+            });
+            st.questinit = true;
+        }
+        if !st.havequest {
+            st.havequest = true;
+            need_fetch = true;
+        }
+        st.questlist
+    };
+    if need_fetch {
+        cmd_getquestlog();
+    }
+    sorted
+}
+
+pub fn get_quest_page_snapshot(page: i32, per_page: usize) -> QuestPageSnapshot {
+    let sorted = ensure_quest_init_and_fetch();
+    let per_page = per_page.max(1);
+    let p = page.clamp(1, 9) as usize;
+    let off = (p - 1) * per_page;
+    let mut all_indices = Vec::new();
+    for pass in 0..2 {
+        for &n in &sorted[..QUESTLOG.len()] {
+            let q = unsafe { WORLD.quest[n] };
+            let qflags = q.flags();
+            let qdone = q.done();
+            let show = (pass == 0 && qflags == QF_OPEN && qdone < 10)
+                || (pass == 1 && qflags == QF_DONE);
+            if show {
+                all_indices.push(n);
+            }
+        }
+    }
+    let total_pages = ((all_indices.len() + per_page - 1) / per_page).max(1) as i32;
+    let mut onscreen = [-1i32; 10];
+    let mut reopen_mask = 0u16;
+    let mut cards = Vec::new();
+    for (slot, &n) in all_indices.iter().skip(off).take(per_page.min(10)).enumerate() {
+        let q = unsafe { WORLD.quest[n] };
+        let qflags = q.flags();
+        let qdone = q.done();
+        let entry = &QUESTLOG[n];
+        let is_done = (qflags & QF_DONE) != 0;
+        let can_reopen = (entry.flags & QLF_REPEATABLE) != 0 && is_done && qdone < 10;
+        let is_xrepeat_done = (entry.flags & QLF_XREPEAT) != 0 && is_done;
+        if can_reopen {
+            reopen_mask |= 1u16 << slot;
+        }
+        onscreen[slot] = n as i32;
+        cards.push(QuestCardSnapshot {
+            name: entry.name.trim().to_string(),
+            giver: entry.giver.to_string(),
+            area: entry.area.to_string(),
+            done: qdone,
+            exp_pct: questproz(qdone),
+            is_done,
+            repeatable: (entry.flags & (QLF_REPEATABLE | QLF_XREPEAT)) != 0,
+            can_reopen,
+            is_xrepeat_done,
+        });
+    }
+    STATE.lock().unwrap().questonscreen = onscreen;
+    QuestPageSnapshot {
+        total_pages,
+        reopen_mask,
+        cards,
+    }
+}
+
+pub fn get_shrine_snapshot() -> ShrineSnapshot {
+    const INDEC: [i16; 10] = [0, 11, 24, 38, 43, 57, 64, 76, 83, 96];
+    const BRIBES: [i16; 10] = [0, 15, 22, 34, 48, 54, 67, 78, 86, 93];
+    const WELDING: [i16; 10] = [0, 18, 27, 32, 46, 52, 62, 72, 81, 98];
+    const EDGE: [i16; 10] = [0, 13, 26, 36, 42, 59, 66, 74, 88, 91];
+    const KINDNESS: [i16; 3] = [0, 21, 55];
+    const JOBLESS: [i16; 6] = [0, 20, 45, 61, 82, 97];
+    const SECURITY: [i16; 9] = [0, 10, 29, 41, 58, 69, 75, 85, 94];
+
+    ensure_quest_init_and_fetch();
+    let (used, continuity) = unsafe { (WORLD.shrine.used, WORLD.shrine.continuity as i16) };
+
+    let build_row = |label: &'static str, values: &[i16], bit_offset: usize| -> ShrineRowSnapshot {
+        let mut tokens = Vec::new();
+        for (n, &val) in values.iter().enumerate().skip(1) {
+            let m = n + bit_offset;
+            let idx = m / 32;
+            let bit = 1u32 << (m & 31);
+            if (used[idx] & bit) != 0 {
+                tokens.push(("-".to_string(), true));
+            } else if val < continuity {
+                tokens.push((val.to_string(), false));
+            }
+        }
+        ShrineRowSnapshot { label, tokens }
+    };
+    let build_single = |label: &'static str, bit_idx: usize, val: i16| -> ShrineRowSnapshot {
+        let mut tokens = Vec::new();
+        if (used[bit_idx / 32] & (1u32 << (bit_idx & 31))) != 0 {
+            tokens.push(("-".to_string(), true));
+        } else if val < continuity {
+            tokens.push((val.to_string(), false));
+        }
+        ShrineRowSnapshot { label, tokens }
+    };
+
+    ShrineSnapshot {
+        continuity,
+        rows: vec![
+            build_row("Indecisiveness", &INDEC, 0),
+            build_row("Bribes", &BRIBES, 10),
+            build_row("Welding", &WELDING, 20),
+            build_row("LOE", &EDGE, 30),
+            build_row("Kindness", &KINDNESS, 40),
+            build_row("Security", &SECURITY, 53),
+            build_row("Jobless", &JOBLESS, 63),
+            build_single("Vitality", 50, 30),
+            build_single("Death", 51, 37),
+            build_single("Braveness", 52, 51),
+        ],
+    }
+}

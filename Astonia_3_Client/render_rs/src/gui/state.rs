@@ -710,52 +710,116 @@ pub unsafe fn set_cmd_states() {
         SEL.butsel = BUT_COLOR;
     }
 
-    if (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0) && SEL.butsel == -1 {
-        let (hx, hy, close_y, nav_y, prev_x, next_x) = if RENDER_CFG.modern_hud != 0 {
-            let (mut sx0, mut sy0) = (0, 0);
-            gui_get_modern_drawer_rects(
-                std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(),
-                std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(),
-                &mut sx0, &mut sy0, std::ptr::null_mut(), std::ptr::null_mut(),
-            );
-            (INPUT.mousex - (sx0 + 14), INPUT.mousey - (sy0 - 5), 23, 338, 166, 196)
-        } else {
-            (INPUT.mousex, INPUT.mousey, 46, 421, 186, 209)
-        };
-        if hx >= 0 && hx <= 224 && hy >= 16 && hy <= 366 || (RENDER_CFG.modern_hud == 0 && hx >= 0 && hx <= 222 && hy >= 40 && hy <= 434) {
+    if RENDER_CFG.modern_hud != 0 && POPUP_STATE.show_tutor != 0 && SEL.butsel == -1 {
+        let sx = INPUT.mousex + VIEW.x_offset;
+        let sy = INPUT.mousey + VIEW.y_offset;
+        let target_active = crate::game::display_list::TARGET_LOCK.kind == 1;
+        let rect = crate::gui::layout::compute_modern_tutor_rect(VIEW.XRES, VIEW.YRES, target_active, 3);
+        let hit = crate::gui::layout::hit_test_modern_tutor(sx, sy, rect);
+        if hit == 1 {
             SEL.butsel = BUT_HELP_MISC;
+            SEL.lcmd = CMD_NONE;
+            POPUP_STATE.show_tutor = 0;
+        } else if hit == 0 {
+            SEL.butsel = BUT_HELP_MISC;
+        }
+    }
 
-            if GUI_PANEL.display_help == 1
-                && hx >= 7
-                && hx <= 136
-                && hy >= 234
-                && hy <= 234 + MAXHELP * 10
-            {
-                SEL.helpsel = (hy - 234) / 10 + 2;
-                if hx > 110 {
-                    SEL.helpsel += 12;
+    if (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0) && SEL.butsel == -1 {
+        if RENDER_CFG.modern_hud != 0 {
+            let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_help_quest_rect(
+                VIEW.XRES,
+                VIEW.YRES,
+                VIEW.x_offset,
+                VIEW.y_offset,
+            );
+            let lx = INPUT.mousex - px0;
+            let ly = INPUT.mousey - py0;
+            let (reopen_mask, total_pages) = if GUI_PANEL.display_quest != 0 && GUI_PANEL.display_quest != 10 {
+                let snap = crate::questlog::get_quest_page_snapshot(
+                    GUI_PANEL.display_quest,
+                    crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
+                );
+                (snap.reopen_mask, snap.total_pages)
+            } else {
+                (0, 1)
+            };
+            match crate::gui::layout::hit_test_modern_help_quest(
+                lx,
+                ly,
+                px1 - px0,
+                py1 - py0,
+                GUI_PANEL.display_help,
+                GUI_PANEL.display_quest,
+                reopen_mask,
+                total_pages,
+            ) {
+                crate::gui::layout::HelpQuestHit::None => {}
+                crate::gui::layout::HelpQuestHit::Close => SEL.butsel = BUT_HELP_CLOSE,
+                crate::gui::layout::HelpQuestHit::Prev => SEL.butsel = BUT_HELP_PREV,
+                crate::gui::layout::HelpQuestHit::Next => SEL.butsel = BUT_HELP_NEXT,
+                crate::gui::layout::HelpQuestHit::BackToIndex => {
+                    SEL.butsel = BUT_HELP_MISC;
+                    SEL.helpsel = 1;
                 }
-                if SEL.helpsel < 2 || SEL.helpsel > MAXHELP {
-                    SEL.helpsel = -1;
+                crate::gui::layout::HelpQuestHit::TabQuests => {
+                    SEL.butsel = BUT_HELP_MISC;
+                    SEL.questsel = -2;
+                }
+                crate::gui::layout::HelpQuestHit::TabShrines => {
+                    SEL.butsel = BUT_HELP_MISC;
+                    SEL.questsel = -3;
+                }
+                crate::gui::layout::HelpQuestHit::HelpTopic(pg) => {
+                    SEL.butsel = BUT_HELP_MISC;
+                    SEL.helpsel = pg;
+                }
+                crate::gui::layout::HelpQuestHit::QuestReopen(slot) => {
+                    SEL.butsel = BUT_HELP_MISC;
+                    SEL.questsel = slot;
+                }
+                crate::gui::layout::HelpQuestHit::Inside => {
+                    SEL.butsel = BUT_HELP_MISC;
                 }
             }
+        } else {
+            let (hx, hy, close_x, close_y, nav_y, prev_x, next_x) =
+                (INPUT.mousex, INPUT.mousey, 208, 46, 421, 186, 209);
+            if hx >= 0 && hx <= 222 && hy >= 40 && hy <= 434 {
+                SEL.butsel = BUT_HELP_MISC;
 
-            if GUI_PANEL.display_quest != 0 && hx >= 165 && hx <= 199 {
-                let tmp = (hy - 55) / 40;
-                let y = tmp * 40 + 55;
-                if (0..=8).contains(&tmp) && hy >= y && hy <= y + 10 {
-                    SEL.questsel = tmp;
+                if GUI_PANEL.display_help == 1
+                    && hx >= 7
+                    && hx <= 136
+                    && hy >= 234
+                    && hy <= 234 + MAXHELP * 10
+                {
+                    SEL.helpsel = (hy - 234) / 10 + 2;
+                    if hx > 110 {
+                        SEL.helpsel += 12;
+                    }
+                    if SEL.helpsel < 2 || SEL.helpsel > MAXHELP {
+                        SEL.helpsel = -1;
+                    }
+                }
+
+                if GUI_PANEL.display_quest != 0 && hx >= 165 && hx <= 199 {
+                    let tmp = (hy - 55) / 40;
+                    let y = tmp * 40 + 55;
+                    if (0..=8).contains(&tmp) && hy >= y && hy <= y + 10 {
+                        SEL.questsel = tmp;
+                    }
                 }
             }
-        }
-        if (hx - prev_x).abs() <= 16 && (hy - nav_y).abs() <= 8 {
-            SEL.butsel = BUT_HELP_PREV;
-        }
-        if (hx - next_x).abs() <= 16 && (hy - nav_y).abs() <= 8 {
-            SEL.butsel = BUT_HELP_NEXT;
-        }
-        if (hx - 208).abs() <= 10 && (hy - close_y).abs() <= 10 {
-            SEL.butsel = BUT_HELP_CLOSE;
+            if (hx - prev_x).abs() <= 18 && (hy - nav_y).abs() <= 9 {
+                SEL.butsel = BUT_HELP_PREV;
+            }
+            if (hx - next_x).abs() <= 18 && (hy - nav_y).abs() <= 9 {
+                SEL.butsel = BUT_HELP_NEXT;
+            }
+            if (hx - close_x).abs() <= 12 && (hy - close_y).abs() <= 12 {
+                SEL.butsel = BUT_HELP_CLOSE;
+            }
         }
     }
 
@@ -803,7 +867,10 @@ pub unsafe fn set_cmd_states() {
         }
         let mx = INPUT.mousex;
         let my = INPUT.mousey;
-        if GUI_PANEL.show_look != 0 && (643..=650).contains(&mx) && (53..=60).contains(&my) {
+        if GUI_PANEL.show_look != 0
+            && ((RENDER_CFG.modern_hud != 0 && (432..=456).contains(&mx) && (58..=82).contains(&my))
+                || (RENDER_CFG.modern_hud == 0 && (643..=650).contains(&mx) && (53..=60).contains(&my)))
+        {
             SEL.butsel = BUT_NOLOOK;
         }
 
@@ -1003,7 +1070,9 @@ pub unsafe fn set_cmd_states() {
         SEL.lcmd = CMD_SPL_SET_L;
     }
     if SEL.telsel != -1 {
-        SEL.lcmd = CMD_TELEPORT;
+        if SEL.telsel != 1098 {
+            SEL.lcmd = CMD_TELEPORT;
+        }
     }
     if SEL.colsel != -1 {
         SEL.lcmd = CMD_COLOR;
@@ -1167,6 +1236,29 @@ pub fn gui_keyproc(mut wparam: i32) {
     unsafe {
         match wparam {
             VK_ESCAPE => {
+                if RENDER_CFG.modern_hud != 0 {
+                    if POPUP_STATE.show_color != 0 {
+                        POPUP_STATE.show_color = 0;
+                        return;
+                    }
+                    if POPUP_STATE.teleporter != 0 {
+                        POPUP_STATE.teleporter = 0;
+                        return;
+                    }
+                    if POPUP_STATE.show_tutor != 0 {
+                        POPUP_STATE.show_tutor = 0;
+                        return;
+                    }
+                    if GUI_PANEL.show_look != 0 {
+                        GUI_PANEL.show_look = 0;
+                        return;
+                    }
+                    if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+                        GUI_PANEL.display_help = 0;
+                        GUI_PANEL.display_quest = 0;
+                        return;
+                    }
+                }
                 cmd_stop();
                 GUI_PANEL.show_look = 0;
                 PLAYER_STATE.display_gfx = 0;
@@ -1222,7 +1314,17 @@ pub fn gui_keyproc(mut wparam: i32) {
                 }
             }
             VK_F12 => APP.quit = 1,
-            VK_RETURN => cmd_proc(CMD_RETURN),
+            VK_RETURN => {
+                if RENDER_CFG.modern_hud != 0
+                    && POPUP_STATE.show_color != 0
+                    && RENDER_CFG.chat_focused == 0
+                    && crate::gui::cmd::CMD_STATE.cmdline[0] == 0
+                {
+                    crate::gui::popups::cmd_color(8);
+                    return;
+                }
+                cmd_proc(CMD_RETURN);
+            }
             VK_DELETE => cmd_proc(CMD_DELETE),
             VK_BACK => cmd_proc(CMD_BACK),
             VK_LEFT => cmd_proc(CMD_LEFT),

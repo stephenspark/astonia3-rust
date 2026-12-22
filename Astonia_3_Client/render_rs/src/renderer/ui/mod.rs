@@ -4,6 +4,7 @@
 use super::*;
 
 pub(crate) mod companion;
+pub(crate) mod drawers;
 mod f12;
 mod frame;
 mod hud;
@@ -222,7 +223,7 @@ impl WgpuRenderer {
             if event == 1 && in_any {
                 self.hud_mouse_captured = true;
                 if in_top {
-                    let qx = top_strip[0] + top_strip[2] - 46.0;
+                    let qx = top_strip[0] + top_strip[2] - 48.0;
                     let hx = qx - 42.0;
                     if lx >= qx {
                         self.hud_pending_action = 21;
@@ -277,6 +278,16 @@ impl WgpuRenderer {
         false
     }
 
+    pub unsafe fn flush_world_plates(&mut self) {
+        if self.tuning.photo_mode || crate::RENDER_CFG.modern_hud == 0 {
+            return;
+        }
+        self.ensure_fonts();
+        let sc = self.full_viewport_scissor();
+        let mut placed_plates = self.render_world_unit_plates(sc);
+        self.render_world_labels(sc, &mut placed_plates);
+    }
+
     pub(super) unsafe fn render_popups_and_overlay(&mut self) {
         self.ensure_fonts();
         let sc = self.full_viewport_scissor();
@@ -286,8 +297,7 @@ impl WgpuRenderer {
             return;
         }
 
-        // 0. Floating Alt-Highlight / Tab-Locked World Labels & Top-Center Target Frame
-        self.render_world_labels(sc);
+        // 0. Top-Center Target Frame (world unit plates & ALT labels already flushed strictly beneath UI panels)
         self.render_target_frame(sc);
         self.render_modern_hud(sc);
         self.render_companion_frame(sc);
@@ -332,20 +342,16 @@ impl WgpuRenderer {
             let w = 166.0f32;
             let x = self.log_w as f32 - w - 12.0;
             if self.ui_top_strip.is_some() {
-                self.push_quad_px(
+                self.draw_horiz_three_slice(
                     TexKey::UiTopStrip,
-                    BlendKind::Alpha,
+                    x - 8.0,
+                    6.0,
+                    w + 16.0,
+                    27.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    [0.92, 0.90, 0.86, 0.94],
                     sc,
-                    self.map_raw_lx(x - 8.0),
-                    self.map_raw_ly(6.0),
-                    self.map_raw_lx(x + w + 8.0),
-                    self.map_raw_ly(33.0),
-                    0.0,
-                    0.0,
-                    1.0,
-                    1.0,
-                    [0.92, 0.90, 0.86, 0.92],
-                    [0.0, 0.0, 0.0, 0.0],
                 );
             } else {
                 self.draw_ornate_frame(x, 10.0, w, 20.0, [0.035, 0.034, 0.036, 0.78], [0.42, 0.37, 0.29, 0.58], sc);
