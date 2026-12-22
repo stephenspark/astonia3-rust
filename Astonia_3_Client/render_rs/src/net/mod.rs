@@ -1,4 +1,4 @@
-//! Client network session, framing, zlib decompression, registry unique-id persistence,
+//! Client network session, framing, zlib decompression, cross-platform unique-id persistence,
 //! and shared client globals.
 //! Replaces the remaining OS/Winsock/zlib code in `Astonia_3_Client/moac/client.c`.
 
@@ -18,13 +18,6 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use flate2::{Decompress, FlushDecompress, Status};
-#[cfg(windows)]
-use windows_sys::Win32::Foundation::ERROR_SUCCESS;
-#[cfg(windows)]
-use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyA, RegQueryValueExA, RegSetValueExA, HKEY, HKEY_CURRENT_USER,
-    REG_DWORD,
-};
 
 use crate::net::protocol::decrypt;
 use crate::questlog::{CQuest, CShrinePpd};
@@ -432,111 +425,61 @@ fn cstr_slice_len(buf: &[u8]) -> usize {
 }
 
 // -------------------------------------------------------------------------
-// Registry persistence (`save_unique`, `load_unique`, `sv_unique`)
+// Cross-platform client unique-id persistence (`unique.dat`)
 // -------------------------------------------------------------------------
 
-#[cfg(not(windows))]
+const UNIQUE_FILE: &str = "unique.dat";
+const UNIQUE_XOR: u32 = 0xFE2A_BC82;
+const UNIQUE_SUM_XOR: u32 = 0x3E5F_BA04;
+
+pub(crate) fn encode_unique(unique: u32) -> [u8; 8] {
+    let obf = unique ^ UNIQUE_XOR;
+    let sum = obf ^ UNIQUE_SUM_XOR;
+    let mut buf = [0u8; 8];
+    buf[..4].copy_from_slice(&obf.to_le_bytes());
+    buf[4..].copy_from_slice(&sum.to_le_bytes());
+    buf
+}
+
+pub(crate) fn decode_unique(buf: &[u8]) -> Option<u32> {
+    if buf.len() != 8 {
+        return None;
+    }
+    let obf = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
+    let sum = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
+    if (obf ^ UNIQUE_SUM_XOR) != sum {
+        return None;
+    }
+    Some(obf ^ UNIQUE_XOR)
+}
+
+pub(crate) fn save_unique_to(path: &std::path::Path, unique: u32) -> std::io::Result<()> {
+    std::fs::write(path, encode_unique(unique))
+}
+
+pub(crate) fn load_unique_from(path: &std::path::Path) -> u32 {
+    std::fs::read(path)
+        .ok()
+        .and_then(|buf| decode_unique(&buf))
+        .unwrap_or(0)
+}
+
 fn save_unique() {
     unsafe {
-        NET.unique ^= 0xFE2A_BC82;
-        NET.usum = NET.unique ^ 0x3E5F_BA04;
-        let mut buf = [0u8; 8];
-        buf[..4].copy_from_slice(&NET.unique.to_le_bytes());
-        buf[4..].copy_from_slice(&NET.usum.to_le_bytes());
-        let _ = std::fs::write("unique.dat", buf);
+        let _ = save_unique_to(std::path::Path::new(UNIQUE_FILE), NET.unique);
+        NET.usum = (NET.unique ^ UNIQUE_XOR) ^ UNIQUE_SUM_XOR;
     }
 }
 
-#[cfg(not(windows))]
 fn load_unique() {
     unsafe {
-        if let Ok(buf) = std::fs::read("unique.dat") {
-            if buf.len() == 8 {
-                NET.unique = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
-                NET.usum = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
-            }
-        }
-        if (NET.unique ^ 0x3E5F_BA04) != NET.usum {
+        let val = load_unique_from(std::path::Path::new(UNIQUE_FILE));
+        if val == 0 {
             NET.unique = 0;
             NET.usum = 0;
         } else {
-            NET.unique ^= 0xFE2A_BC82;
-        }
-    }
-}
-
-#[cfg(windows)]
-fn save_unique() {
-    unsafe {
-        let mut hk: HKEY = std::ptr::null_mut();
-        if RegCreateKeyA(
-            HKEY_CURRENT_USER,
-            b"Software\\Microsoft\\Notepad\0".as_ptr(),
-            &mut hk,
-        ) != ERROR_SUCCESS
-        {
-            return;
-        }
-        NET.unique ^= 0xFE2A_BC82;
-        NET.usum = NET.unique ^ 0x3E5F_BA04;
-        RegSetValueExA(
-            hk,
-            b"fInput1\0".as_ptr(),
-            0,
-            REG_DWORD,
-            &raw const NET.unique as *const u8,
-            4,
-        );
-        RegSetValueExA(
-            hk,
-            b"fInput2\0".as_ptr(),
-            0,
-            REG_DWORD,
-            &raw const NET.usum as *const u8,
-            4,
-        );
-        RegCloseKey(hk);
-    }
-}
-
-#[cfg(windows)]
-fn load_unique() {
-    unsafe {
-        let mut hk: HKEY = std::ptr::null_mut();
-        if RegCreateKeyA(
-            HKEY_CURRENT_USER,
-            b"Software\\Microsoft\\Notepad\0".as_ptr(),
-            &mut hk,
-        ) != ERROR_SUCCESS
-        {
-            return;
-        }
-        let mut size: u32 = 4;
-        let mut ty: u32 = 0;
-        RegQueryValueExA(
-            hk,
-            b"fInput1\0".as_ptr(),
-            std::ptr::null(),
-            &mut ty,
-            &raw mut NET.unique as *mut u8,
-            &mut size,
-        );
-        size = 4;
-        RegQueryValueExA(
-            hk,
-            b"fInput2\0".as_ptr(),
-            std::ptr::null(),
-            &mut ty,
-            &raw mut NET.usum as *mut u8,
-            &mut size,
-        );
-        RegCloseKey(hk);
-
-        if (NET.unique ^ 0x3E5F_BA04) != NET.usum {
-            NET.unique = 0;
-            NET.usum = 0;
-        } else {
-            NET.unique ^= 0xFE2A_BC82;
+            NET.unique = val;
+            NET.usum = (val ^ UNIQUE_XOR) ^ UNIQUE_SUM_XOR;
         }
     }
 }
@@ -997,3 +940,8 @@ pub fn next_tick() -> i32 {
         1
     }
 }
+
+
+#[cfg(test)]
+#[path = "unique_tests.rs"]
+mod tests;

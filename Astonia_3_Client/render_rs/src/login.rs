@@ -60,32 +60,32 @@ pub struct LoginLayout {
 
 impl LoginLayout {
     pub fn compute(log_w: f32, log_h: f32) -> Self {
-        let card_w = 456.0f32.min(log_w - 24.0);
-        let card_h = 434.0f32.min(log_h - 32.0);
+        let card_w = 438.0f32.min(log_w - 84.0);
+        let card_h = 420.0f32.min(log_h - 96.0);
         let cx = ((log_w - card_w) * 0.5).floor();
         let cy = ((log_h - card_h) * 0.5).floor();
-        let pad = 30.0;
+        let pad = 26.0;
         let ix = cx + pad;
         let inner_w = card_w - pad * 2.0;
         let half_w = (inner_w - 14.0) * 0.5;
 
         Self {
             card: Rect { x: cx, y: cy, w: card_w, h: card_h },
-            banner: Rect { x: cx + 14.0, y: cy + 12.0, w: card_w - 28.0, h: 62.0 },
+            banner: Rect { x: cx + 18.0, y: cy + 16.0, w: card_w - 36.0, h: 62.0 },
             ix,
             inner_w,
             profiles_y: cy + 88.0,
-            user_box: Rect { x: ix, y: cy + 138.0, w: inner_w, h: 28.0 },
-            pass_box: Rect { x: ix, y: cy + 188.0, w: inner_w - 66.0, h: 28.0 },
-            show_pass_btn: Rect { x: ix + inner_w - 58.0, y: cy + 188.0, w: 58.0, h: 28.0 },
-            server_box: Rect { x: ix, y: cy + 238.0, w: inner_w, h: 28.0 },
-            btn_windowed: Rect { x: ix, y: cy + 284.0, w: half_w, h: 24.0 },
-            btn_widescreen: Rect { x: ix + half_w + 14.0, y: cy + 284.0, w: half_w, h: 24.0 },
-            btn_sound: Rect { x: ix, y: cy + 312.0, w: half_w, h: 24.0 },
-            btn_save_pwd: Rect { x: ix + half_w + 14.0, y: cy + 312.0, w: half_w, h: 24.0 },
-            status_y: cy + 350.0,
-            btn_play: Rect { x: ix, y: cy + 374.0, w: inner_w - 116.0, h: 40.0 },
-            btn_quit: Rect { x: ix + inner_w - 102.0, y: cy + 374.0, w: 102.0, h: 40.0 },
+            user_box: Rect { x: ix, y: cy + 136.0, w: inner_w, h: 28.0 },
+            pass_box: Rect { x: ix, y: cy + 184.0, w: inner_w - 66.0, h: 28.0 },
+            show_pass_btn: Rect { x: ix + inner_w - 58.0, y: cy + 184.0, w: 58.0, h: 28.0 },
+            server_box: Rect { x: ix, y: cy + 232.0, w: inner_w, h: 28.0 },
+            btn_windowed: Rect { x: ix, y: cy + 276.0, w: half_w, h: 24.0 },
+            btn_widescreen: Rect { x: ix + half_w + 14.0, y: cy + 276.0, w: half_w, h: 24.0 },
+            btn_sound: Rect { x: ix, y: cy + 304.0, w: half_w, h: 24.0 },
+            btn_save_pwd: Rect { x: ix + half_w + 14.0, y: cy + 304.0, w: half_w, h: 24.0 },
+            status_y: cy + 338.0,
+            btn_play: Rect { x: ix, y: cy + 358.0, w: inner_w - 114.0, h: 40.0 },
+            btn_quit: Rect { x: ix + inner_w - 100.0, y: cy + 358.0, w: 100.0, h: 40.0 },
         }
     }
 
@@ -551,7 +551,7 @@ impl LoginState {
             }
             0x56 if ctrl => {
                 // Ctrl+V clipboard paste
-                if let Some(clip) = read_clipboard_ascii() {
+                if let Some(clip) = crate::platform::read_clipboard_text() {
                     self.error_msg.clear();
                     let (s, cap) = self.active_field_mut();
                     for ch in clip.chars() {
@@ -600,50 +600,4 @@ impl LoginState {
         };
         (host, 5556)
     }
-}
-
-/// Read CF_TEXT from the Win32 clipboard without extra crate features.
-#[cfg(windows)]
-fn read_clipboard_ascii() -> Option<String> {
-    const CF_TEXT: u32 = 1;
-    #[link(name = "user32")]
-    extern "system" {
-        fn OpenClipboard(hwnd: *mut core::ffi::c_void) -> i32;
-        fn GetClipboardData(uformat: u32) -> *mut core::ffi::c_void;
-        fn CloseClipboard() -> i32;
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GlobalLock(hmem: *mut core::ffi::c_void) -> *const i8;
-        fn GlobalUnlock(hmem: *mut core::ffi::c_void) -> i32;
-    }
-
-    unsafe {
-        if OpenClipboard(std::ptr::null_mut()) == 0 {
-            return None;
-        }
-        let h = GetClipboardData(CF_TEXT);
-        let res = if !h.is_null() {
-            let ptr = GlobalLock(h);
-            let out = if !ptr.is_null() {
-                std::ffi::CStr::from_ptr(ptr)
-                    .to_str()
-                    .ok()
-                    .map(|s| s.to_string())
-            } else {
-                None
-            };
-            GlobalUnlock(h);
-            out
-        } else {
-            None
-        };
-        CloseClipboard();
-        res
-    }
-}
-
-#[cfg(not(windows))]
-fn read_clipboard_ascii() -> Option<String> {
-    None
 }

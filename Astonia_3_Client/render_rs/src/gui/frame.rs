@@ -324,12 +324,39 @@ pub fn display() {
                 };
                 hd_draw_frosted_panel(cx0, cy0, cx1, cy1, title, VIEW.x_offset, VIEW.y_offset);
                 display_container();
-            } else if crate::RENDER_CFG.drawer_mode == 2 {
+            } else if crate::RENDER_CFG.drawer_mode == 2 && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0 {
                 hd_draw_frosted_panel(sx0, sy0, sx1, sy1, c"Character Skills".as_ptr(), VIEW.x_offset, VIEW.y_offset);
                 display_skill();
             }
-            if crate::RENDER_CFG.drawer_mode != 0 || CON.cnt > 0 {
+            if (crate::RENDER_CFG.drawer_mode != 0 && !(crate::RENDER_CFG.drawer_mode == 2 && (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0))) || CON.cnt > 0 {
                 display_scrollbars();
+            }
+            if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+                let px0 = sx0;
+                let py0 = sy0;
+                let px1 = px0 + 244;
+                let py1 = py0 + 356;
+                let title = if GUI_PANEL.display_help != 0 {
+                    c"Help & Controls".as_ptr()
+                } else {
+                    c"Quest Log".as_ptr()
+                };
+                hd_draw_frosted_panel(px0, py0, px1, py1, title, VIEW.x_offset, VIEW.y_offset);
+                let old_ox = VIEW.x_offset;
+                let old_oy = VIEW.y_offset;
+                // Exact 9-slice inner canvas starts at +13px L/R and +35px top (header bar).
+                VIEW.x_offset += px0 + 14;
+                VIEW.y_offset += py0 - 5;
+                if GUI_PANEL.display_help != 0 {
+                    crate::game::help::do_display_help(GUI_PANEL.display_help);
+                } else {
+                    crate::questlog::do_display_questlog(GUI_PANEL.display_quest);
+                }
+                dd_drawtext(208, 23, GUI_COLORS.white, DD_CENTER, c"X".as_ptr());
+                dd_drawtext(166, 338, GUI_COLORS.text, DD_CENTER | DD_SMALL, c"Prev".as_ptr());
+                dd_drawtext(196, 338, GUI_COLORS.text, DD_CENTER | DD_SMALL, c"Next".as_ptr());
+                VIEW.x_offset = old_ox;
+                VIEW.y_offset = old_oy;
             }
         }
         display_teleport();

@@ -304,6 +304,108 @@ fn fs_quad(in: QuadVertexOut) -> @location(0) vec4<f32> {
         return vec4<f32>(tinted, 0.96);
     }
 
+    // Mode 9: Physically-Inspired Refractive Crystal Vital Orb (HP / MP globes)
+    // Expects BlendKind::Refract so t_scene_frosted binds the crisp full-res world_snap_view!
+    // in.params: x = fill_frac (0..1), z = shield_frac (0..1), w = orb_seed (0=HP ruby, 1=MP sapphire)
+    // in.color.rgb = liquid base tint
+    if (mode == 9) {
+        let d = (in.uv - vec2<f32>(0.5, 0.5)) * 2.0;
+        let r2 = dot(d, d);
+        if (r2 >= 1.0) {
+            discard;
+        }
+        let r = sqrt(r2);
+        let z = sqrt(max(0.0, 1.0 - r2));
+        let n = vec3<f32>(d.x, d.y, z);
+        let t = scene.time_sec;
+        let fill_frac = clamp(in.params.x, 0.0, 1.0);
+        let shield_frac = clamp(in.params.z, 0.0, 1.0);
+        let orb_seed = in.params.w;
+
+        // 1. Snell's law spherical glass refraction with subtle chromatic dispersion at thick rim
+        let screen_uv = in.clip_pos.xy / max(scene.screen_size, vec2<f32>(1.0));
+        let rim_bend = (1.0 - z) * (0.042 + 0.025 * r2);
+        let refr_dir = n.xy * rim_bend;
+        let uv_r = clamp(screen_uv - refr_dir * 1.12, vec2<f32>(0.002), vec2<f32>(0.998));
+        let uv_g = clamp(screen_uv - refr_dir * 1.00, vec2<f32>(0.002), vec2<f32>(0.998));
+        let uv_b = clamp(screen_uv - refr_dir * 0.88, vec2<f32>(0.002), vec2<f32>(0.998));
+        let bg_refr = vec3<f32>(
+            textureSampleLevel(t_scene_frosted, s_scene_lin, uv_r, 0.0).r,
+            textureSampleLevel(t_scene_frosted, s_scene_lin, uv_g, 0.0).g,
+            textureSampleLevel(t_scene_frosted, s_scene_lin, uv_b, 0.0).b,
+        );
+        // Dark smoky blown glass backing (Beer-Lambert absorption through curved glass wall)
+        // Brighter center clarity so even empty orbs visibly magnify & refract the live world behind them
+        let glass_abs = exp(-(0.32 + (1.0 - z) * 1.15));
+        var col = bg_refr * glass_abs * 0.92 + vec3<f32>(0.018, 0.020, 0.026) * (0.4 + 0.6 * (1.0 - z));
+
+        // 2. Animated sloshing liquid volume inside the sphere
+        let wave1 = sin(d.x * 4.2 + t * 2.1 + orb_seed * 3.1) * 0.024 * (1.0 - r * 0.25);
+        let wave2 = sin(d.x * 8.5 - t * 3.2 + orb_seed * 1.7) * 0.010;
+        let surf_y = (1.0 - 2.0 * fill_frac) + wave1 + wave2;
+        if (fill_frac > 0.005) {
+            let below = smoothstep(-0.032, 0.028, d.y - surf_y);
+            if (below > 0.001) {
+                let depth = clamp((d.y - surf_y) * 0.55, 0.0, 1.0);
+                // Internal swirling caustic / fluid shimmer
+                let swirl = 0.5 + 0.5 * sin(d.x * 6.0 + d.y * 5.0 - t * 1.8 + sin(d.y * 4.0 + t * 1.1) * 1.4);
+                let deep_col = in.color.rgb * 0.24;
+                let mid_col = in.color.rgb * (0.86 + 0.24 * swirl);
+                let bright_col = min(in.color.rgb * 1.45 + vec3<f32>(0.22, 0.18, 0.16), vec3<f32>(1.5));
+                var liq = mix(mid_col, deep_col, depth * 0.72 + (1.0 - z) * 0.42);
+                // Refracted world tints faintly through shallow translucent liquid near center
+                liq = liq + bg_refr * in.color.rgb * (0.28 * z * (1.0 - depth * 0.55));
+                // Luminous meniscus rim across the top surface of the liquid
+                let meniscus = exp(-pow((d.y - surf_y) * 26.0, 2.0));
+                liq = mix(liq, bright_col, meniscus * 0.78);
+                // Warm focused bottom caustic pool (light focused down through convex sphere)
+                let caustic_d = length(vec2<f32>(d.x * 0.9, (d.y - 0.56) * 1.45));
+                let caustic = exp(-caustic_d * caustic_d * 5.5) * (0.45 + 0.25 * swirl) * smoothstep(0.18, 0.65, fill_frac);
+                liq = liq + bright_col * caustic * 0.48;
+                // Tiny rising micro-bubbles inside the liquid
+                let b1x = sin(t * 0.9 + orb_seed * 2.0) * 0.26;
+                let b1y = 0.9 - fract(t * 0.22 + orb_seed * 0.37) * (fill_frac * 1.8 + 0.1);
+                let b2x = cos(t * 1.3 + orb_seed * 4.0) * 0.38;
+                let b2y = 0.85 - fract(t * 0.17 + orb_seed * 0.71) * (fill_frac * 1.8 + 0.1);
+                let b1 = smoothstep(0.065, 0.025, length(d - vec2<f32>(b1x, b1y))) * step(surf_y + 0.04, b1y);
+                let b2 = smoothstep(0.050, 0.020, length(d - vec2<f32>(b2x, b2y))) * step(surf_y + 0.04, b2y);
+                liq = liq + bright_col * (b1 + b2) * 0.42;
+                col = mix(col, liq, below * 0.92);
+            }
+        }
+
+        // 3. Optional crystalline Shield rim shimmer over upper glass dome
+        if (shield_frac > 0.01) {
+            let sh_band = smoothstep(0.35, 0.98, r) * smoothstep(0.45, -0.55, d.y) * shield_frac;
+            let sh_shimmer = 0.72 + 0.28 * sin(t * 5.0 + d.x * 7.0);
+            col = col + vec3<f32>(0.42, 0.88, 1.0) * sh_band * 0.65 * sh_shimmer;
+        }
+
+        // 4. Fresnel glass rim reflection + subtle internal edge darkening
+        let fresnel = pow(1.0 - z, 3.0);
+        let rim_tint = mix(vec3<f32>(0.55, 0.72, 0.88), in.color.rgb + vec3<f32>(0.35), 0.38);
+        col = col * (1.0 - 0.35 * smoothstep(0.76, 1.0, r)) + rim_tint * fresnel * 0.62;
+
+        // 5. Hand-blown curved upper-left primary specular & soft secondary lower-right bounce
+        let view_dir = vec3<f32>(0.0, 0.0, 1.0);
+        let l1 = normalize(vec3<f32>(-0.52, -0.58, 0.63));
+        let h1 = normalize(l1 + view_dir);
+        let spec_sharp = pow(max(dot(n, h1), 0.0), 42.0);
+        let spec_broad = pow(max(dot(n, h1), 0.0), 10.0) * 0.16;
+        // Curved window-light arc reflection along upper-left glass curvature
+        let arc_d = abs(r - 0.72);
+        let arc_mask = smoothstep(-0.1, -0.62, d.x) * smoothstep(0.1, -0.68, d.y);
+        let spec_arc = exp(-arc_d * arc_d * 95.0) * arc_mask * 0.55;
+        let l2 = normalize(vec3<f32>(0.55, 0.52, 0.65));
+        let h2 = normalize(l2 + view_dir);
+        let spec_bounce = pow(max(dot(n, h2), 0.0), 22.0) * 0.18;
+
+        col = col + vec3<f32>(1.0, 0.98, 0.94) * (spec_sharp * 0.85 + spec_broad + spec_arc) + rim_tint * spec_bounce;
+
+        let edge_aa = smoothstep(1.0, 0.955, r);
+        return vec4<f32>(col, edge_aa);
+    }
+
     // Animated UV offset for water (mode 3) or underwater caustics (mode 4)
     var sample_uv = in.uv;
     let t = scene.time_sec;
@@ -320,27 +422,34 @@ fn fs_quad(in: QuadVertexOut) -> @location(0) vec4<f32> {
     let tex = textureSampleLevel(t_sprite, s_sprite, sample_uv, 0.0);
     let col = tex * in.color;
 
-    // Interactive shader rim-outline around hovered/lootable/interactive world sprites
+    // Interactive shader rim-outline around hovered/lootable/interactive world sprites (8-neighbor smooth glow)
     let hl_kind = i32(in.params.z + 0.5);
     if (is_world && hl_kind > 0 && col.a <= 0.12) {
         let dims = vec2<f32>(textureDimensions(t_sprite, 0));
-        let inv = vec2<f32>(1.25) / max(dims, vec2<f32>(1.0));
-        let a_n = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(0.0, -inv.y), 0.0).a;
-        let a_s = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(0.0,  inv.y), 0.0).a;
-        let a_w = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(-inv.x, 0.0), 0.0).a;
-        let a_e = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>( inv.x, 0.0), 0.0).a;
-        let nbr = max(max(a_n, a_s), max(a_w, a_e));
-        if (nbr > 0.35) {
-            let pulse = 0.85 + 0.20 * sin(t * 6.0);
-            var rim_col = vec3<f32>(1.0, 0.82, 0.25); // 1 = Gold loot/interact
+        let inv = vec2<f32>(1.45) / max(dims, vec2<f32>(1.0));
+        let a_n  = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(0.0, -inv.y), 0.0).a;
+        let a_s  = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(0.0,  inv.y), 0.0).a;
+        let a_w  = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(-inv.x, 0.0), 0.0).a;
+        let a_e  = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>( inv.x, 0.0), 0.0).a;
+        let a_nw = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(-inv.x, -inv.y) * 0.72, 0.0).a;
+        let a_ne = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>( inv.x, -inv.y) * 0.72, 0.0).a;
+        let a_sw = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>(-inv.x,  inv.y) * 0.72, 0.0).a;
+        let a_se = textureSampleLevel(t_sprite, s_sprite, sample_uv + vec2<f32>( inv.x,  inv.y) * 0.72, 0.0).a;
+        let nbr = max(
+            max(max(a_n, a_s), max(a_w, a_e)),
+            max(max(a_nw, a_ne), max(a_sw, a_se)) * 0.90,
+        );
+        if (nbr > 0.30) {
+            let pulse = 0.90 + 0.12 * sin(t * 4.4);
+            var rim_col = vec3<f32>(0.96, 0.80, 0.34); // 1 = Gold loot
             if (hl_kind == 2) {
-                rim_col = vec3<f32>(1.0, 0.24, 0.20); // 2 = Crimson enemy target
+                rim_col = vec3<f32>(0.94, 0.32, 0.28); // 2 = Soft crimson enemy
             } else if (hl_kind == 3) {
-                rim_col = vec3<f32>(0.32, 0.86, 1.0); // 3 = Cyan friendly / quest
+                rim_col = vec3<f32>(0.42, 0.82, 0.94); // 3 = Soft sky-cyan NPC
             } else if (hl_kind == 4) {
-                rim_col = vec3<f32>(0.36, 1.0, 0.52); // 4 = Emerald usable object
+                rim_col = vec3<f32>(0.40, 0.86, 0.56); // 4 = Soft emerald usable prop
             }
-            return vec4<f32>(rim_col * (1.25 * pulse), nbr * 0.92);
+            return vec4<f32>(rim_col * (1.08 * pulse), smoothstep(0.30, 0.78, nbr) * 0.68);
         }
     }
 

@@ -117,13 +117,14 @@ pub fn gui_get_modern_drawer_rects(
     skl_y1: *mut i32,
 ) {
     unsafe {
-        let r_edge = VIEW.XRES - VIEW.x_offset - 10;
-        let b_edge = VIEW.YRES - VIEW.y_offset - 10;
-        let l_edge = -VIEW.x_offset + 10;
-        let t_edge = -VIEW.y_offset + 38;
+        let r_edge = VIEW.XRES - VIEW.x_offset - 14;
+        let b_edge = VIEW.YRES - VIEW.y_offset - 48;
+        let l_edge = -VIEW.x_offset + 14;
+        let t_edge = -VIEW.y_offset + 46;
 
-        let bw = 196;
-        let bh = 352;
+        // Exact 9-slice inner canvas starts at +13px L/R/B and +35px top (13.5px border + 21px header).
+        let bw = 216;
+        let bh = 342;
         let bx1 = r_edge;
         let bx0 = bx1 - bw;
         let mut by1 = b_edge;
@@ -133,15 +134,15 @@ pub fn gui_get_modern_drawer_rects(
             by1 = by0 + bh;
         }
 
-        let cw = 196;
-        let ch = 198;
+        let cw = 216;
+        let ch = 220;
         let cx1 = bx0 - 8;
         let cx0 = cx1 - cw;
         let cy1 = by1;
         let cy0 = cy1 - ch;
 
-        let sw = 204;
-        let sh = 196;
+        let sw = 218;
+        let sh = 214;
         let sx0 = l_edge;
         let sx1 = sx0 + sw;
         let sy0 = t_edge;
@@ -265,8 +266,8 @@ pub fn gui_update_top_layout() {
                 let row = (i / 4) as i32;
                 set_but(
                     (BUT_WEA_BEG + i) as i32,
-                    bx0 + 36 + col * 42,
-                    by0 + 42 + row * 40,
+                    bx0 + 44 + col * 42,
+                    by0 + 54 + row * 36,
                     40,
                     BUTID_WEA,
                     0,
@@ -277,8 +278,8 @@ pub fn gui_update_top_layout() {
                 for y in 0..4 {
                     set_but(
                         (BUT_INV_BEG + x + y * 4) as i32,
-                        bx0 + 48 + x as i32 * FDX,
-                        by0 + 180 + y as i32 * FDX,
+                        bx0 + 58 + x as i32 * FDX,
+                        by0 + 170 + y as i32 * FDX,
                         40,
                         BUTID_INV,
                         0,
@@ -286,23 +287,23 @@ pub fn gui_update_top_layout() {
                     );
                 }
             }
-            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].x = bx0 + 14;
-            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].y = by0 + 166;
-            GUI_BUFS.but_vec[(BUT_SCR_TR) as usize].x = bx0 + 14;
-            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].x = bx0 + 14;
-            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].y = by0 + 312;
+            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].x = bx0 + 26;
+            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].y = by0 + 160;
+            GUI_BUFS.but_vec[(BUT_SCR_TR) as usize].x = bx0 + 26;
+            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].x = bx0 + 26;
+            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].y = by0 + 298;
 
-            GUI_BUFS.but_vec[(BUT_GLD) as usize].x = bx0 + 54;
+            GUI_BUFS.but_vec[(BUT_GLD) as usize].x = bx0 + 58;
             GUI_BUFS.but_vec[(BUT_GLD) as usize].y = by1 - 24;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].x = bx1 - 30;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].y = by1 - 22;
+            GUI_BUFS.but_vec[(BUT_JNK) as usize].x = bx1 - 36;
+            GUI_BUFS.but_vec[(BUT_JNK) as usize].y = by1 - 24;
 
             for x in 0..4 {
                 for y in 0..4 {
                     set_but(
                         (BUT_CON_BEG + x + y * 4) as i32,
-                        cx0 + 28 + x as i32 * FDX,
-                        cy0 + 44 + y as i32 * FDX,
+                        cx0 + 42 + x as i32 * FDX,
+                        cy0 + 60 + y as i32 * FDX,
                         40,
                         BUTID_CON,
                         0,
@@ -314,8 +315,8 @@ pub fn gui_update_top_layout() {
                 let flags = GUI_BUFS.but_vec[(BUT_SKL_BEG + i) as usize].flags;
                 set_but(
                     (BUT_SKL_BEG + i) as i32,
-                    sx0 + 12,
-                    sy0 + 32 + i as i32 * LINEHEIGHT,
+                    sx0 + 22,
+                    sy0 + 46 + i as i32 * LINEHEIGHT,
                     40,
                     BUTID_SKL,
                     0,
@@ -324,17 +325,17 @@ pub fn gui_update_top_layout() {
             }
 
             if CON.cnt > 0 {
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = cx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = cy0 + 30;
-                GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = cx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = cx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = cy1 - 14;
+                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = cx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = cy0 + 46;
+                GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = cx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = cx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = cy1 - 24;
             } else {
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = sx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = sy0 + 28;
-                GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = sx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = sx1 - 16;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = sy1 - 12;
+                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = sx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = sy0 + 46;
+                GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = sx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = sx1 - 24;
+                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = sy1 - 24;
             }
         }
 

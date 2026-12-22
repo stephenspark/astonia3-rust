@@ -19,19 +19,17 @@ use crate::gui::actions::exec_cmd;
 use crate::gui::cmd::{cmd_proc, CMD_STATE};
 use crate::gui::frame::display;
 use crate::gui::hud::{hd_cycle_target, hd_smart_interact};
-use crate::gui::layout::{set_but, set_dot, CBut, CDot};
-use crate::gui::panels::{vk_special_dec, vk_special_inc};
+use crate::gui::layout::{gui_get_modern_drawer_rects, set_but, set_dot, CBut, CDot};
 use crate::gui::pick::{set_conoff, set_invoff, set_skloff};
 use crate::gui::state::{
-    gui_keyproc, set_cmd_states, special_tab, BUT_CON_BEG, BUT_GLD, BUT_INV_BEG, BUT_JNK, BUT_MAP,
+    gui_keyproc, set_cmd_states, BUT_CON_BEG, BUT_GLD, BUT_INV_BEG, BUT_JNK, BUT_MAP,
     BUT_MOD_COMB0, BUT_MOD_COMB1, BUT_MOD_COMB2, BUT_MOD_WALK0, BUT_MOD_WALK1, BUT_MOD_WALK2,
     BUT_SCL_DW, BUT_SCL_TR, BUT_SCL_UP, BUT_SCR_DW, BUT_SCR_TR, BUT_SCR_UP, BUT_SKL_BEG,
-    BUT_WEA_BEG, CMD_CHR_CAST_K, CMD_MAP_CAST_K, CMD_SLF_CAST_K, CMD_USE_FKEYITEM, GUI_BUFS,
-    GUI_CFG, GUI_COLORS, GUI_PANEL, GUI_RT, INPUT, SEL, TGT_CHR, TGT_MAP, TGT_SLF,
+    BUT_WEA_BEG, CMD_USE_FKEYITEM, GUI_BUFS, GUI_CFG, GUI_COLORS, GUI_PANEL, GUI_RT, INPUT, SEL,
 };
 use crate::net::protocol::{cl_client_info, cl_ticker};
 use crate::net::server_dispatch::do_tick;
-use crate::net::{close_client, next_tick, poll_network, NET, SYNC};
+use crate::net::{close_client, next_tick, poll_network, CON, NET, SYNC};
 use crate::platform::{
     self, VK_ADD, VK_NUMPAD0, VK_OEM_4, VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE,
     VK_SUBTRACT, VK_TAB, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9,
@@ -82,18 +80,17 @@ const BUTID_MOD: i32 = 9;
 
 const TICKS: i32 = 24;
 const MPT: i32 = 1000 / TICKS;
+const MPT_F64: f64 = 1000.0 / (TICKS as f64);
 
 struct LoopState {
     nextframe: u32,
     wheel_delta: i32,
-    mdown: i32,
     next_render_ms: f64,
 }
 
 static mut LOOP_STATE: LoopState = LoopState {
     nextframe: 0,
     wheel_delta: 0,
-    mdown: 0,
     next_render_ms: 0.0,
 };
 
@@ -219,43 +216,6 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
                 INPUT.vk_rbut = 0;
                 exec_cmd(SEL.rcmd, 0);
             }
-            (2, true) => {
-                if hd_overlay_captures_mouse(
-                    INPUT.mousex + VIEW.x_offset,
-                    INPUT.mousey + VIEW.y_offset,
-                ) != 0
-                {
-                    return;
-                }
-                INPUT.shift_override = special_tab[INPUT.vk_special as usize].shift_over;
-                INPUT.control_override = special_tab[INPUT.vk_special as usize].control_over;
-                LOOP_STATE.mdown = 1;
-            }
-            (2, false) => {
-                if hd_overlay_captures_mouse(
-                    INPUT.mousex + VIEW.x_offset,
-                    INPUT.mousey + VIEW.y_offset,
-                ) != 0
-                {
-                    LOOP_STATE.mdown = 0;
-                    return;
-                }
-                INPUT.shift_override = 0;
-                INPUT.control_override = 0;
-                LOOP_STATE.mdown = 0;
-                let sp = special_tab[INPUT.vk_special as usize];
-                if sp.spell != 0 {
-                    if sp.target == TGT_MAP {
-                        exec_cmd(CMD_MAP_CAST_K, sp.spell);
-                    } else if sp.target == TGT_CHR {
-                        exec_cmd(CMD_CHR_CAST_K, sp.spell);
-                    } else if sp.target == TGT_SLF {
-                        exec_cmd(CMD_SLF_CAST_K, sp.spell);
-                    }
-                    return;
-                }
-                handle_lbutton_up();
-            }
             _ => {}
         }
     }
@@ -311,10 +271,11 @@ pub fn handle_mouse_wheel(delta: i32) {
         }
         let mx = INPUT.mousex;
         let my = INPUT.mousey;
+        // 1. Chat log wheel scrolling
         if (RENDER_CFG.modern_hud == 0 && (225..=630).contains(&mx) && (432..=596).contains(&my))
             || (RENDER_CFG.modern_hud != 0
-                && (8..=360).contains(&(INPUT.mousex + VIEW.x_offset))
-                && (INPUT.mousey + VIEW.y_offset) >= VIEW.YRES - 160)
+                && (8..=360).contains(&(mx + VIEW.x_offset))
+                && (my + VIEW.y_offset) >= VIEW.YRES - 160)
         {
             while LOOP_STATE.wheel_delta >= 120 {
                 dd_text_lineup();
@@ -327,20 +288,63 @@ pub fn handle_mouse_wheel(delta: i32) {
             return;
         }
 
-        while LOOP_STATE.wheel_delta >= 120 {
-            vk_special_inc();
-            LOOP_STATE.wheel_delta -= 120;
-        }
-        while LOOP_STATE.wheel_delta <= -120 {
-            vk_special_dec();
-            LOOP_STATE.wheel_delta += 120;
-        }
-        INPUT.vk_special_time = GUI_RT.now as i32;
+        // 2. Modern HUD drawer wheel scrolling (Bag, Container, Skills)
+        if RENDER_CFG.modern_hud != 0 {
+            let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
+            let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
+            let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
+            gui_get_modern_drawer_rects(
+                &mut bx0, &mut by0, &mut bx1, &mut by1, &mut cx0, &mut cy0, &mut cx1, &mut cy1,
+                &mut sx0, &mut sy0, &mut sx1, &mut sy1,
+            );
+            let in_bag = (RENDER_CFG.drawer_mode == 1 || CON.cnt > 0)
+                && (bx0..=bx1).contains(&mx)
+                && (by0..=by1).contains(&my);
+            let in_con = CON.cnt > 0 && (cx0..=cx1).contains(&mx) && (cy0..=cy1).contains(&my);
+            let in_skl = RENDER_CFG.drawer_mode == 2
+                && CON.cnt == 0
+                && GUI_PANEL.display_help == 0
+                && GUI_PANEL.display_quest == 0
+                && (sx0..=sx1).contains(&mx)
+                && (sy0..=sy1).contains(&my);
 
-        if LOOP_STATE.mdown != 0 {
-            INPUT.shift_override = special_tab[INPUT.vk_special as usize].shift_over;
-            INPUT.control_override = special_tab[INPUT.vk_special as usize].control_over;
+            if in_bag {
+                while LOOP_STATE.wheel_delta >= 120 {
+                    set_invoff(1, -1);
+                    LOOP_STATE.wheel_delta -= 120;
+                }
+                while LOOP_STATE.wheel_delta <= -120 {
+                    set_invoff(1, 1);
+                    LOOP_STATE.wheel_delta += 120;
+                }
+                return;
+            }
+            if in_con {
+                while LOOP_STATE.wheel_delta >= 120 {
+                    set_conoff(1, -1);
+                    LOOP_STATE.wheel_delta -= 120;
+                }
+                while LOOP_STATE.wheel_delta <= -120 {
+                    set_conoff(1, 1);
+                    LOOP_STATE.wheel_delta += 120;
+                }
+                return;
+            }
+            if in_skl {
+                while LOOP_STATE.wheel_delta >= 120 {
+                    set_skloff(1, -1);
+                    LOOP_STATE.wheel_delta -= 120;
+                }
+                while LOOP_STATE.wheel_delta <= -120 {
+                    set_skloff(1, 1);
+                    LOOP_STATE.wheel_delta += 120;
+                }
+                return;
+            }
         }
+
+        // Discard unused wheel notches (legacy vk_special wheel spell menu removed).
+        LOOP_STATE.wheel_delta = 0;
     }
 }
 
@@ -730,7 +734,7 @@ impl GameLoop {
             ltick: 0,
             nextframe_ms: now_ms + MPT as f64,
             tick_start_ms: now_ms,
-            tick_span_ms: MPT as f64,
+            tick_span_ms: MPT_F64,
             in_subtick: false,
             closed: false,
         }
@@ -779,9 +783,10 @@ impl GameLoop {
             poll_network();
             sound_gc();
 
+            let mut ticked = false;
             if NET.sockstate > 2 {
                 while next_tick() != 0 {}
-                do_tick();
+                ticked = do_tick() != 0;
                 crate::autotest::tick();
                 self.ltick += 1;
 
@@ -800,6 +805,12 @@ impl GameLoop {
                 if NET.sockstate == 4 && self.ltick % TICKS == 0 {
                     cl_ticker();
                 }
+            }
+
+            // Never rewind subtick_alpha back to 0.0 on a queue underrun (when no new server tick
+            // arrived yet) — holding at 1.0 prevents visible backwards tile-to-tile snaps!
+            if NET.sockstate == 4 && RENDER_CFG.interp_enabled != 0 {
+                RENDER_CFG.subtick_alpha = if ticked { 0.0 } else { 1.0 };
             }
 
             let mut timediff = if NET.sockstate == 4 {
@@ -823,10 +834,21 @@ impl GameLoop {
                 }
                 GUI_CFG.frames += 1;
 
-                let tick_start = hi_res_ms();
-                let span = (self.nextframe_ms - tick_start).max(1.0);
-                self.tick_start_ms = tick_start;
-                self.tick_span_ms = if span < 1.0 { MPT as f64 } else { span };
+                let tick_end = hi_res_ms();
+                if ticked || RENDER_CFG.interp_enabled == 0 {
+                    let raw_span = self.nextframe_ms - now_ms;
+                    let span = if raw_span < 8.0 || raw_span > MPT_F64 * 2.0 {
+                        MPT_F64
+                    } else {
+                        raw_span
+                    };
+                    self.tick_start_ms = now_ms;
+                    self.tick_span_ms = span;
+                } else {
+                    // Stay pinned smoothly at alpha=1.0 until the next real server tick lands.
+                    self.tick_start_ms = now_ms - MPT_F64;
+                    self.tick_span_ms = MPT_F64;
+                }
 
                 dd_flip();
 
@@ -838,14 +860,14 @@ impl GameLoop {
                 }
 
                 // Carry frame cadence seamlessly across server ticks to eliminate 24 Hz stutter.
-                if LOOP_STATE.next_render_ms <= tick_start - frame_ms * 2.0
-                    || LOOP_STATE.next_render_ms > tick_start + frame_ms * 2.0
+                if LOOP_STATE.next_render_ms <= tick_end - frame_ms * 2.0
+                    || LOOP_STATE.next_render_ms > tick_end + frame_ms * 2.0
                 {
-                    LOOP_STATE.next_render_ms = tick_start + frame_ms;
+                    LOOP_STATE.next_render_ms = tick_end + frame_ms;
                 } else {
                     LOOP_STATE.next_render_ms += frame_ms;
-                    if LOOP_STATE.next_render_ms < tick_start {
-                        LOOP_STATE.next_render_ms = tick_start + frame_ms;
+                    if LOOP_STATE.next_render_ms < tick_end {
+                        LOOP_STATE.next_render_ms = tick_end + frame_ms;
                     }
                 }
                 self.in_subtick = true;
@@ -860,23 +882,20 @@ impl GameLoop {
     }
 
     unsafe fn finish_tick(&mut self) {
-        RENDER_CFG.subtick_alpha = 0.0;
         self.in_subtick = false;
 
+        // Exact 24 Hz pacing (41.667ms) with gentle drift correction targeting 2 buffered ticks.
         let q = SYNC.lasttick + SYNC.q_size;
-        let tmp = if q > 4 {
-            MPT - MPT / 4
-        } else if q > 1 {
-            MPT - 1
-        } else if q > 0 {
-            MPT
-        } else {
-            MPT + 1
-        };
+        let tmp = compute_tick_interval_ms(q);
 
-        self.nextframe_ms += tmp as f64;
-        LOOP_STATE.nextframe = LOOP_STATE.nextframe.wrapping_add(tmp as u32);
-        GUI_CFG.tota += tmp;
+        self.nextframe_ms += tmp;
+        // Clamp runaway drift if the window was minimized/dragged
+        let now_ms = hi_res_ms();
+        if self.nextframe_ms < now_ms - MPT_F64 * 4.0 || self.nextframe_ms > now_ms + MPT_F64 * 4.0 {
+            self.nextframe_ms = now_ms + MPT_F64;
+        }
+        LOOP_STATE.nextframe = LOOP_STATE.nextframe.wrapping_add(tmp.round() as u32);
+        GUI_CFG.tota += tmp.round() as i32;
         if SYNC.tick % 24 == 0 {
             GUI_CFG.tota /= 2;
             GUI_CFG.skip /= 2;
@@ -892,3 +911,19 @@ impl GameLoop {
         }
     }
 }
+
+pub(crate) fn compute_tick_interval_ms(buffered_ticks: i32) -> f64 {
+    if buffered_ticks > 4 {
+        MPT_F64 * 0.75
+    } else if buffered_ticks > 2 {
+        MPT_F64 - 0.75
+    } else if buffered_ticks >= 1 {
+        MPT_F64
+    } else {
+        MPT_F64 + 1.25
+    }
+}
+
+#[cfg(test)]
+#[path = "event_loop_tests.rs"]
+mod tests;

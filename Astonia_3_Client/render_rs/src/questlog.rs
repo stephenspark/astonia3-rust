@@ -256,7 +256,7 @@ pub fn do_display_random() -> i32 {
         204,
         gray,
         0,
-        "Only shrines in dungeons you have already solved (used the continuity WORLD.shrine), but not yet used, are shown. The continuity WORLD.shrine shown is the first one you haven't used yet.",
+        "Only shrines in dungeons you have already solved (used the continuity shrine), but not yet used, are shown. The continuity shrine shown is the first one you haven't used yet.",
     )
 }
 

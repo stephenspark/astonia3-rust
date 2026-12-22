@@ -138,6 +138,7 @@ enum BlendKind {
     Alpha,
     Opaque,
     Additive,
+    Refract,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -351,6 +352,13 @@ struct TargetFrameState {
     locked: bool,
 }
 
+#[derive(Clone, Debug)]
+pub struct HotkeySlotInfo {
+    pub key_label: String,
+    pub name: String,
+    pub active: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 struct ModernHudState {
     hp: i32,
@@ -379,6 +387,8 @@ struct ModernHudState {
     _con_name: String,
     cmdline: String,
     fkey_items: [i32; 4],
+    hotkey_title: String,
+    hotkey_slots: Vec<HotkeySlotInfo>,
 }
 
 pub struct WgpuRenderer {

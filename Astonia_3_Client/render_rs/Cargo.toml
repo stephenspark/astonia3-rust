@@ -14,7 +14,6 @@ path = "src/main.rs"
 
 [dependencies]
 wgpu = "24.0"
-raw-window-handle = "0.6"
 pollster = "0.4"
 bytemuck = { version = "1.21", features = ["derive"] }
 flate2 = "1.0"
@@ -23,14 +22,7 @@ cpal = "0.15"
 hound = "3.5"
 fontdue = "0.9"
 winit = "0.30"
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = [
-    "Win32_Foundation",
-    "Win32_System_DataExchange",
-    "Win32_System_Memory",
-    "Win32_System_Registry",
-] }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [profile.release]
 opt-level = 3

@@ -9,7 +9,7 @@ Guidance for coding agents working in `astonia3-modded`.
   - `src/gui/` — actions (`actions.rs`), chat/slash commands (`cmd.rs`), platform-agnostic input handlers & `GameLoop` (`event_loop.rs`), per-frame draw & perf (`frame.rs`), HUD (`hud.rs`), layout (`layout.rs`), isometric math (`math.rs`), panels (`panels.rs`), picking (`pick.rs`), popups (`popups.rs`), state (`state.rs`).
   - `src/game/` — display list (`display_list.rs`), help (`help.rs`), map/minimap (`map.rs`), speech bubbles/nameplates (`overlays.rs`), world scene builder (`scene_build.rs`).
   - `src/net/` — TCP/zlib connection & `WORLD`/`NET`/`SYNC`/`VITALS`/`CON`/`LOOK`/`PLAYER_STATE` (`mod.rs`), protocol builders (`protocol.rs`), server packet handlers (`server_dispatch.rs`, `server_effects.rs`, `server_map.rs`, `server_state.rs`).
-  - `src/renderer/` — `wgpu` HDR pipeline (`mod.rs`, `init.rs`, `scene.rs`, `ui.rs`, `tests.rs`) and `src/shaders.wgsl`.
+  - `src/renderer/` — `wgpu` HDR pipeline (`mod.rs`, `init.rs`, `scene.rs`, `ui/{mod,widgets,hud,f12,login,frame}.rs`, `tests.rs`) and `src/shaders.wgsl`.
   - `src/sprite/` — sprite transforms (`mod.rs`, `anim.rs`, `char_sprite.rs`).
   - Root core files: `app.rs` (`winit::application::ApplicationHandler`), `atlas.rs`, `audio.rs`, `autotest.rs`, `font.rs` (`fontdue`), `font_data.rs`, `lib.rs`, `log.rs`, `login.rs`, `main.rs`, `particles.rs`, `platform.rs` (`winit` window/input/modifier/cursor bridge), `questlog.rs`, `skill.rs`, `sprite_loader.rs`, `upscale.rs` (`gfx_hd/` loader & RGBA conversion only), `util.rs`.
 - **`Astonia_3_Client/moac/`** — Built `moac.exe`, Windows resources (`resource.rc`, `resource.h`), `res/`, `sound.pak`, and standalone tools (`pak_tool.c`).
@@ -46,7 +46,7 @@ Get-Content autotest.log
 Pop-Location
 ```
 
-  - Always pass `-u QATest -p qatest` (dedicated `sID=3`, `char ID=4` QA account) so headless runs never kick your active character.
+  - Always pass `-u QATest -p qatest` (dedicated `sID=3`, `char ID=4` warrior QA account) or `-u QAMage -p qamage` (dedicated `sID=4`, `char ID=5` Lv.23 mage QA account with spells, mana & buffs) so headless runs never kick your active character.
   - `MOAC_HIDDEN=1` keeps the window unshown and skips audio initialization.
 
   - Supported `MOAC_AUTOTEST` commands (semicolon-separated): `wait <ms>`, `move <dx> <dy>`, `zoom <f32>`, `say <text>`, `shot <path.png>`, `stats`, `quit`.
@@ -56,7 +56,7 @@ Pop-Location
 ## Code & Architecture Conventions
 
 - **Keep 0 compiler errors and 0 warnings** at every commit.
-- **Unit tests:** Use sibling test files (`foo_tests.rs` wired via `#[cfg(test)] #[path = "foo_tests.rs"] mod tests;`) matching `autotest_tests.rs`, `platform_tests.rs`, `display/text_tests.rs`, `display/window_tests.rs`, `gui/math_tests.rs`, `gui/cmd_tests.rs`, `net/protocol_tests.rs`, `net/server_state_tests.rs`, `skill_tests.rs`, and `renderer/tests.rs`.
+- **Unit tests:** Use sibling test files (`foo_tests.rs` wired via `#[cfg(test)] #[path = "foo_tests.rs"] mod tests;`) matching `autotest_tests.rs`, `platform_tests.rs`, `display/text_tests.rs`, `display/window_tests.rs`, `gui/math_tests.rs`, `gui/cmd_tests.rs`, `net/protocol_tests.rs`, `net/server_state_tests.rs`, `net/unique_tests.rs`, `skill_tests.rs`, and `renderer/tests.rs`.
 - **State management:** Group globals into cohesive typed structs rather than adding loose `static mut` variables. Do not reintroduce mirror raw pointers alongside `Vec<T>` backing stores.
 - **Art / scaling:** Do not reintroduce AI/CPU/WGSL upscalers. Use native `wgpu` scaling; custom replacement art goes in `Astonia_3_Client/gfx_hd/<bucket>/<sprite_id>.png` (`bucket = floor(sprite_id / 1000)`).
 - **Line endings:** Some files use CRLF and some use LF. Preserve each file's existing line endings to avoid noisy full-file diffs.
@@ -68,7 +68,7 @@ Pop-Location
 - **`DIST = 60` (`121×121` grid) is synchronized between server and client** (`Astonia_3_Server/{client.h,server.h,los.h}` and `net::server_map::DIST` on the client). `game::display_list::make_quick` iterates the **Manhattan diamond** `|mx - DIST| + |my - DIST| <= DIST`, not the full square.
 - **Zoom & mouse picking:** Default and reset zoom is `0.75×` (`0.75×`–`2.0×`). `hd_unproject_world` must stay the exact inverse of `renderer::scene::map_lx`/`map_ly` (`py = 270.0 - VIEW.y_offset as f32 * 0.5`), and `gui/pick.rs` functions (`get_near_ground`, `get_near_item`, `get_near_char`) must use their `(x, y)` args, not raw `INPUT.mousex/y`.
 - **Frame pacing:** Keep `LOOP_STATE.next_render_ms` continuous across server ticks in `gui/event_loop.rs`; `GameLoop::step()` returns the next wake `Instant` for `winit`'s `ControlFlow::WaitUntil`.
-- **Cross-platform gating:** Keep any `windows_sys` imports strictly behind `#[cfg(windows)]` (currently only clipboard paste in `gui/state.rs` and registry persistence in `net/mod.rs`).
+- **Cross-platform parity:** Clipboard paste uses `arboard` via `platform::read_clipboard_text()`, and client unique-ID persistence uses `unique.dat` on all platforms (`windows-sys` and `raw-window-handle` are no longer direct dependencies). Keep any platform-specific `extern "system"` hooks (such as `app.rs` timer resolution/crash filter) strictly behind `#[cfg(windows)]`.
 - **`.gitignore`:** `/game/` is anchored to the repo root so `Astonia_3_Client/render_rs/src/game/mod.rs` remains tracked.
 
 ## Git Workflow

@@ -8,7 +8,6 @@ use crate::app::{APP};
 use crate::net::protocol::{cmd_speed, cmd_stop};
 use crate::platform;
 use crate::sprite::PLR_GFX_OFF;
-use std::ffi::c_char;
 use std::io::Write;
 use winit::window::CursorIcon;
 
@@ -18,7 +17,7 @@ use crate::gui::actions::exec_cmd;
 use crate::gui::cmd::cmd_proc;
 use crate::gui::layout::{gui_get_modern_drawer_rects, CBut, CDot};
 use crate::gui::math::set_mapadd;
-use crate::gui::panels::{CKeyTab, CSklTab, CSpecialTab};
+use crate::gui::panels::{CKeyTab, CSklTab};
 use crate::gui::pick::{
     get_near_button, get_near_char, get_near_ground, get_near_item, get_skl_look,
     is_fkey_use_item, set_button_flags, set_conoff, set_skloff, set_skltab,
@@ -28,8 +27,8 @@ use crate::net::{CON, VITALS, NET, SYNC, PLAYER_STATE, WORLD};
 
 // Constants matching `gui.c` / `gui.h` / `client.h` / `sprite.h`
 pub const MAXHELP: i32 = 24;
-pub const MAPDX: usize = 35;
-pub const MAPDY: usize = 35;
+pub const MAPDX: usize = crate::net::server_map::MAPDX;
+pub const MAPDY: usize = crate::net::server_map::MAPDY;
 pub const INVENTORYSIZE: usize = 110;
 pub const INVDX: i32 = 4;
 pub const INVDY: i32 = 4;
@@ -261,23 +260,7 @@ const fn make_keytab(
     }
 }
 
-const fn make_special(
-    name: *const u8,
-    shift_over: i32,
-    control_over: i32,
-    spell: i32,
-    target: i32,
-    req: i32,
-) -> CSpecialTab {
-    CSpecialTab {
-        name: name as *mut c_char,
-        shift_over,
-        control_over,
-        spell,
-        target,
-        req,
-    }
-}
+
 
 /// Display, frame-pacing, and rendering flags previously owned by `gui.c`.
 #[derive(Copy, Clone)]
@@ -425,25 +408,22 @@ impl GuiBuffers {
 pub static mut GUI_RT: GuiRuntime = GuiRuntime::new();
 pub static mut GUI_BUFS: GuiBuffers = GuiBuffers::new();
 
-/// Mouse, modifier, and wheel-spell input state.
+/// Mouse and modifier input state.
 #[derive(Copy, Clone)]
 pub struct InputState {
     pub mousex: i32, pub mousey: i32,
     pub vk_shift: i32, pub vk_control: i32, pub vk_alt: i32,
     pub vk_rbut: i32, pub vk_lbut: i32,
-    pub shift_override: i32, pub control_override: i32,
     pub mousedx: i32, pub mousedy: i32,
     pub vk_item: i32, pub vk_char: i32, pub vk_spell: i32,
-    pub vk_special: i32, pub vk_special_time: i32,
 }
 
 impl InputState {
     pub const fn new() -> Self {
         Self {
             mousex: 0, mousey: 0, vk_shift: 0, vk_control: 0, vk_alt: 0,
-            vk_rbut: 0, vk_lbut: 0, shift_override: 0, control_override: 0,
+            vk_rbut: 0, vk_lbut: 0,
             mousedx: 0, mousedy: 0, vk_item: 0, vk_char: 0, vk_spell: 0,
-            vk_special: 0, vk_special_time: 0,
         }
     }
 }
@@ -528,26 +508,7 @@ pub static mut keytab: [CKeyTab; 30] = [
 ];
 pub static max_keytab: i32 = 30;
 
-pub static special_tab: [CSpecialTab; 17] = [
-    make_special(b"Walk\0".as_ptr(), 0, 0, 0, 0, 0),
-    make_special(b"Use/Take\0".as_ptr(), 1, 0, 0, 0, 0),
-    make_special(b"Attack/Give\0".as_ptr(), 0, 1, 0, 0, 0),
-    make_special(b"Warcry\0".as_ptr(), 0, 0, CL_WARCRY, TGT_SLF, V_WARCRY),
-    make_special(b"Pulse\0".as_ptr(), 0, 0, CL_PULSE, TGT_SLF, V_PULSE),
-    make_special(b"Fireball-CHAR\0".as_ptr(), 0, 1, CL_FIREBALL, TGT_CHR, V_FIREBALL),
-    make_special(b"Fireball-MAP\0".as_ptr(), 0, 0, CL_FIREBALL, TGT_MAP, V_FIREBALL),
-    make_special(b"Firering\0".as_ptr(), 0, 0, CL_FIREBALL, TGT_SLF, V_FIREBALL),
-    make_special(b"LBall-CHAR\0".as_ptr(), 0, 1, CL_BALL, TGT_CHR, V_FLASH),
-    make_special(b"LBall-MAP\0".as_ptr(), 0, 0, CL_BALL, TGT_MAP, V_FLASH),
-    make_special(b"Flash\0".as_ptr(), 0, 0, CL_FLASH, TGT_SLF, V_FLASH),
-    make_special(b"Freeze\0".as_ptr(), 0, 0, CL_FREEZE, TGT_SLF, V_FREEZE),
-    make_special(b"Shield\0".as_ptr(), 0, 0, CL_MAGICSHIELD, TGT_SLF, V_MAGICSHIELD),
-    make_special(b"Bless-SELF\0".as_ptr(), 0, 0, CL_BLESS, TGT_SLF, V_BLESS),
-    make_special(b"Bless-CHAR\0".as_ptr(), 0, 1, CL_BLESS, TGT_CHR, V_BLESS),
-    make_special(b"Heal-SELF\0".as_ptr(), 0, 0, CL_HEAL, TGT_SLF, V_HEAL),
-    make_special(b"Heal-CHAR\0".as_ptr(), 0, 1, CL_HEAL, TGT_CHR, V_HEAL),
-];
-pub static max_special: i32 = 17;
+
 
 
 
@@ -560,7 +521,7 @@ fn mapmn(x: usize, y: usize) -> usize {
 }
 
 pub fn gui_is_alt_down() -> i32 {
-    if platform::is_focused() && platform::alt_down() {
+    if (platform::is_focused() && platform::alt_down()) || crate::autotest::force_alt() {
         1
     } else {
         0
@@ -607,9 +568,9 @@ pub unsafe fn set_cmd_cursor(cmd: i32) {
 
 pub fn set_cmd_key_states() {
     unsafe {
-        INPUT.vk_shift = (if platform::shift_down() { 0x8000 } else { 0 }) | INPUT.shift_override;
-        INPUT.vk_control = (if platform::ctrl_down() { 0x8000 } else { 0 }) | INPUT.control_override;
-        INPUT.vk_alt = if platform::alt_down() { 0x8000 } else { 0 };
+        INPUT.vk_shift = if platform::shift_down() { 0x8000 } else { 0 };
+        INPUT.vk_control = if platform::ctrl_down() || crate::autotest::force_ctrl() { 0x8000 } else { 0 };
+        INPUT.vk_alt = if platform::alt_down() || crate::autotest::force_alt() { 0x8000 } else { 0 };
 
         INPUT.vk_char = INPUT.vk_control;
         INPUT.vk_item = INPUT.vk_shift;
@@ -632,10 +593,10 @@ pub unsafe fn set_cmd_states() {
     let yadd = WORLD.map[cmn].yadd as i32;
     set_mapadd(-xadd, -yadd);
     hd_set_cam_subpixel(-(PLR_GFX_OFF.fx - xadd as f32), -(PLR_GFX_OFF.fy - yadd as f32));
-    hd_set_cam_world_pos(
-        (PLAYER_STATE.originx - PLAYER_STATE.originy) as f32 * 20.0 + PLR_GFX_OFF.fx,
-        (PLAYER_STATE.originx + PLAYER_STATE.originy) as f32 * 10.0 + PLR_GFX_OFF.fy,
-    );
+    let cam_wx = (PLAYER_STATE.originx - PLAYER_STATE.originy) as f32 * 20.0 + PLR_GFX_OFF.fx;
+    let cam_wy = (PLAYER_STATE.originx + PLAYER_STATE.originy) as f32 * 10.0 + PLR_GFX_OFF.fy;
+    hd_set_cam_world_pos(cam_wx, cam_wy);
+    crate::autotest::record_cam_sample(cam_wx, cam_wy, crate::RENDER_CFG.subtick_alpha, SYNC.tick, WORLD.map[cmn].step, WORLD.map[cmn].duration, PLAYER_STATE.originx, PLAYER_STATE.originy);
 
     if GUI_PANEL.update_skltab != 0 {
         set_skltab();
@@ -745,17 +706,28 @@ pub unsafe fn set_cmd_states() {
     }
 
     if (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0) && SEL.butsel == -1 {
-        if INPUT.mousex >= 0 && INPUT.mousex <= 222 && INPUT.mousey >= 40 && INPUT.mousey <= 434 {
+        let (hx, hy, close_y, nav_y, prev_x, next_x) = if RENDER_CFG.modern_hud != 0 {
+            let (mut sx0, mut sy0) = (0, 0);
+            gui_get_modern_drawer_rects(
+                std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(),
+                std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(),
+                &mut sx0, &mut sy0, std::ptr::null_mut(), std::ptr::null_mut(),
+            );
+            (INPUT.mousex - (sx0 + 14), INPUT.mousey - (sy0 - 5), 23, 338, 166, 196)
+        } else {
+            (INPUT.mousex, INPUT.mousey, 46, 421, 186, 209)
+        };
+        if hx >= 0 && hx <= 224 && hy >= 16 && hy <= 366 || (RENDER_CFG.modern_hud == 0 && hx >= 0 && hx <= 222 && hy >= 40 && hy <= 434) {
             SEL.butsel = BUT_HELP_MISC;
 
             if GUI_PANEL.display_help == 1
-                && INPUT.mousex >= 7
-                && INPUT.mousex <= 136
-                && INPUT.mousey >= 234
-                && INPUT.mousey <= 234 + MAXHELP * 10
+                && hx >= 7
+                && hx <= 136
+                && hy >= 234
+                && hy <= 234 + MAXHELP * 10
             {
-                SEL.helpsel = (INPUT.mousey - 234) / 10 + 2;
-                if INPUT.mousex > 110 {
+                SEL.helpsel = (hy - 234) / 10 + 2;
+                if hx > 110 {
                     SEL.helpsel += 12;
                 }
                 if SEL.helpsel < 2 || SEL.helpsel > MAXHELP {
@@ -763,21 +735,21 @@ pub unsafe fn set_cmd_states() {
                 }
             }
 
-            if GUI_PANEL.display_quest != 0 && INPUT.mousex >= 165 && INPUT.mousex <= 199 {
-                let tmp = (INPUT.mousey - 55) / 40;
+            if GUI_PANEL.display_quest != 0 && hx >= 165 && hx <= 199 {
+                let tmp = (hy - 55) / 40;
                 let y = tmp * 40 + 55;
-                if (0..=8).contains(&tmp) && INPUT.mousey >= y && INPUT.mousey <= y + 10 {
+                if (0..=8).contains(&tmp) && hy >= y && hy <= y + 10 {
                     SEL.questsel = tmp;
                 }
             }
         }
-        if INPUT.mousex >= 177 && INPUT.mousex <= 196 && INPUT.mousey >= 418 && INPUT.mousey <= 425 {
+        if (hx - prev_x).abs() <= 16 && (hy - nav_y).abs() <= 8 {
             SEL.butsel = BUT_HELP_PREV;
         }
-        if INPUT.mousex >= 200 && INPUT.mousex <= 219 && INPUT.mousey >= 418 && INPUT.mousey <= 425 {
+        if (hx - next_x).abs() <= 16 && (hy - nav_y).abs() <= 8 {
             SEL.butsel = BUT_HELP_NEXT;
         }
-        if INPUT.mousex >= 211 && INPUT.mousex <= 218 && INPUT.mousey >= 43 && INPUT.mousey <= 50 {
+        if (hx - 208).abs() <= 10 && (hy - close_y).abs() <= 10 {
             SEL.butsel = BUT_HELP_CLOSE;
         }
     }
@@ -1169,35 +1141,22 @@ pub unsafe fn set_cmd_states() {
     }
 }
 
-#[cfg(windows)]
 pub fn insert_text() {
-    use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
-    const CF_TEXT: u32 = 1;
     unsafe {
         if INPUT.vk_shift == 0 {
             return;
         }
-        OpenClipboard(platform::raw_hwnd_ptr());
-        let h = GetClipboardData(CF_TEXT);
-        if !h.is_null() {
-            let mut ptr = GlobalLock(h) as *const u8;
-            if !ptr.is_null() {
-                while *ptr != 0 {
-                    if *ptr >= 32 {
-                        cmd_proc(*ptr as i32);
-                    }
-                    ptr = ptr.add(1);
-                }
-                GlobalUnlock(h);
-            }
+    }
+    let Some(text) = platform::read_clipboard_text() else {
+        return;
+    };
+    for ch in text.chars() {
+        let code = ch as u32;
+        if (32..=126).contains(&code) || (160..=255).contains(&code) {
+            cmd_proc(code as i32);
         }
-        CloseClipboard();
     }
 }
-
-#[cfg(not(windows))]
-pub fn insert_text() {}
 
 pub fn gui_keyproc(mut wparam: i32) {
     unsafe {

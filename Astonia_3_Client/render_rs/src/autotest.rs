@@ -32,6 +32,13 @@ enum Step {
     Say(String),
     Shot(String),
     Stats,
+    Drawer(i32),
+    Menu(i32),
+    Help(i32),
+    Quest(i32),
+    Alt(bool),
+    Ctrl(bool),
+    Trace(u64),
     Quit,
 }
 
@@ -42,6 +49,10 @@ struct AutoTestState {
     steps: VecDeque<Step>,
     wait_until: Option<Instant>,
     logged_in_seen: bool,
+    force_alt: bool,
+    force_ctrl: bool,
+    trace_until: Option<Instant>,
+    trace_lines: Vec<String>,
 }
 
 impl AutoTestState {
@@ -53,6 +64,10 @@ impl AutoTestState {
             steps: VecDeque::new(),
             wait_until: None,
             logged_in_seen: false,
+            force_alt: false,
+            force_ctrl: false,
+            trace_until: None,
+            trace_lines: Vec::new(),
         }
     }
 }
@@ -104,6 +119,41 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
                 }
             }
             "stats" => out.push_back(Step::Stats),
+            "drawer" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Drawer(v));
+                }
+            }
+            "menu" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Menu(v));
+                }
+            }
+            "help" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Help(v));
+                }
+            }
+            "quest" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Quest(v));
+                }
+            }
+            "alt" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Alt(v != 0));
+                }
+            }
+            "ctrl" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Ctrl(v != 0));
+                }
+            }
+            "trace" => {
+                if let Ok(ms) = rest.parse::<u64>() {
+                    out.push_back(Step::Trace(ms));
+                }
+            }
             "quit" => out.push_back(Step::Quit),
             _ => log_line(&format!("autotest: ignoring unknown command '{cmd}'")),
         }
@@ -148,6 +198,36 @@ pub fn is_enabled() -> bool {
 pub fn is_hidden() -> bool {
     init_from_env();
     state().lock().map(|st| st.hidden).unwrap_or(false)
+}
+
+pub fn force_alt() -> bool {
+    state().lock().map(|st| st.enabled && st.force_alt).unwrap_or(false)
+}
+
+pub fn force_ctrl() -> bool {
+    state().lock().map(|st| st.enabled && st.force_ctrl).unwrap_or(false)
+}
+
+pub fn record_cam_sample(wx: f32, wy: f32, alpha: f32, tick: i32, step: u8, dur: u8, ox: i32, oy: i32) {
+    let Ok(mut st) = state().lock() else {
+        return;
+    };
+    let Some(until) = st.trace_until else {
+        return;
+    };
+    if Instant::now() >= until {
+        let lines = std::mem::take(&mut st.trace_lines);
+        st.trace_until = None;
+        for l in lines {
+            log_line(&l);
+        }
+        return;
+    }
+    if st.trace_lines.len() < 240 {
+        st.trace_lines.push(format!(
+            "trace: tick={tick} ox={ox} oy={oy} step={step}/{dur} a={alpha:.2} wx={wx:.2} wy={wy:.2}"
+        ));
+    }
 }
 
 pub fn tick() {
@@ -215,6 +295,35 @@ pub fn tick() {
                     log_line(&format!(
                         "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused}"
                     ));
+                }
+                Step::Drawer(m) => {
+                    RENDER_CFG.drawer_mode = m;
+                    log_line(&format!("autotest: drawer {m}"));
+                }
+                Step::Menu(m) => {
+                    RENDER_CFG.show_overlay = m;
+                    log_line(&format!("autotest: menu {m}"));
+                }
+                Step::Help(m) => {
+                    crate::gui::state::GUI_PANEL.display_help = m;
+                    log_line(&format!("autotest: help {m}"));
+                }
+                Step::Quest(m) => {
+                    crate::gui::state::GUI_PANEL.display_quest = m;
+                    log_line(&format!("autotest: quest {m}"));
+                }
+                Step::Alt(on) => {
+                    st.force_alt = on;
+                    log_line(&format!("autotest: alt {on}"));
+                }
+                Step::Ctrl(on) => {
+                    st.force_ctrl = on;
+                    log_line(&format!("autotest: ctrl {on}"));
+                }
+                Step::Trace(ms) => {
+                    st.trace_lines.clear();
+                    st.trace_until = Some(Instant::now() + Duration::from_millis(ms));
+                    log_line(&format!("autotest: trace {ms}ms"));
                 }
                 Step::Quit => {
                     log_line("autotest: quit");

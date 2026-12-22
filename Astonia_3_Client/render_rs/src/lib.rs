@@ -465,6 +465,14 @@ pub fn hd_set_target_frame(
     }
 }
 
+pub fn hd_set_hotkey_bar(title: &str, slots: Vec<renderer::HotkeySlotInfo>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_hotkey_bar(title, slots);
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn hd_update_hud_state(
     hp: i32,

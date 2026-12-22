@@ -1,6 +1,5 @@
 //! Cross-platform window, input, modifier, cursor, and display-refresh bridge powered by `winit`.
 
-use std::ffi::c_void;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use winit::dpi::LogicalSize;
@@ -259,22 +258,10 @@ pub fn refresh_frame_ms() -> f64 {
         .unwrap_or(1000.0 / 120.0)
 }
 
-#[cfg(windows)]
-pub fn raw_hwnd_ptr() -> *mut c_void {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    if let Some(win) = window_arc() {
-        if let Ok(h) = win.window_handle() {
-            if let RawWindowHandle::Win32(w) = h.as_raw() {
-                return w.hwnd.get() as *mut c_void;
-            }
-        }
-    }
-    std::ptr::null_mut()
-}
-
-#[cfg(not(windows))]
-pub fn raw_hwnd_ptr() -> *mut c_void {
-    std::ptr::null_mut()
+/// Reads plain text from the system clipboard across Windows, macOS, and Linux (X11/Wayland).
+pub fn read_clipboard_text() -> Option<String> {
+    let mut clipboard = arboard::Clipboard::new().ok()?;
+    clipboard.get_text().ok()
 }
 
 /// Maps physical `winit::keyboard::KeyCode` values to the legacy Win32 `VK_*` integer codes

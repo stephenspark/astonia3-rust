@@ -902,18 +902,25 @@ pub fn display_game_map(cmap: *mut CMap) {
                     }
                     if SEL.itmsel == mn
                         || it_locked
-                        || (crate::RENDER_CFG.highlight_all != 0 && it_kind != 0)
+                        || (crate::RENDER_CFG.highlight_all != 0 && it_kind != 0 && cell.rlight >= 4)
                     {
                         (*dl).highlight = if it_kind != 0 { it_kind as u8 } else { 1 };
                     }
+                    // On Alt, only show floating tags for ground loot (CMF_TAKE) — keep usable chests/props
+                    // quiet (subtle emerald outline only) unless actively hovered or Tab-locked.
                     if is_main_map
                         && it_kind != 0
-                        && (it_locked || (crate::RENDER_CFG.highlight_all != 0 && it_dist2 <= 144))
+                        && (SEL.itmsel == mn
+                            || it_locked
+                            || (crate::RENDER_CFG.highlight_all != 0
+                                && it_kind == 1
+                                && it_dist2 <= 196
+                                && cell.rlight >= 4))
                     {
                         let ilbl = if it_kind == 1 {
                             c"Loot".as_ptr()
                         } else {
-                            c"Use".as_ptr()
+                            c"Interact".as_ptr()
                         };
                         hd_draw_world_label(
                             scrx as f32,
@@ -1008,27 +1015,48 @@ pub fn display_game_map(cmap: *mut CMap) {
                     let (sub_x, sub_y) = crate::sprite::cell_subpixel_err(cell);
                     (*dl).sub_x = sub_x;
                     (*dl).sub_y = sub_y;
-                    if SEL.chrsel == mn || ch_locked || (!is_self && crate::RENDER_CFG.highlight_all != 0) {
+                    if SEL.chrsel == mn
+                        || ch_locked
+                        || (!is_self && crate::RENDER_CFG.highlight_all != 0 && cell.rlight >= 4)
+                    {
                         (*dl).highlight = if is_fr != 0 { 3 } else { 2 };
                     }
                     if is_main_map
                         && !is_self
-                        && (ch_locked || (crate::RENDER_CFG.highlight_all != 0 && ch_dist2 <= 196))
+                        && (SEL.chrsel == mn
+                            || ch_locked
+                            || (crate::RENDER_CFG.highlight_all != 0 && ch_dist2 <= 256 && cell.rlight >= 4))
                     {
-                        let cnm = if mcn > 0
+                        let mut lbl_buf = [0u8; 96];
+                        let base_name = if mcn > 0
                             && (mcn as usize) < MAXCHARS
                             && players[mcn as usize].name[0] != 0
                         {
-                            players[mcn as usize].name.as_ptr() as *const c_char
+                            let raw = &players[mcn as usize].name;
+                            let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+                            std::str::from_utf8(&raw[..len]).unwrap_or("Unit")
                         } else if is_fr != 0 {
-                            c"NPC".as_ptr()
+                            "NPC"
                         } else {
-                            c"Enemy".as_ptr()
+                            "Enemy"
                         };
+                        let lv = if mcn > 0 && (mcn as usize) < MAXCHARS {
+                            players[mcn as usize].level as i32
+                        } else {
+                            0
+                        };
+                        let mut w = &mut lbl_buf[..95];
+                        if lv > 0 {
+                            let _ = std::io::Write::write_fmt(&mut w, format_args!("{}  Lv.{}", base_name, lv));
+                        } else {
+                            let _ = std::io::Write::write_fmt(&mut w, format_args!("{}", base_name));
+                        }
+                        let written = 95 - w.len();
+                        lbl_buf[written] = 0;
                         hd_draw_world_label(
                             cx as f32,
-                            (cy - 46) as f32,
-                            cnm,
+                            (cy - 48) as f32,
+                            lbl_buf.as_ptr() as *const c_char,
                             if ch_locked {
                                 5
                             } else if is_fr != 0 {
@@ -1250,6 +1278,28 @@ pub fn display_game_map(cmap: *mut CMap) {
                     main_cells[k].health as f32 / 100.0,
                     main_cells[k].shield as f32 / 100.0,
                     if fr != 0 { 3 } else { 2 },
+                    0,
+                );
+                tf_set = true;
+            }
+            if !tf_set
+                && SEL.itmsel >= 0
+                && (SEL.itmsel as usize) < MAP_CELLS
+                && main_cells[SEL.itmsel as usize].isprite != 0
+                && (main_cells[SEL.itmsel as usize].flags & (CMF_TAKE | CMF_USE)) != 0
+            {
+                let is_take = (main_cells[SEL.itmsel as usize].flags & CMF_TAKE) != 0;
+                hd_set_target_frame(
+                    1,
+                    if is_take {
+                        c"Ground Item (Click / E to Take)".as_ptr()
+                    } else {
+                        c"Usable Object (Click / E to Use)".as_ptr()
+                    },
+                    0,
+                    1.0,
+                    0.0,
+                    if is_take { 1 } else { 4 },
                     0,
                 );
                 tf_set = true;

@@ -555,7 +555,9 @@ pub fn display_game() {
     unsafe {
         DD_STATS.dd_tick += 1;
 
-        if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+        let legacy_help = crate::RENDER_CFG.modern_hud == 0
+            && (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0);
+        if legacy_help {
             dd_push_clip();
             dd_more_clip(110, 0, 800 - 110, 600);
             VIEW.x_offset += 110;
@@ -566,12 +568,10 @@ pub fn display_game() {
         display_game_map((*(&raw mut WORLD.map)).as_mut_ptr());
         display_game_names();
 
-        if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
+        if legacy_help {
             VIEW.x_offset -= 110;
             dd_pop_clip();
-
             dd_copysprite(995, 0, 40, DDFX_NLIGHT, DD_NORMAL);
-
             if GUI_PANEL.display_help != 0 {
                 do_display_help(GUI_PANEL.display_help);
             }

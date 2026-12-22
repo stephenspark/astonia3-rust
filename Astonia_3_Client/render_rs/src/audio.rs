@@ -345,23 +345,162 @@ enum ScoreMood {
     DeepRealm,
 }
 
-#[derive(Copy, Clone, Default)]
-struct PluckVoice {
+/// Single chord bank of 4 bowed-string voices (zero pitch sliding — always concert-pitch in tune).
+#[derive(Copy, Clone)]
+struct PadBank {
+    freqs: [f64; 4],
+    phase_a: [f64; 4],
+    phase_b: [f64; 4],
+    phase_c: [f64; 4],
+}
+
+impl Default for PadBank {
+    fn default() -> Self {
+        Self {
+            freqs: [73.42, 110.00, 174.61, 220.00],
+            phase_a: [0.0, 0.9, 1.8, 2.7],
+            phase_b: [0.4, 1.3, 2.2, 3.1],
+            phase_c: [0.8, 1.7, 2.6, 3.5],
+        }
+    }
+}
+
+impl PadBank {
+    #[inline]
+    fn sample_stereo(&mut self, sr: f64) -> (f32, f32) {
+        let tau = std::f64::consts::TAU;
+        // Cello sub-bass heavier than inner viola/violin voices for warm bottom end
+        const WEIGHTS: [f32; 4] = [0.42, 0.28, 0.19, 0.13];
+        let mut l = 0.0f32;
+        let mut r = 0.0f32;
+        for i in 0..4 {
+            let f = self.freqs[i];
+            // Detuned 3-voice ensemble (-3.5 cents, 0, +3.5 cents) for rich chorus shimmer
+            self.phase_a[i] = (self.phase_a[i] + tau * f * 0.99798 / sr) % tau;
+            self.phase_b[i] = (self.phase_b[i] + tau * f / sr) % tau;
+            self.phase_c[i] = (self.phase_c[i] + tau * f * 1.00202 / sr) % tau;
+
+            let pa = self.phase_a[i];
+            let pb = self.phase_b[i];
+            let pc = self.phase_c[i];
+
+            // Soft chamber-string harmonic spectrum (richer than bare sines, never harsh)
+            let sa = (pa.sin() + 0.30 * (pa * 2.0).sin() + 0.12 * (pa * 3.0).sin() + 0.04 * (pa * 4.0).sin()) as f32;
+            let sb = (pb.sin() + 0.28 * (pb * 2.0).sin() + 0.10 * (pb * 3.0).sin()) as f32;
+            let sc = (pc.sin() + 0.30 * (pc * 2.0).sin() + 0.12 * (pc * 3.0).sin() + 0.04 * (pc * 4.0).sin()) as f32;
+
+            let w = WEIGHTS[i];
+            l += (sa * 0.58 + sb * 0.32 + sc * 0.10) * w;
+            r += (sc * 0.58 + sb * 0.32 + sa * 0.10) * w;
+        }
+        (l, r)
+    }
+}
+
+/// True Karplus-Strong plucked acoustic lute/harp voice with preallocated ring buffer.
+struct HarpVoice {
     active: bool,
-    phase: f64,
-    freq: f64,
-    env: f32,
-    harm_env: f32,
-    attack: f32,
-    decay: f32,
+    buf: Vec<f32>,
+    write_pos: usize,
+    period: f32,
+    damp: f32,
+    last_out: f32,
+    age: u32,
+    max_age: u32,
     pan_l: f32,
     pan_r: f32,
     gain: f32,
 }
 
-/// Lightweight procedural dark-fantasy ambient music synthesizer.
-/// Plays automatically when no custom WAV track is loaded in `music/`, and
-/// smoothly adapts between Town/Day, Night, Dungeon/Indoor, and Deep zones.
+impl HarpVoice {
+    fn new(max_buf: usize) -> Self {
+        Self {
+            active: false,
+            buf: vec![0.0; max_buf.max(64)],
+            write_pos: 0,
+            period: 120.0,
+            damp: 0.996,
+            last_out: 0.0,
+            age: 0,
+            max_age: 48000,
+            pan_l: 0.707,
+            pan_r: 0.707,
+            gain: 0.15,
+        }
+    }
+
+    fn trigger(&mut self, sr: f32, freq: f64, pan: f32, gain: f32, damp: f32, rng: &mut u32) {
+        let period = (sr / freq.max(60.0) as f32).clamp(8.0, (self.buf.len() - 4) as f32);
+        let plen = period.ceil() as usize;
+        self.period = period;
+        self.damp = damp;
+        self.last_out = 0.0;
+        self.age = 0;
+        self.max_age = (sr * 6.0) as u32;
+        self.pan_l = (1.0 - pan).clamp(0.0, 1.0).sqrt();
+        self.pan_r = pan.clamp(0.0, 1.0).sqrt();
+        self.gain = gain;
+        self.write_pos = 0;
+        self.buf.fill(0.0);
+
+        // Warm plucked excitation: soft shaped noise mixed with one smooth sine half-cycle
+        let mut lp = 0.0f32;
+        for i in 0..plen {
+            let mut x = *rng;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            *rng = x;
+            let n = ((x & 0xFFFF) as f32 / 32768.0) - 1.0;
+            lp += (n - lp) * 0.42;
+            let t = i as f32 / plen as f32;
+            let body = (t * std::f32::consts::TAU).sin() * 0.55;
+            let env = (1.0 - t * 0.35).clamp(0.0, 1.0);
+            self.buf[i] = (lp * 0.72 + body) * env;
+        }
+        self.active = true;
+    }
+
+    #[inline]
+    fn sample_stereo(&mut self) -> (f32, f32) {
+        if !self.active {
+            return (0.0, 0.0);
+        }
+        self.age += 1;
+        if self.age >= self.max_age {
+            self.active = false;
+            return (0.0, 0.0);
+        }
+
+        let len = self.buf.len();
+        let read_f = self.write_pos as f32 - self.period + len as f32;
+        let idx0 = (read_f as usize) % len;
+        let idx1 = (idx0 + 1) % len;
+        let frac = read_f - read_f.floor();
+        let out = self.buf[idx0] + (self.buf[idx1] - self.buf[idx0]) * frac;
+
+        // One-zero averaging filter emulates real nylon/gut string high-frequency decay
+        let fb = 0.5 * (out + self.last_out) * self.damp;
+        self.last_out = out;
+        self.buf[self.write_pos] = fb;
+        self.write_pos = (self.write_pos + 1) % len;
+
+        // Gentle fadeout at tail to prevent any abrupt cutoff
+        let tail = if self.age > self.max_age.saturating_sub(4000) {
+            (self.max_age - self.age) as f32 / 4000.0
+        } else {
+            1.0
+        };
+        let s = out * self.gain * tail;
+        (s * self.pan_l, s * self.pan_r)
+    }
+}
+
+/// Composed procedural dark-fantasy chamber soundtrack synthesizer.
+/// Plays automatically when no custom WAV track is loaded in `music/`.
+/// Uses dual crossfading string-pad banks (never sliding out of tune),
+/// 6 polyphonic Karplus-Strong acoustic harp/lute voices, 8-bar A/B harmonic
+/// progressions, breathing stereo filtering, and golden-ratio shimmer echo.
 struct AmbientScore {
     sr: f32,
     mood: ScoreMood,
@@ -369,28 +508,44 @@ struct AmbientScore {
     time_sec: f64,
     chord_timer: f32,
     chord_idx: usize,
+    xfade: f32, // 0.0 = pad_a active, 1.0 = pad_b active
+    active_is_b: bool,
+    pad_a: PadBank,
+    pad_b: PadBank,
     arp_timer: f32,
     arp_step: usize,
-    pad_freq: [f64; 4],
-    pad_phase_l: [f64; 4],
-    pad_phase_r: [f64; 4],
-    plucks: [PluckVoice; 3],
-    next_pluck: usize,
+    harps: Vec<HarpVoice>,
+    next_harp: usize,
     delay_l: Vec<f32>,
     delay_r: Vec<f32>,
     delay_idx_l: usize,
     delay_idx_r: usize,
-    lp_l: f32,
-    lp_r: f32,
-    synth_fade: f32, // fades out smoothly if a custom WAV track starts playing
+    d_lp_l: f32,
+    d_lp_r: f32,
+    pad_lp1_l: f32,
+    pad_lp2_l: f32,
+    pad_lp1_r: f32,
+    pad_lp2_r: f32,
+    air_lp_l: f32,
+    air_lp_r: f32,
+    synth_fade: f32,
     rng: u32,
 }
 
 impl AmbientScore {
     fn new(sr: u32) -> Self {
         let srf = sr.max(8000) as f32;
-        let dl = ((srf * 0.37) as usize).max(64);
-        let dr = ((srf * 0.51) as usize).max(64);
+        let dl = ((srf * 0.43) as usize).max(64);
+        let dr = ((srf * 0.67) as usize).max(64);
+        let max_harp_buf = ((srf / 60.0) as usize + 16).max(512);
+        let mut harps = Vec::with_capacity(6);
+        for _ in 0..6 {
+            harps.push(HarpVoice::new(max_harp_buf));
+        }
+        let mut pad_a = PadBank::default();
+        let mut pad_b = PadBank::default();
+        pad_a.freqs = [73.42, 110.00, 174.61, 220.00]; // Dm
+        pad_b.freqs = [73.42, 110.00, 174.61, 220.00];
         Self {
             sr: srf,
             mood: ScoreMood::DayTown,
@@ -398,27 +553,33 @@ impl AmbientScore {
             time_sec: 0.0,
             chord_timer: 0.0,
             chord_idx: 0,
-            arp_timer: 0.8,
+            xfade: 0.0,
+            active_is_b: false,
+            pad_a,
+            pad_b,
+            arp_timer: 0.9,
             arp_step: 0,
-            pad_freq: [73.42, 110.0, 174.61, 261.63], // Dm9
-            pad_phase_l: [0.0; 4],
-            pad_phase_r: [0.25, 0.7, 1.1, 1.8],
-            plucks: [PluckVoice::default(); 3],
-            next_pluck: 0,
+            harps,
+            next_harp: 0,
             delay_l: vec![0.0; dl],
             delay_r: vec![0.0; dr],
             delay_idx_l: 0,
             delay_idx_r: 0,
-            lp_l: 0.0,
-            lp_r: 0.0,
+            d_lp_l: 0.0,
+            d_lp_r: 0.0,
+            pad_lp1_l: 0.0,
+            pad_lp2_l: 0.0,
+            pad_lp1_r: 0.0,
+            pad_lp2_r: 0.0,
+            air_lp_l: 0.0,
+            air_lp_r: 0.0,
             synth_fade: 0.0,
             rng: 0x5A17_9C31,
         }
     }
 
     fn set_mood(&mut self, indoor: bool, is_night: bool, area_id: i32) {
-        self.area_id = area_id;
-        self.mood = if indoor {
+        let next = if indoor {
             if area_id >= 12 {
                 ScoreMood::DeepRealm
             } else {
@@ -431,6 +592,14 @@ impl AmbientScore {
         } else {
             ScoreMood::DayTown
         };
+        if next != self.mood {
+            self.mood = next;
+            self.chord_idx = 0;
+            self.chord_timer = 0.0;
+            self.arp_step = 0;
+            self.trigger_chord_xfade();
+        }
+        self.area_id = area_id;
     }
 
     #[inline]
@@ -443,84 +612,98 @@ impl AmbientScore {
         x
     }
 
-    fn target_chord(&self) -> [f64; 4] {
+    /// 8-bar A/B medieval harmonic progressions (each chord voiced cleanly with root in cello bass).
+    fn chord_at(&self, idx: usize) -> [f64; 4] {
         match self.mood {
-            // D Dorian warm medieval progression (Dm9 -> G13 -> Cmaj7 -> Am7)
-            ScoreMood::DayTown => match self.chord_idx % 4 {
-                0 => [73.42, 110.00, 174.61, 261.63],
-                1 => [98.00, 146.83, 246.94, 329.63],
-                2 => [65.41, 130.81, 196.00, 246.94],
-                _ => [110.00, 164.81, 261.63, 392.00],
+            // D Dorian noble town theme: Dm9 -> Cmaj7 -> Gm7 -> A7sus4 | Dm9 -> Fmaj7 -> Cmaj7 -> A7sus4
+            ScoreMood::DayTown => match idx % 8 {
+                0 | 4 => [73.42, 110.00, 174.61, 220.00], // Dm
+                1 | 6 => [65.41, 130.81, 196.00, 246.94], // Cmaj7
+                2 => [98.00, 146.83, 196.00, 233.08],     // Gm7
+                5 => [87.31, 130.81, 174.61, 220.00],     // Fmaj7
+                _ => [110.00, 146.83, 196.00, 220.00],    // A7sus4
             },
-            // D Minor Nocturne (Dm9 -> Bbmaj7 -> Gm9 -> Asus4)
-            ScoreMood::NightWilds => match self.chord_idx % 4 {
-                0 => [73.42, 110.00, 174.61, 329.63],
-                1 => [58.27, 116.54, 174.61, 220.00],
-                2 => [98.00, 146.83, 233.08, 349.23],
-                _ => [55.00, 110.00, 146.83, 196.00],
+            // A Minor moonlit nocturne: Am -> Fmaj7 -> Dm9 -> Em7 | Am -> G6 -> Fmaj7 -> E7sus4
+            ScoreMood::NightWilds => match idx % 8 {
+                0 | 4 => [55.00, 110.00, 164.81, 261.63], // Am
+                1 | 6 => [87.31, 130.81, 174.61, 220.00], // Fmaj7
+                2 => [73.42, 110.00, 174.61, 261.63],     // Dm7
+                3 => [82.41, 123.47, 164.81, 196.00],     // Em7
+                5 => [98.00, 123.47, 164.81, 196.00],     // G6
+                _ => [82.41, 123.47, 146.83, 220.00],     // E7sus4
             },
-            // D Phrygian dark dungeon (Dm -> Eb/D -> Cm -> Dm5)
-            ScoreMood::Dungeon => match self.chord_idx % 4 {
-                0 => [73.42, 110.00, 174.61, 220.00],
-                1 => [73.42, 116.54, 155.56, 233.08],
-                2 => [65.41, 98.00, 155.56, 196.00],
-                _ => [73.42, 110.00, 146.83, 220.00],
+            // D Phrygian cavernous dungeon: Dm -> Ebmaj7 -> Cm7 -> Dm | Bbmaj7 -> Ebmaj7 -> A7sus4 -> Dm
+            ScoreMood::Dungeon => match idx % 8 {
+                0 | 3 | 7 => [73.42, 110.00, 146.83, 174.61], // Dm
+                1 | 5 => [77.78, 116.54, 155.56, 233.08],     // Ebmaj7
+                2 => [65.41, 98.00, 155.56, 196.00],          // Cm7
+                4 => [58.27, 116.54, 174.61, 220.00],         // Bbmaj7
+                _ => [55.00, 110.00, 146.83, 196.00],         // A7sus4
             },
-            // E Minor brooding deep adventure (Em -> Cmaj7 -> Dsus2 -> Bm7)
-            ScoreMood::DeepRealm => match self.chord_idx % 4 {
-                0 => [82.41, 123.47, 196.00, 293.66],
-                1 => [65.41, 130.81, 196.00, 246.94],
-                2 => [73.42, 146.83, 220.00, 329.63],
-                _ => [61.74, 123.47, 185.00, 293.66],
+            // E Minor brooding deep realm: Em -> Cmaj7 -> G -> D | Em -> Am -> Bm7 -> Em
+            ScoreMood::DeepRealm => match idx % 8 {
+                0 | 4 | 7 => [82.41, 123.47, 164.81, 196.00], // Em
+                1 => [65.41, 130.81, 196.00, 246.94],         // Cmaj7
+                2 => [98.00, 146.83, 196.00, 246.94],         // G
+                3 => [73.42, 146.83, 220.00, 293.66],         // D
+                5 => [55.00, 110.00, 164.81, 261.63],         // Am
+                _ => [61.74, 123.47, 185.00, 293.66],         // Bm7
             },
         }
     }
 
-    fn trigger_pluck(&mut self) {
-        let scale: &[f64] = match self.mood {
-            // D Dorian harp/lute notes
-            ScoreMood::DayTown => &[293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33],
-            // D Minor moonlight celesta/bell notes
-            ScoreMood::NightWilds => &[293.66, 349.23, 440.00, 466.16, 523.25, 587.33, 659.25],
-            // D Phrygian haunting cavern lute/chimes
-            ScoreMood::Dungeon => &[220.00, 233.08, 293.66, 311.13, 349.23, 440.00],
-            // E Minor heroic strings/harp
-            ScoreMood::DeepRealm => &[246.94, 293.66, 329.63, 369.99, 392.00, 440.00, 493.88, 587.33],
+    fn trigger_chord_xfade(&mut self) {
+        let next_freqs = self.chord_at(self.chord_idx);
+        self.active_is_b = !self.active_is_b;
+        if self.active_is_b {
+            self.pad_b.freqs = next_freqs;
+        } else {
+            self.pad_a.freqs = next_freqs;
+        }
+    }
+
+    /// Plays curated arpeggiated chord tones (root-fifth-octave-color) so notes always agree harmonically.
+    fn trigger_harp_note(&mut self) {
+        let chord = self.chord_at(self.chord_idx);
+        // Gentle medieval harp arpeggio contour over the active chord
+        let pattern: &[usize] = match self.mood {
+            ScoreMood::DayTown => &[0, 2, 1, 3, 2, 1, 0, 3],
+            ScoreMood::NightWilds => &[0, 3, 2, 1, 3, 2],
+            ScoreMood::Dungeon => &[0, 1, 2, 0, 3],
+            ScoreMood::DeepRealm => &[0, 2, 3, 1, 2, 0, 3, 1],
         };
-        let r = self.rand_u32() as usize;
-        // Occasional musical rest so the melody breathes naturally
-        if (r & 7) == 0 {
+        let step_idx = self.arp_step % pattern.len();
+        // Breathe naturally with occasional rests at phrase boundaries
+        if step_idx == pattern.len() - 1 && (self.rand_u32() & 3) == 0 {
+            self.arp_step = self.arp_step.wrapping_add(1);
             return;
         }
-        let pattern = [0usize, 2, 4, 3, 5, 4, 2, 1];
-        let base_idx = pattern[self.arp_step % pattern.len()];
-        let idx = (base_idx + (r % 3)) % scale.len();
+        let voice = pattern[step_idx];
+        let oct = if self.mood == ScoreMood::Dungeon {
+            if voice == 0 { 2.0 } else { 2.0 }
+        } else if step_idx >= 3 && voice >= 2 {
+            4.0
+        } else {
+            2.0
+        };
+        let freq = (chord[voice] * oct).clamp(130.0, 880.0);
         self.arp_step = self.arp_step.wrapping_add(1);
 
-        let pan = if (self.arp_step & 1) == 0 { 0.36f32 } else { 0.64f32 };
-        let decay_sec = match self.mood {
-            ScoreMood::Dungeon => 3.8,
-            ScoreMood::NightWilds => 3.2,
-            _ => 2.5,
+        let pan = match step_idx % 4 {
+            0 => 0.30,
+            1 => 0.68,
+            2 => 0.42,
+            _ => 0.58,
         };
-        let slot = self.next_pluck % self.plucks.len();
-        self.next_pluck = self.next_pluck.wrapping_add(1);
-        self.plucks[slot] = PluckVoice {
-            active: true,
-            phase: 0.0,
-            freq: scale[idx],
-            env: 1.0,
-            harm_env: 1.0,
-            attack: 0.0,
-            decay: (-1.0 / (self.sr * decay_sec)).exp(),
-            pan_l: (1.0 - pan).sqrt(),
-            pan_r: pan.sqrt(),
-            gain: match self.mood {
-                ScoreMood::Dungeon => 0.11,
-                ScoreMood::NightWilds => 0.10,
-                _ => 0.13,
-            },
+        let (gain, damp) = match self.mood {
+            ScoreMood::DayTown => (0.14, 0.9968),
+            ScoreMood::NightWilds => (0.12, 0.9974),
+            ScoreMood::Dungeon => (0.11, 0.9978),
+            ScoreMood::DeepRealm => (0.13, 0.9970),
         };
+        let slot = self.next_harp % self.harps.len();
+        self.next_harp = self.next_harp.wrapping_add(1);
+        self.harps[slot].trigger(self.sr, freq, pan, gain, damp, &mut self.rng);
     }
 
     #[inline]
@@ -539,100 +722,105 @@ impl AmbientScore {
         self.time_sec += dt as f64;
         self.chord_timer += dt;
         let chord_dur = match self.mood {
-            ScoreMood::Dungeon => 8.5,
-            ScoreMood::NightWilds => 7.5,
-            _ => 6.4,
+            ScoreMood::Dungeon => 9.0,
+            ScoreMood::NightWilds => 7.8,
+            ScoreMood::DeepRealm => 7.2,
+            ScoreMood::DayTown => 6.8,
         };
         if self.chord_timer >= chord_dur {
             self.chord_timer = 0.0;
-            self.chord_idx = (self.chord_idx + 1) % 4;
+            self.chord_idx = (self.chord_idx + 1) % 8;
+            self.trigger_chord_xfade();
         }
 
+        // Equal-power crossfade over ~2.6 seconds between in-tune string banks
+        let xfade_target = if self.active_is_b { 1.0 } else { 0.0 };
+        let xfade_step = dt / 2.6;
+        if self.xfade < xfade_target {
+            self.xfade = (self.xfade + xfade_step).min(xfade_target);
+        } else if self.xfade > xfade_target {
+            self.xfade = (self.xfade - xfade_step).max(xfade_target);
+        }
+        let angle = self.xfade * std::f32::consts::FRAC_PI_2;
+        let ga = angle.cos();
+        let gb = angle.sin();
+
+        // Trigger harmonic harp/lute arpeggio notes
         self.arp_timer -= dt;
         if self.arp_timer <= 0.0 {
-            self.trigger_pluck();
+            self.trigger_harp_note();
             let base_gap = match self.mood {
-                ScoreMood::DayTown => 1.55,
-                ScoreMood::NightWilds => 2.25,
-                ScoreMood::Dungeon => 3.15,
-                ScoreMood::DeepRealm => 1.85,
+                ScoreMood::DayTown => 0.85,
+                ScoreMood::NightWilds => 1.35,
+                ScoreMood::Dungeon => 2.10,
+                ScoreMood::DeepRealm => 1.05,
             };
-            let jitter = ((self.rand_u32() & 255) as f32 / 255.0) * 0.65;
-            self.arp_timer = base_gap + jitter;
+            let rubato = ((self.rand_u32() & 255) as f32 / 255.0) * 0.22;
+            self.arp_timer = base_gap + rubato;
         }
 
-        // 1. Warm legato stereo pad
-        let targets = self.target_chord();
-        let tau = std::f64::consts::TAU;
-        let breath = 0.80 + 0.20 * (self.time_sec * 0.55).sin() as f32;
-        let mut pad_l = 0.0f32;
-        let mut pad_r = 0.0f32;
-        let pad_weights = [0.34f32, 0.26, 0.22, 0.16];
-
-        for i in 0..4 {
-            self.pad_freq[i] += (targets[i] - self.pad_freq[i]) * 0.00016;
-            let f = self.pad_freq[i];
-            self.pad_phase_l[i] = (self.pad_phase_l[i] + tau * f * 0.9985 / self.sr as f64) % tau;
-            self.pad_phase_r[i] = (self.pad_phase_r[i] + tau * f * 1.0015 / self.sr as f64) % tau;
-
-            let pl = self.pad_phase_l[i];
-            let pr = self.pad_phase_r[i];
-            let sl = (pl.sin() + 0.26 * (pl * 2.0).sin() + 0.08 * (pl * 3.0).sin()) as f32;
-            let sr = (pr.sin() + 0.26 * (pr * 2.0).sin() + 0.08 * (pr * 3.0).sin()) as f32;
-            pad_l += sl * pad_weights[i];
-            pad_r += sr * pad_weights[i];
-        }
+        // 1. Crossfaded warm bowed string ensemble
+        let (al, ar) = self.pad_a.sample_stereo(self.sr as f64);
+        let (bl, br) = self.pad_b.sample_stereo(self.sr as f64);
+        let breath = 0.84 + 0.16 * (self.time_sec * 0.42).sin() as f32;
         let pad_gain = match self.mood {
-            ScoreMood::Dungeon => 0.15,
-            ScoreMood::NightWilds => 0.13,
-            _ => 0.14,
+            ScoreMood::Dungeon => 0.16,
+            ScoreMood::NightWilds => 0.14,
+            ScoreMood::DeepRealm => 0.15,
+            ScoreMood::DayTown => 0.14,
         } * breath;
-        pad_l *= pad_gain;
-        pad_r *= pad_gain;
+        let raw_pad_l = (al * ga + bl * gb) * pad_gain;
+        let raw_pad_r = (ar * ga + br * gb) * pad_gain;
 
-        // 2. Polyphonic acoustic harp/lute/bell plucks
-        let mut plk_l = 0.0f32;
-        let mut plk_r = 0.0f32;
-        let atk_step = dt / 0.018;
-        for v in &mut self.plucks {
-            if !v.active {
-                continue;
-            }
-            v.phase = (v.phase + tau * v.freq / self.sr as f64) % tau;
-            v.attack = (v.attack + atk_step).min(1.0);
-            v.env *= v.decay;
-            v.harm_env *= v.decay * v.decay;
-            if v.env < 0.0008 {
-                v.active = false;
-                continue;
-            }
-            let p = v.phase;
-            let tone = (p.sin() + 0.34 * (p * 2.0).sin() * v.harm_env as f64 + 0.12 * (p * 3.0).sin() * (v.harm_env * v.harm_env) as f64) as f32;
-            let sample = tone * v.attack * v.env * v.gain;
-            plk_l += sample * v.pan_l;
-            plk_r += sample * v.pan_r;
+        // Breathing 2-pole low-pass filter softens upper harmonics into velvet chamber strings
+        let lfo = 0.5 + 0.5 * (self.time_sec * 0.44).sin() as f32;
+        let cut = match self.mood {
+            ScoreMood::Dungeon => 0.045 + lfo * 0.040,
+            ScoreMood::NightWilds => 0.055 + lfo * 0.050,
+            _ => 0.070 + lfo * 0.065,
+        };
+        self.pad_lp1_l += (raw_pad_l - self.pad_lp1_l) * cut;
+        self.pad_lp2_l += (self.pad_lp1_l - self.pad_lp2_l) * cut;
+        self.pad_lp1_r += (raw_pad_r - self.pad_lp1_r) * cut;
+        self.pad_lp2_r += (self.pad_lp1_r - self.pad_lp2_r) * cut;
+
+        // 2. Polyphonic Karplus-Strong acoustic harp/lute notes
+        let mut harp_l = 0.0f32;
+        let mut harp_r = 0.0f32;
+        for h in &mut self.harps {
+            let (hl, hr) = h.sample_stereo();
+            harp_l += hl;
+            harp_r += hr;
         }
 
-        // 3. Soft stereo ping-pong echo on the melody notes
+        // 3. Golden-ratio stereo shimmer delay with dark damped feedback
         let dl_out = self.delay_l[self.delay_idx_l];
         let dr_out = self.delay_r[self.delay_idx_r];
-        let fb = if self.mood == ScoreMood::Dungeon { 0.42 } else { 0.30 };
-        self.delay_l[self.delay_idx_l] = plk_l + dr_out * fb;
-        self.delay_r[self.delay_idx_r] = plk_r + dl_out * fb;
+        let d_cut = 0.16f32;
+        self.d_lp_l += (dl_out - self.d_lp_l) * d_cut;
+        self.d_lp_r += (dr_out - self.d_lp_r) * d_cut;
+        let fb = if self.mood == ScoreMood::Dungeon { 0.46 } else { 0.36 };
+        self.delay_l[self.delay_idx_l] = harp_l + self.d_lp_r * fb;
+        self.delay_r[self.delay_idx_r] = harp_r + self.d_lp_l * fb;
         self.delay_idx_l = (self.delay_idx_l + 1) % self.delay_l.len();
         self.delay_idx_r = (self.delay_idx_r + 1) % self.delay_r.len();
 
-        // 4. Warm low-pass smoothing so highs are velvety and never fatiguing
-        let raw_l = pad_l + plk_l + dl_out * 0.40;
-        let raw_r = pad_r + plk_r + dr_out * 0.40;
-        let lp_alpha = if self.mood == ScoreMood::Dungeon { 0.14 } else { 0.22 };
-        self.lp_l += (raw_l - self.lp_l) * lp_alpha;
-        self.lp_r += (raw_r - self.lp_r) * lp_alpha;
+        // 4. Whisper-quiet filtered breeze bed so rests feel natural & atmospheric
+        let nl = ((self.rand_u32() & 0xFFFF) as f32 / 32768.0) - 1.0;
+        let nr = ((self.rand_u32() & 0xFFFF) as f32 / 32768.0) - 1.0;
+        self.air_lp_l += (nl - self.air_lp_l) * 0.008;
+        self.air_lp_r += (nr - self.air_lp_r) * 0.008;
+        let air_gain = match self.mood {
+            ScoreMood::Dungeon => 0.022,
+            ScoreMood::NightWilds => 0.028,
+            _ => 0.015,
+        };
 
-        (self.lp_l * self.synth_fade, self.lp_r * self.synth_fade)
+        let out_l = self.pad_lp2_l + harp_l + self.d_lp_l * 0.38 + self.air_lp_l * air_gain;
+        let out_r = self.pad_lp2_r + harp_r + self.d_lp_r * 0.38 + self.air_lp_r * air_gain;
+        (out_l * self.synth_fade, out_r * self.synth_fade)
     }
 }
-
 struct MixerState {
     mix_freq: u32,
     channels: usize,
@@ -1180,3 +1368,7 @@ pub fn sound_adjust_music_volume(delta_pct: i32) {
 pub fn sound_mood() {}
 
 pub fn sound_gc() {}
+
+#[cfg(test)]
+#[path = "audio_tests.rs"]
+mod tests;

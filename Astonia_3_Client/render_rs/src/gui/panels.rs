@@ -1,7 +1,7 @@
 //! Equipment, look, inventory, CON.items, scrollbars, held item, skills, and hotkey bar rendering.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
-use crate::gui::state::{keytab, max_keytab, max_special, special_tab, weaname, weatab, GUI_COLORS, INPUT, SEL, GUI_PANEL, GUI_BUFS, GUI_RT};
+use crate::gui::state::{keytab, max_keytab, weaname, weatab, GUI_COLORS, INPUT, SEL, GUI_PANEL, GUI_BUFS, GUI_RT};
 use crate::net::{LOOK, CON, VITALS, SYNC, PLAYER_STATE, WORLD};
 use std::ffi::c_char;
 use std::io::Write;
@@ -116,22 +116,8 @@ pub struct CKeyTab {
     pub usetime: u32,
 }
 
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct CSpecialTab {
-    pub name: *mut c_char,
-    pub shift_over: i32,
-    pub control_over: i32,
-    pub spell: i32,
-    pub target: i32,
-    pub req: i32,
-}
-
-unsafe impl Sync for CSpecialTab {}
-
 const _: () = assert!(std::mem::size_of::<CSklTab>() == 104);
 const _: () = assert!(std::mem::size_of::<CKeyTab>() == 76);
-const _: () = assert!(std::mem::size_of::<CSpecialTab>() == 32);
 
 struct LookPreview {
     anim: i32,
@@ -483,28 +469,98 @@ pub fn display_container() {
     }
 }
 
+#[inline]
+fn rgb565(r: u16, g: u16, b: u16) -> u16 {
+    ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+}
+
+unsafe fn draw_modern_scrollbar(
+    cx: i32,
+    y_up: i32,
+    y_tr: i32,
+    y_dw: i32,
+    hov_up: bool,
+    hov_tr: bool,
+    hov_dw: bool,
+) {
+    let track_bg = rgb565(14, 13, 12);
+    let track_bdr = rgb565(92, 74, 48);
+    let btn_bg = rgb565(32, 28, 24);
+    let btn_hov = rgb565(72, 58, 36);
+    let gold = rgb565(190, 152, 82);
+    let gold_hi = rgb565(238, 200, 122);
+
+    // Recessed track spanning between up and down caps
+    let ty0 = y_up + 5;
+    let ty1 = y_dw - 5;
+    dd_rect(cx - 4, ty0, cx + 4, ty1, track_bdr);
+    dd_rect(cx - 3, ty0 + 1, cx + 3, ty1 - 1, track_bg);
+
+    // Up arrow cap
+    dd_rect(cx - 4, y_up - 4, cx + 4, y_up + 4, if hov_up { gold_hi } else { track_bdr });
+    dd_rect(cx - 3, y_up - 3, cx + 3, y_up + 3, if hov_up { btn_hov } else { btn_bg });
+    let ucol = if hov_up { gold_hi } else { gold };
+    dd_rect(cx, y_up - 1, cx + 1, y_up, ucol);
+    dd_rect(cx - 1, y_up, cx + 2, y_up + 1, ucol);
+    dd_rect(cx - 2, y_up + 1, cx + 3, y_up + 2, ucol);
+
+    // Down arrow cap
+    dd_rect(cx - 4, y_dw - 4, cx + 4, y_dw + 4, if hov_dw { gold_hi } else { track_bdr });
+    dd_rect(cx - 3, y_dw - 3, cx + 3, y_dw + 3, if hov_dw { btn_hov } else { btn_bg });
+    let dcol = if hov_dw { gold_hi } else { gold };
+    dd_rect(cx - 2, y_dw - 1, cx + 3, y_dw, dcol);
+    dd_rect(cx - 1, y_dw, cx + 2, y_dw + 1, dcol);
+    dd_rect(cx, y_dw + 1, cx + 1, y_dw + 2, dcol);
+
+    // Unified brushed-gold thumb
+    let thumb_y = y_tr.clamp(ty0 + 8, (ty1 - 8).max(ty0 + 8));
+    let tcol = if hov_tr { gold_hi } else { gold };
+    dd_rect(cx - 3, thumb_y - 7, cx + 3, thumb_y + 7, rgb565(64, 48, 24));
+    dd_rect(cx - 2, thumb_y - 6, cx + 2, thumb_y + 6, tcol);
+    dd_rect(cx - 1, thumb_y - 4, cx + 1, thumb_y - 2, gold_hi);
+}
+
 pub fn display_scrollbars() {
     unsafe {
-        let show_left = crate::RENDER_CFG.modern_hud == 0 || CON.cnt > 0 || crate::RENDER_CFG.drawer_mode == 2;
-        let show_right = crate::RENDER_CFG.modern_hud == 0 || CON.cnt > 0 || crate::RENDER_CFG.drawer_mode == 1;
+        let modern = crate::RENDER_CFG.modern_hud != 0;
+        let show_left = !modern || CON.cnt > 0 || (crate::RENDER_CFG.drawer_mode == 2 && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0);
+        let show_right = !modern || CON.cnt > 0 || crate::RENDER_CFG.drawer_mode == 1;
 
         if show_left {
             let up = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_UP) as usize];
             let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_TR) as usize];
             let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_DW) as usize];
-            dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCL_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRLT, tr.x, tr.y, if SEL.butsel == BUT_SCL_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCL_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+            if modern {
+                draw_modern_scrollbar(
+                    up.x, up.y, tr.y, dw.y,
+                    SEL.butsel == BUT_SCL_UP as i32,
+                    SEL.butsel == BUT_SCL_TR as i32,
+                    SEL.butsel == BUT_SCL_DW as i32,
+                );
+            } else {
+                dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCL_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRLT, tr.x, tr.y, if SEL.butsel == BUT_SCL_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCL_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+            }
         }
         if show_right {
             let up = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_UP) as usize];
             let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_TR) as usize];
             let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_DW) as usize];
-            dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCR_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRRT, tr.x, tr.y, if SEL.butsel == BUT_SCR_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-            dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCR_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+            if modern {
+                draw_modern_scrollbar(
+                    up.x, up.y, tr.y, dw.y,
+                    SEL.butsel == BUT_SCR_UP as i32,
+                    SEL.butsel == BUT_SCR_TR as i32,
+                    SEL.butsel == BUT_SCR_DW as i32,
+                );
+            } else {
+                dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCR_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRRT, tr.x, tr.y, if SEL.butsel == BUT_SCR_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCR_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+            }
         }
     }
 }
@@ -631,51 +687,51 @@ pub fn display_skill() {
     }
 }
 
-pub fn vk_special_dec() -> i32 {
-    unsafe {
-        let mut panic = 99;
-        let ms = max_special;
-        let mut n = (INPUT.vk_special + ms - 1) % ms;
-        let vals = &*(&raw const WORLD.value);
-        let st = &*(&raw const special_tab);
-        while panic > 0 {
-            panic -= 1;
-            let req = st[n as usize].req;
-            if req == 0 || vals[0][req as usize] != 0 {
-                INPUT.vk_special = n;
-                return 1;
-            }
-            n = (n + ms - 1) % ms;
-        }
-        0
-    }
-}
-
-pub fn vk_special_inc() -> i32 {
-    unsafe {
-        let mut panic = 99;
-        let ms = max_special;
-        let mut n = (INPUT.vk_special + 1) % ms;
-        let vals = &*(&raw const WORLD.value);
-        let st = &*(&raw const special_tab);
-        while panic > 0 {
-            panic -= 1;
-            let req = st[n as usize].req;
-            if req == 0 || vals[0][req as usize] != 0 {
-                INPUT.vk_special = n;
-                return 1;
-            }
-            n = (n + 1) % ms;
-        }
-        0
-    }
-}
-
 pub fn display_keys() {
     unsafe {
         let kt = &*(&raw const keytab);
         let vals = &*(&raw const WORLD.value);
-        let st = &*(&raw const special_tab);
+        if crate::RENDER_CFG.modern_hud != 0 {
+            let any_mod = INPUT.vk_spell != 0 || INPUT.vk_char != 0 || INPUT.vk_item != 0;
+            if !any_mod {
+                crate::hd_set_hotkey_bar("", Vec::new());
+                return;
+            }
+            let title = if INPUT.vk_spell != 0 && INPUT.vk_char == 0 && INPUT.vk_item == 0 {
+                "ALT  SPELLS"
+            } else if INPUT.vk_char != 0 && INPUT.vk_spell == 0 && INPUT.vk_item == 0 {
+                "CTRL  CHAR"
+            } else if INPUT.vk_item != 0 && INPUT.vk_spell == 0 && INPUT.vk_char == 0 {
+                "SHIFT  ITEMS"
+            } else {
+                "HOTKEYS"
+            };
+            let mut slots = Vec::new();
+            for i in 0..(max_keytab as usize) {
+                let k = &kt[i];
+                if (k.vk_item != 0) != (INPUT.vk_item != 0)
+                    || (k.vk_char != 0) != (INPUT.vk_char != 0)
+                    || (k.vk_spell != 0) != (INPUT.vk_spell != 0)
+                {
+                    continue;
+                }
+                if k.skill == -1 || vals[0][k.skill as usize] == 0 {
+                    continue;
+                }
+                let key_label = if k.userdef != 0 {
+                    format!("{}/{}", k.keycode as u8 as char, k.userdef as u8 as char)
+                } else {
+                    format!("{}", k.keycode as u8 as char)
+                };
+                let name_bytes = std::ffi::CStr::from_ptr(k.name.as_ptr() as *const c_char).to_bytes();
+                let name = String::from_utf8_lossy(name_bytes).into_owned();
+                let active = k.usetime > GUI_RT.now.wrapping_sub(300);
+                slots.push(crate::renderer::HotkeySlotInfo { key_label, name, active });
+            }
+            crate::hd_set_hotkey_bar(title, slots);
+            return;
+        }
+        crate::hd_set_hotkey_bar("", Vec::new());
         let mut buf = [0u8; 256];
         let mut u = 0i32;
 
@@ -722,54 +778,5 @@ pub fn display_keys() {
                 buf.as_ptr() as *const c_char,
             );
         }
-
-        dd_push_clip();
-        dd_more_clip(0, 0, 800, 600);
-        if GUI_RT.now.wrapping_sub(INPUT.vk_special_time as u32) < 2000 {
-            let ms = max_special;
-            let mut panic = 99;
-            let mut n = (INPUT.vk_special + 1) % ms;
-            let mut i = -1i32;
-            while panic > 0 && i > -3 {
-                panic -= 1;
-                let req = st[n as usize].req;
-                if req == 0 || vals[0][req as usize] != 0 {
-                    dd_drawtext(
-                        INPUT.mousex + 9,
-                        INPUT.mousey - 3 + i * 10,
-                        GUI_COLORS.gray,
-                        DD_LEFT | DD_FRAME,
-                        st[n as usize].name,
-                    );
-                    i -= 1;
-                }
-                n = (n + 1) % ms;
-            }
-            dd_drawtext(
-                INPUT.mousex + 9,
-                INPUT.mousey - 3,
-                GUI_COLORS.white,
-                DD_LEFT | DD_FRAME,
-                st[INPUT.vk_special as usize].name,
-            );
-            let mut n = (INPUT.vk_special + ms - 1) % ms;
-            let mut i = 1i32;
-            while panic > 0 && i < 3 {
-                panic -= 1;
-                let req = st[n as usize].req;
-                if req == 0 || vals[0][req as usize] != 0 {
-                    dd_drawtext(
-                        INPUT.mousex + 9,
-                        INPUT.mousey - 3 + i * 10,
-                        GUI_COLORS.gray,
-                        DD_LEFT | DD_FRAME,
-                        st[n as usize].name,
-                    );
-                    i += 1;
-                }
-                n = (n + ms - 1) % ms;
-            }
-        }
-        dd_pop_clip();
     }
 }
