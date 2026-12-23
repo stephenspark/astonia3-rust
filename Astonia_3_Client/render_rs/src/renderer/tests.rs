@@ -670,3 +670,15 @@
             panic!("wgpu WGSL/pipeline validation failed: {err}");
         }
     }
+
+    #[test]
+    fn render_tuning_world_rates_defaults_include_no_fog_of_war() {
+        let t = RenderTuning::default();
+        assert_eq!(t.rate_exp, 1);
+        assert_eq!(t.rate_gold, 1);
+        assert_eq!(t.rate_military, 1);
+        assert_eq!(t.rate_speed, 0);
+        assert_eq!(t.rate_skill_max, 500);
+        assert!(t.rate_auto_vip);
+        assert!(t.rate_no_fog_of_war);
+    }

@@ -53,6 +53,7 @@ pub struct RenderConfig {
     pub highlight_all: i32,     // 1 while Alt is held
     pub drawer_mode: i32,       // 0=Closed, 1=Inventory+Gear, 2=Skills
     pub chat_focused: i32,      // 1 when chat typing is active in Action Keys mode
+    pub f12_tab_req: i32,       // >= 0 requests switching F12 panel to that tab once
 }
 
 impl RenderConfig {
@@ -77,6 +78,7 @@ impl RenderConfig {
             highlight_all: 0,
             drawer_mode: 0,
             chat_focused: 0,
+            f12_tab_req: -1,
         }
     }
 }

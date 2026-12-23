@@ -144,6 +144,16 @@ pub fn sv_settick(buf: *const u8) {
     unsafe { SYNC.tick = read_u32(buf, 1) as i32 };
 }
 
+pub fn sv_tickrate(buf: *const u8) {
+    if buf.is_null() {
+        return;
+    }
+    unsafe {
+        let hz = (*buf.add(1) as i32).clamp(12, 120);
+        SYNC.tickrate = hz;
+    }
+}
+
 pub fn sv_mirror(buf: *const u8) {
     if buf.is_null() {
         return;

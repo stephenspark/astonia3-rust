@@ -177,6 +177,48 @@ impl WorldMap {
         (self.get(x, y).flags & MF_MOVEBLOCK) != 0
     }
 
+    /// Integer Bresenham line-of-sight check between `(x0, y0)` and `(x1, y1)`.
+    /// Endpoint tiles are excluded from blocking so walls/doors remain visible.
+    pub fn has_los<F>(&self, x0: i32, y0: i32, x1: i32, y1: i32, mut extra_blocker: F) -> bool
+    where
+        F: FnMut(i32, i32) -> bool,
+    {
+        let mut x = x0;
+        let mut y = y0;
+        let dx = (x1 - x0).abs();
+        let dy = -(y1 - y0).abs();
+        let sx = if x0 < x1 { 1 } else { -1 };
+        let sy = if y0 < y1 { 1 } else { -1 };
+        let mut err = dx + dy;
+
+        loop {
+            if (x, y) == (x1, y1) {
+                return true;
+            }
+            if (x, y) != (x0, y0) {
+                let flags = self.get(x, y).flags;
+                if (flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 || extra_blocker(x, y) {
+                    return false;
+                }
+            }
+            let e2 = err * 2;
+            if e2 >= dy {
+                if x == x1 {
+                    return true;
+                }
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                if y == y1 {
+                    return true;
+                }
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
     /// Bounded 8-directional A* returning the immediate next tile `(nx, ny)` toward `goal`.
     /// Stops once Chebyshev distance to `goal` is `<= stop_dist` (use `0` to reach the tile
     /// itself, `1` to walk adjacent to an NPC, chest, or door).
@@ -321,5 +363,18 @@ mod tests {
         m.tiles[6 + 5 * 16].flags |= MF_MOVEBLOCK; // chest or closed door
         let next = m.find_next_step((4, 5), (6, 5), 1, 100, |_, _| false);
         assert_eq!(next, Some((5, 5)));
+    }
+
+    #[test]
+    fn los_checks_walls_endpoints_and_extra_blockers() {
+        let mut m = WorldMap::empty(16, 16);
+        assert!(m.has_los(2, 2, 10, 2, |_, _| false));
+        m.tiles[6 + 2 * 16].flags |= MF_SIGHTBLOCK;
+        // Intervening wall blocks sight past it, but wall tile itself remains visible.
+        assert!(!m.has_los(2, 2, 10, 2, |_, _| false));
+        assert!(m.has_los(2, 2, 6, 2, |_, _| false));
+        // Dynamic closed-door blocker blocks LOS too.
+        assert!(!m.has_los(2, 5, 10, 5, |x, y| x == 5 && y == 5));
+        assert!(m.has_los(2, 5, 5, 5, |x, y| x == 5 && y == 5));
     }
 }

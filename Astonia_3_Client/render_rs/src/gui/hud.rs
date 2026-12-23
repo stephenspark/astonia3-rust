@@ -630,7 +630,7 @@ pub fn display_selfspells() {
                     dd_pop_clip();
                     let bt = &mut *(&raw mut HUD_STATE.bless_text);
                     let mut wr = &mut bt[..119];
-                    let _ = write!(wr, "Bless: {}s to go", rem / 24);
+                    let _ = write!(wr, "Bless: {}s to go", rem / crate::net::current_tickrate());
                     let len = 119 - wr.len();
                     bt[len] = 0;
                 }
@@ -644,7 +644,7 @@ pub fn display_selfspells() {
                     dd_pop_clip();
                     let ft = &mut *(&raw mut HUD_STATE.freeze_text);
                     let mut wr = &mut ft[..119];
-                    let _ = write!(wr, "Freeze: {}s to go", rem / 24);
+                    let _ = write!(wr, "Freeze: {}s to go", rem / crate::net::current_tickrate());
                     let len = 119 - wr.len();
                     ft[len] = 0;
                 }
@@ -663,7 +663,7 @@ pub fn display_selfspells() {
                     dd_pop_clip();
                     let pt = &mut *(&raw mut HUD_STATE.potion_text);
                     let mut wr = &mut pt[..119];
-                    let _ = write!(wr, "Potion: {}s to go", rem / 24);
+                    let _ = write!(wr, "Potion: {}s to go", rem / crate::net::current_tickrate());
                     let len = 119 - wr.len();
                     pt[len] = 0;
                 }

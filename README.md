@@ -22,12 +22,12 @@ A pure-Rust 64-bit **`wgpu`** HD remaster client for **Astonia 3**, with an acti
   - **100% `IF_TAKE` inventory icon coverage** across gear, consumables, quest items, and loot.
   - **Environment Passes 1 & 2:** lush meadow grass, dirt/gravel paths, **3×3 world-space seamless flagstones**, mossy woodland floor, **3×3 sapphire arcane teleporter circle**, stone pillars/curbs/arches, oak ramparts & ladders, blue knight chests, carts, crates, riveted barrels, oak & pine trees.
 - **Spatial Audio & Music** (`src/audio.rs`): 32-voice `cpal` mixer with acoustic wall occlusion, Schroeder stereo reverb, procedural crossfading chamber-string & Karplus-Strong harp score, and custom WAV overrides.
-- **Pure-Rust Server Rewrite (Phase 1)** (`astonia_proto/` + `astonia_server/`):
-  - **Embedded SQLite** (WAL mode, zero Docker, zero MariaDB) behind a `Store` trait for optional Postgres later; drops legacy domain/shard/mirror complexity.
-  - **Declarative TOML quests** (`data/quests/*.toml`), hot-reloadable in-game via `/reloadquests` — no compiled C quest scripts.
-  - Speaks the exact Astonia 3 TCP/zlib wire protocol, loads `above1.map`, supports native account create/delete, movement with collision, chat, `/rates`, and auto-seeds `QATest`/`qatest` and `QAMage`/`qamage`.
-  - **World Rates defaults:** `exp_multiplier = 1`, `gold_multiplier = 1`, `military_multiplier = 1`, `player_speed_bonus = 0` (vanilla), keeping `skill_max = 500` and `auto_vip = true` (QoL defaults).
-- **Legacy Docker Server** (`Astonia_3_Server/`): kept intact as the full 34-area reference server (MariaDB 10.11, `chatserver`, `update_server`, `/companion` AI mercenary).
+- **Pure-Rust Server Rewrite (Phases 1–10)** (`astonia_proto/` + `astonia_server/`):
+  - **Embedded SQLite** (WAL mode, zero Docker, zero MariaDB) behind a `Store` trait with automatic periodic rolling backups (`--backup-interval-mins`, `--backup-on-start`, `/backup`), legacy MySQL + `depot_ppd` import, and graceful `/shutdown`.
+  - **Multi-zone 34-area world** (`ZoneManager` lazily loading zones in-process), full combat/spells/caster AI/weapon skills, `IF_STEPACTION` floor triggers, wall switches, `driver=3` ball traps, **optional Bresenham LOS & dynamic world lighting** (`no_fog_of_war` toggle in `WorldRates`), **AI Companion**, **80-slot persistent Depot**, **Banking**, **Professions & Herbalism**, **Alchemy brewing & Orb/Metal enhancement**, **World Shrines**, **Military Ranks**, **Clans**, and **Offline Mail**.
+  - **Declarative TOML quests** (`data/quests/*.toml` — Cameron, Aston, and 8 world regions, 21 quests total), hot-reloadable in-game via `/reloadquests` — no compiled C quest scripts.
+  - **World Rates defaults:** `exp_multiplier = 1`, `gold_multiplier = 1`, `military_multiplier = 1`, `player_speed_bonus = 0` (vanilla), keeping `skill_max = 500`, `auto_vip = true`, and `no_fog_of_war = true` (QoL defaults).
+- **Legacy Docker Server** (`Astonia_3_Server/`): kept intact behind `docker compose --profile legacy up -d` as the golden C reference (MariaDB 10.11, `chatserver`, `update_server`).
 
 ---
 
@@ -43,16 +43,17 @@ cargo xtask play -server host:port    # Connect to a custom server/port (e.g. 12
 cargo xtask qa [shot.png]             # Headless silent verification as QATest
 ```
 
-### 2A. Run the Pure-Rust Server (SQLite, No Docker)
+### 2A. Run the Pure-Rust Server (SQLite, No Docker — Default Port 5556)
 ```powershell
-cargo xtask test-server               # Runs astonia_proto (3) + astonia_server (4) tests
-cargo xtask server-rs --port 5557     # Runs alongside Docker (or omit --port for 5556)
+cargo xtask test-server               # Runs astonia_proto (7) + astonia_server (29) tests
+cargo xtask server-rs                 # Runs on 5556 (or pass --port 5557, --backup-on-start)
+docker compose up -d --build          # Optional: runs pure-Rust server in Docker on port 5556
 ```
-Creates `astonia.db` automatically, loads `Astonia_3_Server/zones/1/above1.map` and `data/quests/*.toml`, and seeds `QATest`/`qatest` and `QAMage`/`qamage`.
+Creates `astonia.db` automatically, loads `Astonia_3_Server/zones/1/above1.map` (plus other zones lazily) and `data/quests/*.toml`, and seeds `QATest`/`qatest` and `QAMage`/`qamage`.
 
-### 2B. Run the Legacy Docker C Server (All 34 Areas)
+### 2B. Run the Legacy Docker C Server (Reference Stack)
 ```powershell
-cargo xtask server                    # Equivalent to: docker compose up -d --build
+docker compose --profile legacy up -d --build
 ```
 Starts MariaDB (`merc`), `chatserver` (`5554`), `update_server` (`6214`), and all 34 areas (`5556–5589`). A seeded admin character (**`Ishtar`** / **`rene754`**) is ready out of the box, or create a new one:
 ```bash
@@ -86,9 +87,9 @@ Stop cleanly: `docker compose down` · Logs: `docker compose logs -f server`
 <summary><b>Server Tuning, Quests & Custom Asset Overrides</b></summary>
 
 **Pure-Rust server (`astonia_server`):**
-- CLI flags: `--port <u16>` (`5556`), `--db <path>` (`astonia.db`), `--map <path>` (`Astonia_3_Server/zones/1/above1.map`), `--quests <dir>` (`data/quests`)
-- Live commands (and `F12` → `4. World Rates`): `/rates`, `/rates set <exp|gold|military|speed|skill_max|auto_vip> <val>`, `/rates reset`, `/quests`, `/reloadquests`, `/pos`, `/givexp <n>`, `/givegold <n>`
-- Declarative quests: drop `*.toml` files in `data/quests/` (see [starter.toml](data/quests/starter.toml))
+- CLI flags: `--port <u16>` (`5556`), `--db <path>` (`astonia.db`), `--map <path>` (`Astonia_3_Server/zones/1/above1.map`), `--zones <dir>`, `--quests <dir>` (`data/quests`), `--import-sql <dump.sql>`, `--grant-admin <name>`, `--backup-interval-mins <u64>` (`60`), `--backup-on-start`
+- Live commands (and `F12` → `4. World Rates`): `/rates`, `/rates set <exp|gold|military|speed|skill_max|auto_vip|fog|no_fog_of_war> <val>`, `/rates reset`, `/quests`, `/reloadquests`, `/teleport`, `/zone`, `/depot`, `/bank`, `/deposit`, `/withdraw`, `/companion`, `/prof`, `/enhance`, `/brew`, `/military`, `/clan`, `/mail`, `/tell`, `/shout`, `/ignore`, `/backup`, `/shutdown`, `/pos`, `/givexp <n>`, `/givegold <n>`
+- Declarative quests: drop `*.toml` files in `data/quests/` (`starter.toml`, `cameron.toml`, `aston.toml`, `world_regions.toml`)
 
 **Legacy Docker C server (`Astonia_3_Server`):**
 - Env vars in `docker-compose.yml` or `.env`: `SERVER_IP` (`127.0.0.1`), `MYSQL_PASSWORD` (`flni1sbu`), `AREAS`, `ENABLE_UPDATE_SERVER` (`1`), `EXP_MULTIPLIER` (`100`), `GOLD_MULTIPLIER` (`50`), `MILITARY_MULTIPLIER` (`50`), `SKILL_MAX` (`500`), `PLAYER_SPEED_BONUS` (`360`), `AUTO_VIP` (`1`), `NO_FOG_OF_WAR` (`1`)

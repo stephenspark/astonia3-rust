@@ -4,9 +4,9 @@ Guidance for coding agents working in `astonia3-modded`.
 
 ## Repo Layout
 
-- **`astonia_proto/`** — Shared pure-Rust wire-protocol crate (`DIST = 60`, `MAPDX = 121`, `TICKS = 24`, `CL_*`/`SV_*` opcodes, `MF_*` flags, `xor_password`, `WorldRates`).
-- **`astonia_server/`** — Pure-Rust server rewrite (Phase 1 vertical slice): embedded SQLite via `rusqlite` (`bundled`, WAL mode, no domains/shards/mirrors) behind a `Store` trait (`src/db.rs`), declarative TOML quest engine (`src/quests.rs`), Astonia `.map` loader (`src/map.rs`), command-boundary-aligned TCP/zlib frame encoder (`src/wire.rs`), and 24 Hz loop (`src/main.rs`).
-- **`data/quests/`** — Declarative TOML quest configs (e.g. `starter.toml`), hot-reloadable with `/reloadquests`.
+- **`astonia_proto/`** — Shared pure-Rust wire-protocol crate (`DIST = 60`, `MAPDX = 121`, `TICKS = 60`, `SV_TICKRATE = 54`, `ticks_from_legacy`, `CL_*`/`SV_*` opcodes, `MF_*` flags, `xor_password`, `WorldRates`).
+- **`astonia_server/`** — Pure-Rust server rewrite (Phases 1–10): embedded SQLite via `rusqlite` (`bundled`, WAL mode, rolling backups, no domains/shards/mirrors) behind a `Store` trait (`src/db.rs`), legacy MySQL + `depot_ppd` import (`src/import.rs`, `src/items.rs`), multi-zone 34-area world (`src/zones.rs`, `src/world.rs`), AI companion (`src/companion.rs`), declarative TOML quest engine (`src/quests.rs`), Astonia `.map` loader with A\* pathfinding & Bresenham LOS (`src/map.rs`), command-boundary-aligned TCP/zlib frame encoder with optional fog-of-war & dynamic lighting (`src/wire.rs`), and 24 Hz loop (`src/main.rs`).
+- **`data/quests/`** — Declarative TOML quest configs (`starter.toml`, `cameron.toml`, `aston.toml`, `world_regions.toml`), hot-reloadable with `/reloadquests`.
 - **`Astonia_3_Client/render_rs/`** — Pure Rust 64-bit cross-platform client (`Astonia3(.exe)` / `moac(.exe)`) with `winit 0.30`, `fontdue`, `wgpu` (`Backends::PRIMARY`: Vulkan/DX12/Metal) HDR rendering, and `cpal` audio. Zero C runtime files, zero SDL2, zero CMake.
   - `src/display/` — sprite/image cache (`cache.rs`), color blending (`color.rs`), bitmap text/chat buffer (`text.rs`), viewport/aspect/fullscreen bridge (`window.rs`).
   - `src/gui/` — actions (`actions.rs`), chat/slash commands (`cmd.rs`), platform-agnostic input handlers & `GameLoop` (`event_loop.rs`), per-frame draw & perf (`frame.rs`), HUD (`hud.rs`), layout (`layout.rs`), isometric math (`math.rs`), panels (`panels.rs`), picking (`pick.rs`), popups (`popups.rs`), state (`state.rs`), silent FIFO item hover tooltips (`tooltip.rs`, `tooltip_tests.rs`).
@@ -25,8 +25,8 @@ Always run from the repository root:
 
 ```powershell
 cargo xtask build               # Compiles release Astonia3(.exe) & moac(.exe) on Windows/Linux/macOS
-cargo xtask test                # Runs client tests: `cargo test --release --lib -- --test-threads=1` (59 tests)
-cargo xtask test-server         # Runs `astonia_proto` (3 tests) + `astonia_server` (4 tests)
+cargo xtask test                # Runs client tests: `cargo test --release --lib -- --test-threads=1` (62 tests)
+cargo xtask test-server         # Runs `astonia_proto` (7 tests) + `astonia_server` (31 tests)
 cargo xtask play [-server h:p]  # Launches Astonia3(.exe) (default 127.0.0.1:5556)
 cargo xtask qa [png]            # Runs silent headless QA check as QATest
 cargo xtask server-rs [args]    # Builds & runs pure-Rust SQLite server (no Docker; e.g. --port 5557)
@@ -69,7 +69,7 @@ Pop-Location
   - **Atlas cap:** `ATLAS_MAX_SPRITE = 512` (`2048×2048` atlas pages). Keep HD ground tiles `<= 256px` and tall props `<= 512px`.
 - **Quests & World Rates (`astonia_server`):**
   - Put quests in declarative TOML files under `data/quests/`, not hardcoded code.
-  - Default `WorldRates`: `exp_multiplier = 1`, `gold_multiplier = 1`, `military_multiplier = 1`, `player_speed_bonus = 0` (vanilla); keep `skill_max = 500` and `auto_vip = true` (QoL defaults). Editable live in `F12` → `4. World Rates`.
+  - Default `WorldRates`: `exp_multiplier = 1`, `gold_multiplier = 1`, `military_multiplier = 1`, `player_speed_bonus = 0` (vanilla); keep `skill_max = 500`, `auto_vip = true`, and `no_fog_of_war = true` (QoL defaults). Editable live in `F12` → `4. World Rates`.
 - **Line endings:** Some files use CRLF and some use LF. Preserve each file's existing line endings to avoid noisy full-file diffs.
 
 ## Hard-Won Gotchas

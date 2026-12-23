@@ -287,6 +287,9 @@ pub fn decode_char_disk32(
             bank_gold: 0,
             depot: vec![None; astonia_proto::MAXDEPOT],
             prof: [0; astonia_proto::P_MAX],
+            shrine_used: [0; 8],
+            shrine_continuity: 100,
+            clan_id: 0,
         },
         is_god,
     ))

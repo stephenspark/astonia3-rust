@@ -183,6 +183,9 @@ impl WgpuRenderer {
                         let keep_tab = self.tuning.f12_tab;
                         self.tuning = RenderTuning::default();
                         self.tuning.f12_tab = keep_tab;
+                        if keep_tab == 3 {
+                            Self::send_raw_cmd("/rates reset");
+                        }
                         self.apply_hdr_swapchain();
                         unsafe {
                             crate::RENDER_CFG.zoom = 0.75;

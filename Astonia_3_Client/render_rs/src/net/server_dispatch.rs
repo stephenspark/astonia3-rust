@@ -15,7 +15,7 @@ use crate::net::server_state::{
     sv_exit, sv_exp, sv_exp_used, sv_fightmode, sv_gold, sv_itemprice, sv_lifeshield, sv_logindone,
     sv_lookinv, sv_mil_exp, sv_mirror, sv_price, sv_prof, sv_questlog, sv_realtime, sv_server,
     sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin, sv_setrage, sv_settick, sv_setval,
-    sv_special, sv_speedmode, sv_teleport, sv_text, sv_companion,
+    sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate, sv_companion,
 };
 
 
@@ -70,6 +70,7 @@ const SV_UNIQUE: u8 = 50;
 const SV_MIL_EXP: u8 = 51;
 const SV_QUESTLOG: u8 = 52;
 const SV_COMPANION: u8 = 53;
+const SV_TICKRATE: u8 = 54;
 
 const SV_MAP01: u8 = 64;
 const SV_MAP10: u8 = 128;
@@ -78,7 +79,7 @@ const SV_MAP11: u8 = 64 + 128;
 const QUESTLOG_LEN: usize = 101 + std::mem::size_of::<CShrinePpd>();
 const COMPANION_LEN: usize = 20;
 const Q_SIZE: usize = 16;
-const TICKS: i32 = 24;
+
 
 #[repr(C)]
 pub struct CQueueSlot {
@@ -167,6 +168,7 @@ pub fn process(mut buf: *const u8, mut size: i32) {
                     SV_UNIQUE => { sv_unique(buf); 5 }
                     SV_QUESTLOG => { sv_questlog(buf); QUESTLOG_LEN as i32 }
                     SV_COMPANION => { sv_companion(buf); COMPANION_LEN as i32 }
+                    SV_TICKRATE => { sv_tickrate(buf); 2 }
 
                     _ => return,
                 }
@@ -237,6 +239,7 @@ pub fn prefetch(mut buf: *const u8, mut size: i32) {
                     SV_PING => svl_ping(buf),
                     SV_QUESTLOG => QUESTLOG_LEN as i32,
                     SV_COMPANION => COMPANION_LEN as i32,
+                    SV_TICKRATE => 2,
 
                     _ => {
                         crate::log_note!("got illegal command {}", op as i32);
@@ -266,7 +269,7 @@ pub fn do_tick() -> i32 {
             SYNC.q_size -= 1;
 
             SYNC.tick += 1;
-            if SYNC.tick % TICKS == 0 {
+            if SYNC.tick % crate::net::current_tickrate() == 0 {
                 SYNC.realtime += 1;
             }
             return 1;

@@ -20,8 +20,11 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::app::APP;
-use crate::net::protocol::{cmd_move, cmd_text};
-use crate::net::{NET, PLAYER_STATE};
+use crate::net::protocol::{
+    cmd_getquestlog, cmd_move, cmd_raise, cmd_some_spell, cmd_text, CL_BLESS, CL_FIREBALL,
+    CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_WARCRY,
+};
+use crate::net::{NET, PLAYER_STATE, VITALS};
 use crate::RENDER_CFG;
 
 #[derive(Debug, PartialEq)]
@@ -41,6 +44,9 @@ enum Step {
     Trace(u64),
     Popup(String),
     Hover(String),
+    F12Tab(i32),
+    Cast(String, i32, i32),
+    Raise(i32),
     Quit,
 }
 
@@ -164,6 +170,24 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
             "hover" => {
                 if !rest.is_empty() {
                     out.push_back(Step::Hover(rest.to_string()));
+                }
+            }
+            "f12tab" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::F12Tab(v.clamp(0, 3)));
+                }
+            }
+            "cast" => {
+                let mut parts = rest.split_whitespace();
+                if let Some(spell) = parts.next() {
+                    let dx = parts.next().and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
+                    let dy = parts.next().and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
+                    out.push_back(Step::Cast(spell.to_ascii_lowercase(), dx, dy));
+                }
+            }
+            "raise" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Raise(v));
                 }
             }
             "quit" => out.push_back(Step::Quit),
@@ -304,8 +328,14 @@ pub fn tick() {
                     let z = RENDER_CFG.zoom;
                     let dlused = crate::game::display_list::DL_BUF.dlused;
                     let dist = crate::net::server_map::DIST;
+                    let hp = VITALS.hp;
+                    let mp = VITALS.mana;
+                    let ls = VITALS.lifeshield;
+                    let exp = VITALS.experience;
+                    let exp_u = VITALS.experience_used;
+                    let gold = VITALS.gold;
                     log_line(&format!(
-                        "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused}"
+                        "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused} hp={hp} mp={mp} ls={ls} exp={exp}/{exp_u} gold={gold}"
                     ));
                 }
                 Step::Drawer(m) => {
@@ -321,6 +351,9 @@ pub fn tick() {
                     log_line(&format!("autotest: help {m}"));
                 }
                 Step::Quest(m) => {
+                    if m != 0 {
+                        cmd_getquestlog();
+                    }
                     crate::gui::state::GUI_PANEL.display_quest = m;
                     log_line(&format!("autotest: quest {m}"));
                 }
@@ -420,6 +453,30 @@ pub fn tick() {
                         _ => crate::gui::tooltip::set_forced_hover(None),
                     }
                     log_line(&format!("autotest: hover {spec}"));
+                }
+                Step::F12Tab(t) => {
+                    RENDER_CFG.show_overlay = 1;
+                    RENDER_CFG.f12_tab_req = t;
+                    log_line(&format!("autotest: f12tab {t}"));
+                }
+                Step::Cast(ref spell, dx, dy) => {
+                    let tx = PLAYER_STATE.originx + dx;
+                    let ty = PLAYER_STATE.originy + dy;
+                    match spell.as_str() {
+                        "bless" => cmd_some_spell(CL_BLESS as i32, 0, 0, 0),
+                        "heal" => cmd_some_spell(CL_HEAL as i32, 0, 0, 0),
+                        "shield" | "magicshield" => cmd_some_spell(CL_MAGICSHIELD as i32, 0, 0, 0),
+                        "fireball" | "fire" => cmd_some_spell(CL_FIREBALL as i32, tx, ty, 0),
+                        "freeze" => cmd_some_spell(CL_FREEZE as i32, 0, 0, 0),
+                        "flash" => cmd_some_spell(CL_FLASH as i32, 0, 0, 0),
+                        "warcry" => cmd_some_spell(CL_WARCRY as i32, 0, 0, 0),
+                        other => log_line(&format!("autotest: unknown spell '{other}'")),
+                    }
+                    log_line(&format!("autotest: cast {spell} ({dx}, {dy})"));
+                }
+                Step::Raise(vn) => {
+                    cmd_raise(vn);
+                    log_line(&format!("autotest: raise {vn}"));
                 }
                 Step::Quit => {
                     log_line("autotest: quit");

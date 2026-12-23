@@ -790,7 +790,7 @@ impl GameLoop {
                 crate::autotest::tick();
                 self.ltick += 1;
 
-                if self.ltick == TICKS * 10 {
+                if self.ltick == crate::net::current_tickrate() * 10 {
                     let mut ci = ClientInfoRaw {
                         skip: 0,
                         idle: 0,
@@ -802,7 +802,7 @@ impl GameLoop {
                     cl_client_info(&ci as *const ClientInfoRaw as *const c_void);
                 }
 
-                if NET.sockstate == 4 && self.ltick % TICKS == 0 {
+                if NET.sockstate == 4 && self.ltick % crate::net::current_tickrate() == 0 {
                     cl_ticker();
                 }
             }
@@ -812,6 +812,10 @@ impl GameLoop {
             if NET.sockstate == 4 && RENDER_CFG.interp_enabled != 0 {
                 RENDER_CFG.subtick_alpha = if ticked { 0.0 } else { 1.0 };
             }
+
+            let tps = crate::net::current_tickrate();
+            let mpt_f64 = 1000.0 / (tps as f64);
+            let mpt = mpt_f64.round() as i32;
 
             let mut timediff = if NET.sockstate == 4 {
                 (self.nextframe_ms - hi_res_ms()) as i32
@@ -823,7 +827,7 @@ impl GameLoop {
                 dd_restore();
                 self.finish_tick();
                 return ms_to_instant(self.nextframe_ms);
-            } else if timediff > -MPT / 2 {
+            } else if timediff > -mpt / 2 {
                 set_cmd_states();
                 display();
                 timediff = (self.nextframe_ms - hi_res_ms()) as i32;
@@ -837,8 +841,8 @@ impl GameLoop {
                 let tick_end = hi_res_ms();
                 if ticked || RENDER_CFG.interp_enabled == 0 {
                     let raw_span = self.nextframe_ms - now_ms;
-                    let span = if raw_span < 8.0 || raw_span > MPT_F64 * 2.0 {
-                        MPT_F64
+                    let span = if raw_span < 4.0 || raw_span > mpt_f64 * 2.0 {
+                        mpt_f64
                     } else {
                         raw_span
                     };
@@ -846,8 +850,8 @@ impl GameLoop {
                     self.tick_span_ms = span;
                 } else {
                     // Stay pinned smoothly at alpha=1.0 until the next real server tick lands.
-                    self.tick_start_ms = now_ms - MPT_F64;
-                    self.tick_span_ms = MPT_F64;
+                    self.tick_start_ms = now_ms - mpt_f64;
+                    self.tick_span_ms = mpt_f64;
                 }
 
                 dd_flip();
@@ -884,19 +888,21 @@ impl GameLoop {
     unsafe fn finish_tick(&mut self) {
         self.in_subtick = false;
 
-        // Exact 24 Hz pacing (41.667ms) with gentle drift correction targeting 2 buffered ticks.
+        let tps = crate::net::current_tickrate();
+        let mpt_f64 = 1000.0 / (tps as f64);
+        // Dynamic pacing matching negotiated server tickrate (24 Hz legacy or 60 Hz modern).
         let q = SYNC.lasttick + SYNC.q_size;
-        let tmp = compute_tick_interval_ms(q);
+        let tmp = compute_tick_interval_ms(q, tps);
 
         self.nextframe_ms += tmp;
         // Clamp runaway drift if the window was minimized/dragged
         let now_ms = hi_res_ms();
-        if self.nextframe_ms < now_ms - MPT_F64 * 4.0 || self.nextframe_ms > now_ms + MPT_F64 * 4.0 {
-            self.nextframe_ms = now_ms + MPT_F64;
+        if self.nextframe_ms < now_ms - mpt_f64 * 4.0 || self.nextframe_ms > now_ms + mpt_f64 * 4.0 {
+            self.nextframe_ms = now_ms + mpt_f64;
         }
         LOOP_STATE.nextframe = LOOP_STATE.nextframe.wrapping_add(tmp.round() as u32);
         GUI_CFG.tota += tmp.round() as i32;
-        if SYNC.tick % 24 == 0 {
+        if SYNC.tick % tps == 0 {
             GUI_CFG.tota /= 2;
             GUI_CFG.skip /= 2;
             GUI_CFG.idle /= 2;
@@ -912,15 +918,16 @@ impl GameLoop {
     }
 }
 
-pub(crate) fn compute_tick_interval_ms(buffered_ticks: i32) -> f64 {
+pub(crate) fn compute_tick_interval_ms(buffered_ticks: i32, tickrate: i32) -> f64 {
+    let mpt = 1000.0 / (tickrate.clamp(12, 120) as f64);
     if buffered_ticks > 4 {
-        MPT_F64 * 0.75
+        mpt * 0.75
     } else if buffered_ticks > 2 {
-        MPT_F64 - 0.75
+        mpt * 0.96
     } else if buffered_ticks >= 1 {
-        MPT_F64
+        mpt
     } else {
-        MPT_F64 + 1.25
+        mpt * 1.04
     }
 }
 

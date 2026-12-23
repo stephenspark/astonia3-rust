@@ -207,10 +207,16 @@ fn cmd_test_server(root: &Path) -> bool {
     run_cargo_plain(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
 }
 
-fn cmd_server(root: &Path) -> bool {
+fn cmd_server(root: &Path, extra: &[String]) -> bool {
+    let legacy = extra.iter().any(|a| a == "--legacy");
+    let args: &[&str] = if legacy {
+        &["compose", "--profile", "legacy", "up", "-d", "--build"]
+    } else {
+        &["compose", "up", "-d", "--build"]
+    };
     Command::new("docker")
         .current_dir(root)
-        .args(["compose", "up", "-d", "--build"])
+        .args(args)
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -226,7 +232,7 @@ fn print_help() {
     println!("  test               Run client unit tests (--release --lib --test-threads=1)");
     println!("  play [args...]     Launch Astonia3");
     println!("  qa [shot.png]      Run silent headless QA check as QATest");
-    println!("  server             Rebuild and start legacy Docker server + MariaDB");
+    println!("  server [--legacy]  Start pure-Rust Docker server (or legacy C + MariaDB stack)");
     println!("  server-rs [args]   Build and run pure-Rust server (SQLite, no Docker)");
     println!("  test-server        Run astonia_proto and astonia_server unit tests");
 }
@@ -244,7 +250,7 @@ fn main() -> ExitCode {
         "test" => cmd_test(&root),
         "play" => cmd_play(&root, rest),
         "qa" => cmd_qa(&root, rest),
-        "server" => cmd_server(&root),
+        "server" => cmd_server(&root, rest),
         "server-rs" => cmd_server_rs(&root, rest),
         "test-server" => cmd_test_server(&root),
         "-h" | "--help" | "help" => {

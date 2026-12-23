@@ -315,6 +315,7 @@ pub struct RenderTuning {
     pub rate_speed: u32,          // 0..=1000 (default 0 = vanilla)
     pub rate_skill_max: u32,      // 100..=1000 (default 500 = cheat QoL default kept)
     pub rate_auto_vip: bool,      // default true (cheat QoL default kept)
+    pub rate_no_fog_of_war: bool, // default true (QoL: full courtyard visibility)
 }
 
 impl Default for RenderTuning {
@@ -352,6 +353,7 @@ impl Default for RenderTuning {
             rate_speed: 0,
             rate_skill_max: 500,
             rate_auto_vip: true,
+            rate_no_fog_of_war: true,
         }
     }
 }

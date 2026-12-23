@@ -17,11 +17,13 @@ use std::env;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use astonia_proto::{
-    dir_from_delta, find_prof_by_name, read_cstr, xor_password, WorldRates, ACCT_OP_CREATE,
+    dir_from_delta, find_prof_by_name, read_cstr, ticks_from_legacy, xor_password, WorldRates,
+    ACCT_OP_CREATE,
     ACCT_OP_DELETE, ACCT_REQ_MAGIC, ACCT_RESP_MAGIC, AC_IDLE, AC_WALK, CLIENT_INFO_SIZE, CL_BALL,
     CL_BLESS, CL_CLIENTINFO, CL_CONTAINER, CL_CONTAINER_FAST, CL_DROP, CL_DROP_GOLD, CL_FASTSELL,
     CL_FIGHTMODE, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_GETQUESTLOG, CL_GIVE, CL_HEAL, CL_JUNK_ITEM,
@@ -30,7 +32,7 @@ use astonia_proto::{
     CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE, CL_USE_INV,
     CL_WARCRY, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE, COMP_TYPE_MAGE,
     COMP_TYPE_WARRIOR, CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_QUEST, MAX_PASSWORD,
-    MAX_USERNAME, PROF_TABLE, P_TRADER, TICKS,
+    MAX_USERNAME, PROF_TABLE, P_MERCENARY, P_TRADER, TICKS,
 };
 use companion::CompanionState;
 use db::{CharacterRecord, QuestState, SqliteStore, Store};
@@ -38,8 +40,8 @@ use items::{format_item_look, ItemInstance};
 use quests::{QuestCatalog, QuestOutcome};
 use wire::{ClientViewport, FrameEncoder, VisibleChar};
 use world::{
-    open_depot_window, open_merchant_store, PlayerIntent, SpellCast, World, WorldUseOutcome,
-    SPAWN_X, SPAWN_Y,
+    open_depot_window, open_merchant_store, PlayerIntent, SpellCast, StepActionOutcome, World,
+    WorldUseOutcome, SPAWN_X, SPAWN_Y,
 };
 use zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
 
@@ -55,6 +57,30 @@ enum OpenContainer {
     Depot,
 }
 
+enum SocialEvent {
+    Shout { speaker: String, msg: String },
+    Tell { from: String, to: String, msg: String },
+    ClanSay { clan_id: u8, speaker: String, msg: String },
+    InspectPlayer { viewer_cn: u16, target_cn: u16 },
+    GivePlayer { from_cn: u16, target_cn: u16 },
+    BackupNow,
+    ShutdownNow,
+}
+
+fn military_rank_name(mil_exp: u32) -> &'static str {
+    match mil_exp {
+        0..=99 => "Recruit",
+        100..=499 => "Private",
+        500..=1_499 => "Corporal",
+        1_500..=3_999 => "Sergeant",
+        4_000..=9_999 => "Lieutenant",
+        10_000..=24_999 => "Captain",
+        25_000..=59_999 => "Major",
+        60_000..=149_999 => "Colonel",
+        _ => "Marshal",
+    }
+}
+
 struct Config {
     port: u16,
     db_path: PathBuf,
@@ -63,6 +89,8 @@ struct Config {
     quest_dir: PathBuf,
     import_sql: Option<PathBuf>,
     grant_admins: Vec<String>,
+    backup_interval_mins: u64,
+    backup_on_start: bool,
 }
 
 impl Config {
@@ -75,6 +103,8 @@ impl Config {
             quest_dir: PathBuf::from("data/quests"),
             import_sql: None,
             grant_admins: Vec::new(),
+            backup_interval_mins: 60,
+            backup_on_start: false,
         };
         let args: Vec<String> = env::args().collect();
         let mut i = 1;
@@ -110,6 +140,15 @@ impl Config {
                     cfg.grant_admins.push(args[i + 1].clone());
                     i += 1;
                 }
+                "--backup-interval-mins" if i + 1 < args.len() => {
+                    if let Ok(m) = args[i + 1].parse() {
+                        cfg.backup_interval_mins = m;
+                    }
+                    i += 1;
+                }
+                "--backup-on-start" => {
+                    cfg.backup_on_start = true;
+                }
                 _ => {}
             }
             i += 1;
@@ -127,6 +166,57 @@ impl Config {
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("Astonia_3_Server/zones"))
     }
+}
+
+static SHUTDOWN_SIGNAL: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
+fn install_shutdown_handler() {
+    extern "system" fn handler(ctrl_type: u32) -> i32 {
+        match ctrl_type {
+            0 | 1 | 2 | 6 => {
+                SHUTDOWN_SIGNAL.store(true, Ordering::SeqCst);
+                1
+            }
+            _ => 0,
+        }
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetConsoleCtrlHandler(
+            handler: Option<extern "system" fn(u32) -> i32>,
+            add: i32,
+        ) -> i32;
+    }
+    unsafe {
+        SetConsoleCtrlHandler(Some(handler), 1);
+    }
+}
+
+#[cfg(unix)]
+fn install_shutdown_handler() {
+    extern "C" fn handler(_sig: i32) {
+        SHUTDOWN_SIGNAL.store(true, Ordering::SeqCst);
+    }
+    extern "C" {
+        fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
+    }
+    unsafe {
+        signal(2, handler); // SIGINT
+        signal(15, handler); // SIGTERM
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
+fn install_shutdown_handler() {}
+
+fn run_rolling_backup(store: &SqliteStore, db_path: &Path) -> Result<PathBuf, String> {
+    let bak = db_path.with_extension("bak.db");
+    if bak.exists() {
+        let _ = std::fs::remove_file(&bak);
+    }
+    store.backup_to(&bak)?;
+    Ok(bak)
 }
 
 fn unix_now_u32() -> u32 {
@@ -151,8 +241,7 @@ struct ClientSession {
     action: u8,
     duration: u8,
     step: u8,
-    action_end_tick: u32,
-    move_cooldown: u32,
+    walk_to: Option<(i32, i32)>,
     combat_cooldown: u32,
     last_cmd_tick: u32,
     last_regen_tick: u32,
@@ -161,6 +250,7 @@ struct ClientSession {
     rage: i32,
     sent_rage: i32,
     container: OpenContainer,
+    ignored: HashSet<String>,
     greeted: bool,
 }
 
@@ -183,8 +273,7 @@ impl ClientSession {
             action: AC_IDLE,
             duration: 1,
             step: 0,
-            action_end_tick: 0,
-            move_cooldown: 0,
+            walk_to: None,
             combat_cooldown: 0,
             last_cmd_tick: 0,
             last_regen_tick: 0,
@@ -193,6 +282,7 @@ impl ClientSession {
             rage: 0,
             sent_rage: 0,
             container: OpenContainer::None,
+            ignored: HashSet::new(),
             greeted: false,
         }
     }
@@ -235,34 +325,54 @@ fn parse_login_name_pw(buf: &[u8]) -> (String, String) {
 
 fn push_rates_summary(enc: &mut FrameEncoder, rates: &WorldRates) {
     enc.push_text(&format!(
-        "\u{00B0}c5World Rates: \u{00B0}c0EXP={}x  Gold={}x  Mil={}x  Speed=+{}  SkillMax={}  AutoVIP={}",
+        "\u{00B0}c5World Rates: \u{00B0}c0EXP={}x  Gold={}x  Mil={}x  Speed=+{}  SkillMax={}  AutoVIP={}  NoFog={}",
         rates.exp_multiplier,
         rates.gold_multiplier,
         rates.military_multiplier,
         rates.player_speed_bonus,
         rates.skill_max,
-        if rates.auto_vip { "ON" } else { "OFF" }
+        if rates.auto_vip { "ON" } else { "OFF" },
+        if rates.no_fog_of_war { "ON" } else { "OFF" }
     ));
 }
 
 fn send_questlog(sess: &mut ClientSession, store: &SqliteStore, quests: &QuestCatalog) {
-    let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
+    let (cid, shrine_used, continuity) = sess
+        .char_rec
+        .as_ref()
+        .map(|c| (c.id, c.shrine_used, c.shrine_continuity))
+        .unwrap_or((0, [0u32; 8], 100));
     let bytes = quests.build_questlog_bytes(|qid| {
         store.get_quest_state(cid, qid).unwrap_or(QuestState::NotStarted)
     });
-    sess.enc.push_questlog(&bytes, &[0u32; 8], 0);
+    sess.enc.push_questlog(&bytes, &shrine_used, continuity);
 }
 
 fn record_npc_kills(
     sess: &mut ClientSession,
     store: &SqliteStore,
     quests: &QuestCatalog,
+    rates: &WorldRates,
     kills: &[(String, String)],
 ) {
     if kills.is_empty() {
         return;
     }
     let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
+    // Award scaled Military EXP per kill (`military_multiplier` + `Mercenary` bonus).
+    if let Some(ch) = sess.char_rec.as_mut() {
+        let base_mil = (kills.len() as u32) * 5;
+        let merc_bonus = 100 + (ch.prof[P_MERCENARY] as u32) * 2;
+        let mil_gain = (base_mil * rates.military_multiplier * merc_bonus) / 100;
+        let old_rank = military_rank_name(ch.mil_exp);
+        ch.mil_exp = ch.mil_exp.saturating_add(mil_gain);
+        let new_rank = military_rank_name(ch.mil_exp);
+        if new_rank != old_rank {
+            sess.enc.push_text(&format!(
+                "\u{00B0}c5Promoted! Your new military rank is {new_rank}!"
+            ));
+        }
+    }
     for (kname, ktpl) in kills {
         let updates = quests.on_npc_killed(kname, ktpl, |qid| {
             store.get_quest_progress(cid, qid).unwrap_or((QuestState::NotStarted, 0))
@@ -346,6 +456,10 @@ fn transition_player_zone(
     }
     sess.close_container();
     sess.intent = PlayerIntent::Idle;
+    sess.walk_to = None;
+    sess.action = AC_IDLE;
+    sess.duration = 1;
+    sess.step = 0;
     let changed_zone = sess.char_rec.as_ref().map(|c| c.area_id != target_area).unwrap_or(false);
     if let Some(ch) = sess.char_rec.as_mut() {
         ch.area_id = target_area;
@@ -376,6 +490,7 @@ fn handle_command(
     quests: &mut QuestCatalog,
     quest_dir: &PathBuf,
     online_names: &[String],
+    social: &mut Vec<SocialEvent>,
 ) -> Option<(String, String)> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -390,9 +505,196 @@ fn handle_command(
         let cur_area = sess.area_id();
         match verb.as_str() {
             "help" => {
-                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /pos, /stats, /who");
+                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
                 if is_admin {
-                    sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>");
+                    sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>, /backup, /shutdown");
+                }
+            }
+            "military" | "mil" | "rank" => {
+                if let Some(ch) = sess.char_rec.as_ref() {
+                    sess.enc.push_text(&format!(
+                        "\u{00B0}c5Military Rank:\u{00B0}c0 {} ({} pts, {}x rate, Mercenary +{:.0}%)",
+                        military_rank_name(ch.mil_exp),
+                        ch.mil_exp,
+                        rates.military_multiplier,
+                        ch.prof[P_MERCENARY] as f32 * 2.0
+                    ));
+                }
+            }
+            "clan" => {
+                let sub = parts.get(1).copied().unwrap_or("info").to_ascii_lowercase();
+                match sub.as_str() {
+                    "create" if parts.len() >= 3 => {
+                        let nm = parts[2..].join(" ");
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            match store.create_clan(ch.id, &nm) {
+                                Ok(cid) => {
+                                    ch.clan_id = cid;
+                                    sess.enc.push_text(&format!("\u{00B0}c2Founded clan '{nm}' (id={cid})!"));
+                                }
+                                Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                            }
+                        }
+                    }
+                    "join" if parts.len() >= 3 => {
+                        let nm = parts[2..].join(" ");
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            match store.join_clan(ch.id, &nm) {
+                                Ok(cid) => {
+                                    ch.clan_id = cid;
+                                    sess.enc.push_text(&format!("\u{00B0}c2Joined clan '{nm}'!"));
+                                }
+                                Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                            }
+                        }
+                    }
+                    "leave" => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            let _ = store.leave_clan(ch.id);
+                            ch.clan_id = 0;
+                            sess.enc.push_text("You have left your clan.");
+                        }
+                    }
+                    "say" if parts.len() >= 3 => {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                social.push(SocialEvent::ClanSay {
+                                    clan_id: ch.clan_id,
+                                    speaker: ch.name.clone(),
+                                    msg: parts[2..].join(" "),
+                                });
+                            }
+                        }
+                    }
+                    _ => {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("You are not in a clan. Use /clan create <name> or /clan join <name>.");
+                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+                                let members: Vec<String> = info.members.iter().map(|(n, _)| n.clone()).collect();
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c5Clan {} (id={}): \u{00B0}c0{}",
+                                    info.name,
+                                    info.id,
+                                    members.join(", ")
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            "mail" => {
+                let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
+                match sub.as_str() {
+                    "send" if parts.len() >= 4 => {
+                        let to = parts[2];
+                        let body = parts[3..].join(" ");
+                        let from = sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                        match store.send_mail(&from, to, &body) {
+                            Ok(()) => sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}.")),
+                            Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                        }
+                    }
+                    "clear" => {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            let n = store.clear_mail(&ch.name).unwrap_or(0);
+                            sess.enc.push_text(&format!("Cleared {n} mail message(s)."));
+                        }
+                    }
+                    _ => {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            let inbox = store.list_mail(&ch.name).unwrap_or_default();
+                            if inbox.is_empty() {
+                                sess.enc.push_text("No mail. Send with /mail send <player> <message>.");
+                            } else {
+                                sess.enc.push_text(&format!("\u{00B0}c5Mail ({}):", inbox.len()));
+                                for m in inbox.iter().take(10) {
+                                    sess.enc.push_text(&format!("  From {}: {}", m.sender, m.content));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "brew" => {
+                let recipe = parts.get(1).copied().unwrap_or("");
+                if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
+                    match World::brew_potion(ch, recipe, &world.templates) {
+                        Ok(msg) => {
+                            let _ = store.save_character(ch);
+                            sess.enc.push_text(&msg);
+                        }
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                }
+            }
+            "enhance" => {
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    let mat_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
+                        o.as_ref().and_then(|it| (it.driver == 83 || it.driver == 61).then_some(i))
+                    });
+                    if let (Some(mslot), Some(mut target)) = (mat_slot, ch.citem.take()) {
+                        let mat = ch.inventory[mslot].clone().unwrap();
+                        let res = if mat.driver == 83 {
+                            World::enhance_item_with_orb(&mut target, &mat)
+                        } else {
+                            World::enhance_item_with_metal(&mut target, &mat)
+                        };
+                        match res {
+                            Ok(msg) => {
+                                ch.citem = Some(target);
+                                ch.inventory[mslot] = None;
+                                World::recalc_char_stats(ch, rates, bless);
+                                let _ = store.save_character(ch);
+                                sess.enc.push_text(&msg);
+                            }
+                            Err(e) => {
+                                ch.citem = Some(target);
+                                sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+                            }
+                        }
+                    } else {
+                        sess.enc.push_text("\u{00B0}c3Hold a piece of gear on your cursor and keep an orb or silver/gold in your bag.");
+                    }
+                }
+            }
+            "tell" | "msg" | "whisper" if parts.len() >= 3 => {
+                let target = parts[1].to_string();
+                let msg = parts[2..].join(" ");
+                let from = sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                social.push(SocialEvent::Tell { from, to: target, msg });
+            }
+            "shout" | "yell" if parts.len() >= 2 => {
+                let msg = parts[1..].join(" ");
+                let speaker = sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                social.push(SocialEvent::Shout { speaker, msg });
+            }
+            "ignore" if parts.len() >= 2 => {
+                let name = parts[1].to_ascii_lowercase();
+                if sess.ignored.contains(&name) {
+                    sess.ignored.remove(&name);
+                    sess.enc.push_text(&format!("Unignored {}.", parts[1]));
+                } else {
+                    sess.ignored.insert(name);
+                    sess.enc.push_text(&format!("Ignored {}.", parts[1]));
+                }
+            }
+            "backup" => {
+                if !is_admin {
+                    sess.enc.push_text("\u{00B0}c3Admin permission required.");
+                } else {
+                    social.push(SocialEvent::BackupNow);
+                    sess.enc.push_text("\u{00B0}c2SQLite backup requested.");
+                }
+            }
+            "shutdown" => {
+                if !is_admin {
+                    sess.enc.push_text("\u{00B0}c3Admin permission required.");
+                } else {
+                    social.push(SocialEvent::ShutdownNow);
+                    sess.enc.push_text("\u{00B0}c5Server shutting down gracefully...");
                 }
             }
             "prof" => {
@@ -803,6 +1105,7 @@ fn consume_client_commands(
     tick: u32,
     online_names: &[String],
     broadcasts: &mut Vec<(String, String)>,
+    social: &mut Vec<SocialEvent>,
 ) {
     loop {
         if sess.inbuf.is_empty() {
@@ -872,7 +1175,9 @@ fn consume_client_commands(
             CL_GIVE => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
                 let has_citem = sess.char_rec.as_ref().and_then(|c| c.citem.as_ref()).is_some();
-                if has_citem {
+                if has_citem && (PLAYER_CN_BASE..COMP_CN_BASE).contains(&cn) && cn != sess_cn {
+                    social.push(SocialEvent::GivePlayer { from_cn: sess_cn, target_cn: cn });
+                } else if has_citem {
                     sess.intent = PlayerIntent::GiveNpc(cn);
                 } else if zones
                     .zone(cur_area)
@@ -1065,15 +1370,17 @@ fn consume_client_commands(
                         sess.enc.push_text(&m);
                     }
                     if anim != AC_IDLE {
+                        let d = ticks_from_legacy(10);
                         sess.action = anim;
-                        sess.duration = 10;
-                        sess.action_end_tick = tick + 10;
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
                     }
                     ks
                 } else {
                     Vec::new()
                 };
-                record_npc_kills(sess, store, quests, &spell_kills);
+                record_npc_kills(sess, store, quests, rates, &spell_kills);
             }
             CL_LOOK_INV => {
                 let slot = pkt[1] as usize;
@@ -1122,7 +1429,9 @@ fn consume_client_commands(
             }
             CL_LOOK_CHAR => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
-                if let Some(npc) = zones
+                if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&cn) {
+                    social.push(SocialEvent::InspectPlayer { viewer_cn: sess_cn, target_cn: cn });
+                } else if let Some(npc) = zones
                     .zone(cur_area)
                     .and_then(|w| w.npc_by_cn(cn))
                     .cloned()
@@ -1154,6 +1463,7 @@ fn consume_client_commands(
                     quests,
                     quest_dir,
                     online_names,
+                    social,
                 ) {
                     broadcasts.push(msg);
                 }
@@ -1187,11 +1497,6 @@ fn step_player_intent(
     rates: &WorldRates,
     tick: u32,
 ) {
-    if sess.action != AC_IDLE && tick >= sess.action_end_tick {
-        sess.action = AC_IDLE;
-        sess.duration = 1;
-    }
-
     if let Some((until, _)) = sess.bless {
         if tick >= until {
             sess.bless = None;
@@ -1214,19 +1519,51 @@ fn step_player_intent(
         }
     }
 
-    if sess.move_cooldown > 0 {
-        sess.move_cooldown -= 1;
-    }
     if sess.combat_cooldown > 0 {
         sess.combat_cooldown -= 1;
     }
 
-    let intent = sess.intent;
     let mut pending_tp: Option<(u16, i32, i32, String)> = None;
     let mut pending_kills: Vec<(String, String)> = Vec::new();
     let mut pending_turnin: Option<QuestOutcome> = None;
+    let mut pending_shrine_refresh = false;
 
-    {
+    // Advance active animation/walk step first (true Astonia `act_walk` step-then-move).
+    if sess.action != AC_IDLE {
+        sess.step = sess.step.saturating_add(1);
+        if sess.step < sess.duration {
+            return;
+        }
+        if let Some((nx, ny)) = sess.walk_to.take() {
+            if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
+                ch.x = nx;
+                ch.y = ny;
+                if let Some(step_out) = world.trigger_step_action(ch.x, ch.y, tick) {
+                    match step_out {
+                        StepActionOutcome::Message(msg) => {
+                            sess.enc.push_text(&format!("\u{00B0}c5{msg}"));
+                        }
+                        StepActionOutcome::Teleport { area, x, y } => {
+                            let target_area = if area == 0 { ch.area_id } else { area };
+                            pending_tp = Some((
+                                target_area,
+                                x,
+                                y,
+                                "\u{00B0}c5You step through the passage.".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        sess.action = AC_IDLE;
+        sess.duration = 1;
+        sess.step = 0;
+    }
+
+    let intent = sess.intent;
+
+    if pending_tp.is_none() {
         let Some(ch) = sess.char_rec.as_mut() else { return };
         let Some(world) = zones.zone_mut(cur_area) else { return };
 
@@ -1292,10 +1629,17 @@ fn step_player_intent(
                             sess.container = OpenContainer::Depot;
                             open_depot_window(&mut sess.enc, ch);
                         }
+                        WorldUseOutcome::ShrineUsed(msg) => {
+                            sess.enc.push_text(&msg);
+                            let _ = store.save_character(ch);
+                            pending_shrine_refresh = true;
+                        }
                     }
+                    let d = ticks_from_legacy(6);
                     sess.action = World::npc_action_anim(true);
-                    sess.duration = 6;
-                    sess.action_end_tick = tick + 6;
+                    sess.duration = d as u8;
+                    sess.step = 0;
+                    sess.walk_to = None;
                     sess.intent = PlayerIntent::Idle;
                 }
                 PlayerIntent::AttackNpc(cn) => {
@@ -1306,10 +1650,12 @@ fn step_player_intent(
                             sess.enc.push_text(&m);
                         }
                         pending_kills.extend(killed);
+                        let d = ticks_from_legacy(10);
                         sess.action = anim;
-                        sess.duration = 10;
-                        sess.action_end_tick = tick + 10;
-                        sess.combat_cooldown = 16;
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
+                        sess.combat_cooldown = ticks_from_legacy(16);
                     }
                 }
                 PlayerIntent::GiveNpc(cn) => {
@@ -1337,7 +1683,7 @@ fn step_player_intent(
                 }
                 PlayerIntent::Idle => {}
             }
-        } else if sess.move_cooldown == 0 {
+        } else {
             let next_step = world.map.find_next_step((ch.x, ch.y), goal, stop_dist, 400, |x, y| {
                 if let Some(wi) = world.items.get(&(x, y)) {
                     if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open {
@@ -1355,23 +1701,22 @@ fn step_player_intent(
                 let dx = nx - ch.x;
                 let dy = ny - ch.y;
                 ch.dir = dir_from_delta(dx, dy);
-                ch.x = nx;
-                ch.y = ny;
-                sess.action = AC_WALK;
-                let bonus_ticks = (rates.player_speed_bonus / 180).min(4);
+                let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
                 let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
                     ch.endurance = (ch.endurance - 1).max(0);
-                    1
+                    2
                 } else {
                     0
                 };
-                let cd = 6u32
+                let dur = ticks_from_legacy(6)
                     .saturating_sub(bonus_ticks)
                     .saturating_sub(speed_mode_bonus)
-                    .max(2);
-                sess.duration = cd as u8;
-                sess.action_end_tick = tick + cd;
-                sess.move_cooldown = cd;
+                    .clamp(6, 20);
+                // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
+                sess.walk_to = Some((nx, ny));
+                sess.action = AC_WALK;
+                sess.duration = dur as u8;
+                sess.step = 0;
             } else {
                 sess.intent = PlayerIntent::Idle;
             }
@@ -1381,7 +1726,10 @@ fn step_player_intent(
     if let Some((area, tx, ty, msg)) = pending_tp {
         transition_player_zone(sess, zones, store, area, tx, ty, Some(&msg));
     }
-    record_npc_kills(sess, store, quests, &pending_kills);
+    if pending_shrine_refresh {
+        send_questlog(sess, store, quests);
+    }
+    record_npc_kills(sess, store, quests, rates, &pending_kills);
     if let Some(QuestOutcome::Completed {
         quest_id,
         npc,
@@ -1453,29 +1801,40 @@ fn main() {
     let zones_root = cfg.resolve_zones_root();
     let mut zones = ZoneManager::new(zones_root, cfg.map_path.clone());
     println!(
-        "Loaded {} TOML quest(s). Rates: EXP={}x Gold={}x Mil={}x Speed=+{} SkillMax={} AutoVIP={}",
+        "Loaded {} TOML quest(s). Rates: EXP={}x Gold={}x Mil={}x Speed=+{} SkillMax={} AutoVIP={} NoFog={}",
         quests.quests.len(),
         rates.exp_multiplier,
         rates.gold_multiplier,
         rates.military_multiplier,
         rates.player_speed_bonus,
         rates.skill_max,
-        if rates.auto_vip { "ON" } else { "OFF" }
+        if rates.auto_vip { "ON" } else { "OFF" },
+        if rates.no_fog_of_war { "ON" } else { "OFF" }
     );
+
+    if cfg.backup_on_start {
+        match run_rolling_backup(&store, &cfg.db_path) {
+            Ok(bak) => println!("[backup] startup snapshot saved to {}", bak.display()),
+            Err(e) => eprintln!("[backup] startup snapshot error: {e}"),
+        }
+    }
+
+    install_shutdown_handler();
 
     let listener = TcpListener::bind(("0.0.0.0", cfg.port))
         .unwrap_or_else(|e| panic!("failed to bind port {}: {e}", cfg.port));
     listener.set_nonblocking(true).expect("set_nonblocking failed");
-    println!("Listening on 0.0.0.0:{}", cfg.port);
+    println!("Listening on 0.0.0.0:{} ({} Hz)", cfg.port, TICKS);
 
     let mut sessions: Vec<ClientSession> = Vec::new();
     let mut next_cn = PLAYER_CN_BASE;
     let mut next_comp_cn = COMP_CN_BASE;
     let mut tick: u32 = 0;
+    let mut last_backup = Instant::now();
     let tick_dur = Duration::from_secs_f64(1.0 / TICKS as f64);
+    let mut next_tick = Instant::now() + tick_dur;
 
     loop {
-        let tick_start = Instant::now();
         tick = tick.wrapping_add(1);
 
         while let Ok((stream, addr)) = listener.accept() {
@@ -1498,6 +1857,7 @@ fn main() {
             .filter_map(|s| s.char_rec.as_ref().map(|c| c.name.clone()))
             .collect();
         let mut broadcasts: Vec<(String, String)> = Vec::new();
+        let mut social: Vec<SocialEvent> = Vec::new();
         let mut dead: Vec<usize> = Vec::new();
 
         for (idx, sess) in sessions.iter_mut().enumerate() {
@@ -1563,6 +1923,7 @@ fn main() {
                 match store.authenticate(&name, &pw) {
                     Ok(Some((_acc, mut ch))) => {
                         sess.flags = store.load_flags(ch.id).unwrap_or_default();
+                        ch.clan_id = store.get_char_clan_id(ch.id).unwrap_or(0);
                         if zones.ensure_zone(ch.area_id).is_err() {
                             ch.area_id = 1;
                             ch.x = SPAWN_X;
@@ -1579,6 +1940,7 @@ fn main() {
                         sess.enc.push_mirror(0);
                         sess.enc.push_tick(tick);
                         sess.enc.push_logindone();
+                        sess.enc.push_tickrate(TICKS as u8);
                         sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
                         sess.vp.sync_stats_and_items(&mut sess.enc, &ch);
                         sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
@@ -1620,6 +1982,7 @@ fn main() {
                     tick,
                     &online_names,
                     &mut broadcasts,
+                    &mut social,
                 );
                 step_player_intent(sess, &mut zones, &store, &quests, &rates, tick);
 
@@ -1643,6 +2006,111 @@ fn main() {
                     let _ = store.save_character(ch);
                 }
                 sess.last_save_tick = tick;
+            }
+        }
+
+        // Dispatch Phase 6 social, inspect, p2p give, backup, and shutdown events
+        let mut shutdown_requested = SHUTDOWN_SIGNAL.load(Ordering::SeqCst);
+        for ev in social {
+            match ev {
+                SocialEvent::Shout { speaker, msg } => {
+                    let key = speaker.to_ascii_lowercase();
+                    for s in sessions.iter_mut().filter(|s| s.logged_in && !s.ignored.contains(&key)) {
+                        s.enc.push_text(&format!("\u{00B0}c5[Shout] {speaker}: \u{00B0}c0{msg}"));
+                    }
+                }
+                SocialEvent::ClanSay { clan_id, speaker, msg } => {
+                    for s in sessions.iter_mut().filter(|s| {
+                        s.char_rec.as_ref().map(|c| c.clan_id == clan_id).unwrap_or(false)
+                    }) {
+                        s.enc.push_text(&format!("\u{00B0}c2[Clan] {speaker}: \u{00B0}c0{msg}"));
+                    }
+                }
+                SocialEvent::Tell { from, to, msg } => {
+                    let from_low = from.to_ascii_lowercase();
+                    let delivered = if let Some(dst) = sessions.iter_mut().find(|s| {
+                        s.char_rec.as_ref().map(|c| c.name.eq_ignore_ascii_case(&to)).unwrap_or(false)
+                    }) {
+                        if !dst.ignored.contains(&from_low) {
+                            dst.enc.push_text(&format!("\u{00B0}c4[Tell from {from}]: \u{00B0}c0{msg}"));
+                        }
+                        true
+                    } else {
+                        false
+                    };
+                    if let Some(src) = sessions.iter_mut().find(|s| {
+                        s.char_rec.as_ref().map(|c| c.name.eq_ignore_ascii_case(&from)).unwrap_or(false)
+                    }) {
+                        if delivered {
+                            src.enc.push_text(&format!("\u{00B0}c4[Tell to {to}]: \u{00B0}c0{msg}"));
+                        } else {
+                            src.enc.push_text(&format!("\u{00B0}c3Player '{to}' is not online."));
+                        }
+                    }
+                }
+                SocialEvent::InspectPlayer { viewer_cn, target_cn } => {
+                    let info = sessions.iter().find(|s| s.cn == target_cn).and_then(|t| {
+                        let c = t.char_rec.as_ref()?;
+                        let mut worn = [0u32; 12];
+                        for slot in 0..12 {
+                            worn[slot] = c.inventory.get(slot).and_then(|o| o.as_ref()).map(|i| i.sprite).unwrap_or(0);
+                        }
+                        Some((c.name.clone(), c.level, c.sprite, worn))
+                    });
+                    if let (Some((name, lvl, spr, worn)), Some(viewer)) =
+                        (info, sessions.iter_mut().find(|s| s.cn == viewer_cn))
+                    {
+                        viewer.enc.push_text(&format!("\u{00B0}c5{name} (Lv.{lvl})"));
+                        viewer.enc.push_lookinv(spr, &worn);
+                    }
+                }
+                SocialEvent::GivePlayer { from_cn, target_cn } => {
+                    let from_idx = sessions.iter().position(|s| s.cn == from_cn);
+                    let to_idx = sessions.iter().position(|s| s.cn == target_cn);
+                    if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
+                        if fi != ti {
+                            let item_opt = sessions[fi].char_rec.as_mut().and_then(|c| {
+                                if c.citem.as_ref().map(|i| (i.flags & IF_QUEST) != 0).unwrap_or(false) {
+                                    None
+                                } else {
+                                    c.citem.take()
+                                }
+                            });
+                            if let Some(item) = item_opt {
+                                let nm = item.name.clone();
+                                let gave = if let Some(tc) = sessions[ti].char_rec.as_mut() {
+                                    if let Some(slot) = World::find_free_bag_slot(tc) {
+                                        tc.inventory[slot] = Some(item.clone());
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                };
+                                if gave {
+                                    let fname = sessions[fi].char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                                    let tname = sessions[ti].char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                                    sessions[fi].enc.push_text(&format!("Gave {nm} to {tname}."));
+                                    sessions[ti].enc.push_text(&format!("\u{00B0}c2Received {nm} from {fname}."));
+                                } else if let Some(fc) = sessions[fi].char_rec.as_mut() {
+                                    fc.citem = Some(item);
+                                    sessions[fi].enc.push_text("\u{00B0}c3That player's backpack is full.");
+                                }
+                            }
+                        }
+                    }
+                }
+                SocialEvent::BackupNow => {
+                    match run_rolling_backup(&store, &cfg.db_path) {
+                        Ok(bak) => println!("[backup] saved SQLite snapshot to {}", bak.display()),
+                        Err(e) => eprintln!("[backup] error: {e}"),
+                    }
+                    last_backup = Instant::now();
+                }
+                SocialEvent::ShutdownNow => {
+                    shutdown_requested = true;
+                }
             }
         }
 
@@ -1704,6 +2172,39 @@ fn main() {
                         }
                     }
                 }
+                if tick % (TICKS * 2) == 0 {
+                    let trap_hits = world.tick_balltraps(tick, plist);
+                    for (player_cn, dmg) in trap_hits {
+                        if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                let mut rem = dmg;
+                                if ch.lifeshield > 0 {
+                                    let absorb = ch.lifeshield.min(rem);
+                                    ch.lifeshield -= absorb;
+                                    rem -= absorb;
+                                }
+                                if rem > 0 {
+                                    ch.hp = (ch.hp - rem).max(0);
+                                }
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c3A magical ball trap blasts you for {dmg} damage!"
+                                ));
+                                if ch.hp <= 0 {
+                                    ch.area_id = 1;
+                                    ch.x = SPAWN_X;
+                                    ch.y = SPAWN_Y;
+                                    ch.hp = ch.max_hp;
+                                    ch.mana = ch.max_mana;
+                                    ch.endurance = ch.max_endurance;
+                                    sess.intent = PlayerIntent::Idle;
+                                    sess.close_container();
+                                    sess.vp.clear_cells(&mut sess.enc);
+                                    sess.enc.push_text("\u{00B0}c3You have been defeated! Returning to the courtyard.");
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1725,6 +2226,7 @@ fn main() {
                     shield_pct: if c.lifeshield > 0 { 255 } else { 0 },
                     level: c.level.clamp(1, 255) as u8,
                     name: c.name.clone(),
+                    clan: c.clan_id,
                     pk_status: 0,
                 });
             }
@@ -1744,6 +2246,7 @@ fn main() {
                         shield_pct: comp.shield_pct(),
                         level: comp.level.clamp(1, 255) as u8,
                         name: comp.display_name().to_string(),
+                        clan: 0,
                         pk_status: 6,
                     });
                 }
@@ -1770,6 +2273,7 @@ fn main() {
                         shield_pct: 0,
                         level: npc.level.clamp(1, 255) as u8,
                         name: npc.name.clone(),
+                        clan: 0,
                         pk_status: npc.pk_status(),
                     });
                 }
@@ -1796,6 +2300,7 @@ fn main() {
                             ch.y,
                             VIEW_RADIUS,
                             ClientViewport::get_light(ch),
+                            rates.no_fog_of_war,
                             vis,
                         );
                         sess.vp.sync_effects(&mut sess.enc, &world.effects);
@@ -1805,11 +2310,16 @@ fn main() {
                 if let Some(comp) = sess.companion.as_ref() {
                     sess.vp.sync_companion(&mut sess.enc, comp.to_packet(tick));
                 }
-                if tick % 8 == 0 {
+                if tick % TICKS == 0 {
                     sess.enc.push_tick(tick);
                 }
             }
-            if sess.enc.flush(&mut sess.stream).is_err() {
+            let flush_res = if sess.logged_in {
+                sess.enc.flush_tick(&mut sess.stream)
+            } else {
+                sess.enc.flush(&mut sess.stream)
+            };
+            if flush_res.is_err() {
                 dead.push(idx);
             }
         }
@@ -1823,9 +2333,37 @@ fn main() {
             sessions.remove(idx);
         }
 
-        let elapsed = tick_start.elapsed();
-        if elapsed < tick_dur {
-            thread::sleep(tick_dur - elapsed);
+        if cfg.backup_interval_mins > 0
+            && last_backup.elapsed() >= Duration::from_secs(cfg.backup_interval_mins * 60)
+        {
+            match run_rolling_backup(&store, &cfg.db_path) {
+                Ok(bak) => println!("[backup] periodic snapshot saved to {}", bak.display()),
+                Err(e) => eprintln!("[backup] periodic snapshot error: {e}"),
+            }
+            last_backup = Instant::now();
+        }
+
+        if shutdown_requested {
+            for s in &sessions {
+                if let Some(ch) = s.char_rec.as_ref() {
+                    let _ = store.save_character(ch);
+                }
+            }
+            match run_rolling_backup(&store, &cfg.db_path) {
+                Ok(bak) => println!("[backup] shutdown snapshot saved to {}", bak.display()),
+                Err(e) => eprintln!("[backup] shutdown snapshot error: {e}"),
+            }
+            println!("Graceful shutdown complete. Saved {} session(s).", sessions.len());
+            break;
+        }
+
+        let now = Instant::now();
+        if next_tick > now {
+            thread::sleep(next_tick - now);
+        }
+        next_tick += tick_dur;
+        if next_tick + Duration::from_millis(250) < Instant::now() {
+            next_tick = Instant::now() + tick_dur;
         }
     }
 }

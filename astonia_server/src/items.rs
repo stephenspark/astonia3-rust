@@ -3,7 +3,7 @@
 
 use astonia_proto::{
     worn_slot_flag, IF_BEYONDMAXMOD, IF_LABITEM, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED,
-    INVENTORYSIZE, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS,
+    INVENTORYSIZE, MAXDEPOT, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS,
     V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL,
     V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE,
     V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
@@ -15,6 +15,8 @@ use crate::templates::{ItemTemplate, TemplateCatalog};
 
 pub const ITEM_DISK32_SIZE: usize = 228;
 pub const CHAR_DISK32_MIN_LEN: usize = 1092;
+/// `MAKE_DRD(DEV_ID_DB, 67 | PERSISTENT_PLAYER_DATA)` from `Astonia_3_Server/drdata.h`.
+pub const DRD_DEPOT_PPD: u32 = (1u32 << 31) | (1u32 << 24) | 67;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemInstance {
@@ -180,6 +182,38 @@ pub fn decode_legacy_inventory(
         None
     };
     (slots, citem)
+}
+
+/// Scan a legacy `legacy_ppd` TLV blob for `DRD_DEPOT_PPD` and unpack up to `MAXDEPOT`
+/// (80) `item_disk32` slots. Returns `None` if no depot PPD record is present.
+pub fn decode_legacy_depot(ppd_blob: &[u8]) -> Option<Vec<Option<ItemInstance>>> {
+    let mut off = 0usize;
+    while let Some(header_end) = off.checked_add(8) {
+        if header_end > ppd_blob.len() {
+            break;
+        }
+        let id = read_u32_le(ppd_blob, off);
+        let len = read_u32_le(ppd_blob, off + 4) as usize;
+        off = header_end;
+        let Some(end) = off.checked_add(len) else {
+            break;
+        };
+        if end > ppd_blob.len() {
+            break;
+        }
+        if id == DRD_DEPOT_PPD {
+            let payload = &ppd_blob[off..end];
+            let mut depot: Vec<Option<ItemInstance>> = vec![None; MAXDEPOT];
+            let max_slots = (payload.len() / ITEM_DISK32_SIZE).min(MAXDEPOT);
+            for slot in 0..max_slots {
+                let start = slot * ITEM_DISK32_SIZE;
+                depot[slot] = unpack_item_disk32(&payload[start..start + ITEM_DISK32_SIZE]);
+            }
+            return Some(depot);
+        }
+        off = end;
+    }
+    None
 }
 
 /// Sensible default base skills matching `zones/generic/player.chr`, scaled gently for QA levels.
@@ -458,5 +492,32 @@ mod tests {
         assert!(lines.iter().any(|l| l == "Armor +4.00"));
         assert!(lines.iter().any(|l| l == "Armor Skill 5 (you have 1)"));
         assert!(lines.iter().any(|l| l.contains("quest item")));
+    }
+
+    #[test]
+    fn decode_legacy_depot_unpacks_tlv_slots() {
+        let mut tlv = Vec::new();
+        // Preceding unrelated record
+        tlv.extend_from_slice(&0x8100_0010u32.to_le_bytes());
+        tlv.extend_from_slice(&4u32.to_le_bytes());
+        tlv.extend_from_slice(&[1, 2, 3, 4]);
+
+        // DRD_DEPOT_PPD record with 2 item_disk32 slots (slot 0 empty, slot 1 filled)
+        let mut payload = vec![0u8; ITEM_DISK32_SIZE * 2];
+        let slot1 = &mut payload[ITEM_DISK32_SIZE..ITEM_DISK32_SIZE * 2];
+        slot1[0..8].copy_from_slice(&astonia_proto::IF_TAKE.to_le_bytes());
+        slot1[8..13].copy_from_slice(b"Torch");
+        slot1[220..224].copy_from_slice(&10299u32.to_le_bytes());
+        tlv.extend_from_slice(&DRD_DEPOT_PPD.to_le_bytes());
+        tlv.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        tlv.extend_from_slice(&payload);
+
+        let depot = decode_legacy_depot(&tlv).expect("depot record should be found");
+        assert_eq!(depot.len(), MAXDEPOT);
+        assert!(depot[0].is_none());
+        let item = depot[1].as_ref().expect("slot 1 should unpack");
+        assert_eq!(item.name, "Torch");
+        assert_eq!(item.sprite, 10299);
+        assert!(decode_legacy_depot(&[0u8; 8]).is_none());
     }
 }

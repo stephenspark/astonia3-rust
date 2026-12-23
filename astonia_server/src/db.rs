@@ -10,7 +10,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::items::{
-    decode_legacy_inventory, decode_legacy_skills, default_class_skills, ItemInstance,
+    decode_legacy_depot, decode_legacy_inventory, decode_legacy_skills, default_class_skills,
+    ItemInstance,
 };
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -42,6 +43,36 @@ struct StoredDepot {
 struct StoredProf {
     #[serde(default)]
     levels: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredShrines {
+    #[serde(default)]
+    used: Vec<u32>,
+    #[serde(default = "default_shrine_continuity")]
+    continuity: u8,
+}
+
+fn default_shrine_continuity() -> u8 {
+    100
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub struct MailEntry {
+    pub id: i64,
+    pub sender: String,
+    pub content: String,
+    pub created_at: i64,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub struct ClanInfo {
+    pub id: i64,
+    pub name: String,
+    pub leader_id: i64,
+    pub members: Vec<(String, i32)>,
 }
 
 #[allow(dead_code)]
@@ -88,6 +119,9 @@ pub struct CharacterRecord {
     pub bank_gold: u32,
     pub depot: Vec<Option<ItemInstance>>,
     pub prof: [u8; P_MAX],
+    pub shrine_used: [u32; 8],
+    pub shrine_continuity: u8,
+    pub clan_id: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,7 +242,8 @@ impl SqliteStore {
                     military_multiplier INTEGER NOT NULL DEFAULT 1,
                     player_speed_bonus  INTEGER NOT NULL DEFAULT 0,
                     skill_max           INTEGER NOT NULL DEFAULT 500,
-                    auto_vip            INTEGER NOT NULL DEFAULT 1
+                    auto_vip            INTEGER NOT NULL DEFAULT 1,
+                    no_fog_of_war       INTEGER NOT NULL DEFAULT 1
                 );
 
                 CREATE TABLE IF NOT EXISTS char_flags (
@@ -253,6 +288,27 @@ impl SqliteStore {
                     val  INTEGER NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS clans (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    leader_id  INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS clan_members (
+                    char_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+                    clan_id INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+                    rank    INTEGER NOT NULL DEFAULT 0
+                );
+
+                CREATE TABLE IF NOT EXISTS mail (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    to_name    TEXT NOT NULL COLLATE NOCASE,
+                    from_name  TEXT NOT NULL,
+                    content    TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+
                 INSERT OR IGNORE INTO world_rates (
                     id, exp_multiplier, gold_multiplier, military_multiplier,
                     player_speed_bonus, skill_max, auto_vip
@@ -273,7 +329,9 @@ impl SqliteStore {
             "ALTER TABLE characters ADD COLUMN bank_gold INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE characters ADD COLUMN depot_toml TEXT",
             "ALTER TABLE characters ADD COLUMN prof_toml TEXT",
+            "ALTER TABLE characters ADD COLUMN shrine_toml TEXT",
             "ALTER TABLE quest_progress ADD COLUMN progress INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE world_rates ADD COLUMN no_fog_of_war INTEGER NOT NULL DEFAULT 1",
         ] {
             let _ = self.conn.execute(ddl, []);
         }
@@ -436,6 +494,157 @@ impl SqliteStore {
         Ok(updated > 0)
     }
 
+    /// Create a consistent SQLite snapshot using `VACUUM INTO`.
+    pub fn backup_to<P: AsRef<Path>>(&self, dest: P) -> Result<(), String> {
+        let path_str = dest.as_ref().to_string_lossy().replace('\'', "''");
+        let _ = std::fs::remove_file(dest.as_ref());
+        self.conn
+            .execute(&format!("VACUUM INTO '{path_str}'"), [])
+            .map_err(|e| format!("sqlite backup failed: {e}"))?;
+        Ok(())
+    }
+
+    pub fn create_clan(&self, leader_id: i64, name: &str) -> Result<u8, String> {
+        let nm = name.trim();
+        if nm.len() < 3 || nm.len() > 24 {
+            return Err("Clan name must be 3-24 characters.".into());
+        }
+        self.conn
+            .execute(
+                "INSERT INTO clans (name, leader_id, created_at) VALUES (?1, ?2, ?3)",
+                params![nm, leader_id, unix_now()],
+            )
+            .map_err(|e| format!("Could not create clan '{nm}': {e}"))?;
+        let cid = self.conn.last_insert_rowid();
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO clan_members (char_id, clan_id, rank) VALUES (?1, ?2, 4)",
+                params![leader_id, cid],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(cid.clamp(1, 250) as u8)
+    }
+
+    pub fn join_clan(&self, char_id: i64, name: &str) -> Result<u8, String> {
+        let cid: Option<i64> = self
+            .conn
+            .query_row("SELECT id FROM clans WHERE name = ?1", params![name.trim()], |r| r.get(0))
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some(cid) = cid else {
+            return Err(format!("Clan '{name}' not found."));
+        };
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO clan_members (char_id, clan_id, rank) VALUES (?1, ?2, 0)",
+                params![char_id, cid],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(cid.clamp(1, 250) as u8)
+    }
+
+    pub fn leave_clan(&self, char_id: i64) -> Result<(), String> {
+        self.conn
+            .execute("DELETE FROM clan_members WHERE char_id = ?1", params![char_id])
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn get_char_clan_id(&self, char_id: i64) -> Result<u8, String> {
+        let cid: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT clan_id FROM clan_members WHERE char_id = ?1",
+                params![char_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        Ok(cid.map(|v| v.clamp(0, 250) as u8).unwrap_or(0))
+    }
+
+    pub fn get_clan_info(&self, clan_id: i64) -> Result<Option<ClanInfo>, String> {
+        let row: Option<(i64, String, i64)> = self
+            .conn
+            .query_row(
+                "SELECT id, name, leader_id FROM clans WHERE id = ?1",
+                params![clan_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some((id, name, leader_id)) = row else {
+            return Ok(None);
+        };
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT c.name, m.rank FROM clan_members m
+                 JOIN characters c ON c.id = m.char_id
+                 WHERE m.clan_id = ?1 ORDER BY m.rank DESC, c.name ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i32>(1)?)))
+            .map_err(|e| e.to_string())?;
+        let mut members = Vec::new();
+        for m in rows {
+            members.push(m.map_err(|e| e.to_string())?);
+        }
+        Ok(Some(ClanInfo {
+            id,
+            name,
+            leader_id,
+            members,
+        }))
+    }
+
+    pub fn send_mail(&self, from_name: &str, to_name: &str, content: &str) -> Result<(), String> {
+        let to = to_name.trim();
+        let body = content.trim();
+        if to.is_empty() || body.is_empty() {
+            return Err("Recipient and message cannot be empty.".into());
+        }
+        self.conn
+            .execute(
+                "INSERT INTO mail (to_name, from_name, content, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![to, from_name, body, unix_now()],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_mail(&self, to_name: &str) -> Result<Vec<MailEntry>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, from_name, content, created_at FROM mail
+                 WHERE to_name = ?1 ORDER BY id DESC LIMIT 20",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![to_name.trim()], |r| {
+                Ok(MailEntry {
+                    id: r.get(0)?,
+                    sender: r.get(1)?,
+                    content: r.get(2)?,
+                    created_at: r.get(3)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| e.to_string())?);
+        }
+        Ok(out)
+    }
+
+    pub fn clear_mail(&self, to_name: &str) -> Result<usize, String> {
+        self.conn
+            .execute("DELETE FROM mail WHERE to_name = ?1", params![to_name.trim()])
+            .map_err(|e| e.to_string())
+    }
+
     pub fn upsert_legacy_constant(&self, name: &str, val: i64) -> Result<(), String> {
         self.conn
             .execute(
@@ -502,7 +711,7 @@ impl Store for SqliteStore {
                         c.endurance, c.max_endurance, c.lifeshield, c.exp, c.exp_used, c.mil_exp,
                         c.gold, c.x, c.y, c.sprite, c.dir,
                         c.skills_toml, c.inventory_toml, c.legacy_chr, c.legacy_item,
-                        c.area_id, c.bank_gold, c.depot_toml, c.prof_toml
+                        c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml, c.legacy_ppd
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -526,6 +735,21 @@ impl Store for SqliteStore {
                     let bank_gold: i64 = r.get(29)?;
                     let depot_toml: Option<String> = r.get(30)?;
                     let prof_toml: Option<String> = r.get(31)?;
+                    let shrine_toml: Option<String> = r.get(32)?;
+                    let legacy_ppd: Option<Vec<u8>> = r.get(33)?;
+
+                    let (shrine_used, shrine_continuity) = if let Some(ref s) = shrine_toml {
+                        let mut arr = [0u32; 8];
+                        if let Ok(st) = toml::from_str::<StoredShrines>(s) {
+                            let n = st.used.len().min(8);
+                            arr[..n].copy_from_slice(&st.used[..n]);
+                            (arr, st.continuity)
+                        } else {
+                            (arr, 100)
+                        }
+                    } else {
+                        ([0u32; 8], 100)
+                    };
 
                     let prof = if let Some(ref s) = prof_toml {
                         let mut arr = [0u8; P_MAX];
@@ -595,6 +819,8 @@ impl Store for SqliteStore {
                             }
                         }
                         slots
+                    } else if let Some(ref ppd_b) = legacy_ppd {
+                        decode_legacy_depot(ppd_b).unwrap_or_else(|| vec![None; MAXDEPOT])
                     } else {
                         vec![None; MAXDEPOT]
                     };
@@ -632,6 +858,9 @@ impl Store for SqliteStore {
                         bank_gold: bank_gold.max(0) as u32,
                         depot,
                         prof,
+                        shrine_used,
+                        shrine_continuity,
+                        clan_id: 0,
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -751,6 +980,11 @@ impl Store for SqliteStore {
             levels: ch.prof.to_vec(),
         })
         .unwrap_or_default();
+        let shrine_toml = toml::to_string(&StoredShrines {
+            used: ch.shrine_used.to_vec(),
+            continuity: ch.shrine_continuity,
+        })
+        .unwrap_or_default();
 
         self.conn
             .execute(
@@ -760,8 +994,9 @@ impl Store for SqliteStore {
                     exp = ?9, exp_used = ?10, mil_exp = ?11, gold = ?12,
                     x = ?13, y = ?14, dir = ?15, updated_at = ?16,
                     skills_toml = ?17, inventory_toml = ?18,
-                    area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22
-                 WHERE id = ?23",
+                    area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
+                    shrine_toml = ?23
+                 WHERE id = ?24",
                 params![
                     ch.level,
                     ch.hp,
@@ -785,6 +1020,7 @@ impl Store for SqliteStore {
                     ch.bank_gold as i64,
                     depot_toml,
                     prof_toml,
+                    shrine_toml,
                     ch.id
                 ],
             )
@@ -796,7 +1032,7 @@ impl Store for SqliteStore {
         let row = self
             .conn
             .query_row(
-                "SELECT exp_multiplier, gold_multiplier, military_multiplier, player_speed_bonus, skill_max, auto_vip
+                "SELECT exp_multiplier, gold_multiplier, military_multiplier, player_speed_bonus, skill_max, auto_vip, no_fog_of_war
                  FROM world_rates WHERE id = 1",
                 [],
                 |r| {
@@ -807,6 +1043,7 @@ impl Store for SqliteStore {
                         player_speed_bonus: r.get::<_, i64>(3)? as u32,
                         skill_max: r.get::<_, i64>(4)? as u32,
                         auto_vip: r.get::<_, i32>(5)? != 0,
+                        no_fog_of_war: r.get::<_, i32>(6)? != 0,
                     })
                 },
             )
@@ -824,7 +1061,7 @@ impl Store for SqliteStore {
             .execute(
                 "UPDATE world_rates SET
                     exp_multiplier = ?1, gold_multiplier = ?2, military_multiplier = ?3,
-                    player_speed_bonus = ?4, skill_max = ?5, auto_vip = ?6
+                    player_speed_bonus = ?4, skill_max = ?5, auto_vip = ?6, no_fog_of_war = ?7
                  WHERE id = 1",
                 params![
                     r.exp_multiplier as i64,
@@ -832,7 +1069,8 @@ impl Store for SqliteStore {
                     r.military_multiplier as i64,
                     r.player_speed_bonus as i64,
                     r.skill_max as i64,
-                    r.auto_vip as i32
+                    r.auto_vip as i32,
+                    r.no_fog_of_war as i32
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -966,6 +1204,8 @@ mod tests {
         hero.area_id = 3;
         hero.bank_gold = 1234;
         hero.prof[astonia_proto::P_ATHLETE] = 5;
+        hero.shrine_used[0] = 0x05;
+        hero.shrine_continuity = 85;
         hero.depot[0] = Some(ItemInstance {
             template_key: "healing_potion1".into(),
             name: "Healing Potion".into(),
@@ -979,11 +1219,28 @@ mod tests {
         assert_eq!(reloaded.area_id, 3);
         assert_eq!(reloaded.bank_gold, 1234);
         assert_eq!(reloaded.prof[astonia_proto::P_ATHLETE], 5);
+        assert_eq!(reloaded.shrine_used[0], 0x05);
+        assert_eq!(reloaded.shrine_continuity, 85);
         store.set_quest_progress(reloaded.id, "bear_hunt", QuestState::Active, 3).unwrap();
         assert_eq!(
             store.get_quest_progress(reloaded.id, "bear_hunt").unwrap(),
             (QuestState::Active, 3)
         );
+
+        let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
+        assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);
+        let cinfo = store.get_clan_info(clan_id as i64).unwrap().unwrap();
+        assert_eq!(cinfo.name, "IronGuard");
+        assert_eq!(cinfo.members.len(), 1);
+        store.leave_clan(reloaded.id).unwrap();
+        assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), 0);
+
+        store.send_mail("Alice", "HeroOne", "Meet at Aston!").unwrap();
+        let inbox = store.list_mail("heroone").unwrap();
+        assert_eq!(inbox.len(), 1);
+        assert_eq!(inbox[0].content, "Meet at Aston!");
+        assert_eq!(store.clear_mail("HeroOne").unwrap(), 1);
+        assert!(store.list_mail("HeroOne").unwrap().is_empty());
         assert_eq!(
             reloaded.depot[0].as_ref().map(|i| i.sprite),
             Some(10292)
@@ -997,5 +1254,32 @@ mod tests {
         assert!(reloaded.has_saved_inventory);
         assert!(store.delete_character("HeroOne", "secret1").unwrap());
         assert!(store.authenticate("HeroOne", "secret1").unwrap().is_none());
+    }
+
+    #[test]
+    fn authenticate_bootstraps_depot_from_legacy_ppd() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store
+            .create_character("LegacyHero", "pw123", "l@h.com", 1, false)
+            .unwrap();
+        let mut payload = vec![0u8; crate::items::ITEM_DISK32_SIZE];
+        payload[0..8].copy_from_slice(&astonia_proto::IF_TAKE.to_le_bytes());
+        payload[8..14].copy_from_slice(b"Dagger");
+        payload[220..224].copy_from_slice(&10205u32.to_le_bytes());
+        let mut tlv = Vec::new();
+        tlv.extend_from_slice(&crate::items::DRD_DEPOT_PPD.to_le_bytes());
+        tlv.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        tlv.extend_from_slice(&payload);
+        store
+            .conn
+            .execute(
+                "UPDATE characters SET depot_toml = NULL, legacy_ppd = ?1 WHERE name = 'LegacyHero'",
+                params![tlv],
+            )
+            .unwrap();
+
+        let (_, ch) = store.authenticate("LegacyHero", "pw123").unwrap().unwrap();
+        assert_eq!(ch.depot[0].as_ref().map(|i| i.name.as_str()), Some("Dagger"));
+        assert_eq!(ch.depot[0].as_ref().map(|i| i.sprite), Some(10205));
     }
 }

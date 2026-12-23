@@ -298,18 +298,24 @@ impl QuestCatalog {
     }
 
     /// Build the 100-byte `CQuest` array for `SV_QUESTLOG`.
+    /// When multiple quests share a slot, preserve the highest state (`Completed > Active > NotStarted`).
     pub fn build_questlog_bytes(&self, state_lookup: impl Fn(&str) -> QuestState) -> [u8; MAXQUEST] {
         let mut out = [0u8; MAXQUEST];
+        let mut rank = [0u8; MAXQUEST];
         for (pos, q) in self.quests.iter().enumerate() {
             let slot = q.questlog_index.unwrap_or(pos);
             if slot >= MAXQUEST {
                 continue;
             }
-            out[slot] = match state_lookup(&q.id) {
-                QuestState::NotStarted => 0,
-                QuestState::Active => pack_cquest(0, QF_OPEN),
-                QuestState::Completed => pack_cquest(1, QF_DONE),
+            let (r, val) = match state_lookup(&q.id) {
+                QuestState::NotStarted => (0u8, 0u8),
+                QuestState::Active => (1u8, pack_cquest(0, QF_OPEN)),
+                QuestState::Completed => (2u8, pack_cquest(1, QF_DONE)),
             };
+            if r >= rank[slot] {
+                rank[slot] = r;
+                out[slot] = val;
+            }
         }
         out
     }
@@ -467,6 +473,82 @@ mod tests {
             .join("data")
             .join("quests");
         let cat = QuestCatalog::load_dir(dir).unwrap();
-        assert!(cat.quests.len() >= 8);
+        assert!(cat.quests.len() >= 20, "expected >= 20 quests, got {}", cat.quests.len());
+        let mut seen_ids = HashSet::new();
+        for q in &cat.quests {
+            assert!(seen_ids.insert(&q.id), "duplicate quest id: {}", q.id);
+            if let Some(idx) = q.questlog_index {
+                assert!(idx < MAXQUEST, "questlog_index out of range for {}", q.id);
+            }
+        }
+    }
+
+    #[test]
+    fn build_questlog_bytes_preserves_highest_state_on_shared_slot() {
+        let cat = QuestCatalog {
+            quests: vec![
+                QuestDef {
+                    id: "first".into(),
+                    title: "First".into(),
+                    description: "".into(),
+                    npc: "James".into(),
+                    trigger_words: vec![],
+                    complete_words: vec![],
+                    requires_level: 1,
+                    requires_flags: vec![],
+                    grants_flags: vec![],
+                    reward_exp: 0,
+                    reward_gold: 0,
+                    reward_items: vec![],
+                    target_npc: None,
+                    target_kills: 0,
+                    turnin_item: None,
+                    turnin_item_id: None,
+                    start_text: "".into(),
+                    complete_text: "".into(),
+                    already_done_text: "".into(),
+                    questlog_index: Some(0),
+                },
+                QuestDef {
+                    id: "second".into(),
+                    title: "Second".into(),
+                    description: "".into(),
+                    npc: "James".into(),
+                    trigger_words: vec![],
+                    complete_words: vec![],
+                    requires_level: 1,
+                    requires_flags: vec![],
+                    grants_flags: vec![],
+                    reward_exp: 0,
+                    reward_gold: 0,
+                    reward_items: vec![],
+                    target_npc: None,
+                    target_kills: 0,
+                    turnin_item: None,
+                    turnin_item_id: None,
+                    start_text: "".into(),
+                    complete_text: "".into(),
+                    already_done_text: "".into(),
+                    questlog_index: Some(0),
+                },
+            ],
+        };
+        let bytes = cat.build_questlog_bytes(|id| {
+            if id == "first" {
+                QuestState::Completed
+            } else {
+                QuestState::NotStarted
+            }
+        });
+        assert_eq!(bytes[0], pack_cquest(1, QF_DONE));
+
+        let bytes_open = cat.build_questlog_bytes(|id| {
+            if id == "first" {
+                QuestState::Active
+            } else {
+                QuestState::NotStarted
+            }
+        });
+        assert_eq!(bytes_open[0], pack_cquest(0, QF_OPEN));
     }
 }

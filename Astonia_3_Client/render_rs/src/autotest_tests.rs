@@ -33,3 +33,13 @@ fn parse_script_is_case_insensitive_for_verbs_only() {
     assert_eq!(steps[0], Step::Say("Hi There".to_string()));
     assert_eq!(steps[1], Step::Shot("/tmp/MyShot.PNG".to_string()));
 }
+
+#[test]
+fn parse_script_handles_f12tab_cast_and_raise() {
+    let steps = parse_script("f12tab 9; cast FireBall 2 -1; cast bless; raise 10");
+    assert_eq!(steps.len(), 4);
+    assert_eq!(steps[0], Step::F12Tab(3));
+    assert_eq!(steps[1], Step::Cast("fireball".to_string(), 2, -1));
+    assert_eq!(steps[2], Step::Cast("bless".to_string(), 0, 0));
+    assert_eq!(steps[3], Step::Raise(10));
+}

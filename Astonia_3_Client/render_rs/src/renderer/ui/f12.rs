@@ -89,13 +89,9 @@ impl WgpuRenderer {
                     Self::send_rate_cmd("auto_vip", val);
                 }
                 (3, 1) => {
-                    self.tuning.rate_exp = 1;
-                    self.tuning.rate_gold = 1;
-                    self.tuning.rate_military = 1;
-                    self.tuning.rate_speed = 0;
-                    self.tuning.rate_skill_max = 500;
-                    self.tuning.rate_auto_vip = true;
-                    Self::send_raw_cmd("/rates reset");
+                    self.tuning.rate_no_fog_of_war = !self.tuning.rate_no_fog_of_war;
+                    let val = if self.tuning.rate_no_fog_of_war { "on" } else { "off" };
+                    Self::send_rate_cmd("no_fog_of_war", val);
                 }
                 (3, 2) => {
                     self.tuning.rate_exp = if self.tuning.rate_exp >= 100 { 1 } else { 100 };
@@ -124,7 +120,7 @@ impl WgpuRenderer {
         }
     }
 
-    fn send_raw_cmd(cmd: &str) {
+    pub(super) fn send_raw_cmd(cmd: &str) {
         if let Ok(cs) = std::ffi::CString::new(cmd) {
             crate::net::protocol::cmd_text(cs.as_ptr());
         }
@@ -189,6 +185,10 @@ impl WgpuRenderer {
     }
 
     pub(super) unsafe fn render_f12_panel(&mut self, sc: [u32; 4]) {
+        if crate::RENDER_CFG.f12_tab_req >= 0 {
+            self.tuning.f12_tab = (crate::RENDER_CFG.f12_tab_req as usize).min(3);
+            crate::RENDER_CFG.f12_tab_req = -1;
+        }
         let (ox, oy, pw, ph) = self.panel_rect();
         let (inner_x, inner_w, tab_y, tab_h, btn_y0, btn_h, btn_gap, slider_x, slider_w, slider_y0, slider_step, act_y, act_h) =
             self.f12_metrics(ox, oy, pw, ph);
@@ -303,7 +303,7 @@ impl WgpuRenderer {
             ],
             _ => [
                 (if self.tuning.rate_auto_vip { "Auto-VIP: ON" } else { "Auto-VIP: OFF" }, self.tuning.rate_auto_vip),
-                ("Reset Defaults", false),
+                (if self.tuning.rate_no_fog_of_war { "No Fog of War: ON" } else { "No Fog of War: OFF" }, self.tuning.rate_no_fog_of_war),
                 (if self.tuning.rate_exp > 1 { "EXP Boost: ON (100x)" } else { "EXP: Vanilla (1x)" }, self.tuning.rate_exp > 1),
                 (if self.tuning.rate_gold > 1 { "Gold Boost: ON (50x)" } else { "Gold: Vanilla (1x)" }, self.tuning.rate_gold > 1),
                 (if self.tuning.rate_military > 1 { "Mil Boost: ON (50x)" } else { "Military: Vanilla (1x)" }, self.tuning.rate_military > 1),

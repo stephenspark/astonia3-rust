@@ -234,16 +234,19 @@ pub fn display() {
                     }
                     let w = &cef[bnr as usize].words;
                     if w[1] == 9 && w[4] > SYNC.tick {
+                        let tps = crate::net::current_tickrate();
                         let dur = (w[4] - w[3]).max(1);
-                        bl_sec = (w[4] - SYNC.tick) / 24;
+                        bl_sec = (w[4] - SYNC.tick) / tps;
                         bl_pct = (w[4] - SYNC.tick) as f32 / dur as f32;
                     } else if w[1] == 11 && w[4] > SYNC.tick {
+                        let tps = crate::net::current_tickrate();
                         let dur = (w[4] - w[3]).max(1);
-                        fr_sec = (w[4] - SYNC.tick) / 24;
+                        fr_sec = (w[4] - SYNC.tick) / tps;
                         fr_pct = (w[4] - SYNC.tick) as f32 / dur as f32;
                     } else if w[1] == 14 && w[4] > SYNC.tick {
+                        let tps = crate::net::current_tickrate();
                         let dur = (w[4] - w[3]).max(1);
-                        po_sec = (w[4] - SYNC.tick) / 24;
+                        po_sec = (w[4] - SYNC.tick) / tps;
                         po_pct = (w[4] - SYNC.tick) as f32 / dur as f32;
                     }
                 }
@@ -488,7 +491,7 @@ pub fn display() {
         DL_STATS.ds_time = 0;
         DD_STATS.vi_time = 0;
         DD_STATS.im_time = 0;
-        if SYNC.tick / 24 != PERF.lastuni / 24 {
+        if SYNC.tick / crate::net::current_tickrate() != PERF.lastuni / crate::net::current_tickrate() {
             PERF.unique24 = CACHE_STATS.vc_unique24;
             CACHE_STATS.vc_unique24 = 0;
             PERF.lastuni = SYNC.tick;

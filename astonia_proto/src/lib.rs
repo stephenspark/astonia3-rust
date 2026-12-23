@@ -8,8 +8,19 @@ pub const MAPDX: usize = DIST * 2 + 1;
 pub const MAPDY: usize = DIST * 2 + 1;
 pub const MAP_CELLS: usize = MAPDX * MAPDY;
 
-/// Simulation ticks per second.
-pub const TICKS: u32 = 24;
+/// Simulation ticks per second (modernized from legacy 24 Hz to 60 Hz).
+pub const TICKS: u32 = 60;
+
+/// Scale a legacy 24 Hz tick count to the current `TICKS` rate, preserving real-world duration.
+#[inline]
+pub const fn ticks_from_legacy(t24: u32) -> u32 {
+    let scaled = (t24 * TICKS + 12) / 24;
+    if t24 > 0 && scaled == 0 {
+        1
+    } else {
+        scaled
+    }
+}
 
 pub const DEFAULT_PORT: u16 = 5556;
 pub const MAX_USERNAME: usize = 40;
@@ -120,6 +131,7 @@ pub const SV_UNIQUE: u8 = 50;
 pub const SV_MIL_EXP: u8 = 51;
 pub const SV_QUESTLOG: u8 = 52;
 pub const SV_COMPANION: u8 = 53;
+pub const SV_TICKRATE: u8 = 54;
 
 // SV_MAP header bits
 pub const SV_MAPTHIS: u8 = 0;
@@ -542,7 +554,7 @@ pub fn worn_slot_flag(slot: usize) -> u64 {
 }
 
 /// Server gameplay rates. Multipliers & speed bonus default to vanilla;
-/// `skill_max` (500) and `auto_vip` (true) retain their quality-of-life defaults.
+/// `skill_max` (500), `auto_vip` (true), and `no_fog_of_war` (true) retain their quality-of-life defaults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorldRates {
     pub exp_multiplier: u32,
@@ -551,6 +563,12 @@ pub struct WorldRates {
     pub player_speed_bonus: u32,
     pub skill_max: u32,
     pub auto_vip: bool,
+    #[serde(default = "default_true")]
+    pub no_fog_of_war: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for WorldRates {
@@ -562,6 +580,7 @@ impl Default for WorldRates {
             player_speed_bonus: 0,
             skill_max: 500,
             auto_vip: true,
+            no_fog_of_war: true,
         }
     }
 }
@@ -596,6 +615,20 @@ impl WorldRates {
                 self.auto_vip = match value.to_ascii_lowercase().as_str() {
                     "1" | "true" | "on" | "yes" => true,
                     "0" | "false" | "off" | "no" => false,
+                    _ => return Err("expected on/off or 1/0".into()),
+                };
+            }
+            "no_fog_of_war" | "nofog" => {
+                self.no_fog_of_war = match value.to_ascii_lowercase().as_str() {
+                    "1" | "true" | "on" | "yes" => true,
+                    "0" | "false" | "off" | "no" => false,
+                    _ => return Err("expected on/off or 1/0".into()),
+                };
+            }
+            "fog" | "fog_of_war" | "los" => {
+                self.no_fog_of_war = match value.to_ascii_lowercase().as_str() {
+                    "1" | "true" | "on" | "yes" => false,
+                    "0" | "false" | "off" | "no" => true,
                     _ => return Err("expected on/off or 1/0".into()),
                 };
             }
@@ -640,6 +673,7 @@ mod tests {
         assert_eq!(r.player_speed_bonus, 0);
         assert_eq!(r.skill_max, 500);
         assert!(r.auto_vip);
+        assert!(r.no_fog_of_war);
     }
 
     #[test]
@@ -666,6 +700,14 @@ mod tests {
         assert!(!r.auto_vip);
         r.set_field("skill_max", "750").unwrap();
         assert_eq!(r.skill_max, 750);
+        r.set_field("fog", "on").unwrap();
+        assert!(!r.no_fog_of_war);
+        r.set_field("fog", "off").unwrap();
+        assert!(r.no_fog_of_war);
+        r.set_field("no_fog_of_war", "0").unwrap();
+        assert!(!r.no_fog_of_war);
+        r.set_field("no_fog_of_war", "1").unwrap();
+        assert!(r.no_fog_of_war);
         assert!(r.set_field("nope", "1").is_err());
     }
 
@@ -724,5 +766,10 @@ mod tests {
         assert_eq!(find_prof_by_name("athlete").map(|p| p.id), Some(P_ATHLETE));
         assert_eq!(find_prof_by_name("Herbalist").map(|p| p.max_level), Some(30));
         assert!(find_prof_by_name("nope").is_none());
+        assert_eq!(TICKS, 60);
+        assert_eq!(SV_TICKRATE, 54);
+        assert_eq!(ticks_from_legacy(24), 60);
+        assert_eq!(ticks_from_legacy(6), 15);
+        assert_eq!(ticks_from_legacy(0), 0);
     }
 }

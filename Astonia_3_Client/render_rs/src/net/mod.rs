@@ -236,6 +236,9 @@ pub struct TickSync {
     pub q_size: i32,
     pub server_cycles: i32,
     pub ticksize: i32,
+    /// Server simulation rate in Hz (defaults to 24 for legacy C servers;
+    /// updated dynamically via `SV_TICKRATE`).
+    pub tickrate: i32,
 }
 
 impl TickSync {
@@ -258,8 +261,14 @@ impl TickSync {
             q_size: 0,
             server_cycles: 0,
             ticksize: 0,
+            tickrate: 24,
         }
     }
+}
+
+#[inline]
+pub fn current_tickrate() -> i32 {
+    unsafe { SYNC.tickrate.clamp(12, 120) }
 }
 
 pub static mut NET: NetConn = NetConn::new();
@@ -519,6 +528,7 @@ pub fn bzero_client(part: i32) {
             }
 
             SYNC.ticksize = 0;
+            SYNC.tickrate = 24;
             NET.inused = 0;
             NET.indone = 0;
             NET.login_done = 0;

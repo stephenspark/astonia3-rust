@@ -11,11 +11,11 @@ use astonia_proto::{
     IF_USE, INVENTORYSIZE, ITEM_WIRE_FLAGS_MASK, MAPDX, MAP_CELLS, MAXEF, MAXQUEST, MF_SIGHTBLOCK,
     MF_TSIGHTBLOCK, MF_UNDERWATER, P_MAX, SV_ACT, SV_CEFFECT, SV_CONCNT, SV_CONNAME, SV_CONTAINER,
     SV_CONTYPE, SV_CPRICE, SV_ENDURANCE, SV_EXIT, SV_EXP, SV_EXP_USED, SV_FIGHTMODE, SV_GOLD,
-    SV_ITEMPRICE, SV_LIFESHIELD, SV_LOGINDONE, SV_MAP01, SV_MAP10, SV_MAP11, SV_MAPPOS, SV_MIL_EXP,
+    SV_ITEMPRICE, SV_LIFESHIELD, SV_LOGINDONE, SV_LOOKINV, SV_MAP01, SV_MAP10, SV_MAP11, SV_MAPPOS, SV_MIL_EXP,
     SV_MIRROR, SV_NAME, SV_PING, SV_PRICE, SV_PROF, SV_QUESTLOG, SV_REALTIME, SV_SCROLL_DOWN,
     SV_SCROLL_LEFT, SV_SCROLL_LEFTDOWN, SV_SCROLL_LEFTUP, SV_SCROLL_RIGHT, SV_SCROLL_RIGHTDOWN,
     SV_SCROLL_RIGHTUP, SV_SCROLL_UP, SV_SETCITEM, SV_SETHP, SV_SETITEM, SV_SETMANA, SV_SETORIGIN,
-    SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SETRAGE, SV_SPEEDMODE, SV_TELEPORT, SV_TEXT, SV_UEFFECT,
+    SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SETRAGE, SV_SPEEDMODE, SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT,
     V_LIGHT, V_MAX,
 };
 use flate2::{Compress, Compression, FlushCompress, Status};
@@ -40,7 +40,7 @@ impl FrameEncoder {
 
     fn mark_cmd_boundary(&mut self) {
         let last = self.frame_splits.last().copied().unwrap_or(0);
-        if self.pending.len().saturating_sub(last) >= 8_000 {
+        if self.pending.len().saturating_sub(last) >= 48_000 {
             self.frame_splits.push(self.pending.len());
         }
     }
@@ -78,6 +78,13 @@ impl FrameEncoder {
         self.mark_cmd_boundary();
         self.pending.push(SV_SETTICK);
         self.pending.extend_from_slice(&tick.to_le_bytes());
+    }
+
+    /// Advertise the server's simulation tick rate (`[SV_TICKRATE, hz]`, 2 bytes).
+    pub fn push_tickrate(&mut self, hz: u8) {
+        self.mark_cmd_boundary();
+        self.pending.push(SV_TICKRATE);
+        self.pending.push(hz);
     }
 
     pub fn push_mirror(&mut self, mirror: u32) {
@@ -311,6 +318,19 @@ impl FrameEncoder {
         self.pending.extend_from_slice(prof);
     }
 
+    /// Push 65-byte `SV_LOOKINV` player inspect packet (`1 + 16 + 12*4`).
+    pub fn push_lookinv(&mut self, sprite: u32, worn: &[u32; 12]) {
+        self.mark_cmd_boundary();
+        self.pending.push(SV_LOOKINV);
+        self.pending.extend_from_slice(&sprite.to_le_bytes());
+        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c1
+        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c2
+        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c3
+        for spr in worn {
+            self.pending.extend_from_slice(&spr.to_le_bytes());
+        }
+    }
+
     /// Latin-1 chat line (`SV_TEXT`). Supports Astonia's `\xB0cN` color prefixes.
     pub fn push_text(&mut self, line: &str) {
         self.mark_cmd_boundary();
@@ -329,6 +349,7 @@ impl FrameEncoder {
         c1: u16,
         c2: u16,
         c3: u16,
+        clan: u8,
         pk_status: u8,
     ) {
         self.mark_cmd_boundary();
@@ -339,7 +360,7 @@ impl FrameEncoder {
         self.pending.extend_from_slice(&c1.to_le_bytes());
         self.pending.extend_from_slice(&c2.to_le_bytes());
         self.pending.extend_from_slice(&c3.to_le_bytes());
-        self.pending.push(0); // clan
+        self.pending.push(clan);
         self.pending.push(pk_status);
         self.pending.push(nb.len() as u8);
         self.pending.extend_from_slice(&nb);
@@ -432,6 +453,17 @@ impl FrameEncoder {
         self.pending.push(shield);
     }
 
+    /// Flush one exact server tick frame. When quiet, emits the 1-byte empty-tick
+    /// heartbeat `[0x40]` matching `Astonia_3_Server/io.c:417` so the client's 24 Hz
+    /// `SYNC.queue` never starves.
+    pub fn flush_tick(&mut self, stream: &mut TcpStream) -> io::Result<()> {
+        if self.pending.is_empty() {
+            stream.write_all(&[0x40])?;
+            return Ok(());
+        }
+        self.flush(stream)
+    }
+
     /// Flush buffered commands strictly on command boundaries so client `prefetch` never splits a packet.
     pub fn flush(&mut self, stream: &mut TcpStream) -> io::Result<()> {
         if self.pending.is_empty() {
@@ -519,6 +551,7 @@ pub struct VisibleChar {
     pub shield_pct: u8,
     pub level: u8,
     pub name: String,
+    pub clan: u8,
     pub pk_status: u8,
 }
 
@@ -656,6 +689,7 @@ impl ClientViewport {
         oy: i32,
         radius: i32,
         player_light: i32,
+        no_fog_of_war: bool,
         chars: &[VisibleChar],
     ) {
         let r = radius.min(DIST as i32);
@@ -677,6 +711,22 @@ impl ClientViewport {
                 tile_ef_grid.entry(pos).or_insert(ef.nr as u32);
             }
         }
+        // Gather nearby light-emitting world items (torches, lamps, arcane pads) for O(1)-ish dynamic glow.
+        let mut local_lights: Vec<(i32, i32, i32)> = Vec::new();
+        for (&(ix, iy), wi) in &world.items {
+            if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
+                let power: i32 = wi
+                    .item
+                    .mods
+                    .iter()
+                    .filter(|(idx, val)| *idx as usize == V_LIGHT && *val > 0)
+                    .map(|(_, val)| *val as i32)
+                    .sum();
+                if power > 0 {
+                    local_lights.push((ix, iy, power));
+                }
+            }
+        }
 
         for dy in -r..=r {
             for dx in -r..=r {
@@ -691,32 +741,64 @@ impl ClientViewport {
                 let prev = self.cells[cell_idx];
 
                 let t = world.map.get(mx, my);
-                let item_opt = world.items.get(&(mx, my));
-                let isprite = item_opt.map(|wi| wi.item.sprite).unwrap_or(0);
+                let visible = no_fog_of_war
+                    || (dx.abs() <= 1 && dy.abs() <= 1)
+                    || world
+                        .map
+                        .has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
 
-                // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
-                let dist = dx.abs().max(dy.abs());
-                let light_radius = 18 + (player_light / 40).clamp(0, 6);
-                let light = if dist <= light_radius {
-                    1u32
+                let (isprite, flags, ef0) = if !visible {
+                    (0u32, 0u32, 0u32)
                 } else {
-                    (1 + (dist - light_radius) / 3).clamp(1, 6) as u32
+                    let item_opt = world.items.get(&(mx, my));
+                    let ispr = item_opt.map(|wi| wi.item.sprite).unwrap_or(0);
+
+                    // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
+                    let dist = dx.abs().max(dy.abs());
+                    let light_radius = if no_fog_of_war {
+                        18 + (player_light / 40).clamp(0, 6)
+                    } else {
+                        10 + (player_light / 35).clamp(0, 10)
+                    };
+                    let mut light = if dist <= light_radius {
+                        1i32
+                    } else {
+                        1 + (dist - light_radius) / 2
+                    };
+                    // Carve warm pools around nearby torches/lamps/glowing items.
+                    if light > 1 && !local_lights.is_empty() {
+                        let mut best_boost = 0i32;
+                        for &(lx, ly, power) in &local_lights {
+                            let ld = (mx - lx).abs().max((my - ly).abs());
+                            let lrad = (2 + power / 60).clamp(2, 5);
+                            if ld <= lrad {
+                                let boost = (lrad - ld + 2).min(6);
+                                if boost > best_boost {
+                                    best_boost = boost;
+                                }
+                            }
+                        }
+                        light -= best_boost;
+                    }
+                    let max_light = if no_fog_of_war { 6 } else { 12 };
+                    let mut fl = CMF_VISIBLE | (light.clamp(1, max_light) as u32);
+                    if (t.flags & MF_UNDERWATER) != 0 {
+                        fl |= CMF_UNDERWATER;
+                    }
+                    if let Some(wi) = item_opt {
+                        if (wi.item.flags & IF_TAKE) != 0 {
+                            fl |= CMF_TAKE;
+                        }
+                        if (wi.item.flags & IF_USE) != 0 {
+                            fl |= CMF_USE;
+                        }
+                    }
+                    if (t.flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 {
+                        fl |= CMF_LIGHT;
+                    }
+                    let ef = tile_ef_grid.get(&(mx, my)).copied().unwrap_or(0);
+                    (ispr, fl, ef)
                 };
-                let mut flags = CMF_VISIBLE | light;
-                if (t.flags & MF_UNDERWATER) != 0 {
-                    flags |= CMF_UNDERWATER;
-                }
-                if let Some(wi) = item_opt {
-                    if (wi.item.flags & IF_TAKE) != 0 {
-                        flags |= CMF_TAKE;
-                    }
-                    if (wi.item.flags & IF_USE) != 0 {
-                        flags |= CMF_USE;
-                    }
-                }
-                if (t.flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 {
-                    flags |= CMF_LIGHT;
-                }
 
                 let dg = (t.gsprite != prev.gsprite || t.gsprite2 != prev.gsprite2)
                     .then_some((t.gsprite, t.gsprite2));
@@ -735,15 +817,15 @@ impl ClientViewport {
                     self.cells[cell_idx].flags = flags;
                 }
 
-                let ef0 = tile_ef_grid.get(&(mx, my)).copied().unwrap_or(0);
                 if ef0 != prev.ef0 {
                     enc.push_tile_ef0(cell_idx, ef0);
                     self.cells[cell_idx].ef0 = ef0;
                 }
 
-                if let Some(vc) = char_grid.get(&cell_idx) {
+                let vc_opt = if visible { char_grid.get(&cell_idx) } else { None };
+                if let Some(vc) = vc_opt {
                     if !self.known_names.contains(&vc.cn) {
-                        enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.pk_status);
+                        enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                         self.known_names.insert(vc.cn);
                     }
                     let c_changed = prev.cn != vc.cn
@@ -753,7 +835,8 @@ impl ClientViewport {
                         || prev.dir != vc.dir
                         || prev.health != vc.hp_pct
                         || prev.mana != vc.mana_pct
-                        || prev.shield != vc.shield_pct;
+                        || prev.shield != vc.shield_pct
+                        || (vc.step == 0 && prev.step != 0);
                     if c_changed {
                         enc.push_tile_char(
                             cell_idx,
@@ -777,6 +860,9 @@ impl ClientViewport {
                         c.health = vc.hp_pct;
                         c.mana = vc.mana_pct;
                         c.shield = vc.shield_pct;
+                    } else if vc.duration > 1 {
+                        // Mirror client `auto_tick()` progression without redundant SV_MAP10 spam.
+                        self.cells[cell_idx].step = vc.step;
                     }
                 } else if prev.cn != 0 {
                     enc.push_tile_char_clear(cell_idx);
@@ -947,5 +1033,41 @@ mod tests {
         let mut enc = FrameEncoder::new();
         enc.push_prof(&[0u8; P_MAX]);
         assert_eq!(enc.pending_bytes().len(), 21);
+
+        let mut enc = FrameEncoder::new();
+        enc.push_lookinv(76, &[0u32; 12]);
+        assert_eq!(enc.pending_bytes().len(), 65);
+
+        let mut enc = FrameEncoder::new();
+        enc.push_tickrate(astonia_proto::TICKS as u8);
+        assert_eq!(enc.pending_bytes(), &[SV_TICKRATE, 60]);
+    }
+
+    #[test]
+    fn flush_tick_emits_empty_heartbeat_and_single_frame() {
+        use std::io::Read;
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+
+        let mut enc = FrameEncoder::new();
+        enc.flush_tick(&mut server).unwrap();
+        let mut b = [0u8; 1];
+        client.read_exact(&mut b).unwrap();
+        assert_eq!(b[0], 0x40);
+
+        enc.push_origin(10, 20);
+        enc.flush_tick(&mut server).unwrap();
+        let mut hdr = [0u8; 1];
+        client.read_exact(&mut hdr).unwrap();
+        assert_eq!(hdr[0] & 0xC0, 0x40);
+        let len = (hdr[0] & 0x3F) as usize;
+        let mut body = vec![0u8; len];
+        client.read_exact(&mut body).unwrap();
+        assert_eq!(body[0], SV_SETORIGIN);
     }
 }

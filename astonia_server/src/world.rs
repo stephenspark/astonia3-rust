@@ -4,14 +4,16 @@
 use std::collections::HashMap;
 
 use astonia_proto::{
-    dir_from_delta, exp2level, skill_raise_cost, WorldRates, AC_ATTACK1, AC_ATTACK2, AC_BLESS_SELF,
+    dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy, WorldRates, AC_ATTACK1,
+    AC_ATTACK2, AC_BLESS_SELF,
     AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD, AC_PULSE, AC_USE, AC_WALK,
     AC_WARCRY, BAG_START, CEF_BLESS, CEF_EXPLODE, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE,
     CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK, CF_PLAYERLIKE,
-    IF_AXE, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY, IF_MOVEBLOCK, IF_NODEPOT, IF_QUEST,
-    IF_SIGHTBLOCK, IF_STAFF, IF_SWORD, IF_TAKE, IF_TWOHAND, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA,
-    PROF_TABLE, P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_TRADER, SKILL_TABLE,
-    STORESIZE, TICKS, V_AGI, V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER,
+    IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY,
+    IF_MOVEBLOCK, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF, IF_STEPACTION,
+    IF_SWORD, IF_TAKE,
+    IF_TWOHAND, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST,
+    P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI, V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER,
     V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_INT, V_MAGICSHIELD,
     V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_RAGE, V_REGENERATE, V_SPEED, V_STAFF, V_STR, V_SURROUND,
     V_SWORD, V_TACTICS, V_TWOHAND, V_WEAPON, V_WIS, WN_RHAND,
@@ -143,6 +145,12 @@ pub struct ActiveEffect {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StepActionOutcome {
+    Message(String),
+    Teleport { area: u16, x: i32, y: i32 },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WorldUseOutcome {
     None,
     Messages(Vec<String>),
@@ -154,6 +162,7 @@ pub enum WorldUseOutcome {
     },
     OpenTeleportMap,
     OpenDepot,
+    ShrineUsed(String),
 }
 
 pub struct World {
@@ -288,6 +297,113 @@ impl World {
 
     pub fn tick_effects(&mut self, tick: u32) {
         self.effects.retain(|e| tick < e.expires_at_tick);
+    }
+
+    #[inline]
+    pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
+        self.items
+            .get(&(x, y))
+            .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
+            .unwrap_or(false)
+    }
+
+    fn open_door_at(&mut self, tx: i32, ty: i32, tick: u32) -> bool {
+        let Some(wi) = self.items.get_mut(&(tx, ty)) else {
+            return false;
+        };
+        if wi.item.driver != 2 && (wi.item.flags & IF_DOOR) == 0 {
+            return false;
+        }
+        if wi.is_door_open && (wi.item.flags & IF_MOVEBLOCK) == 0 {
+            return false;
+        }
+        wi.is_door_open = true;
+        wi.item.sprite = wi.closed_sprite.saturating_add(1);
+        wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+        wi.auto_close_at_tick = Some(tick + 15 * TICKS);
+        true
+    }
+
+    /// Trigger an `IF_STEPACTION` floor item when a player steps onto `(x, y)`.
+    pub fn trigger_step_action(&mut self, x: i32, y: i32, tick: u32) -> Option<StepActionOutcome> {
+        let (flags, driver, drdata) = {
+            let wi = self.items.get(&(x, y))?;
+            (wi.item.flags, wi.item.driver, wi.item.drdata.clone())
+        };
+        if (flags & IF_STEPACTION) == 0 {
+            return None;
+        }
+        if driver == 6 && drdata.len() >= 2 {
+            let tx = drdata[0] as i32;
+            let ty = drdata[1] as i32;
+            if self.open_door_at(tx, ty, tick) {
+                return Some(StepActionOutcome::Message(
+                    "You hear a heavy mechanism click open nearby.".into(),
+                ));
+            }
+            return None;
+        }
+        if driver == 10 && drdata.len() >= 4 {
+            let tx = u16::from_le_bytes([drdata[0], drdata[1]]) as i32;
+            let ty = u16::from_le_bytes([drdata[2], drdata[3]]) as i32;
+            let area = if drdata.len() >= 6 {
+                u16::from_le_bytes([drdata[4], drdata[5]])
+            } else {
+                0
+            };
+            if (1..255).contains(&tx) && (1..255).contains(&ty) {
+                return Some(StepActionOutcome::Teleport { area, x: tx, y: ty });
+            }
+        }
+        None
+    }
+
+    /// Periodically fire `driver == 3` ball traps at players standing along their firing line.
+    /// Returns `(player_cn, damage)` pairs for hits.
+    pub fn tick_balltraps(&mut self, tick: u32, targets: &[(u16, i32, i32)]) -> Vec<(u16, i32)> {
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let mut trap_hits: Vec<(u16, i32, i32, i32)> = Vec::new();
+        for (&(ix, iy), wi) in &self.items {
+            if wi.item.driver != 3 || wi.item.drdata.len() < 3 {
+                continue;
+            }
+            let dx = wi.item.drdata[0] as i32 - 128;
+            let dy = wi.item.drdata[1] as i32 - 128;
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let power = (wi.item.drdata[2] as i32).max(12);
+            let ex = ix + dx;
+            let ey = iy + dy;
+            let min_x = ix.min(ex) - 1;
+            let max_x = ix.max(ex) + 1;
+            let min_y = iy.min(ey) - 1;
+            let max_y = iy.max(ey) + 1;
+            let seg_len_sq = (dx * dx + dy * dy) as f32;
+
+            for &(cn, px, py) in targets {
+                if px < min_x || px > max_x || py < min_y || py > max_y {
+                    continue;
+                }
+                let t = (((px - ix) * dx + (py - iy) * dy) as f32 / seg_len_sq).clamp(0.0, 1.0);
+                let proj_x = ix as f32 + t * dx as f32;
+                let proj_y = iy as f32 + t * dy as f32;
+                let dist_sq = (px as f32 - proj_x).powi(2) + (py as f32 - proj_y).powi(2);
+                if dist_sq <= 1.25 {
+                    let dmg = (power / 2).clamp(8, 120);
+                    trap_hits.push((cn, px, py, dmg));
+                    break;
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(trap_hits.len());
+        for (cn, px, py, dmg) in trap_hits {
+            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            out.push((cn, dmg));
+        }
+        out
     }
 
     /// Auto-close expired doors and regrow harvested herbs/berries/mushrooms.
@@ -672,6 +788,178 @@ impl World {
         Ok(())
     }
 
+    pub fn enhance_item_with_orb(target: &mut ItemInstance, orb: &ItemInstance) -> Result<String, String> {
+        if (target.flags & IF_WEAR) == 0 {
+            return Err("Orbs can only enhance wearable equipment.".into());
+        }
+        if (target.flags & IF_NOENHANCE) != 0 {
+            return Err("This item resists enhancement.".into());
+        }
+        if orb.drdata.is_empty() {
+            return Err("That orb holds no enchantment.".into());
+        }
+        let skill_v = orb.drdata[0] as usize;
+        if skill_v >= V_MAX {
+            return Err("Invalid orb enchantment.".into());
+        }
+        let amount = orb.drdata.get(1).copied().unwrap_or(3).max(1) as i16;
+        let cap = if (target.flags & IF_BEYONDMAXMOD) != 0 { 50 } else { 20 };
+
+        // Check existing positive modifier slot for the same skill.
+        for (mi, mv) in target.mods.iter_mut() {
+            if *mi == skill_v as i16 && *mv > 0 {
+                if *mv >= cap && skill_v != V_ARMOR && skill_v != V_WEAPON {
+                    return Err(format!("{} is already at the modifier cap (+{cap}).", SKILL_TABLE[skill_v].name));
+                }
+                let next = if skill_v == V_ARMOR || skill_v == V_WEAPON {
+                    mv.saturating_add(amount)
+                } else {
+                    mv.saturating_add(amount).min(cap)
+                };
+                let added = next - *mv;
+                *mv = next;
+                return Ok(format!(
+                    "\u{00B0}c2Enhanced {}: +{added} {} (total +{next}).",
+                    target.name, SKILL_TABLE[skill_v].name
+                ));
+            }
+        }
+
+        let pos_count = target.mods.iter().filter(|&&(mi, mv)| mi >= 0 && mv > 0).count();
+        let max_mods = if (target.flags & IF_BEYONDBOUNDS) != 0 { 5 } else { 3 };
+        if pos_count >= max_mods {
+            return Err("This item cannot hold any more modifiers.".into());
+        }
+        let Some(slot) = target.mods.iter_mut().find(|s| s.0 == 0 && s.1 == 0) else {
+            return Err("This item has no free modifier slots.".into());
+        };
+        let applied = if skill_v == V_ARMOR || skill_v == V_WEAPON {
+            amount
+        } else {
+            amount.min(cap)
+        };
+        *slot = (skill_v as i16, applied);
+        Ok(format!(
+            "\u{00B0}c2Enhanced {}: +{applied} {}!",
+            target.name, SKILL_TABLE[skill_v].name
+        ))
+    }
+
+    pub fn enhance_item_with_metal(target: &mut ItemInstance, metal: &ItemInstance) -> Result<String, String> {
+        if (target.flags & IF_WEAR) == 0 {
+            return Err("Silver and Gold can only enhance wearable equipment.".into());
+        }
+        if (target.flags & IF_NOENHANCE) != 0 {
+            return Err("This item resists enhancement.".into());
+        }
+        let kind = metal.drdata.first().copied().unwrap_or(1);
+        let units = if metal.drdata.len() >= 5 {
+            u32::from_le_bytes([
+                metal.drdata[1],
+                metal.drdata[2],
+                metal.drdata[3],
+                metal.drdata[4],
+            ])
+            .max(1)
+        } else {
+            1
+        };
+        let (label, boost) = if kind == 2 {
+            ("Gilded", ((units / 25).max(1) * 2).min(8) as i16)
+        } else {
+            ("Silvered", (units / 25).clamp(1, 4) as i16)
+        };
+
+        let mut applied_desc = String::new();
+        for (mi, mv) in target.mods.iter_mut() {
+            if *mi == V_WEAPON as i16 && *mv > 0 {
+                *mv = mv.saturating_add(boost);
+                applied_desc = format!("+{boost} Weapon");
+                break;
+            }
+            if *mi == V_ARMOR as i16 && *mv > 0 {
+                let arm_add = boost.saturating_mul(10);
+                *mv = mv.saturating_add(arm_add);
+                applied_desc = format!("+{:.2} Armor", arm_add as f32 / 20.0);
+                break;
+            }
+        }
+        if applied_desc.is_empty() {
+            if let Some((mi, mv)) = target.mods.iter_mut().find(|(mi, mv)| *mi >= 0 && *mv > 0) {
+                *mv = mv.saturating_add(boost);
+                applied_desc = format!("+{boost} {}", SKILL_TABLE[*mi as usize].name);
+            } else if let Some(slot) = target.mods.iter_mut().find(|s| s.0 == 0 && s.1 == 0) {
+                *slot = (V_HP as i16, boost);
+                applied_desc = format!("+{boost} Hitpoints");
+            }
+        }
+        let tag = format!(" ({label})");
+        if !target.description.contains(&tag) {
+            target.description.push_str(&tag);
+        }
+        Ok(format!(
+            "\u{00B0}c2{label} {} ({applied_desc})!",
+            target.name
+        ))
+    }
+
+    pub fn brew_potion(
+        ch: &mut CharacterRecord,
+        recipe: &str,
+        templates: &TemplateCatalog,
+    ) -> Result<String, String> {
+        let kind = match recipe.trim().to_ascii_lowercase().as_str() {
+            "heal" | "healing" | "hp" => "healing",
+            "mana" | "mp" => "mana",
+            "combo" | "both" => "combo",
+            _ => return Err("Recipes: /brew healing | /brew mana | /brew combo (needs 1 empty flask + 1 alc_* herb).".into()),
+        };
+        let flask_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
+            o.as_ref().and_then(|it| {
+                (it.driver == 32 || it.template_key.starts_with("empty_potion")).then_some(i)
+            })
+        });
+        let Some(fslot) = flask_slot else {
+            return Err("You need an Empty Potion flask in your backpack.".into());
+        };
+        let ing_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
+            o.as_ref().and_then(|it| {
+                (i != fslot
+                    && (it.template_key.starts_with("alc_") || it.id == 0x0100_0043))
+                    .then_some(i)
+            })
+        });
+        let ing_in_citem = ing_slot.is_none()
+            && ch.citem
+                .as_ref()
+                .map(|it| it.template_key.starts_with("alc_") || it.id == 0x0100_0043)
+                .unwrap_or(false);
+        if ing_slot.is_none() && !ing_in_citem {
+            return Err("You need a gathered herb/berry/mushroom (alc_*) to brew.".into());
+        }
+        let alch = ch.prof[P_ALCHEMIST];
+        let tier = if alch >= 15 {
+            3
+        } else if alch >= 5 {
+            2
+        } else {
+            1
+        };
+        let out_key = format!("{kind}_potion{tier}");
+        let Some(tpl) = templates.items.get(&out_key) else {
+            return Err(format!("Potion template '{out_key}' not found."));
+        };
+        let potion = ItemInstance::from_template(tpl);
+        let name = potion.name.clone();
+        if let Some(islot) = ing_slot {
+            ch.inventory[islot] = None;
+        } else {
+            ch.citem = None;
+        }
+        ch.inventory[fslot] = Some(potion);
+        Ok(format!("\u{00B0}c2Brewed {name} (Tier {tier})!"))
+    }
+
     pub fn use_inventory_item(
         ch: &mut CharacterRecord,
         slot: usize,
@@ -683,6 +971,55 @@ impl World {
         let Some(item) = ch.inventory[slot].clone() else {
             return Err("No item in that slot.".into());
         };
+        // Interactive orb / metal enhancement: bag orb/metal + held wearable on cursor.
+        if item.driver == 83 {
+            let Some(mut target) = ch.citem.take() else {
+                return Err("Hold a piece of equipment on your cursor, then use the orb.".into());
+            };
+            match Self::enhance_item_with_orb(&mut target, &item) {
+                Ok(msg) => {
+                    ch.citem = Some(target);
+                    ch.inventory[slot] = None;
+                    return Ok((msg, false));
+                }
+                Err(e) => {
+                    ch.citem = Some(target);
+                    return Err(e);
+                }
+            }
+        }
+        if item.driver == 61 {
+            let Some(mut target) = ch.citem.take() else {
+                return Err("Hold a piece of equipment on your cursor, then use the metal.".into());
+            };
+            match Self::enhance_item_with_metal(&mut target, &item) {
+                Ok(msg) => {
+                    ch.citem = Some(target);
+                    ch.inventory[slot] = None;
+                    return Ok((msg, false));
+                }
+                Err(e) => {
+                    ch.citem = Some(target);
+                    return Err(e);
+                }
+            }
+        }
+        // Interactive alchemy brewing: use empty flask while holding an alc_* ingredient.
+        if item.driver == 32 {
+            if let Some(ref ing) = ch.citem {
+                if ing.template_key.starts_with("alc_") || ing.id == 0x0100_0043 {
+                    let recipe = if ing.template_key.contains("mushroom") {
+                        "healing"
+                    } else if ing.template_key.contains("berry") {
+                        "combo"
+                    } else {
+                        "mana"
+                    };
+                    return Self::brew_potion(ch, recipe, templates).map(|m| (m, false));
+                }
+            }
+            return Err("Hold an herb/berry/mushroom or use /brew healing|mana|combo.".into());
+        }
         // Potions (driver == 1): drdata = [size, hp, mana, endurance]
         if item.driver == 1 && item.drdata.len() >= 4 {
             let size = item.drdata[0];
@@ -780,6 +1117,37 @@ impl World {
         // Teleport Network pad (driver == 18)
         if wi.item.driver == 18 {
             return WorldUseOutcome::OpenTeleportMap;
+        }
+        // World Shrines (driver == 112 or name contains "shrine")
+        if wi.item.driver == 112 || wi.item.name.to_ascii_lowercase().contains("shrine") {
+            let nr = wi
+                .item
+                .drdata
+                .first()
+                .copied()
+                .unwrap_or(((x.abs() + y.abs()) % 64) as u8) as usize;
+            let word = (nr / 32).min(7);
+            let bit = 1u32 << (nr & 31);
+            if (ch.shrine_used[word] & bit) != 0 {
+                return WorldUseOutcome::Messages(vec![
+                    "You have already received this shrine's blessing.".into(),
+                ]);
+            }
+            ch.shrine_used[word] |= bit;
+            let exp_gain = 250u32.saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            if ch.class_id == 2 {
+                ch.base_values[V_MANA] = ch.base_values[V_MANA].saturating_add(1);
+            } else {
+                ch.base_values[V_HP] = ch.base_values[V_HP].saturating_add(1);
+            }
+            Self::recalc_char_stats(ch, rates, 0);
+            ch.hp = ch.max_hp;
+            ch.mana = ch.max_mana;
+            ch.endurance = ch.max_endurance;
+            return WorldUseOutcome::ShrineUsed(format!(
+                "\u{00B0}c2The shrine blesses you! +{exp_gain} EXP, +1 base power, vitals restored."
+            ));
         }
         // Doors (driver == 2 or IF_DOOR) with optional key ID check & auto-close timer.
         if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
@@ -905,6 +1273,25 @@ impl World {
             }
             return WorldUseOutcome::Messages(vec!["That passage appears sealed.".into()]);
         }
+        // Wall switch / lever (`driver == 6`) that opens a linked door at `(drdata[0], drdata[1])`.
+        if wi.item.driver == 6 && wi.item.drdata.len() >= 2 {
+            let tx = wi.item.drdata[0] as i32;
+            let ty = wi.item.drdata[1] as i32;
+            if self.open_door_at(tx, ty, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "You pull the lever and hear a door unlock nearby.".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "The lever clicks, but nothing seems to happen.".into(),
+            ]);
+        }
+        // Ball trap (`driver == 3`) manual inspection.
+        if wi.item.driver == 3 {
+            return WorldUseOutcome::Messages(vec![
+                "An ancient magical trap hums with volatile energy.".into(),
+            ]);
+        }
         // Signs / generic readable objects
         if !wi.item.description.is_empty() {
             return WorldUseOutcome::Messages(vec![format!(
@@ -960,8 +1347,35 @@ impl World {
             msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
         }
 
-        if let Some(lk) = loot_key {
-            if !self.items.contains_key(&(x, y)) {
+        if !self.items.contains_key(&(x, y)) {
+            let mut drop_key = loot_key;
+            if drop_key.is_none() && (self.next_rand() % 100) < 35 {
+                let pool: &[&str] = if lvl <= 5 {
+                    &["healing_potion1", "mana_potion1", "combo_potion1", "silver"]
+                } else if lvl <= 15 {
+                    &[
+                        "healing_potion2",
+                        "mana_potion2",
+                        "silver100",
+                        "sword2q2",
+                        "armor2q2",
+                        "hitpoint_orb5",
+                        "attack_orb5",
+                    ]
+                } else {
+                    &[
+                        "healing_potion3",
+                        "mana_potion3",
+                        "gold100",
+                        "bless_orb5",
+                        "parry_orb5",
+                        "tactics_orb5",
+                    ]
+                };
+                let pick = (self.next_rand() as usize) % pool.len();
+                drop_key = Some(pool[pick].to_string());
+            }
+            if let Some(lk) = drop_key {
                 if let Some(tpl) = self.templates.items.get(&lk) {
                     let inst = ItemInstance::from_template(tpl);
                     if (inst.flags & IF_TAKE) != 0 {
@@ -1235,12 +1649,17 @@ impl World {
                         .min(self.npcs[idx].max_hp - self.npcs[idx].hp);
                     self.npcs[idx].hp += heal;
                     self.npcs[idx].mana -= 3;
+                    let d = ticks_from_legacy(12);
                     self.npcs[idx].action = AC_HEAL_SELF;
-                    self.npcs[idx].duration = 12;
-                    self.npcs[idx].action_end_tick = tick + 12;
-                    self.npcs[idx].cooldown_until_tick = tick + 36;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(36);
                     let ncn = self.npcs[idx].cn as i32;
-                    self.spawn_char_effect(CEF_HEAL, &[ncn, tick as i32], tick + 24);
+                    self.spawn_char_effect(
+                        CEF_HEAL,
+                        &[ncn, tick as i32],
+                        tick + ticks_from_legacy(24),
+                    );
                     continue;
                 }
                 if (self.npcs[idx].fireball_skill > 0 || self.npcs[idx].flash_skill > 0)
@@ -1255,15 +1674,25 @@ impl World {
                     };
                     let dmg = (3 + skill_val / 3).max(2);
                     self.npcs[idx].mana -= 3;
+                    let d = ticks_from_legacy(12);
                     self.npcs[idx].action = if use_fire { AC_ATTACK1 } else { AC_FLASH };
-                    self.npcs[idx].duration = 12;
-                    self.npcs[idx].action_end_tick = tick + 12;
-                    self.npcs[idx].cooldown_until_tick = tick + 34;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(34);
                     let ncn = self.npcs[idx].cn as i32;
                     if use_fire {
-                        self.spawn_tile_effect(px, py, &[CEF_EXPLODE, tick as i32, 59000], tick + 18);
+                        self.spawn_tile_effect(
+                            px,
+                            py,
+                            &[CEF_EXPLODE, tick as i32, 59000],
+                            tick + ticks_from_legacy(18),
+                        );
                     } else {
-                        self.spawn_char_effect(CEF_STRIKE, &[ncn, px, py], tick + 14);
+                        self.spawn_char_effect(
+                            CEF_STRIKE,
+                            &[ncn, px, py],
+                            tick + ticks_from_legacy(14),
+                        );
                     }
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
@@ -1274,10 +1703,11 @@ impl World {
                 }
                 if dist <= 1 {
                     let dmg = (2 + self.npcs[idx].weapon_dmg / 3 + self.npcs[idx].level / 3).max(1);
+                    let d = ticks_from_legacy(12);
                     self.npcs[idx].action = AC_ATTACK1;
-                    self.npcs[idx].duration = 12;
-                    self.npcs[idx].action_end_tick = tick + 12;
-                    self.npcs[idx].cooldown_until_tick = tick + 24;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(24);
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
@@ -1295,10 +1725,11 @@ impl World {
                         self.npc_pos.remove(&(nx, ny));
                         self.npcs[idx].x = tx;
                         self.npcs[idx].y = ty;
+                        let d = ticks_from_legacy(10);
                         self.npcs[idx].action = AC_WALK;
-                        self.npcs[idx].duration = 10;
-                        self.npcs[idx].action_end_tick = tick + 10;
-                        self.npcs[idx].cooldown_until_tick = tick + 14;
+                        self.npcs[idx].duration = d as u8;
+                        self.npcs[idx].action_end_tick = tick + d;
+                        self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(14);
                         self.npc_pos.insert((tx, ty), idx);
                     }
                 }
@@ -1316,10 +1747,11 @@ impl World {
                     self.npcs[idx].x = tx;
                     self.npcs[idx].y = ty;
                     self.npcs[idx].dir = dir_from_delta(dx, dy);
+                    let d = ticks_from_legacy(12);
                     self.npcs[idx].action = AC_WALK;
-                    self.npcs[idx].duration = 12;
-                    self.npcs[idx].action_end_tick = tick + 12;
-                    self.npcs[idx].cooldown_until_tick = tick + 16;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(16);
                     self.npc_pos.insert((tx, ty), idx);
                 }
             }
@@ -1637,6 +2069,9 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         bank_gold: 0,
         depot: vec![None; MAXDEPOT],
         prof: [0; astonia_proto::P_MAX],
+        shrine_used: [0; 8],
+        shrine_continuity: 100,
+        clan_id: 0,
     }
 }
 
@@ -2019,5 +2454,202 @@ mod tests {
         assert!(matches!(picked, WorldUseOutcome::Messages(ref m) if m[0].contains("picked Adygalah")));
         let picked_again = world.use_world_item(&mut ch, 22, 22, &rates, 21);
         assert!(matches!(picked_again, WorldUseOutcome::Messages(ref m) if m[0].contains("Nothing left")));
+    }
+
+    #[test]
+    fn orbs_metals_alchemy_and_shrines_work() {
+        let mut world = test_world();
+        world.templates.items.insert(
+            "mana_potion1".into(),
+            ItemTemplate {
+                key: "mana_potion1".into(),
+                name: "Mana Potion".into(),
+                sprite: 10291,
+                flags: IF_TAKE | IF_USE,
+                ..ItemTemplate::default()
+            },
+        );
+        world.templates.items.insert(
+            "healing_potion2".into(),
+            ItemTemplate {
+                key: "healing_potion2".into(),
+                name: "Healing Potion II".into(),
+                sprite: 10296,
+                flags: IF_TAKE | IF_USE,
+                ..ItemTemplate::default()
+            },
+        );
+        let rates = WorldRates::default();
+        let mut ch = make_test_char(1, 10);
+
+        // Orb enhancement + IF_NOENHANCE check
+        let mut sword = ItemInstance {
+            name: "Iron Sword".into(),
+            flags: IF_TAKE | IF_WNRHAND,
+            mods: [(V_WEAPON as i16, 10), (0, 0), (0, 0), (0, 0), (0, 0)],
+            ..ItemInstance::default()
+        };
+        let orb = ItemInstance {
+            name: "Orb of 5 Attack".into(),
+            driver: 83,
+            drdata: vec![V_ATTACK as u8, 5],
+            ..ItemInstance::default()
+        };
+        assert!(World::enhance_item_with_orb(&mut sword, &orb).unwrap().contains("+5 Attack"));
+        assert!(sword.mods.iter().any(|&(m, v)| m == V_ATTACK as i16 && v == 5));
+        let mut cursed = sword.clone();
+        cursed.flags |= IF_NOENHANCE;
+        assert!(World::enhance_item_with_orb(&mut cursed, &orb).is_err());
+
+        // Silver/Gold metal enhancement
+        let gold_bar = ItemInstance {
+            name: "Gold".into(),
+            driver: 61,
+            drdata: vec![2, 100, 0, 0, 0],
+            ..ItemInstance::default()
+        };
+        assert!(World::enhance_item_with_metal(&mut sword, &gold_bar).unwrap().contains("Gilded"));
+        assert_eq!(sword.mods[0].1, 18); // 10 + 8
+
+        // Alchemy brewing with Alchemist tier scaling
+        ch.prof[P_ALCHEMIST] = 5;
+        ch.inventory[30] = Some(ItemInstance {
+            template_key: "empty_potion1".into(),
+            driver: 32,
+            ..ItemInstance::default()
+        });
+        ch.inventory[31] = Some(ItemInstance {
+            template_key: "alc_flower1".into(),
+            id: 0x0100_0043,
+            ..ItemInstance::default()
+        });
+        let brewed = World::brew_potion(&mut ch, "healing", &world.templates).unwrap();
+        assert!(brewed.contains("Tier 2"));
+        assert_eq!(
+            ch.inventory[30].as_ref().map(|i| i.template_key.as_str()),
+            Some("healing_potion2")
+        );
+
+        // World Shrine blessing & duplicate guard
+        world.items.insert(
+            (30, 30),
+            WorldItem {
+                item: ItemInstance {
+                    name: "Ancient Shrine".into(),
+                    driver: 112,
+                    drdata: vec![3],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 0,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        let s1 = world.use_world_item(&mut ch, 30, 30, &rates, 10);
+        assert!(matches!(s1, WorldUseOutcome::ShrineUsed(_)));
+        assert_ne!(ch.shrine_used[0] & (1 << 3), 0);
+        let s2 = world.use_world_item(&mut ch, 30, 30, &rates, 11);
+        assert!(matches!(s2, WorldUseOutcome::Messages(ref m) if m[0].contains("already received")));
+    }
+
+    #[test]
+    fn step_action_and_balltrap_mechanics() {
+        let mut world =
+            World::from_map_and_templates(WorldMap::empty(64, 64), TemplateCatalog::default());
+        world.items.insert(
+            (12, 10),
+            WorldItem {
+                item: ItemInstance {
+                    name: "Castle Door".into(),
+                    driver: 2,
+                    flags: IF_DOOR | IF_MOVEBLOCK | IF_SIGHTBLOCK,
+                    sprite: 100,
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 100,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        world.items.insert(
+            (10, 10),
+            WorldItem {
+                item: ItemInstance {
+                    name: "opentrap".into(),
+                    driver: 6,
+                    flags: IF_STEPACTION,
+                    drdata: vec![12, 10],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 0,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        assert!(world.tile_blocks_sight(12, 10));
+        let out = world.trigger_step_action(10, 10, 100);
+        assert!(matches!(out, Some(StepActionOutcome::Message(_))));
+        assert!(!world.tile_blocks_sight(12, 10));
+        assert!(world.items.get(&(12, 10)).unwrap().is_door_open);
+
+        // Step teleporter (driver 10)
+        world.items.insert(
+            (15, 15),
+            WorldItem {
+                item: ItemInstance {
+                    name: "city_exit".into(),
+                    driver: 10,
+                    flags: IF_STEPACTION,
+                    drdata: vec![50, 0, 60, 0, 2, 0],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 0,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        assert_eq!(
+            world.trigger_step_action(15, 15, 100),
+            Some(StepActionOutcome::Teleport {
+                area: 2,
+                x: 50,
+                y: 60
+            })
+        );
+
+        // Ball trap (driver 3) firing +6 east with power 40
+        world.items.insert(
+            (20, 20),
+            WorldItem {
+                item: ItemInstance {
+                    name: "balltrap".into(),
+                    driver: 3,
+                    drdata: vec![128 + 6, 128, 40],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 0,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        let misses = world.tick_balltraps(200, &[(100, 20, 25)]);
+        assert!(misses.is_empty());
+        let hits = world.tick_balltraps(200, &[(100, 23, 20)]);
+        assert_eq!(hits, vec![(100, 20)]);
     }
 }

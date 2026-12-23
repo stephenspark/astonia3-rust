@@ -57,6 +57,25 @@ fn sv_text_resets_and_updates_pent_strings() {
 }
 
 #[test]
+fn sv_tickrate_sets_and_clamps() {
+    let pkt60 = [54u8, 60u8];
+    sv_tickrate(pkt60.as_ptr());
+    assert_eq!(crate::net::current_tickrate(), 60);
+
+    let pkt_hi = [54u8, 250u8];
+    sv_tickrate(pkt_hi.as_ptr());
+    assert_eq!(crate::net::current_tickrate(), 120);
+
+    let pkt_lo = [54u8, 2u8];
+    sv_tickrate(pkt_lo.as_ptr());
+    assert_eq!(crate::net::current_tickrate(), 12);
+
+    let pkt24 = [54u8, 24u8];
+    sv_tickrate(pkt24.as_ptr());
+    assert_eq!(crate::net::current_tickrate(), 24);
+}
+
+#[test]
 fn sv_conname_copies_container_title() {
     let name = b"Wooden Chest";
     let mut pkt = Vec::with_capacity(2 + name.len());

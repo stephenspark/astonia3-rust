@@ -1,0 +1,191 @@
+# Declarative regional quest chains across Zones 15, 16, 17, 19, 29, 31, 36, and 37.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "slay_swampbeast"
+questlog_index = 21
+title = "Slay the Swampbeast"
+description = "Defeat 5 Swamp Beastlings in the Swamp for Clara."
+npc = "Clara"
+trigger_words = ["hello", "quest", "swamp", "beast"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Swamp Beastling"
+target_kills = 5
+requires_level = 23
+reward_exp = 22500
+reward_gold = 1500
+reward_items = ["healing_potion3"]
+start_text = "Those dreadful Swamp Beastlings stalk the mire! Slay 5 of them and report back."
+complete_text = "The swamp feels safer already. Thank you, brave adventurer!"
+already_done_text = "You have already cleared the beasts for me."
+
+[[quest]]
+id = "praying_mantis_stew"
+questlog_index = 23
+title = "Praying Mantis Stew"
+description = "Hunt 4 Praying Mantises in the Forest for William."
+npc = "William"
+trigger_words = ["hello", "quest", "mantis", "stew"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Praying Mantis"
+target_kills = 4
+requires_level = 20
+reward_exp = 15000
+reward_gold = 1000
+start_text = "Nothing beats a bowl of Praying Mantis stew! Hunt 4 in the forest and report back."
+complete_text = "Splendid! Dinner is saved!"
+already_done_text = "Thanks again for the mantis legs!"
+
+[[quest]]
+id = "the_spider_queen"
+questlog_index = 24
+title = "The Spider Queen"
+description = "Defeat the Spider Queen deep in the Forest for the Hermit."
+npc = "Hermit"
+trigger_words = ["hello", "quest", "spider", "queen"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Spider Queen"
+target_kills = 1
+requires_level = 25
+reward_exp = 25000
+reward_gold = 2000
+reward_items = ["mana_potion3"]
+start_text = "The Spider Queen rules the dark glade. Slay her and report back to me."
+complete_text = "Peace returns to the woods. Take this potion with my blessing."
+already_done_text = "The woods remember your deed."
+
+[[quest]]
+id = "old_governors_cross"
+questlog_index = 30
+title = "The Old Governor's Cross"
+description = "Defeat 6 Apprentice Robbers around Exkordon for Cervik."
+npc = "Cervik"
+trigger_words = ["hello", "quest", "governor", "cross"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Apprentice Robber"
+target_kills = 6
+requires_level = 30
+reward_exp = 30000
+reward_gold = 2500
+start_text = "Cutpurses have made off with the old governor's relics. Defeat 6 Apprentice Robbers and report back."
+complete_text = "Exkordon owes you a debt for keeping the streets clean."
+already_done_text = "You have already handled those robbers."
+
+[[quest]]
+id = "join_the_tribe"
+questlog_index = 32
+title = "Join the Tribe"
+description = "Prove your worth by defeating 5 Harpies in the Nomad Plains for Kalanur."
+npc = "Kalanur"
+trigger_words = ["hello", "quest", "tribe", "nomad"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Harpy"
+target_kills = 5
+requires_level = 63
+reward_exp = 100000
+reward_gold = 6000
+start_text = "To walk among our tribe, prove your strength! Slay 5 Harpies and report back."
+complete_text = "You fight with the spirit of the plains. Welcome, friend of the tribe!"
+already_done_text = "You are already honored among our tribe."
+
+[[quest]]
+id = "grolms_spoils"
+questlog_index = 41
+title = "A Grolm's Spoils"
+description = "Defeat 4 Grolms near Brannington for Brenneth."
+npc = "Brenneth"
+trigger_words = ["hello", "quest", "grolm", "spoils"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Grolm"
+target_kills = 4
+requires_level = 33
+reward_exp = 15000
+reward_gold = 1800
+start_text = "Grolms have been raiding our caravans. Defeat 4 Grolms and report back."
+complete_text = "Fine work! Here is your bounty from Brannington."
+already_done_text = "The roads are safer thanks to you."
+
+[[quest]]
+id = "brannington_bear_hunt"
+questlog_index = 39
+title = "Bear Hunt - Again"
+description = "Defeat 5 Bears around Brannington Forest for Brenneth."
+npc = "Brenneth"
+trigger_words = ["bear", "forest", "hunt"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Bear"
+target_kills = 5
+requires_level = 32
+reward_exp = 40000
+reward_gold = 2200
+start_text = "Bears have grown bold near the northern road. Thin out 5 of them and report back."
+complete_text = "Well hunted! Travelers can breathe easier now."
+already_done_text = "You have already cleared the bears."
+
+[[quest]]
+id = "miners_misery"
+questlog_index = 47
+title = "A Miner's Misery"
+description = "Defeat 6 Lizard Warriors in Grimroot for the Dwarven Chief."
+npc = "Dwarven Chief"
+trigger_words = ["hello", "quest", "miner", "misery", "lizard"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Lizard Warrior"
+target_kills = 6
+requires_level = 85
+reward_exp = 285000
+reward_gold = 12000
+start_text = "The lizardfolk drive our miners from the deep veins! Slay 6 Lizard Warriors and report back."
+complete_text = "By stone and anvil, you fought like a dwarf! Take your reward."
+already_done_text = "The deep halls ring with your deeds."
+
+[[quest]]
+id = "lizards_teeth"
+questlog_index = 51
+title = "Lizard's Teeth"
+description = "Slay 5 Lizard Guards in Grimroot for the Dwarven Shaman."
+npc = "Dwarven Shaman"
+trigger_words = ["hello", "quest", "teeth", "shaman"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Lizard Guard"
+target_kills = 5
+requires_level = 95
+reward_exp = 395000
+reward_gold = 15000
+start_text = "My wards require the might of Lizard Guards. Defeat 5 of them and report back."
+complete_text = "The spirits smile upon your strength."
+already_done_text = "The wards still hold strong thanks to you."
+
+[[quest]]
+id = "amazon_invaders"
+questlog_index = 59
+title = "Amazon Invaders"
+description = "Defeat 6 Amazons invading Caligar for Glori."
+npc = "Glori"
+trigger_words = ["hello", "quest", "amazon", "invaders"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Amazon"
+target_kills = 6
+requires_level = 55
+reward_exp = 80000
+reward_gold = 5000
+start_text = "Amazons press against our walls! Defeat 6 Amazons and report back to me."
+complete_text = "Caligar stands firm thanks to your courage!"
+already_done_text = "You have already pushed the invaders back."
+
+[[quest]]
+id = "arkhata_bandits"
+questlog_index = 65
+title = "Rammy's Crown"
+description = "Defeat 5 Bandits threatening Arkhata for the Bridge Guard."
+npc = "Bridge Guard"
+trigger_words = ["hello", "quest", "crown", "bandit"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Bandit"
+target_kills = 5
+requires_level = 48
+reward_exp = 60000
+reward_gold = 4000
+start_text = "Bandits lurk along the bridge road to Arkhata. Drive off 5 Bandits and report back."
+complete_text = "The bridge is safe once more. Arkhata thanks you!"
+already_done_text = "The bridge road remains clear."

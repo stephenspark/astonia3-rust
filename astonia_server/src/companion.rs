@@ -2,8 +2,8 @@
 //! Matches `SV_COMPANION` (20 bytes) and client `CompanionSnapshot::parse_packet`.
 
 use astonia_proto::{
-    dir_from_delta, WorldRates, AC_ATTACK1, AC_HEAL_SELF, AC_IDLE, AC_WALK, CEF_EXPLODE, CEF_HEAL,
-    COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE,
+    dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_HEAL_SELF, AC_IDLE, AC_WALK,
+    CEF_EXPLODE, CEF_HEAL, COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE,
     COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE,
     COMP_TYPE_WARRIOR, SV_COMPANION, TICKS,
 };
@@ -216,11 +216,16 @@ impl CompanionState {
             let heal = (6 + self.level).min(owner.max_hp - owner.hp);
             owner.hp += heal;
             self.mana -= 3;
+            let d = ticks_from_legacy(10);
             self.action = AC_HEAL_SELF;
-            self.duration = 10;
-            self.action_end_tick = tick + 10;
-            self.cooldown_until_tick = tick + 36;
-            world.spawn_char_effect(CEF_HEAL, &[owner_cn as i32, tick as i32], tick + 24);
+            self.duration = d as u8;
+            self.action_end_tick = tick + d;
+            self.cooldown_until_tick = tick + ticks_from_legacy(36);
+            world.spawn_char_effect(
+                CEF_HEAL,
+                &[owner_cn as i32, tick as i32],
+                tick + ticks_from_legacy(24),
+            );
             msgs.push(format!(
                 "\u{00B0}c2{} heals you for +{heal} HP.",
                 self.display_name()
@@ -254,15 +259,16 @@ impl CompanionState {
                 if self.kind == COMP_TYPE_MAGE && d_target <= 5 && self.mana >= 2 {
                     self.mana -= 2;
                     let dmg = 4 + self.level;
+                    let d = ticks_from_legacy(10);
                     self.action = AC_ATTACK1;
-                    self.duration = 10;
-                    self.action_end_tick = tick + 10;
-                    self.cooldown_until_tick = tick + 28;
+                    self.duration = d as u8;
+                    self.action_end_tick = tick + d;
+                    self.cooldown_until_tick = tick + ticks_from_legacy(28);
                     world.spawn_tile_effect(
                         tx,
                         ty,
                         &[CEF_EXPLODE, tick as i32, 59000],
-                        tick + 18,
+                        tick + ticks_from_legacy(18),
                     );
                     let (dmsgs, _) = world.damage_npc_magic(
                         idx,
@@ -278,10 +284,11 @@ impl CompanionState {
 
                 if d_target <= 1 {
                     let dmg = (3 + self.level / 2).max(2);
+                    let d = ticks_from_legacy(10);
                     self.action = AC_ATTACK1;
-                    self.duration = 10;
-                    self.action_end_tick = tick + 10;
-                    self.cooldown_until_tick = tick + 20;
+                    self.duration = d as u8;
+                    self.action_end_tick = tick + d;
+                    self.cooldown_until_tick = tick + ticks_from_legacy(20);
                     let (dmsgs, _) = world.damage_npc_magic(
                         idx,
                         owner,
@@ -304,10 +311,11 @@ impl CompanionState {
                     self.dir = dir_from_delta(nx - self.x, ny - self.y);
                     self.x = nx;
                     self.y = ny;
+                    let d = ticks_from_legacy(6);
                     self.action = AC_WALK;
-                    self.duration = 6;
-                    self.action_end_tick = tick + 6;
-                    self.cooldown_until_tick = tick + 7;
+                    self.duration = d as u8;
+                    self.action_end_tick = tick + d;
+                    self.cooldown_until_tick = tick + ticks_from_legacy(7);
                     return msgs;
                 }
             }
@@ -325,10 +333,11 @@ impl CompanionState {
                 self.dir = dir_from_delta(nx - self.x, ny - self.y);
                 self.x = nx;
                 self.y = ny;
+                let d = ticks_from_legacy(6);
                 self.action = AC_WALK;
-                self.duration = 6;
-                self.action_end_tick = tick + 6;
-                self.cooldown_until_tick = tick + 7;
+                self.duration = d as u8;
+                self.action_end_tick = tick + d;
+                self.cooldown_until_tick = tick + ticks_from_legacy(7);
             }
         }
 
