@@ -5,8 +5,44 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use astonia_proto::WorldRates;
+use astonia_proto::{WorldRates, INVENTORYSIZE, MAXDEPOT, P_MAX, V_MAX};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+use crate::items::{
+    decode_legacy_inventory, decode_legacy_skills, default_class_skills, ItemInstance,
+};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredSkills {
+    values: Vec<i16>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredInvEntry {
+    slot: usize,
+    item: ItemInstance,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredInventory {
+    #[serde(default)]
+    entries: Vec<StoredInvEntry>,
+    #[serde(default)]
+    citem: Option<ItemInstance>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredDepot {
+    #[serde(default)]
+    entries: Vec<StoredInvEntry>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredProf {
+    #[serde(default)]
+    levels: Vec<u8>,
+}
 
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
@@ -41,6 +77,17 @@ pub struct CharacterRecord {
     pub sprite: u32,
     pub dir: u8,
     pub is_admin: bool,
+    pub base_values: [i16; V_MAX],
+    pub eff_values: [i16; V_MAX],
+    pub inventory: Vec<Option<ItemInstance>>,
+    pub citem: Option<ItemInstance>,
+    pub speed_mode: u8,
+    pub fight_mode: u8,
+    pub has_saved_inventory: bool,
+    pub area_id: u16,
+    pub bank_gold: u32,
+    pub depot: Vec<Option<ItemInstance>>,
+    pub prof: [u8; P_MAX],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +115,8 @@ pub trait Store {
     fn add_flag(&self, char_id: i64, flag: &str) -> Result<(), String>;
     fn get_quest_state(&self, char_id: i64, quest_id: &str) -> Result<QuestState, String>;
     fn set_quest_state(&self, char_id: i64, quest_id: &str, state: QuestState) -> Result<(), String>;
+    fn get_quest_progress(&self, char_id: i64, quest_id: &str) -> Result<(QuestState, u32), String>;
+    fn set_quest_progress(&self, char_id: i64, quest_id: &str, state: QuestState, progress: u32) -> Result<(), String>;
     fn seed_defaults(&self) -> Result<(), String>;
 }
 
@@ -212,12 +261,19 @@ impl SqliteStore {
             )
             .map_err(|e| format!("sqlite schema init failed: {e}"))?;
 
-        // Safe additive migrations for existing SQLite databases to preserve legacy MariaDB blobs.
+        // Safe additive migrations for existing SQLite databases.
         for ddl in [
             "ALTER TABLE characters ADD COLUMN legacy_chr BLOB",
             "ALTER TABLE characters ADD COLUMN legacy_item BLOB",
             "ALTER TABLE characters ADD COLUMN legacy_ppd BLOB",
             "ALTER TABLE characters ADD COLUMN legacy_area INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE characters ADD COLUMN skills_toml TEXT",
+            "ALTER TABLE characters ADD COLUMN inventory_toml TEXT",
+            "ALTER TABLE characters ADD COLUMN area_id INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE characters ADD COLUMN bank_gold INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN depot_toml TEXT",
+            "ALTER TABLE characters ADD COLUMN prof_toml TEXT",
+            "ALTER TABLE quest_progress ADD COLUMN progress INTEGER NOT NULL DEFAULT 0",
         ] {
             let _ = self.conn.execute(ddl, []);
         }
@@ -444,7 +500,9 @@ impl Store for SqliteStore {
                 "SELECT a.id, a.email, a.password_hash, a.is_admin, a.paid_till,
                         c.id, c.name, c.class_id, c.level, c.hp, c.max_hp, c.mana, c.max_mana,
                         c.endurance, c.max_endurance, c.lifeshield, c.exp, c.exp_used, c.mil_exp,
-                        c.gold, c.x, c.y, c.sprite, c.dir
+                        c.gold, c.x, c.y, c.sprite, c.dir,
+                        c.skills_toml, c.inventory_toml, c.legacy_chr, c.legacy_item,
+                        c.area_id, c.bank_gold, c.depot_toml, c.prof_toml
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -458,12 +516,95 @@ impl Store for SqliteStore {
                         is_admin: is_admin != 0,
                         paid_till: r.get(4)?,
                     };
+                    let class_id: i32 = r.get(7)?;
+                    let level: i32 = r.get(8)?;
+                    let skills_toml: Option<String> = r.get(24)?;
+                    let inv_toml: Option<String> = r.get(25)?;
+                    let legacy_chr: Option<Vec<u8>> = r.get(26)?;
+                    let legacy_item: Option<Vec<u8>> = r.get(27)?;
+                    let area_id: i64 = r.get(28)?;
+                    let bank_gold: i64 = r.get(29)?;
+                    let depot_toml: Option<String> = r.get(30)?;
+                    let prof_toml: Option<String> = r.get(31)?;
+
+                    let prof = if let Some(ref s) = prof_toml {
+                        let mut arr = [0u8; P_MAX];
+                        if let Ok(st) = toml::from_str::<StoredProf>(s) {
+                            let n = st.levels.len().min(P_MAX);
+                            arr[..n].copy_from_slice(&st.levels[..n]);
+                        }
+                        arr
+                    } else if let Some(ref chr_b) = legacy_chr {
+                        let mut arr = [0u8; P_MAX];
+                        if chr_b.len() >= 1092 {
+                            arr.copy_from_slice(&chr_b[1072..1092]);
+                        }
+                        arr
+                    } else {
+                        [0u8; P_MAX]
+                    };
+
+                    let base_values = if let Some(ref s) = skills_toml {
+                        toml::from_str::<StoredSkills>(s)
+                            .ok()
+                            .filter(|st| st.values.len() == V_MAX)
+                            .map(|st| {
+                                let mut arr = [0i16; V_MAX];
+                                arr.copy_from_slice(&st.values);
+                                arr
+                            })
+                            .unwrap_or_else(|| default_class_skills(class_id, level))
+                    } else if let Some(ref chr_b) = legacy_chr {
+                        decode_legacy_skills(chr_b)
+                            .unwrap_or_else(|| default_class_skills(class_id, level))
+                    } else {
+                        default_class_skills(class_id, level)
+                    };
+
+                    let (inventory, citem, has_saved_inventory) = if let Some(ref s) = inv_toml {
+                        if let Ok(st) = toml::from_str::<StoredInventory>(s) {
+                            let mut slots = vec![None; INVENTORYSIZE];
+                            for entry in st.entries {
+                                if entry.slot < INVENTORYSIZE {
+                                    slots[entry.slot] = Some(entry.item);
+                                }
+                            }
+                            (slots, st.citem, true)
+                        } else {
+                            (vec![None; INVENTORYSIZE], None, false)
+                        }
+                    } else if let (Some(ref chr_b), Some(ref itm_b)) = (legacy_chr, legacy_item) {
+                        if chr_b.len() >= 1092 && !itm_b.is_empty() {
+                            let (slots, ci) = decode_legacy_inventory(chr_b, itm_b);
+                            let any_item = slots.iter().any(|o| o.is_some()) || ci.is_some();
+                            (slots, ci, any_item)
+                        } else {
+                            (vec![None; INVENTORYSIZE], None, false)
+                        }
+                    } else {
+                        (vec![None; INVENTORYSIZE], None, false)
+                    };
+
+                    let depot = if let Some(ref s) = depot_toml {
+                        let mut slots = vec![None; MAXDEPOT];
+                        if let Ok(st) = toml::from_str::<StoredDepot>(s) {
+                            for entry in st.entries {
+                                if entry.slot < MAXDEPOT {
+                                    slots[entry.slot] = Some(entry.item);
+                                }
+                            }
+                        }
+                        slots
+                    } else {
+                        vec![None; MAXDEPOT]
+                    };
+
                     let ch = CharacterRecord {
                         id: r.get(5)?,
                         account_id: acc.id,
                         name: r.get(6)?,
-                        class_id: r.get(7)?,
-                        level: r.get(8)?,
+                        class_id,
+                        level,
                         hp: r.get(9)?,
                         max_hp: r.get(10)?,
                         mana: r.get(11)?,
@@ -480,6 +621,17 @@ impl Store for SqliteStore {
                         sprite: r.get::<_, i64>(22)? as u32,
                         dir: r.get::<_, i32>(23)? as u8,
                         is_admin: is_admin != 0,
+                        base_values,
+                        eff_values: base_values,
+                        inventory,
+                        citem,
+                        speed_mode: 0,
+                        fight_mode: 0,
+                        has_saved_inventory,
+                        area_id: area_id.max(1) as u16,
+                        bank_gold: bank_gold.max(0) as u32,
+                        depot,
+                        prof,
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -560,14 +712,56 @@ impl Store for SqliteStore {
     }
 
     fn save_character(&self, ch: &CharacterRecord) -> Result<(), String> {
+        let skills_toml = toml::to_string(&StoredSkills {
+            values: ch.base_values.to_vec(),
+        })
+        .unwrap_or_default();
+        let entries: Vec<StoredInvEntry> = ch
+            .inventory
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, opt)| {
+                opt.as_ref().map(|item| StoredInvEntry {
+                    slot,
+                    item: item.clone(),
+                })
+            })
+            .collect();
+        let inv_toml = toml::to_string(&StoredInventory {
+            entries,
+            citem: ch.citem.clone(),
+        })
+        .unwrap_or_default();
+        let depot_entries: Vec<StoredInvEntry> = ch
+            .depot
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, opt)| {
+                opt.as_ref().map(|item| StoredInvEntry {
+                    slot,
+                    item: item.clone(),
+                })
+            })
+            .collect();
+        let depot_toml = toml::to_string(&StoredDepot {
+            entries: depot_entries,
+        })
+        .unwrap_or_default();
+        let prof_toml = toml::to_string(&StoredProf {
+            levels: ch.prof.to_vec(),
+        })
+        .unwrap_or_default();
+
         self.conn
             .execute(
                 "UPDATE characters SET
                     level = ?1, hp = ?2, max_hp = ?3, mana = ?4, max_mana = ?5,
                     endurance = ?6, max_endurance = ?7, lifeshield = ?8,
                     exp = ?9, exp_used = ?10, mil_exp = ?11, gold = ?12,
-                    x = ?13, y = ?14, dir = ?15, updated_at = ?16
-                 WHERE id = ?17",
+                    x = ?13, y = ?14, dir = ?15, updated_at = ?16,
+                    skills_toml = ?17, inventory_toml = ?18,
+                    area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22
+                 WHERE id = ?23",
                 params![
                     ch.level,
                     ch.hp,
@@ -585,6 +779,12 @@ impl Store for SqliteStore {
                     ch.y,
                     ch.dir as i32,
                     unix_now(),
+                    skills_toml,
+                    inv_toml,
+                    ch.area_id as i64,
+                    ch.bank_gold as i64,
+                    depot_toml,
+                    prof_toml,
                     ch.id
                 ],
             )
@@ -665,23 +865,43 @@ impl Store for SqliteStore {
     }
 
     fn get_quest_state(&self, char_id: i64, quest_id: &str) -> Result<QuestState, String> {
-        let val: Option<String> = self
-            .conn
-            .query_row(
-                "SELECT state FROM quest_progress WHERE char_id = ?1 AND quest_id = ?2",
-                params![char_id, quest_id],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?;
-        Ok(match val.as_deref() {
-            Some("active") => QuestState::Active,
-            Some("completed") => QuestState::Completed,
-            _ => QuestState::NotStarted,
-        })
+        Ok(self.get_quest_progress(char_id, quest_id)?.0)
     }
 
     fn set_quest_state(&self, char_id: i64, quest_id: &str, state: QuestState) -> Result<(), String> {
+        self.set_quest_progress(char_id, quest_id, state, 0)
+    }
+
+    fn get_quest_progress(&self, char_id: i64, quest_id: &str) -> Result<(QuestState, u32), String> {
+        let val: Option<(String, i64)> = self
+            .conn
+            .query_row(
+                "SELECT state, progress FROM quest_progress WHERE char_id = ?1 AND quest_id = ?2",
+                params![char_id, quest_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        Ok(match val {
+            Some((s, p)) => {
+                let st = match s.as_str() {
+                    "active" => QuestState::Active,
+                    "completed" => QuestState::Completed,
+                    _ => QuestState::NotStarted,
+                };
+                (st, p.max(0) as u32)
+            }
+            None => (QuestState::NotStarted, 0),
+        })
+    }
+
+    fn set_quest_progress(
+        &self,
+        char_id: i64,
+        quest_id: &str,
+        state: QuestState,
+        progress: u32,
+    ) -> Result<(), String> {
         let s = match state {
             QuestState::NotStarted => "not_started",
             QuestState::Active => "active",
@@ -689,10 +909,10 @@ impl Store for SqliteStore {
         };
         self.conn
             .execute(
-                "INSERT INTO quest_progress (char_id, quest_id, state, updated_at)
-                 VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(char_id, quest_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at",
-                params![char_id, quest_id, s, unix_now()],
+                "INSERT INTO quest_progress (char_id, quest_id, state, progress, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(char_id, quest_id) DO UPDATE SET state = excluded.state, progress = excluded.progress, updated_at = excluded.updated_at",
+                params![char_id, quest_id, s, progress as i64, unix_now()],
             )
             .map_err(|e| e.to_string())?;
         Ok(())
@@ -734,7 +954,47 @@ mod tests {
 
         let cid = store.create_character("HeroOne", "secret1", "h@local", 1, false).unwrap();
         assert!(cid > 0);
-        assert!(store.authenticate("heroone", "secret1").unwrap().is_some());
+        let (_, mut hero) = store.authenticate("heroone", "secret1").unwrap().unwrap();
+        hero.base_values[astonia_proto::V_ATTACK] = 17;
+        hero.inventory[astonia_proto::WN_RHAND] = Some(ItemInstance {
+            template_key: "sword1q1".into(),
+            name: "Sword".into(),
+            sprite: 10200,
+            flags: astonia_proto::IF_TAKE | astonia_proto::IF_WNRHAND,
+            ..ItemInstance::default()
+        });
+        hero.area_id = 3;
+        hero.bank_gold = 1234;
+        hero.prof[astonia_proto::P_ATHLETE] = 5;
+        hero.depot[0] = Some(ItemInstance {
+            template_key: "healing_potion1".into(),
+            name: "Healing Potion".into(),
+            sprite: 10292,
+            flags: astonia_proto::IF_TAKE,
+            ..ItemInstance::default()
+        });
+        store.save_character(&hero).unwrap();
+        let (_, reloaded) = store.authenticate("HeroOne", "secret1").unwrap().unwrap();
+        assert_eq!(reloaded.base_values[astonia_proto::V_ATTACK], 17);
+        assert_eq!(reloaded.area_id, 3);
+        assert_eq!(reloaded.bank_gold, 1234);
+        assert_eq!(reloaded.prof[astonia_proto::P_ATHLETE], 5);
+        store.set_quest_progress(reloaded.id, "bear_hunt", QuestState::Active, 3).unwrap();
+        assert_eq!(
+            store.get_quest_progress(reloaded.id, "bear_hunt").unwrap(),
+            (QuestState::Active, 3)
+        );
+        assert_eq!(
+            reloaded.depot[0].as_ref().map(|i| i.sprite),
+            Some(10292)
+        );
+        assert_eq!(
+            reloaded.inventory[astonia_proto::WN_RHAND]
+                .as_ref()
+                .map(|i| i.sprite),
+            Some(10200)
+        );
+        assert!(reloaded.has_saved_inventory);
         assert!(store.delete_character("HeroOne", "secret1").unwrap());
         assert!(store.authenticate("HeroOne", "secret1").unwrap().is_none());
     }

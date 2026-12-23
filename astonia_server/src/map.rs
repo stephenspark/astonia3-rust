@@ -1,10 +1,15 @@
-//! Astonia 3 `.map` zone loader.
+//! Astonia 3 `.map` zone loader and bounded 8-directional A* pathfinding.
 
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use astonia_proto::{MF_INDOORS, MF_MOVEBLOCK, MF_NEUTRAL, MF_PEACE, MF_RESTAREA, MF_SHOUTBLOCK, MF_SIGHTBLOCK, MF_SOUNDBLOCK};
+use astonia_proto::{
+    MF_DOOR, MF_INDOORS, MF_MOVEBLOCK, MF_NEUTRAL, MF_PEACE, MF_RESTAREA, MF_SHOUTBLOCK,
+    MF_SIGHTBLOCK, MF_SOUNDBLOCK, MF_TMOVEBLOCK, MF_TSIGHTBLOCK, MF_UNDERWATER,
+};
 
 #[derive(Copy, Clone, Debug, Default)]
 pub struct MapTile {
@@ -15,10 +20,54 @@ pub struct MapTile {
     pub flags: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapCharSpawn {
+    pub x: i32,
+    pub y: i32,
+    pub template: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapItemSpawn {
+    pub x: i32,
+    pub y: i32,
+    pub template: String,
+}
+
 pub struct WorldMap {
     pub width: usize,
     pub height: usize,
     pub tiles: Vec<MapTile>,
+    pub char_spawns: Vec<MapCharSpawn>,
+    pub item_spawns: Vec<MapItemSpawn>,
+}
+
+#[derive(Copy, Clone, Eq, PartialEq)]
+struct AStarNode {
+    f: i32,
+    g: i32,
+    x: i32,
+    y: i32,
+}
+
+impl Ord for AStarNode {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.f.cmp(&self.f).then_with(|| other.g.cmp(&self.g))
+    }
+}
+
+impl PartialOrd for AStarNode {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[inline]
+fn heuristic(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
+    let dx = (x2 - x1).abs();
+    let dy = (y2 - y1).abs();
+    let (mn, mx) = if dx < dy { (dx, dy) } else { (dy, dx) };
+    mn * 14 + (mx - mn) * 10
 }
 
 impl WorldMap {
@@ -27,15 +76,21 @@ impl WorldMap {
             width,
             height,
             tiles: vec![MapTile::default(); width * height],
+            char_spawns: Vec::new(),
+            item_spawns: Vec::new(),
         }
     }
 
-    pub fn load_astonia_map<P: AsRef<Path>>(path: P, width: usize, height: usize) -> Result<Self, String> {
+    pub fn load_astonia_map<P: AsRef<Path>>(
+        path: P,
+        width: usize,
+        height: usize,
+    ) -> Result<Self, String> {
         let file = File::open(path.as_ref())
             .map_err(|e| format!("failed to open map {}: {e}", path.as_ref().display()))?;
         let reader = BufReader::new(file);
         let mut map = Self::empty(width, height);
-        let mut cur_idx: Option<usize> = None;
+        let mut cur_pos: Option<(i32, i32, usize)> = None;
 
         for line in reader.lines() {
             let line = line.map_err(|e| format!("map read error: {e}"))?;
@@ -44,8 +99,8 @@ impl WorldMap {
                 let coords = rest.trim_end_matches('"');
                 if let Some((xs, ys)) = coords.split_once(',') {
                     if let (Ok(x), Ok(y)) = (xs.parse::<usize>(), ys.parse::<usize>()) {
-                        cur_idx = if x < width && y < height {
-                            Some(x + y * width)
+                        cur_pos = if x < width && y < height {
+                            Some((x as i32, y as i32, x + y * width))
                         } else {
                             None
                         };
@@ -53,7 +108,7 @@ impl WorldMap {
                 }
                 continue;
             }
-            let Some(idx) = cur_idx else { continue };
+            let Some((cx, cy, idx)) = cur_pos else { continue };
             if let Some(v) = t.strip_prefix("gsprite=") {
                 if let Ok(raw) = v.parse::<i32>() {
                     let bits = raw as u32;
@@ -70,15 +125,37 @@ impl WorldMap {
                 let bit = match flag {
                     "MF_MOVEBLOCK" => MF_MOVEBLOCK,
                     "MF_SIGHTBLOCK" => MF_SIGHTBLOCK,
+                    "MF_TMOVEBLOCK" => MF_TMOVEBLOCK,
+                    "MF_TSIGHTBLOCK" => MF_TSIGHTBLOCK,
                     "MF_INDOORS" => MF_INDOORS,
                     "MF_RESTAREA" => MF_RESTAREA,
+                    "MF_DOOR" => MF_DOOR,
                     "MF_SOUNDBLOCK" => MF_SOUNDBLOCK,
                     "MF_SHOUTBLOCK" => MF_SHOUTBLOCK,
                     "MF_PEACE" => MF_PEACE,
                     "MF_NEUTRAL" => MF_NEUTRAL,
+                    "MF_UNDERWATER" => MF_UNDERWATER,
                     _ => 0,
                 };
                 map.tiles[idx].flags |= bit;
+            } else if let Some(ch_key) = t.strip_prefix("ch=") {
+                let key = ch_key.trim();
+                if !key.is_empty() {
+                    map.char_spawns.push(MapCharSpawn {
+                        x: cx,
+                        y: cy,
+                        template: key.to_string(),
+                    });
+                }
+            } else if let Some(it_key) = t.strip_prefix("it=") {
+                let key = it_key.trim();
+                if !key.is_empty() {
+                    map.item_spawns.push(MapItemSpawn {
+                        x: cx,
+                        y: cy,
+                        template: key.to_string(),
+                    });
+                }
             }
         }
         Ok(map)
@@ -99,14 +176,150 @@ impl WorldMap {
     pub fn is_blocked(&self, x: i32, y: i32) -> bool {
         (self.get(x, y).flags & MF_MOVEBLOCK) != 0
     }
+
+    /// Bounded 8-directional A* returning the immediate next tile `(nx, ny)` toward `goal`.
+    /// Stops once Chebyshev distance to `goal` is `<= stop_dist` (use `0` to reach the tile
+    /// itself, `1` to walk adjacent to an NPC, chest, or door).
+    pub fn find_next_step(
+        &self,
+        start: (i32, i32),
+        goal: (i32, i32),
+        stop_dist: i32,
+        max_expansions: usize,
+        extra_blocked: impl Fn(i32, i32) -> bool,
+    ) -> Option<(i32, i32)> {
+        let (sx, sy) = start;
+        let (gx, gy) = goal;
+        let dist0 = (gx - sx).abs().max((gy - sy).abs());
+        if dist0 <= stop_dist {
+            return None;
+        }
+        if stop_dist == 0 && (self.is_blocked(gx, gy) || extra_blocked(gx, gy)) {
+            return None;
+        }
+
+        const DIRS: [(i32, i32, i32); 8] = [
+            (1, 0, 10),
+            (-1, 0, 10),
+            (0, 1, 10),
+            (0, -1, 10),
+            (1, 1, 14),
+            (1, -1, 14),
+            (-1, 1, 14),
+            (-1, -1, 14),
+        ];
+
+        let mut open = BinaryHeap::new();
+        let mut g_score: HashMap<(i32, i32), i32> = HashMap::new();
+        let mut came_from: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
+
+        g_score.insert(start, 0);
+        open.push(AStarNode {
+            f: heuristic(sx, sy, gx, gy),
+            g: 0,
+            x: sx,
+            y: sy,
+        });
+
+        let mut expansions = 0usize;
+        let mut found: Option<(i32, i32)> = None;
+
+        while let Some(cur) = open.pop() {
+            let pos = (cur.x, cur.y);
+            if cur.g > *g_score.get(&pos).unwrap_or(&i32::MAX) {
+                continue;
+            }
+            if (gx - cur.x).abs().max((gy - cur.y).abs()) <= stop_dist {
+                found = Some(pos);
+                break;
+            }
+            expansions += 1;
+            if expansions >= max_expansions {
+                break;
+            }
+
+            for (dx, dy, cost) in DIRS {
+                let nx = cur.x + dx;
+                let ny = cur.y + dy;
+                if nx < 0 || ny < 0 || nx as usize >= self.width || ny as usize >= self.height {
+                    continue;
+                }
+                if self.is_blocked(nx, ny) || extra_blocked(nx, ny) {
+                    continue;
+                }
+                // Prevent diagonal corner-cutting across blocked cardinals.
+                if dx != 0 && dy != 0 {
+                    let b1 = self.is_blocked(cur.x + dx, cur.y) || extra_blocked(cur.x + dx, cur.y);
+                    let b2 = self.is_blocked(cur.x, cur.y + dy) || extra_blocked(cur.x, cur.y + dy);
+                    if b1 || b2 {
+                        continue;
+                    }
+                }
+                let ng = cur.g + cost;
+                if ng < *g_score.get(&(nx, ny)).unwrap_or(&i32::MAX) {
+                    g_score.insert((nx, ny), ng);
+                    came_from.insert((nx, ny), pos);
+                    open.push(AStarNode {
+                        f: ng + heuristic(nx, ny, gx, gy),
+                        g: ng,
+                        x: nx,
+                        y: ny,
+                    });
+                }
+            }
+        }
+
+        let mut step = found?;
+        while let Some(&prev) = came_from.get(&step) {
+            if prev == start {
+                return Some(step);
+            }
+            step = prev;
+        }
+        None
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn negative_packed_gsprite_decodes_low_and_high_words() {
         let bits = (-420560021i32) as u32;
         assert_eq!((bits & 0xFFFF) as u16, 50027);
         assert_ne!((bits >> 16) as u16, 0);
+    }
+
+    #[test]
+    fn astar_routes_around_u_wall() {
+        let mut m = WorldMap::empty(16, 16);
+        // U-shaped wall opening to the west around (5,5) -> (8,5)
+        for y in 3..=7 {
+            m.tiles[6 + y * 16].flags |= MF_MOVEBLOCK;
+        }
+        m.tiles[5 + 3 * 16].flags |= MF_MOVEBLOCK;
+        m.tiles[5 + 7 * 16].flags |= MF_MOVEBLOCK;
+        m.tiles[4 + 3 * 16].flags |= MF_MOVEBLOCK;
+        m.tiles[4 + 7 * 16].flags |= MF_MOVEBLOCK;
+
+        let mut cur = (5, 5);
+        let goal = (8, 5);
+        let mut steps = 0;
+        while cur != goal && steps < 40 {
+            let next = m.find_next_step(cur, goal, 0, 500, |_, _| false).unwrap();
+            assert!(!m.is_blocked(next.0, next.1));
+            cur = next;
+            steps += 1;
+        }
+        assert_eq!(cur, goal);
+    }
+
+    #[test]
+    fn astar_stop_dist_reaches_adjacent_blocked_goal() {
+        let mut m = WorldMap::empty(16, 16);
+        m.tiles[6 + 5 * 16].flags |= MF_MOVEBLOCK; // chest or closed door
+        let next = m.find_next_step((4, 5), (6, 5), 1, 100, |_, _| false);
+        assert_eq!(next, Some((5, 5)));
     }
 }

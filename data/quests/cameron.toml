@@ -1,0 +1,108 @@
+# Authentic Cameron (Zone 1) quest chain.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "lydias_potion"
+questlog_index = 0
+title = "Lydia's Potion"
+description = "Bring James a Cure Minor Disease potion from the southern thieves' chest."
+npc = "James"
+trigger_words = ["lydia", "potion", "disease"]
+complete_words = ["potion", "done"]
+turnin_item = "treasure_11"
+turnin_item_id = 0x0100000D
+requires_level = 1
+reward_exp = 300
+reward_gold = 150
+reward_items = ["healing_potion2"]
+start_text = "Lydia is ill! Retrieve the Cure Minor Disease potion and Give it to me."
+complete_text = "Thank you! This will save Lydia. Take this Healing Potion as thanks."
+already_done_text = "Lydia is recovering nicely thanks to you."
+
+[[quest]]
+id = "find_magic_item"
+questlog_index = 2
+title = "Find the Magic Item"
+description = "Recover the Skull from the Skeleton Maze and Give it to Gwendylon."
+npc = "Gwendylon"
+trigger_words = ["hello", "quest", "magic", "skull"]
+complete_words = ["skull", "done"]
+turnin_item = "skel_skull"
+turnin_item_id = 0x01000005
+requires_level = 1
+reward_exp = 450
+reward_gold = 200
+reward_items = ["mana_potion2"]
+start_text = "A dark skull lies in the skeleton maze. Bring it back and Give it to me."
+complete_text = "Magnificent! The arcane energy within this skull is immense."
+already_done_text = "You have already brought me the first skull."
+
+[[quest]]
+id = "skeleton_purge"
+questlog_index = 3
+title = "Skeleton Purge"
+description = "Defeat 6 Skeletons near Cameron for Gwendylon."
+npc = "Gwendylon"
+trigger_words = ["skeleton", "purge", "bones"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Skeleton"
+target_kills = 6
+requires_level = 1
+reward_exp = 600
+reward_gold = 250
+reward_items = ["skel_key"]
+start_text = "Slay 6 Skeletons haunting the outskirts, then say 'report' to me."
+complete_text = "Well done! Take this Skel-Key-1 to unlock the inner maze."
+already_done_text = "The skeletons have been thinned thanks to you."
+
+[[quest]]
+id = "bear_hunt"
+questlog_index = 5
+title = "Bear Hunt"
+description = "Defeat 5 Bears in the southern wood for Yoakin."
+npc = "Yoakin"
+trigger_words = ["hello", "quest", "bear", "hunt"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Bear"
+target_kills = 5
+requires_level = 1
+reward_exp = 750
+reward_gold = 300
+reward_items = ["wood_key"]
+start_text = "The bears grow bold! Slay 5 Bears in the wood, then say 'report'."
+complete_text = "Fine warrior's work! Take this Wood-Key-1 for your trouble."
+already_done_text = "The woods are safer now because of your hunt."
+
+[[quest]]
+id = "fools_request"
+questlog_index = 6
+title = "A Fool's Request"
+description = "Bring Nook a huge bear tooth (Wood Big Tooth) using Give."
+npc = "Nook"
+trigger_words = ["hello", "quest", "tooth", "bear"]
+complete_words = ["tooth", "done"]
+turnin_item = "wood_big_tooth"
+turnin_item_id = 0x01000001
+requires_level = 1
+reward_exp = 400
+reward_gold = 200
+start_text = "I want a trophy! Bring me a huge bear Tooth and Give it to me."
+complete_text = "Whoa! What a massive tooth! Here is your reward."
+already_done_text = "I'm still showing off that bear tooth you brought me!"
+
+[[quest]]
+id = "unwanted_tenants"
+questlog_index = 17
+title = "The Unwanted Tenants"
+description = "Defeat 5 Robbers for Reskin in Cameron."
+npc = "Reskin"
+trigger_words = ["hello", "quest", "robber", "tenants"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Robber"
+target_kills = 5
+requires_level = 1
+reward_exp = 1250
+reward_gold = 500
+start_text = "Drive out 5 Robbers lurking near town, then say 'report'."
+complete_text = "At last, some peace and quiet. You've earned every coin."
+already_done_text = "No robbers have dared return since you cleared them out."

@@ -165,6 +165,10 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
     ok
 }
 
+fn run_cargo_plain(args: &[String]) -> bool {
+    Command::new("cargo").args(args).status().map(|s| s.success()).unwrap_or(false)
+}
+
 fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
     let manifest = root.join("astonia_server").join("Cargo.toml");
     let build_args = vec![
@@ -174,7 +178,7 @@ fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
         manifest.display().to_string(),
     ];
     println!("Building pure Rust Astonia 3 server (SQLite)...");
-    if !run_cargo(&build_args) {
+    if !run_cargo_plain(&build_args) {
         return false;
     }
     let ext = if cfg!(windows) { ".exe" } else { "" };
@@ -195,12 +199,12 @@ fn cmd_test_server(root: &Path) -> bool {
     let proto_manifest = root.join("astonia_proto").join("Cargo.toml");
     let srv_manifest = root.join("astonia_server").join("Cargo.toml");
     println!("Running astonia_proto unit tests...");
-    let ok1 = run_cargo(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
+    let ok1 = run_cargo_plain(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
     if !ok1 {
         return false;
     }
     println!("Running astonia_server unit tests...");
-    run_cargo(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
+    run_cargo_plain(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
 }
 
 fn cmd_server(root: &Path) -> bool {

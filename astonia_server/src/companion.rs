@@ -1,0 +1,399 @@
+//! Server-side AI Companion party system (`Knight Companion` & `Mage Companion`).
+//! Matches `SV_COMPANION` (20 bytes) and client `CompanionSnapshot::parse_packet`.
+
+use astonia_proto::{
+    dir_from_delta, WorldRates, AC_ATTACK1, AC_HEAL_SELF, AC_IDLE, AC_WALK, CEF_EXPLODE, CEF_HEAL,
+    COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE,
+    COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE,
+    COMP_TYPE_WARRIOR, SV_COMPANION, TICKS,
+};
+
+use crate::db::CharacterRecord;
+use crate::world::World;
+
+#[derive(Clone, Debug)]
+pub struct CompanionState {
+    pub active: bool,
+    pub kind: u8,
+    pub stance: u8,
+    pub cn: u16,
+    pub area_id: u16,
+    pub x: i32,
+    pub y: i32,
+    pub dir: u8,
+    pub level: i32,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub mana: i32,
+    pub max_mana: i32,
+    pub shield: i32,
+    pub max_shield: i32,
+    pub action: u8,
+    pub duration: u8,
+    pub action_end_tick: u32,
+    pub cooldown_until_tick: u32,
+    pub rally_until_tick: Option<u32>,
+}
+
+impl CompanionState {
+    pub fn summon(owner: &CharacterRecord, cn: u16, kind: u8) -> Self {
+        let lvl = owner.level.max(1);
+        let is_mage = kind == COMP_TYPE_MAGE;
+        let max_hp = if is_mage { 20 + lvl * 3 } else { 32 + lvl * 5 };
+        let max_mana = if is_mage { 24 + lvl * 4 } else { 0 };
+        let max_shield = if is_mage { 16 + lvl * 2 } else { 0 };
+
+        Self {
+            active: true,
+            kind: if is_mage {
+                COMP_TYPE_MAGE
+            } else {
+                COMP_TYPE_WARRIOR
+            },
+            stance: COMP_STANCE_AGGRESSIVE,
+            cn,
+            area_id: owner.area_id,
+            x: owner.x + 1,
+            y: owner.y,
+            dir: owner.dir,
+            level: lvl,
+            hp: max_hp,
+            max_hp,
+            mana: max_mana,
+            max_mana,
+            shield: max_shield,
+            max_shield,
+            action: AC_IDLE,
+            duration: 1,
+            action_end_tick: 0,
+            cooldown_until_tick: 0,
+            rally_until_tick: None,
+        }
+    }
+
+    pub fn display_name(&self) -> &'static str {
+        if self.kind == COMP_TYPE_MAGE {
+            "Mage Companion"
+        } else {
+            "Knight Companion"
+        }
+    }
+
+    pub fn sprite(&self) -> u32 {
+        if self.kind == COMP_TYPE_MAGE {
+            76
+        } else {
+            86
+        }
+    }
+
+    pub fn hp_pct(&self) -> u8 {
+        ((self.hp.max(0) * 255) / self.max_hp.max(1)).clamp(0, 255) as u8
+    }
+
+    pub fn mana_pct(&self) -> u8 {
+        if self.max_mana <= 0 {
+            0
+        } else {
+            ((self.mana.max(0) * 255) / self.max_mana.max(1)).clamp(0, 255) as u8
+        }
+    }
+
+    pub fn shield_pct(&self) -> u8 {
+        if self.max_shield <= 0 || self.shield <= 0 {
+            0
+        } else {
+            ((self.shield * 255) / self.max_shield.max(1)).clamp(0, 255) as u8
+        }
+    }
+
+    pub fn dismissed_packet() -> [u8; COMPANION_PKT_LEN] {
+        let mut buf = [0u8; COMPANION_PKT_LEN];
+        buf[0] = SV_COMPANION;
+        buf[1] = COMP_STATE_DISMISSED;
+        buf
+    }
+
+    /// Encode exact 20-byte `SV_COMPANION` packet matching `CompanionSnapshot::parse_packet`.
+    pub fn to_packet(&self, tick: u32) -> [u8; COMPANION_PKT_LEN] {
+        if !self.active {
+            return Self::dismissed_packet();
+        }
+        let mut buf = [0u8; COMPANION_PKT_LEN];
+        let (state, respawn_sec) = if let Some(until) = self.rally_until_tick {
+            let rem_ticks = until.saturating_sub(tick);
+            let secs = ((rem_ticks + TICKS - 1) / TICKS).min(255) as u8;
+            (COMP_STATE_RALLYING, secs)
+        } else {
+            (COMP_STATE_ALIVE, 0)
+        };
+        buf[0] = SV_COMPANION;
+        buf[1] = state;
+        buf[2] = self.kind;
+        buf[3] = self.stance.min(COMP_STANCE_PASSIVE);
+        buf[4] = self.level.clamp(1, 255) as u8;
+        buf[5..7].copy_from_slice(&(self.hp.max(0) as u16).to_le_bytes());
+        buf[7..9].copy_from_slice(&(self.max_hp.max(0) as u16).to_le_bytes());
+        buf[9..11].copy_from_slice(&(self.mana.max(0) as u16).to_le_bytes());
+        buf[11..13].copy_from_slice(&(self.max_mana.max(0) as u16).to_le_bytes());
+        buf[13..15].copy_from_slice(&(self.shield.max(0) as u16).to_le_bytes());
+        buf[15..17].copy_from_slice(&(self.max_shield.max(0) as u16).to_le_bytes());
+        buf[17..19].copy_from_slice(&self.cn.to_le_bytes());
+        buf[19] = respawn_sec;
+        buf
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.active && self.rally_until_tick.is_none()
+    }
+
+    pub fn tick_companion(
+        &mut self,
+        owner: &mut CharacterRecord,
+        owner_cn: u16,
+        world: &mut World,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> Vec<String> {
+        let mut msgs = Vec::new();
+        if !self.active {
+            return msgs;
+        }
+
+        // Rally countdown if downed
+        if let Some(until) = self.rally_until_tick {
+            if tick >= until {
+                self.rally_until_tick = None;
+                self.hp = self.max_hp;
+                self.mana = self.max_mana;
+                self.shield = self.max_shield;
+                self.area_id = owner.area_id;
+                self.x = owner.x + 1;
+                self.y = owner.y;
+                msgs.push(format!("\u{00B0}c2{} has rallied to your side!", self.display_name()));
+            }
+            return msgs;
+        }
+
+        if self.action != AC_IDLE && tick >= self.action_end_tick {
+            self.action = AC_IDLE;
+            self.duration = 1;
+        }
+
+        // Keep synced with owner zone
+        if self.area_id != owner.area_id {
+            self.area_id = owner.area_id;
+            self.x = owner.x + 1;
+            self.y = owner.y;
+        }
+
+        // Teleport beside owner if too far away
+        let dist_owner = (owner.x - self.x).abs().max((owner.y - self.y).abs());
+        if dist_owner > 12 {
+            self.x = owner.x + 1;
+            self.y = owner.y;
+            return msgs;
+        }
+
+        // Passive regeneration every 2 seconds
+        if tick % (TICKS * 2) == 0 {
+            self.hp = (self.hp + 1).min(self.max_hp);
+            if self.max_mana > 0 {
+                self.mana = (self.mana + 2).min(self.max_mana);
+            }
+        }
+
+        if tick < self.cooldown_until_tick {
+            return msgs;
+        }
+
+        // Mage companion heals owner when HP drops below 65%
+        if self.kind == COMP_TYPE_MAGE
+            && self.mana >= 3
+            && owner.hp > 0
+            && owner.hp * 100 < owner.max_hp * 65
+        {
+            let heal = (6 + self.level).min(owner.max_hp - owner.hp);
+            owner.hp += heal;
+            self.mana -= 3;
+            self.action = AC_HEAL_SELF;
+            self.duration = 10;
+            self.action_end_tick = tick + 10;
+            self.cooldown_until_tick = tick + 36;
+            world.spawn_char_effect(CEF_HEAL, &[owner_cn as i32, tick as i32], tick + 24);
+            msgs.push(format!(
+                "\u{00B0}c2{} heals you for +{heal} HP.",
+                self.display_name()
+            ));
+            return msgs;
+        }
+
+        // Combat scan when not Passive
+        if self.stance != COMP_STANCE_PASSIVE {
+            let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE {
+                6
+            } else {
+                4
+            };
+            let target = world
+                .npcs
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| {
+                    n.is_alive()
+                        && n.is_hostile
+                        && (n.x - owner.x).abs().max((n.y - owner.y).abs()) <= scan_range
+                })
+                .min_by_key(|(_, n)| (n.x - self.x).abs().max((n.y - self.y).abs()))
+                .map(|(i, n)| (i, n.x, n.y));
+
+            if let Some((idx, tx, ty)) = target {
+                let d_target = (tx - self.x).abs().max((ty - self.y).abs());
+                self.dir = dir_from_delta(tx - self.x, ty - self.y);
+
+                if self.kind == COMP_TYPE_MAGE && d_target <= 5 && self.mana >= 2 {
+                    self.mana -= 2;
+                    let dmg = 4 + self.level;
+                    self.action = AC_ATTACK1;
+                    self.duration = 10;
+                    self.action_end_tick = tick + 10;
+                    self.cooldown_until_tick = tick + 28;
+                    world.spawn_tile_effect(
+                        tx,
+                        ty,
+                        &[CEF_EXPLODE, tick as i32, 59000],
+                        tick + 18,
+                    );
+                    let (dmsgs, _) = world.damage_npc_magic(
+                        idx,
+                        owner,
+                        dmg,
+                        "Companion Firebolt",
+                        rates,
+                        tick,
+                    );
+                    msgs.extend(dmsgs);
+                    return msgs;
+                }
+
+                if d_target <= 1 {
+                    let dmg = (3 + self.level / 2).max(2);
+                    self.action = AC_ATTACK1;
+                    self.duration = 10;
+                    self.action_end_tick = tick + 10;
+                    self.cooldown_until_tick = tick + 20;
+                    let (dmsgs, _) = world.damage_npc_magic(
+                        idx,
+                        owner,
+                        dmg,
+                        self.display_name(),
+                        rates,
+                        tick,
+                    );
+                    msgs.extend(dmsgs);
+                    return msgs;
+                }
+
+                if let Some((nx, ny)) =
+                    world
+                        .map
+                        .find_next_step((self.x, self.y), (tx, ty), 1, 120, |x, y| {
+                            world.npc_pos.contains_key(&(x, y))
+                        })
+                {
+                    self.dir = dir_from_delta(nx - self.x, ny - self.y);
+                    self.x = nx;
+                    self.y = ny;
+                    self.action = AC_WALK;
+                    self.duration = 6;
+                    self.action_end_tick = tick + 6;
+                    self.cooldown_until_tick = tick + 7;
+                    return msgs;
+                }
+            }
+        }
+
+        // Follow owner if further than 2 tiles
+        if dist_owner > 2 {
+            if let Some((nx, ny)) =
+                world
+                    .map
+                    .find_next_step((self.x, self.y), (owner.x, owner.y), 1, 120, |x, y| {
+                        world.npc_pos.contains_key(&(x, y))
+                    })
+            {
+                self.dir = dir_from_delta(nx - self.x, ny - self.y);
+                self.x = nx;
+                self.y = ny;
+                self.action = AC_WALK;
+                self.duration = 6;
+                self.action_end_tick = tick + 6;
+                self.cooldown_until_tick = tick + 7;
+            }
+        }
+
+        msgs
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::WorldMap;
+    use crate::templates::{CharTemplate, TemplateCatalog};
+    use crate::world::make_test_char;
+    use astonia_proto::V_HP;
+
+    #[test]
+    fn companion_packet_matches_client_layout() {
+        let owner = make_test_char(2, 12);
+        let comp = CompanionState::summon(&owner, 301, COMP_TYPE_MAGE);
+        let pkt = comp.to_packet(100);
+        assert_eq!(pkt.len(), COMPANION_PKT_LEN);
+        assert_eq!(pkt[0], SV_COMPANION);
+        assert_eq!(pkt[1], COMP_STATE_ALIVE);
+        assert_eq!(pkt[2], COMP_TYPE_MAGE);
+        assert_eq!(pkt[3], COMP_STANCE_AGGRESSIVE);
+        assert_eq!(pkt[4], 12);
+        assert_eq!(u16::from_le_bytes([pkt[17], pkt[18]]), 301);
+        assert_eq!(pkt[19], 0);
+
+        let dis = CompanionState::dismissed_packet();
+        assert_eq!(dis[0], SV_COMPANION);
+        assert_eq!(dis[1], COMP_STATE_DISMISSED);
+    }
+
+    #[test]
+    fn mage_companion_heals_owner_and_attacks_hostile() {
+        let mut tpl = TemplateCatalog::default();
+        let mut bear = CharTemplate {
+            key: "baby_bear".into(),
+            name: "Baby Bear".into(),
+            sprite: 20,
+            arg: "aggressive=1;chardist=8;".into(),
+            ..CharTemplate::default()
+        };
+        bear.base_values[V_HP] = 10;
+        tpl.chars.insert("baby_bear".into(), bear);
+        let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+
+        let mut owner = make_test_char(2, 10);
+        owner.x = 15;
+        owner.y = 15;
+        owner.hp = 10;
+        owner.max_hp = 30;
+        let rates = WorldRates::default();
+
+        let mut comp = CompanionState::summon(&owner, 301, COMP_TYPE_MAGE);
+        let msgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 10);
+        assert!(owner.hp > 10);
+        assert!(msgs.iter().any(|m| m.contains("heals you")));
+        assert!(!world.effects.is_empty());
+
+        // Now attack a hostile bear nearby
+        world.spawn_npc("baby_bear", 17, 15);
+        owner.hp = owner.max_hp;
+        let msgs2 = comp.tick_companion(&mut owner, 100, &mut world, &rates, 100);
+        assert!(msgs2.iter().any(|m| m.contains("Companion Firebolt")));
+    }
+}

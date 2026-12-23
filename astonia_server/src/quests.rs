@@ -1,13 +1,16 @@
 //! Declarative TOML quest loader & evaluator (zero compiled quest scripts!).
+//! Supports speech triggers, kill-count objectives, `CL_GIVE` item turn-ins,
+//! item/key rewards, flags, and `SV_QUESTLOG` slot mapping.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use astonia_proto::WorldRates;
+use astonia_proto::{pack_cquest, WorldRates, MAXQUEST, QF_DONE, QF_OPEN};
 use serde::Deserialize;
 
 use crate::db::QuestState;
+use crate::items::ItemInstance;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct QuestFile {
@@ -35,10 +38,22 @@ pub struct QuestDef {
     pub reward_exp: u32,
     #[serde(default)]
     pub reward_gold: u32,
+    #[serde(default)]
+    pub reward_items: Vec<String>,
+    #[serde(default)]
+    pub target_npc: Option<String>,
+    #[serde(default)]
+    pub target_kills: u32,
+    #[serde(default)]
+    pub turnin_item: Option<String>,
+    #[serde(default)]
+    pub turnin_item_id: Option<u32>,
     pub start_text: String,
     pub complete_text: String,
     #[serde(default)]
     pub already_done_text: String,
+    #[serde(default)]
+    pub questlog_index: Option<usize>,
 }
 
 fn default_level() -> i32 {
@@ -57,6 +72,10 @@ pub enum QuestOutcome {
         npc: String,
         text: String,
     },
+    Progress {
+        npc: String,
+        text: String,
+    },
     Completed {
         quest_id: String,
         npc: String,
@@ -64,6 +83,7 @@ pub enum QuestOutcome {
         exp_awarded: u32,
         gold_awarded: u32,
         grants_flags: Vec<String>,
+        reward_items: Vec<String>,
     },
     AlreadyDone {
         npc: String,
@@ -109,7 +129,8 @@ impl QuestCatalog {
         player_level: i32,
         flags: &HashSet<String>,
         rates: &WorldRates,
-        state_lookup: impl Fn(&str) -> QuestState,
+        npc_near: impl Fn(&str) -> bool,
+        progress_lookup: impl Fn(&str) -> (QuestState, u32),
     ) -> Option<QuestOutcome> {
         let lower = said.to_ascii_lowercase();
         let words: Vec<&str> = lower
@@ -117,40 +138,65 @@ impl QuestCatalog {
             .filter(|w| !w.is_empty())
             .collect();
 
-        // First check completion words on active quests.
+        // First check active quests matching completion words near that quest's NPC.
         for q in &self.quests {
-            if state_lookup(&q.id) == QuestState::Active
-                && q.complete_words
-                    .iter()
-                    .any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)))
-            {
-                return Some(QuestOutcome::Completed {
-                    quest_id: q.id.clone(),
+            if !npc_near(&q.npc) {
+                continue;
+            }
+            let (st, prog) = progress_lookup(&q.id);
+            if st != QuestState::Active {
+                continue;
+            }
+            let kw_match = q
+                .complete_words
+                .iter()
+                .any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
+            if !kw_match {
+                continue;
+            }
+            // Item turn-in quests require handing the item via CL_GIVE.
+            if q.turnin_item.is_some() || q.turnin_item_id.is_some() {
+                let item_hint = q.turnin_item.as_deref().unwrap_or("the requested item");
+                return Some(QuestOutcome::Progress {
                     npc: q.npc.clone(),
-                    text: q.complete_text.clone(),
-                    exp_awarded: q.reward_exp.saturating_mul(rates.exp_multiplier),
-                    gold_awarded: q.reward_gold.saturating_mul(rates.gold_multiplier),
-                    grants_flags: q.grants_flags.clone(),
+                    text: format!("Bring me '{item_hint}' and use Give on me to finish {}.", q.title),
                 });
             }
+            // Kill-count quests gate completion until target_kills is met.
+            if q.target_kills > 0 && prog < q.target_kills {
+                let tgt = q.target_npc.as_deref().unwrap_or("foes");
+                return Some(QuestOutcome::Progress {
+                    npc: q.npc.clone(),
+                    text: format!("You have defeated {prog}/{} {tgt}. Keep hunting!", q.target_kills),
+                });
+            }
+            return Some(QuestOutcome::Completed {
+                quest_id: q.id.clone(),
+                npc: q.npc.clone(),
+                text: q.complete_text.clone(),
+                exp_awarded: q.reward_exp.saturating_mul(rates.exp_multiplier),
+                gold_awarded: q.reward_gold.saturating_mul(rates.gold_multiplier),
+                grants_flags: q.grants_flags.clone(),
+                reward_items: q.reward_items.clone(),
+            });
         }
 
-        // Next check trigger words on unstarted quests matching requirements.
+        // Next check trigger words on unstarted/completed quests near that quest's NPC.
         for q in &self.quests {
+            if !npc_near(&q.npc) {
+                continue;
+            }
             let matches = q
                 .trigger_words
                 .iter()
                 .any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
-            if !matches {
-                continue;
-            }
-            if player_level < q.requires_level {
+            if !matches || player_level < q.requires_level {
                 continue;
             }
             if !q.requires_flags.iter().all(|f| flags.contains(f)) {
                 continue;
             }
-            match state_lookup(&q.id) {
+            match progress_lookup(&q.id).0 {
                 QuestState::NotStarted => {
                     return Some(QuestOutcome::Started {
                         quest_id: q.id.clone(),
@@ -170,11 +216,119 @@ impl QuestCatalog {
 
         None
     }
+
+    /// Increment progress for active kill-count quests matching `npc_name` or `npc_template`.
+    /// Returns `(quest_id, title, new_progress, target_kills, giver_npc)`.
+    pub fn on_npc_killed(
+        &self,
+        npc_name: &str,
+        npc_template: &str,
+        progress_lookup: impl Fn(&str) -> (QuestState, u32),
+    ) -> Vec<(String, String, u32, u32, String)> {
+        let name_low = npc_name.to_ascii_lowercase();
+        let tpl_low = npc_template.to_ascii_lowercase();
+        let mut updates = Vec::new();
+        for q in &self.quests {
+            if q.target_kills == 0 {
+                continue;
+            }
+            let Some(ref tgt) = q.target_npc else { continue };
+            let tgt_low = tgt.to_ascii_lowercase();
+            if !name_low.contains(&tgt_low) && !tpl_low.contains(&tgt_low) {
+                continue;
+            }
+            let (st, prog) = progress_lookup(&q.id);
+            if st == QuestState::Active && prog < q.target_kills {
+                updates.push((
+                    q.id.clone(),
+                    q.title.clone(),
+                    prog + 1,
+                    q.target_kills,
+                    q.npc.clone(),
+                ));
+            }
+        }
+        updates
+    }
+
+    /// Evaluate handing `item` to `npc_name` via `CL_GIVE`.
+    pub fn handle_item_turnin(
+        &self,
+        npc_name: &str,
+        item: &ItemInstance,
+        rates: &WorldRates,
+        state_lookup: impl Fn(&str) -> QuestState,
+    ) -> Option<QuestOutcome> {
+        for q in &self.quests {
+            if !q.npc.eq_ignore_ascii_case(npc_name) {
+                continue;
+            }
+            if q.turnin_item.is_none() && q.turnin_item_id.is_none() {
+                continue;
+            }
+            let st = state_lookup(&q.id);
+            if st == QuestState::Completed {
+                continue;
+            }
+            if st == QuestState::NotStarted && !q.trigger_words.is_empty() {
+                continue;
+            }
+            let id_match = q.turnin_item_id.map(|id| item.id == id).unwrap_or(false);
+            let name_match = q
+                .turnin_item
+                .as_deref()
+                .map(|want| {
+                    item.template_key.eq_ignore_ascii_case(want)
+                        || item.name.eq_ignore_ascii_case(want)
+                })
+                .unwrap_or(false);
+            if id_match || name_match {
+                return Some(QuestOutcome::Completed {
+                    quest_id: q.id.clone(),
+                    npc: q.npc.clone(),
+                    text: q.complete_text.clone(),
+                    exp_awarded: q.reward_exp.saturating_mul(rates.exp_multiplier),
+                    gold_awarded: q.reward_gold.saturating_mul(rates.gold_multiplier),
+                    grants_flags: q.grants_flags.clone(),
+                    reward_items: q.reward_items.clone(),
+                });
+            }
+        }
+        None
+    }
+
+    /// Build the 100-byte `CQuest` array for `SV_QUESTLOG`.
+    pub fn build_questlog_bytes(&self, state_lookup: impl Fn(&str) -> QuestState) -> [u8; MAXQUEST] {
+        let mut out = [0u8; MAXQUEST];
+        for (pos, q) in self.quests.iter().enumerate() {
+            let slot = q.questlog_index.unwrap_or(pos);
+            if slot >= MAXQUEST {
+                continue;
+            }
+            out[slot] = match state_lookup(&q.id) {
+                QuestState::NotStarted => 0,
+                QuestState::Active => pack_cquest(0, QF_OPEN),
+                QuestState::Completed => pack_cquest(1, QF_DONE),
+            };
+        }
+        out
+    }
+
+    /// Find a quest ID mapped to a `SV_QUESTLOG` slot index.
+    pub fn quest_id_by_slot(&self, slot: usize) -> Option<&str> {
+        for (pos, q) in self.quests.iter().enumerate() {
+            if q.questlog_index.unwrap_or(pos) == slot {
+                return Some(&q.id);
+            }
+        }
+        None
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn toml_quest_start_and_scaled_completion() {
@@ -189,6 +343,7 @@ mod tests {
             complete_words = ["done"]
             reward_exp = 100
             reward_gold = 50
+            reward_items = ["wood_key"]
             start_text = "Start!"
             complete_text = "Done!"
             grants_flags = ["test_done"]
@@ -204,7 +359,7 @@ mod tests {
         };
 
         let o1 = cat
-            .handle_speech("Hello James!", 1, &flags, &rates, |_| QuestState::NotStarted)
+            .handle_speech("Hello James!", 1, &flags, &rates, |npc| npc == "James", |_| (QuestState::NotStarted, 0))
             .unwrap();
         assert_eq!(
             o1,
@@ -216,7 +371,7 @@ mod tests {
         );
 
         let o2 = cat
-            .handle_speech("done", 1, &flags, &rates, |_| QuestState::Active)
+            .handle_speech("done", 1, &flags, &rates, |npc| npc == "James", |_| (QuestState::Active, 0))
             .unwrap();
         assert_eq!(
             o2,
@@ -227,7 +382,91 @@ mod tests {
                 exp_awarded: 1000,
                 gold_awarded: 150,
                 grants_flags: vec!["test_done".into()],
+                reward_items: vec!["wood_key".into()],
             }
         );
+    }
+
+    #[test]
+    fn kill_quest_and_item_turnin_work() {
+        let cat = QuestCatalog::from_toml(
+            r#"
+            [[quest]]
+            id = "bear_hunt"
+            title = "Bear Hunt"
+            description = "Slay 3 bears"
+            npc = "Yoakin"
+            trigger_words = ["bear", "hunt"]
+            complete_words = ["done"]
+            target_npc = "Bear"
+            target_kills = 3
+            reward_exp = 600
+            reward_gold = 100
+            start_text = "Hunt 3 bears!"
+            complete_text = "Well hunted!"
+
+            [[quest]]
+            id = "skull_turnin"
+            title = "Find Skull"
+            description = "Give Skull to Gwendylon"
+            npc = "Gwendylon"
+            trigger_words = ["skull"]
+            turnin_item = "skel_skull"
+            reward_exp = 300
+            reward_items = ["mana_potion2"]
+            start_text = "Bring me the skull."
+            complete_text = "Thank you!"
+            "#,
+        )
+        .unwrap();
+
+        let rates = WorldRates::default();
+        let flags = HashSet::new();
+
+        // Not enough kills yet -> Progress reminder
+        let p = cat
+            .handle_speech("done", 1, &flags, &rates, |npc| npc == "Yoakin", |id| {
+                if id == "bear_hunt" {
+                    (QuestState::Active, 1)
+                } else {
+                    (QuestState::NotStarted, 0)
+                }
+            })
+            .unwrap();
+        assert!(matches!(p, QuestOutcome::Progress { .. }));
+
+        // Kill matching
+        let updates = cat.on_npc_killed("Baby Bear", "south_wood_baby_bear", |id| {
+            if id == "bear_hunt" {
+                (QuestState::Active, 2)
+            } else {
+                (QuestState::NotStarted, 0)
+            }
+        });
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].2, 3);
+
+        // Item turn-in
+        let skull = ItemInstance {
+            template_key: "skel_skull".into(),
+            name: "Skull".into(),
+            sprite: 50007,
+            ..ItemInstance::default()
+        };
+        let done = cat
+            .handle_item_turnin("Gwendylon", &skull, &rates, |_| QuestState::Active)
+            .unwrap();
+        assert!(matches!(done, QuestOutcome::Completed { .. }));
+    }
+
+    #[test]
+    fn loads_all_repo_quest_tomls() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("data")
+            .join("quests");
+        let cat = QuestCatalog::load_dir(dir).unwrap();
+        assert!(cat.quests.len() >= 8);
     }
 }

@@ -1,0 +1,37 @@
+# Authentic Aston (Zone 3) quest chain.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "loisans_house"
+questlog_index = 10
+title = "Loisan's House"
+description = "Defeat 4 Skeletons around Aston for Seymour."
+npc = "Seymour"
+trigger_words = ["hello", "quest", "loisan", "house"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Skeleton"
+target_kills = 4
+requires_level = 1
+reward_exp = 850
+reward_gold = 350
+start_text = "Darkness stirs near Loisan's House. Clear 4 Skeletons and say 'report'."
+complete_text = "Good work! Aston is in your debt."
+already_done_text = "You have already cleared the skeletons for me."
+
+[[quest]]
+id = "jeepers_creepers"
+questlog_index = 13
+title = "Jeepers Creepers"
+description = "Defeat 6 undead foes (Skeletons/Zombies) for Kelly in Aston."
+npc = "Kelly"
+trigger_words = ["hello", "quest", "jeepers", "undead"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Skeleton"
+target_kills = 6
+requires_level = 1
+reward_exp = 1850
+reward_gold = 600
+reward_items = ["healing_potion3"]
+start_text = "The undead will not rest! Defeat 6 Skeletons and report back."
+complete_text = "Aston stands stronger thanks to you. Take this big Healing Potion!"
+already_done_text = "The city guard salutes your earlier victory."
