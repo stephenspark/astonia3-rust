@@ -1,15 +1,15 @@
 //! Map lighting, sprite assignment, wall-cut, straight-edge, sink, and friendly-char helpers.
 //! Direct ABI-compatible port of the map analysis section in `Astonia_3_Client/moac/game.c`.
 
-use crate::display::text::{dd_drawtext};
+use crate::app::APP;
+use crate::display::text::dd_drawtext;
 use crate::game::display_list::{make_quick, DL_BUF};
-use crate::gui::state::{GUI_COLORS, GUI_CFG};
-use crate::app::{APP};
-use crate::net::{WORLD};
+use crate::gui::state::{GUI_CFG, GUI_COLORS};
+use crate::net::WORLD;
 use std::ffi::c_char;
 
-use crate::sprite::{is_cut_sprite, is_door_sprite, trans_asprite, trans_csprite};
 use crate::net::server_map::CMap;
+use crate::sprite::{is_cut_sprite, is_door_sprite, trans_asprite, trans_csprite};
 
 const DIST: usize = crate::net::server_map::DIST;
 const MAPDX: usize = DIST * 2 + 1; // 73
@@ -42,7 +42,6 @@ pub struct CQuick {
 
 const _: () = assert!(std::mem::size_of::<CQuick>() == 88);
 
-
 pub fn hd_is_friendly_char(mn: i32) -> i32 {
     if mn < 0 || (mn as usize) >= MAP_CELLS {
         return 0;
@@ -50,7 +49,7 @@ pub fn hd_is_friendly_char(mn: i32) -> i32 {
     unsafe {
         let idx = mn as usize;
         let cn = (*(&raw const WORLD.map))[idx].cn as usize;
-        if cn < 1 || cn >= MAXCHARS {
+        if !(1..MAXCHARS).contains(&cn) {
             return 0;
         }
         if idx == CENTER_MN {
@@ -151,107 +150,48 @@ pub fn set_map_sprites(cmap: *mut CMap, attick: i32) {
                 continue;
             }
 
+            let apply_asprite = |s: &mut crate::net::server_map::CComplexSprite,
+                                 raw_sprite: i32| {
+                let mut aout = crate::sprite::AspriteOut::default();
+                s.sprite = trans_asprite(mn as i32, raw_sprite, attick, &mut aout) as u32;
+                s.scale = aout.scale;
+                s.cr = aout.cr;
+                s.cg = aout.cg;
+                s.cb = aout.cb;
+                s.light = aout.light;
+                s.sat = aout.sat;
+                s.c1 = aout.c1;
+                s.c2 = aout.c2;
+                s.c3 = aout.c3;
+                s.shine = aout.shine;
+            };
+
             if cell.gsprite != 0 {
-                let s = &mut cell.rg;
-                s.sprite = trans_asprite(
-                    mn as i32,
-                    cell.gsprite as i32,
-                    attick,
-                    &mut s.scale,
-                    &mut s.cr,
-                    &mut s.cg,
-                    &mut s.cb,
-                    &mut s.light,
-                    &mut s.sat,
-                    &mut s.c1,
-                    &mut s.c2,
-                    &mut s.c3,
-                    &mut s.shine,
-                ) as u32;
+                apply_asprite(&mut cell.rg, cell.gsprite as i32);
             } else {
                 cell.rg.sprite = 0;
             }
 
             if cell.fsprite != 0 {
-                let s = &mut cell.rf;
-                s.sprite = trans_asprite(
-                    mn as i32,
-                    cell.fsprite as i32,
-                    attick,
-                    &mut s.scale,
-                    &mut s.cr,
-                    &mut s.cg,
-                    &mut s.cb,
-                    &mut s.light,
-                    &mut s.sat,
-                    &mut s.c1,
-                    &mut s.c2,
-                    &mut s.c3,
-                    &mut s.shine,
-                ) as u32;
+                apply_asprite(&mut cell.rf, cell.fsprite as i32);
             } else {
                 cell.rf.sprite = 0;
             }
 
             if cell.gsprite2 != 0 {
-                let s = &mut cell.rg2;
-                s.sprite = trans_asprite(
-                    mn as i32,
-                    cell.gsprite2 as i32,
-                    attick,
-                    &mut s.scale,
-                    &mut s.cr,
-                    &mut s.cg,
-                    &mut s.cb,
-                    &mut s.light,
-                    &mut s.sat,
-                    &mut s.c1,
-                    &mut s.c2,
-                    &mut s.c3,
-                    &mut s.shine,
-                ) as u32;
+                apply_asprite(&mut cell.rg2, cell.gsprite2 as i32);
             } else {
                 cell.rg2.sprite = 0;
             }
 
             if cell.fsprite2 != 0 {
-                let s = &mut cell.rf2;
-                s.sprite = trans_asprite(
-                    mn as i32,
-                    cell.fsprite2 as i32,
-                    attick,
-                    &mut s.scale,
-                    &mut s.cr,
-                    &mut s.cg,
-                    &mut s.cb,
-                    &mut s.light,
-                    &mut s.sat,
-                    &mut s.c1,
-                    &mut s.c2,
-                    &mut s.c3,
-                    &mut s.shine,
-                ) as u32;
+                apply_asprite(&mut cell.rf2, cell.fsprite2 as i32);
             } else {
                 cell.rf2.sprite = 0;
             }
 
             if cell.isprite != 0 {
-                let s = &mut cell.ri;
-                s.sprite = trans_asprite(
-                    mn as i32,
-                    cell.isprite as i32,
-                    attick,
-                    &mut s.scale,
-                    &mut s.cr,
-                    &mut s.cg,
-                    &mut s.cb,
-                    &mut s.light,
-                    &mut s.sat,
-                    &mut s.c1,
-                    &mut s.c2,
-                    &mut s.c3,
-                    &mut s.shine,
-                ) as u32;
+                apply_asprite(&mut cell.ri, cell.isprite as i32);
                 if cell.ic1 != 0 || cell.ic2 != 0 || cell.ic3 != 0 {
                     cell.ri.c1 = cell.ic1;
                     cell.ri.c2 = cell.ic2;
@@ -274,7 +214,7 @@ pub fn set_map_sprites(cmap: *mut CMap, attick: i32) {
 #[inline]
 fn is_cut_blocker(spr: u32) -> bool {
     let c = is_cut_sprite(spr as i32);
-    c > 0 && (c.abs() as u32) != spr
+    c > 0 && c.unsigned_abs() != spr
 }
 
 pub fn set_map_cut(cmap: *mut CMap) {
@@ -294,11 +234,7 @@ pub fn set_map_cut(cmap: *mut CMap) {
 
         for q in qslice {
             let mn = q.mn[3] as usize;
-            let mn2 = if mn != 0 {
-                qall[q.qi[0] as usize].mn[0] as usize
-            } else {
-                0
-            };
+            let mn2 = if mn != 0 { qall[q.qi[0] as usize].mn[0] as usize } else { 0 };
 
             let blocked_1 = mn == 0
                 || cells[mn].rlight == 0
@@ -325,22 +261,23 @@ pub fn set_map_cut(cmap: *mut CMap) {
             let c1 = q.mn[1] as usize;
             let c3 = q.mn[3] as usize;
             if is_cut_sprite(cells[c4].rf.sprite as i32) < 0
-                && (((cells[c1].mmf & MMF_CUT) == 0 && is_cut_sprite(cells[c1].rf.sprite as i32) != 0)
+                && (((cells[c1].mmf & MMF_CUT) == 0
+                    && is_cut_sprite(cells[c1].rf.sprite as i32) != 0)
                     || ((cells[c3].mmf & MMF_CUT) == 0
                         && is_cut_sprite(cells[c3].rf.sprite as i32) != 0))
             {
                 continue;
             }
 
-            let tmp = is_cut_sprite(cells[c4].rf.sprite as i32).abs() as u32;
+            let tmp = is_cut_sprite(cells[c4].rf.sprite as i32).unsigned_abs();
             if tmp != cells[c4].rf.sprite {
                 cells[c4].rf.sprite = tmp;
             }
-            let tmp = is_cut_sprite(cells[c4].rf2.sprite as i32).abs() as u32;
+            let tmp = is_cut_sprite(cells[c4].rf2.sprite as i32).unsigned_abs();
             if tmp != cells[c4].rf2.sprite {
                 cells[c4].rf2.sprite = tmp;
             }
-            let tmp = is_cut_sprite(cells[c4].ri.sprite as i32).abs() as u32;
+            let tmp = is_cut_sprite(cells[c4].ri.sprite as i32).unsigned_abs();
             if tmp != cells[c4].ri.sprite {
                 cells[c4].ri.sprite = tmp;
             }
@@ -430,15 +367,39 @@ pub fn get_sink(mn: i32, cmap: *const CMap) -> i32 {
         let mut tot = 0i32;
         let mut mn2: Option<usize> = None;
 
-        if x > 0 && y == 0 && xp < MAPDX - 1 { tot = 40; mn2 = Some(idx - MAPDX + 1); }
-        if x < 0 && y == 0 && xp > 0         { tot = 40; mn2 = Some(idx + MAPDX - 1); }
-        if x == 0 && y > 0 && yp < MAPDY - 1 { tot = 20; mn2 = Some(idx + MAPDX + 1); }
-        if x == 0 && y < 0 && yp > 0         { tot = 20; mn2 = Some(idx - MAPDX - 1); }
+        if x > 0 && y == 0 && xp < MAPDX - 1 {
+            tot = 40;
+            mn2 = Some(idx - MAPDX + 1);
+        }
+        if x < 0 && y == 0 && xp > 0 {
+            tot = 40;
+            mn2 = Some(idx + MAPDX - 1);
+        }
+        if x == 0 && y > 0 && yp < MAPDY - 1 {
+            tot = 20;
+            mn2 = Some(idx + MAPDX + 1);
+        }
+        if x == 0 && y < 0 && yp > 0 {
+            tot = 20;
+            mn2 = Some(idx - MAPDX - 1);
+        }
 
-        if x > 0 && y > 0 && xp < MAPDX - 1 && yp < MAPDY - 1 { tot = 30; mn2 = Some(idx + 1); }
-        if x > 0 && y < 0 && xp < MAPDY - 1 && yp > 0         { tot = 30; mn2 = Some(idx - MAPDX); }
-        if x < 0 && y > 0 && xp > 0 && yp < MAPDY - 1         { tot = 30; mn2 = Some(idx + MAPDX); }
-        if x < 0 && y < 0 && xp > 0 && yp > 0                 { tot = 30; mn2 = Some(idx - 1); }
+        if x > 0 && y > 0 && xp < MAPDX - 1 && yp < MAPDY - 1 {
+            tot = 30;
+            mn2 = Some(idx + 1);
+        }
+        if x > 0 && y < 0 && xp < MAPDY - 1 && yp > 0 {
+            tot = 30;
+            mn2 = Some(idx - MAPDX);
+        }
+        if x < 0 && y > 0 && xp > 0 && yp < MAPDY - 1 {
+            tot = 30;
+            mn2 = Some(idx + MAPDX);
+        }
+        if x < 0 && y < 0 && xp > 0 && yp > 0 {
+            tot = 30;
+            mn2 = Some(idx - 1);
+        }
 
         let Some(n2) = mn2 else {
             return base_sink;
@@ -496,5 +457,3 @@ pub fn quick_qcmp(va: *const std::ffi::c_void, vb: *const std::ffi::c_void) -> i
 pub fn init_game() {
     make_quick(1);
 }
-
-

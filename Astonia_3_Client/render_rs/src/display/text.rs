@@ -1,10 +1,14 @@
 //! Clip stack, 2D primitive/effect drawing, bitmap font derivation, and chat text buffer.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/dd.c`.
 
-use crate::{hd_clear_frame, hd_draw_lightning, hd_draw_line, hd_draw_magic_ring, hd_draw_pixel, hd_draw_text, hd_draw_text_char, hd_fill_rect, hd_hud_chat_clear, hd_hud_chat_line, hd_shaded_rect};
-use crate::display::window::{dd_lock_ptr, dd_unlock_ptr, DD_FONTS, DD_CFG, DD_STATS, VIEW};
+use crate::display::window::{dd_lock_ptr, dd_unlock_ptr, DD_CFG, DD_FONTS, DD_STATS, VIEW};
 use crate::font_data::{fonta, fontb, fontc};
 use crate::util::rrand;
+use crate::{
+    hd_clear_frame, hd_draw_lightning, hd_draw_line, hd_draw_magic_ring, hd_draw_pixel,
+    hd_draw_text, hd_draw_text_char, hd_fill_rect, hd_hud_chat_clear, hd_hud_chat_line,
+    hd_shaded_rect,
+};
 use std::f64::consts::PI;
 use std::ffi::c_char;
 use std::ptr;
@@ -15,7 +19,6 @@ const DD_SMALL: i32 = 8;
 const DD_BIG: i32 = 32;
 /// Latin-1 `'°'` byte used as draw-text terminator / color escape marker.
 const DDT_BYTE: u8 = 0xB0;
-
 
 const MAXTEXTLINES: usize = 256;
 const MAXTEXTLETTERS: usize = 256;
@@ -78,7 +81,6 @@ impl TextState {
 
 pub static mut TEXT_STATE: TextState = TextState::new();
 
-
 #[inline]
 unsafe fn active_textfont() -> *mut DdFont {
     if TEXT_STATE.textfont.is_null() {
@@ -101,9 +103,9 @@ unsafe fn ensure_bless_tables() {
         bsin[nr] = (a.sin() * 8.0) as i32;
         bcos[nr] = (a.cos() * 16.0) as i32;
     }
-    for nr in 0..200 {
+    for (nr, slot) in bh.iter_mut().enumerate() {
         let a = nr as f64 / 200.0 * PI * 2.0;
-        bh[nr] = (-20.0 + a.sin() * 20.0) as i32;
+        *slot = (-20.0 + a.sin() * 20.0) as i32;
     }
     TEXT_STATE.bless_init = true;
 }
@@ -161,7 +163,19 @@ pub fn dd_more_clip(sx: i32, sy: i32, ex: i32, ey: i32) {
 
 pub fn dd_rect(sx: i32, sy: i32, ex: i32, ey: i32, color: u16) {
     unsafe {
-        hd_fill_rect(sx, sy, ex, ey, color, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey);
+        hd_fill_rect(
+            sx,
+            sy,
+            ex,
+            ey,
+            color,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
+        );
     }
 }
 
@@ -171,25 +185,68 @@ pub fn dd_black() {
 
 pub fn dd_shaded_rect(sx: i32, sy: i32, ex: i32, ey: i32) {
     unsafe {
-        hd_shaded_rect(sx, sy, ex, ey, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey);
+        hd_shaded_rect(
+            sx,
+            sy,
+            ex,
+            ey,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
+        );
     }
 }
 
 pub fn dd_line(fx: i32, fy: i32, tx: i32, ty: i32, col: u16) {
     unsafe {
-        hd_draw_line(fx, fy, tx, ty, col, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey);
+        hd_draw_line(
+            fx,
+            fy,
+            tx,
+            ty,
+            col,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
+        );
     }
 }
 
 pub fn dd_pixel(x: i32, y: i32, col: u16) {
     unsafe {
-        hd_draw_pixel(x, y, col, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey);
+        hd_draw_pixel(
+            x,
+            y,
+            col,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
+        );
     }
 }
 
 pub fn dd_pixel_fast(x: i32, y: i32, col: u16, _ptr: *mut u16) {
     unsafe {
-        hd_draw_pixel(x, y, col, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey);
+        hd_draw_pixel(
+            x,
+            y,
+            col,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
+        );
         DD_STATS.np_cnt += 1;
     }
 }
@@ -198,8 +255,16 @@ pub fn dd_display_strike(fx: i32, fy: i32, tx: i32, ty: i32) {
     unsafe {
         if crate::RENDER_CFG.shader_mode > 0 {
             hd_draw_lightning(
-                fx as f32, fy as f32, tx as f32, ty as f32, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy,
-                DD_CFG.clipex, DD_CFG.clipey,
+                fx as f32,
+                fy as f32,
+                tx as f32,
+                ty as f32,
+                VIEW.x_offset,
+                VIEW.y_offset,
+                DD_CFG.clipsx,
+                DD_CFG.clipsy,
+                DD_CFG.clipex,
+                DD_CFG.clipey,
             );
             return;
         }
@@ -235,8 +300,19 @@ pub fn dd_draw_curve(cx: i32, cy: i32, nr: i32, size: i32, col: u16) {
                 let g = ((col >> 5) & 31) as f32 / 31.0;
                 let b = (col & 31) as f32 / 31.0;
                 hd_draw_magic_ring(
-                    cx as f32, cy as f32, size as f32, r, g, b, 0.88, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx,
-                    DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey,
+                    cx as f32,
+                    cy as f32,
+                    size as f32,
+                    r,
+                    g,
+                    b,
+                    0.88,
+                    VIEW.x_offset,
+                    VIEW.y_offset,
+                    DD_CFG.clipsx,
+                    DD_CFG.clipsy,
+                    DD_CFG.clipex,
+                    DD_CFG.clipey,
                 );
             }
             return;
@@ -254,7 +330,11 @@ pub fn dd_draw_curve(cx: i32, cy: i32, nr: i32, size: i32, col: u16) {
             let ang = n as f64 / 360.0 * PI * 2.0;
             let mut x = (ang.sin() * size as f64) as i32 + cx;
             let mut y = (ang.cos() * size as f64 * 2.0 / 3.0) as i32 + cy;
-            if x >= DD_CFG.clipsx && y >= DD_CFG.clipsy && x < DD_CFG.clipex && y + 10 < DD_CFG.clipey {
+            if x >= DD_CFG.clipsx
+                && y >= DD_CFG.clipsy
+                && x < DD_CFG.clipex
+                && y + 10 < DD_CFG.clipey
+            {
                 x += VIEW.x_offset;
                 y += VIEW.y_offset;
                 let base = (x + y * VIEW.xres) as usize;
@@ -296,14 +376,7 @@ pub fn dd_display_pulseback(fx: i32, fy: i32, tx: i32, ty: i32) {
     }
 }
 
-pub fn dd_draw_bless_pix(
-    mut x: i32,
-    mut y: i32,
-    nr: i32,
-    color: i32,
-    front: i32,
-    _ptr: *mut u16,
-) {
+pub fn dd_draw_bless_pix(mut x: i32, mut y: i32, nr: i32, color: i32, front: i32, _ptr: *mut u16) {
     unsafe {
         let bsin = &*(&raw const TEXT_STATE.bless_sin);
         let bcos = &*(&raw const TEXT_STATE.bless_cos);
@@ -321,14 +394,7 @@ pub fn dd_draw_bless_pix(
     }
 }
 
-pub fn dd_draw_rain_pix(
-    mut x: i32,
-    mut y: i32,
-    nr: i32,
-    color: i32,
-    front: i32,
-    _ptr: *mut u16,
-) {
+pub fn dd_draw_rain_pix(mut x: i32, mut y: i32, nr: i32, color: i32, front: i32, _ptr: *mut u16) {
     unsafe {
         x += ((nr / 30) % 30) + 15;
         let sy = ((nr / 330) % 20) + 10;
@@ -450,16 +516,20 @@ pub fn dd_textlength(flags: i32, text_ptr: *const c_char) -> i32 {
     }
 }
 
-pub fn dd_drawtext(
-    sx: i32,
-    sy: i32,
-    color: u16,
-    flags: i32,
-    text_ptr: *const c_char,
-) -> i32 {
+pub fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text_ptr: *const c_char) -> i32 {
     unsafe {
         hd_draw_text(
-            sx, sy, color, flags, text_ptr, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey,
+            sx,
+            sy,
+            color,
+            flags,
+            text_ptr,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
         )
     }
 }
@@ -508,13 +578,7 @@ pub fn dd_drawtext_break(
 
 // --- Bitmap Font Creation ---
 
-pub fn dd_create_letter(
-    mut rawrun: *const u8,
-    sx: i32,
-    sy: i32,
-    val: i32,
-    letter: *mut [i8; 16],
-) {
+pub fn dd_create_letter(mut rawrun: *const u8, sx: i32, sy: i32, val: i32, letter: *mut [i8; 16]) {
     unsafe {
         let mut x = sx;
         let mut y = sy;
@@ -601,7 +665,8 @@ pub fn dd_create_font() {
             return;
         }
         let alloc_font = || -> *mut DdFont {
-            Box::leak(vec![DdFont { dim: 0, raw: ptr::null() }; 128].into_boxed_slice()).as_mut_ptr()
+            Box::leak(vec![DdFont { dim: 0, raw: ptr::null() }; 128].into_boxed_slice())
+                .as_mut_ptr()
         };
         DD_FONTS.fonta_shaded = alloc_font();
         create_shade_font((*(&raw const fonta)).as_ptr(), DD_FONTS.fonta_shaded);
@@ -623,13 +688,20 @@ pub fn dd_create_font() {
 
 pub fn dd_drawtext_char(sx: i32, sy: i32, c: i32, color: u16) -> i32 {
     unsafe {
-        let is_big = if active_textfont() == (*(&raw const fontc)).as_ptr() as *mut DdFont {
-            1
-        } else {
-            0
-        };
+        let is_big =
+            if std::ptr::eq(active_textfont(), (*(&raw const fontc)).as_ptr()) { 1 } else { 0 };
         hd_draw_text_char(
-            sx, sy, c, color, is_big, VIEW.x_offset, VIEW.y_offset, DD_CFG.clipsx, DD_CFG.clipsy, DD_CFG.clipex, DD_CFG.clipey,
+            sx,
+            sy,
+            c,
+            color,
+            is_big,
+            VIEW.x_offset,
+            VIEW.y_offset,
+            DD_CFG.clipsx,
+            DD_CFG.clipsy,
+            DD_CFG.clipex,
+            DD_CFG.clipey,
         )
     }
 }
@@ -745,7 +817,12 @@ pub fn dd_display_text() {
                     pos += 1;
                     continue;
                 }
-                x += dd_drawtext_char(x, y, ch as i32, pal[(*TEXT_STATE.text.add(pos)).color as usize]);
+                x += dd_drawtext_char(
+                    x,
+                    y,
+                    ch as i32,
+                    pal[(*TEXT_STATE.text.add(pos)).color as usize],
+                );
                 pos += 1;
             }
 
@@ -764,7 +841,8 @@ pub fn dd_sync_modern_chat() {
         let pal = &*(&raw const TEXT_STATE.palette);
         let mut buf = [0u8; 256];
 
-        for n in TEXT_STATE.textdisplayline..(TEXT_STATE.textdisplayline + 14) {
+        let disp_lines = (TEXTDISPLAY_SY / TEXT_STATE.textdisplay_dy.max(1)).max(1);
+        for n in TEXT_STATE.textdisplayline..(TEXT_STATE.textdisplayline + disp_lines) {
             let rn = (n as usize) % MAXTEXTLINES;
             let mut pos = rn * MAXTEXTLETTERS;
             let mut out_len = 0usize;
@@ -798,7 +876,8 @@ pub fn dd_sync_modern_chat() {
                 let r = (((col565 >> 11) & 31) * 255 / 31) as u8;
                 let g = (((col565 >> 5) & 63) * 255 / 63) as u8;
                 let b = ((col565 & 31) * 255 / 31) as u8;
-                let line_s = String::from_utf8_lossy(&buf[..out_len]); hd_hud_chat_line(&line_s, r, g, b);
+                let line_s = String::from_utf8_lossy(&buf[..out_len]);
+                hd_hud_chat_line(&line_s, r, g, b);
             }
         }
     }
@@ -807,7 +886,9 @@ pub fn dd_sync_modern_chat() {
 pub fn dd_add_text_bytes(bytes: &[u8]) {
     let mut nul = Vec::with_capacity(bytes.len() + 1);
     for &b in bytes {
-        if b == 0 { break; }
+        if b == 0 {
+            break;
+        }
         nul.push(b);
     }
     nul.push(0);
@@ -869,9 +950,11 @@ pub fn dd_add_text_bytes(bytes: &[u8]) {
             let word_len = dd_text_len(buf.as_ptr() as *const c_char);
             if x + word_len >= TEXTDISPLAY_SX {
                 if (TEXT_STATE.textdisplayline as usize)
-                    == (TEXT_STATE.textnextline as usize + (MAXTEXTLINES - disp_lines)) % MAXTEXTLINES
+                    == (TEXT_STATE.textnextline as usize + (MAXTEXTLINES - disp_lines))
+                        % MAXTEXTLINES
                 {
-                    TEXT_STATE.textdisplayline = (TEXT_STATE.textdisplayline + 1) % (MAXTEXTLINES as i32);
+                    TEXT_STATE.textdisplayline =
+                        (TEXT_STATE.textdisplayline + 1) % (MAXTEXTLINES as i32);
                 }
                 TEXT_STATE.textnextline = (TEXT_STATE.textnextline + 1) % (MAXTEXTLINES as i32);
                 pos = (TEXT_STATE.textnextline as usize) * MAXTEXTLETTERS;
@@ -879,11 +962,7 @@ pub fn dd_add_text_bytes(bytes: &[u8]) {
                 x = word_len;
 
                 for _m in 0..2 {
-                    (*TEXT_STATE.text.add(pos)) = CLetter {
-                        c: 32,
-                        color,
-                        link,
-                    };
+                    (*TEXT_STATE.text.add(pos)) = CLetter { c: 32, color, link };
                     x += (*tf.add(32)).dim as i32;
                     pos += 1;
                 }
@@ -891,30 +970,18 @@ pub fn dd_add_text_bytes(bytes: &[u8]) {
                 x += word_len;
             }
 
-            for m in 0..n {
-                (*TEXT_STATE.text.add(pos)) = CLetter {
-                    c: buf[m] as i8,
-                    color,
-                    link,
-                };
+            for &ch in &buf[..n] {
+                (*TEXT_STATE.text.add(pos)) = CLetter { c: ch as i8, color, link };
                 pos += 1;
             }
-            (*TEXT_STATE.text.add(pos)) = CLetter {
-                c: 32,
-                color,
-                link,
-            };
+            (*TEXT_STATE.text.add(pos)) = CLetter { c: 32, color, link };
             x += (*tf.add(32)).dim as i32;
             pos += 1;
         }
 
         pos = (pos + total - 1) % total;
         if (*TEXT_STATE.text.add(pos)).c == 32 {
-            (*TEXT_STATE.text.add(pos)) = CLetter {
-                c: 0,
-                color: 0,
-                link: 0,
-            };
+            (*TEXT_STATE.text.add(pos)) = CLetter { c: 0, color: 0, link: 0 };
         }
 
         if (TEXT_STATE.textdisplayline as usize)
@@ -970,7 +1037,8 @@ pub fn dd_scantext(x: i32, y: i32, hit: *mut c_char) -> i32 {
                 if (*TEXT_STATE.text.add(pos)).link != 0 {
                     let mut panic = 0i32;
                     let mut p = pos as isize;
-                    while ((*TEXT_STATE.text.add(p as usize)).link != 0 || (*TEXT_STATE.text.add(p as usize)).c == 0)
+                    while ((*TEXT_STATE.text.add(p as usize)).link != 0
+                        || (*TEXT_STATE.text.add(p as usize)).c == 0)
                         && panic < 5000
                     {
                         panic += 1;
@@ -985,7 +1053,8 @@ pub fn dd_scantext(x: i32, y: i32, hit: *mut c_char) -> i32 {
                     }
                     let mut tmp = 0usize;
                     let out = hit as *mut u8;
-                    while ((*TEXT_STATE.text.add(p as usize)).link != 0 || (*TEXT_STATE.text.add(p as usize)).c == 0)
+                    while ((*TEXT_STATE.text.add(p as usize)).link != 0
+                        || (*TEXT_STATE.text.add(p as usize)).c == 0)
                         && panic < 5000
                         && tmp < 80
                     {
@@ -1025,7 +1094,8 @@ pub fn dd_text_pageup() {
     unsafe {
         let disp_lines = TEXTDISPLAY_SY / TEXT_STATE.textdisplay_dy.max(1);
         for _ in 0..disp_lines {
-            let tmp = (TEXT_STATE.textdisplayline + (MAXTEXTLINES as i32) - 1) % (MAXTEXTLINES as i32);
+            let tmp =
+                (TEXT_STATE.textdisplayline + (MAXTEXTLINES as i32) - 1) % (MAXTEXTLINES as i32);
             if tmp == TEXT_STATE.textnextline {
                 break;
             }
@@ -1038,7 +1108,10 @@ pub fn dd_text_linedown() {
     unsafe {
         let disp_lines = TEXTDISPLAY_SY / TEXT_STATE.textdisplay_dy.max(1);
         let tmp = (TEXT_STATE.textdisplayline + 1) % (MAXTEXTLINES as i32);
-        if tmp != (TEXT_STATE.textnextline + (MAXTEXTLINES as i32) - disp_lines + 1) % (MAXTEXTLINES as i32) {
+        if tmp
+            != (TEXT_STATE.textnextline + (MAXTEXTLINES as i32) - disp_lines + 1)
+                % (MAXTEXTLINES as i32)
+        {
             TEXT_STATE.textdisplayline = tmp;
         }
     }
@@ -1049,7 +1122,9 @@ pub fn dd_text_pagedown() {
         let disp_lines = TEXTDISPLAY_SY / TEXT_STATE.textdisplay_dy.max(1);
         for _ in 0..disp_lines {
             let tmp = (TEXT_STATE.textdisplayline + 1) % (MAXTEXTLINES as i32);
-            if tmp == (TEXT_STATE.textnextline + (MAXTEXTLINES as i32) - disp_lines + 1) % (MAXTEXTLINES as i32)
+            if tmp
+                == (TEXT_STATE.textnextline + (MAXTEXTLINES as i32) - disp_lines + 1)
+                    % (MAXTEXTLINES as i32)
             {
                 break;
             }

@@ -1,16 +1,24 @@
+# syntax=docker/dockerfile:1
 # Multi-stage build for the pure-Rust Astonia 3 server (embedded SQLite, zero MariaDB)
+# Uses BuildKit cache mounts so dependency crates & libsqlite3-sys are compiled once.
 FROM rust:1-bookworm AS builder
 
 WORKDIR /src
 COPY astonia_proto ./astonia_proto
 COPY astonia_server ./astonia_server
 
-RUN cargo build --release --manifest-path astonia_server/Cargo.toml
+ARG BUILD_PROFILE=release
+RUN --mount=type=cache,id=astonia-cargo-reg,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=astonia-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=astonia-server-target,target=/src/astonia_server/target \
+    cargo build --profile "${BUILD_PROFILE}" --manifest-path astonia_server/Cargo.toml && \
+    OUT_DIR=$([ "${BUILD_PROFILE}" = "dev" ] && echo debug || echo "${BUILD_PROFILE}") && \
+    mkdir -p /out && cp "/src/astonia_server/target/${OUT_DIR}/astonia_server" /out/astonia_server
 
 FROM debian:bookworm-slim
 
 WORKDIR /app
-COPY --from=builder /src/astonia_server/target/release/astonia_server /usr/local/bin/astonia_server
+COPY --from=builder /out/astonia_server /usr/local/bin/astonia_server
 COPY data/quests /app/data/quests
 
 RUN mkdir -p /data

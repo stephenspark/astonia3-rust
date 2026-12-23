@@ -21,22 +21,10 @@ impl WgpuRenderer {
         let bx = lx + pw - 34.0;
         let by = ly + 15.0;
         let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [bx, by, 18.0, 17.0]);
-        let bg = if hov {
-            [0.34, 0.14, 0.12, 0.94]
-        } else {
-            [0.09, 0.08, 0.075, 0.85]
-        };
-        let bdr = if hov {
-            [0.88, 0.56, 0.42, 0.96]
-        } else {
-            [0.44, 0.36, 0.24, 0.72]
-        };
-        let fg = if hov {
-            [1.0, 0.92, 0.84, 1.0]
-        } else {
-            [0.86, 0.78, 0.62, 0.96]
-        };
-        self.draw_ui_box(bx, by, 18.0, 17.0, bg, bdr, sc);
+        let bg = if hov { [0.34, 0.14, 0.12, 0.94] } else { [0.09, 0.08, 0.075, 0.85] };
+        let bdr = if hov { [0.88, 0.56, 0.42, 0.96] } else { [0.44, 0.36, 0.24, 0.72] };
+        let fg = if hov { [1.0, 0.92, 0.84, 1.0] } else { [0.86, 0.78, 0.62, 0.96] };
+        self.draw_ui_box([bx, by, 18.0, 17.0], bg, bdr, sc);
         unsafe {
             self.draw_overlay_text_centered(3, bx + 9.0, by + 4.0, fg, sc, "X");
         }
@@ -58,11 +46,7 @@ impl WgpuRenderer {
         let ly = (cy + y_offset) as f32 - hs;
         let lw = size as f32;
         if self.ui_slot_well.is_some() {
-            let tint = if selected {
-                [1.24, 1.12, 0.90, 1.0]
-            } else {
-                [0.96, 0.94, 0.92, 0.98]
-            };
+            let tint = if selected { [1.24, 1.12, 0.90, 1.0] } else { [0.96, 0.94, 0.92, 0.98] };
             self.push_quad_px(
                 TexKey::UiSlotWell,
                 BlendKind::Alpha,
@@ -89,10 +73,7 @@ impl WgpuRenderer {
             }
         } else {
             self.draw_ui_box(
-                lx,
-                ly,
-                lw,
-                lw,
+                [lx, ly, lw, lw],
                 [0.06, 0.056, 0.06, 0.94],
                 if selected { [0.90, 0.72, 0.36, 0.96] } else { [0.30, 0.25, 0.17, 0.82] },
                 sc,
@@ -103,30 +84,24 @@ impl WgpuRenderer {
     fn drawer_nav_btn(&mut self, x: f32, y: f32, w: f32, h: f32, label: &str, sc: [u32; 4]) {
         let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [x, y, w, h]);
         if self.ui_button_iron.is_some() {
-            let tint = if hov {
-                [1.18, 1.12, 0.98, 1.0]
-            } else {
-                [0.92, 0.90, 0.86, 0.98]
-            };
-            self.draw_horiz_three_slice(TexKey::UiButtonIron, x, y, w, h, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
+            let tint = if hov { [1.18, 1.12, 0.98, 1.0] } else { [0.92, 0.90, 0.86, 0.98] };
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonIron,
+                x,
+                y,
+                w,
+                h,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                tint,
+                sc,
+            );
         } else {
-            let bg = if hov {
-                [0.24, 0.19, 0.12, 0.94]
-            } else {
-                [0.09, 0.08, 0.072, 0.90]
-            };
-            let bdr = if hov {
-                [0.88, 0.71, 0.38, 0.96]
-            } else {
-                [0.46, 0.38, 0.25, 0.78]
-            };
-            self.draw_ui_box(x, y, w, h, bg, bdr, sc);
+            let bg = if hov { [0.24, 0.19, 0.12, 0.94] } else { [0.09, 0.08, 0.072, 0.90] };
+            let bdr = if hov { [0.88, 0.71, 0.38, 0.96] } else { [0.46, 0.38, 0.25, 0.78] };
+            self.draw_ui_box([x, y, w, h], bg, bdr, sc);
         }
-        let fg = if hov {
-            [1.0, 0.92, 0.68, 1.0]
-        } else {
-            [0.90, 0.82, 0.64, 0.98]
-        };
+        let fg = if hov { [1.0, 0.92, 0.68, 1.0] } else { [0.90, 0.82, 0.64, 0.98] };
         unsafe {
             self.draw_overlay_text_centered(3, x + w * 0.5, y + (h - 9.0) * 0.5, fg, sc, label);
         }
@@ -151,7 +126,7 @@ impl WgpuRenderer {
         let lw = (px1 - px0).max(160) as f32;
         let lh = (py1 - py0).max(160) as f32;
 
-        self.draw_frosted_panel_hud(px0, py0, px1, py1, "Help & Controls", x_offset, y_offset);
+        self.draw_frosted_panel_hud([px0, py0, px1, py1], "Help & Controls", [x_offset, y_offset]);
         self.drawer_close_btn(lx, ly, lw, sc);
 
         let inner_x = lx + 16.0;
@@ -170,15 +145,19 @@ impl WgpuRenderer {
             let card_y = ly + 38.0;
             let card_h = 90.0;
             self.draw_ui_box(
-                inner_x,
-                card_y,
-                inner_w,
-                card_h,
+                [inner_x, card_y, inner_w, card_h],
                 [0.055, 0.050, 0.048, 0.86],
                 [0.36, 0.29, 0.20, 0.68],
                 sc,
             );
-            self.draw_overlay_text(3, inner_x + 8.0, card_y + 4.0, gold, sc, "CONTROLS AT A GLANCE");
+            self.draw_overlay_text(
+                3,
+                inner_x + 8.0,
+                card_y + 4.0,
+                gold,
+                sc,
+                "CONTROLS AT A GLANCE",
+            );
             let col_w = (inner_w - 16.0) * 0.5;
             for (i, (key, desc)) in crate::game::help::HELP_CONTROLS.iter().enumerate() {
                 let col = i / 6;
@@ -187,10 +166,7 @@ impl WgpuRenderer {
                 let ry = card_y + 17.0 + row as f32 * 11.7;
                 let kw = (self.measure_ttf_text(3, key) + 8.0).max(34.0);
                 self.draw_ui_box(
-                    rx,
-                    ry - 1.0,
-                    kw,
-                    10.5,
+                    [rx, ry - 1.0, kw, 10.5],
                     [0.12, 0.10, 0.08, 0.95],
                     [0.54, 0.43, 0.26, 0.78],
                     sc,
@@ -215,9 +191,20 @@ impl WgpuRenderer {
                 if ty + row_h > foot_y - 2.0 {
                     continue;
                 }
-                let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [tx - 2.0, ty - 1.0, tcol_w, row_h]);
+                let hov = Self::point_in_rect(
+                    self.hover_mx,
+                    self.hover_my,
+                    [tx - 2.0, ty - 1.0, tcol_w, row_h],
+                );
                 if hov {
-                    self.draw_hud_fill(tx - 2.0, ty, tcol_w - 2.0, row_h - 1.0, [0.22, 0.17, 0.10, 0.65], sc);
+                    self.draw_hud_fill(
+                        tx - 2.0,
+                        ty,
+                        tcol_w - 2.0,
+                        row_h - 1.0,
+                        [0.22, 0.17, 0.10, 0.65],
+                        sc,
+                    );
                 }
                 let fg = if hov { link_hov } else { link };
                 let bullet = if hov { ">" } else { "-" };
@@ -247,7 +234,16 @@ impl WgpuRenderer {
                 }
                 self.draw_overlay_text(2, inner_x, cy, gold, body_sc, heading);
                 cy += 18.0;
-                cy = self.draw_wrapped_text(0, inner_x, cy, inner_w - 2.0, 13.5, body, body_sc, text);
+                cy = self.draw_wrapped_text(
+                    0,
+                    inner_x,
+                    cy,
+                    inner_w - 2.0,
+                    13.5,
+                    body,
+                    body_sc,
+                    text,
+                );
                 cy += 10.0;
             }
         }
@@ -278,7 +274,7 @@ impl WgpuRenderer {
         let lw = (px1 - px0).max(160) as f32;
         let lh = (py1 - py0).max(160) as f32;
 
-        self.draw_frosted_panel_hud(px0, py0, px1, py1, "Quest Log", x_offset, y_offset);
+        self.draw_frosted_panel_hud([px0, py0, px1, py1], "Quest Log", [x_offset, y_offset]);
         self.drawer_close_btn(lx, ly, lw, sc);
 
         let inner_x = lx + 16.0;
@@ -306,7 +302,13 @@ impl WgpuRenderer {
             } else {
                 r.draw_hud_fill(x, tab_y + 19.0, w, 1.0, [0.36, 0.29, 0.20, 0.62], sc);
             }
-            let fg = if active { gold } else if hov { body } else { muted };
+            let fg = if active {
+                gold
+            } else if hov {
+                body
+            } else {
+                muted
+            };
             r.draw_overlay_text_centered(1, x + w * 0.5, tab_y + 4.5, fg, sc, label);
         };
         draw_tab(self, lx + 16.0, 88.0, "Quests", !is_shrines);
@@ -318,10 +320,7 @@ impl WgpuRenderer {
             let mut cy = ly + 65.0;
             let cont_lbl = format!("Continuity Shrine: {}", snap.continuity);
             self.draw_ui_box(
-                inner_x,
-                cy,
-                inner_w,
-                20.0,
+                [inner_x, cy, inner_w, 20.0],
                 [0.08, 0.07, 0.06, 0.90],
                 [0.48, 0.39, 0.24, 0.76],
                 sc,
@@ -347,7 +346,14 @@ impl WgpuRenderer {
                         }
                     }
                 }
-                self.draw_hud_fill(inner_x + 4.0, cy + 13.0, inner_w - 8.0, 1.0, [0.22, 0.18, 0.14, 0.55], sc);
+                self.draw_hud_fill(
+                    inner_x + 4.0,
+                    cy + 13.0,
+                    inner_w - 8.0,
+                    1.0,
+                    [0.22, 0.18, 0.14, 0.55],
+                    sc,
+                );
                 cy += 15.0;
             }
             self.draw_hud_fill(inner_x, foot_y - 4.0, inner_w, 1.0, [0.46, 0.37, 0.24, 0.72], sc);
@@ -385,7 +391,14 @@ impl WgpuRenderer {
                     sc,
                     "for your first adventure.",
                 );
-                self.draw_hud_fill(inner_x, foot_y - 4.0, inner_w, 1.0, [0.46, 0.37, 0.24, 0.52], sc);
+                self.draw_hud_fill(
+                    inner_x,
+                    foot_y - 4.0,
+                    inner_w,
+                    1.0,
+                    [0.46, 0.37, 0.24, 0.52],
+                    sc,
+                );
             } else {
                 let card_y0 = ly + 66.0;
                 let card_h = 52.0;
@@ -401,16 +414,20 @@ impl WgpuRenderer {
                         [0.28, 0.78, 0.42, 0.96]
                     };
                     self.draw_ui_box(
-                        inner_x,
-                        cy,
-                        inner_w,
-                        card_h,
+                        [inner_x, cy, inner_w, card_h],
                         [0.06, 0.055, 0.052, 0.90],
                         [0.34, 0.28, 0.20, 0.70],
                         sc,
                     );
                     self.draw_hud_fill(inner_x, cy, 3.0, card_h, stripe, sc);
-                    self.draw_overlay_text(1, inner_x + 10.0, cy + 7.0, [0.96, 0.92, 0.84, 1.0], sc, &card.name);
+                    self.draw_overlay_text(
+                        1,
+                        inner_x + 10.0,
+                        cy + 7.0,
+                        [0.96, 0.92, 0.84, 1.0],
+                        sc,
+                        &card.name,
+                    );
                     let meta = format!("From {} in {}", card.giver, card.area);
                     self.draw_overlay_text(0, inner_x + 10.0, cy + 21.0, muted, sc, &meta);
                     let status = if card.is_done { "Done" } else { "Open" };
@@ -425,10 +442,24 @@ impl WgpuRenderer {
                     if card.can_reopen {
                         self.drawer_nav_btn(lx + lw - 82.0, cy + 8.0, 58.0, 18.0, "Re-Open", sc);
                     } else if card.is_xrepeat_done {
-                        self.draw_overlay_text_right(3, lx + lw - 24.0, cy + 12.0, muted, sc, "Junk Item");
+                        self.draw_overlay_text_right(
+                            3,
+                            lx + lw - 24.0,
+                            cy + 12.0,
+                            muted,
+                            sc,
+                            "Junk Item",
+                        );
                     }
                 }
-                self.draw_hud_fill(inner_x, foot_y - 4.0, inner_w, 1.0, [0.46, 0.37, 0.24, 0.72], sc);
+                self.draw_hud_fill(
+                    inner_x,
+                    foot_y - 4.0,
+                    inner_w,
+                    1.0,
+                    [0.46, 0.37, 0.24, 0.72],
+                    sc,
+                );
                 if snap.total_pages > 1 {
                     let pg_lbl = format!("{page} / {}", snap.total_pages);
                     self.draw_overlay_text(3, inner_x + 2.0, foot_y + 7.0, muted, sc, &pg_lbl);
@@ -469,7 +500,14 @@ impl WgpuRenderer {
                 continue;
             }
             if row.is_selected {
-                self.draw_hud_fill(left_x - 3.0, cy - 1.0, lw - 38.0, row_h, [0.22, 0.17, 0.10, 0.52], sc);
+                self.draw_hud_fill(
+                    left_x - 3.0,
+                    cy - 1.0,
+                    lw - 38.0,
+                    row_h,
+                    [0.22, 0.17, 0.10, 0.52],
+                    sc,
+                );
             }
             // Crisp diamond raise pip
             if row.has_pip {
@@ -489,15 +527,19 @@ impl WgpuRenderer {
                     self.draw_hud_fill(pcx - 3.0, pcy - 3.0, 6.0, 6.0, rim, sc);
                     self.draw_hud_fill(pcx - 2.0, pcy - 2.0, 4.0, 4.0, core, sc);
                 } else {
-                    self.draw_hud_fill(pcx - 2.0, pcy - 2.0, 4.0, 4.0, [0.28, 0.25, 0.22, 0.78], sc);
+                    self.draw_hud_fill(
+                        pcx - 2.0,
+                        pcy - 2.0,
+                        4.0,
+                        4.0,
+                        [0.28, 0.25, 0.22, 0.78],
+                        sc,
+                    );
                 }
             }
             // Skill label
-            let name_col = if row.can_raise {
-                [0.95, 0.91, 0.82, 1.0]
-            } else {
-                [0.84, 0.80, 0.72, 0.95]
-            };
+            let name_col =
+                if row.can_raise { [0.95, 0.91, 0.82, 1.0] } else { [0.84, 0.80, 0.72, 0.95] };
             self.draw_overlay_text(0, text_x, cy, name_col, sc, &row.name);
 
             // Tabular right-aligned stat (with ice-blue highlight on Magic Shield bonus!)
@@ -529,7 +571,13 @@ impl WgpuRenderer {
         }
     }
 
-    pub unsafe fn draw_modern_look_card(&mut self, name: &str, desc: &str, x_offset: i32, y_offset: i32) {
+    pub unsafe fn draw_modern_look_card(
+        &mut self,
+        name: &str,
+        desc: &str,
+        x_offset: i32,
+        y_offset: i32,
+    ) {
         self.ensure_fonts();
         self.ensure_login_assets();
         let sc = self.full_viewport_scissor();
@@ -541,7 +589,7 @@ impl WgpuRenderer {
         let ly = (py0 + y_offset) as f32;
         let lw = (px1 - px0) as f32;
 
-        self.draw_frosted_panel_hud(px0, py0, px1, py1, "Inspect", x_offset, y_offset);
+        self.draw_frosted_panel_hud([px0, py0, px1, py1], "Inspect", [x_offset, y_offset]);
         self.drawer_close_btn(lx, ly, lw, sc);
 
         // Obsidian gothic arched portrait bay
@@ -563,10 +611,7 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ui_box(
-                lx + 16.0,
-                ly + 42.0,
-                96.0,
-                128.0,
+                [lx + 16.0, ly + 42.0, 96.0, 128.0],
                 [0.045, 0.042, 0.042, 0.92],
                 [0.44, 0.36, 0.23, 0.78],
                 sc,
@@ -586,11 +631,17 @@ impl WgpuRenderer {
             desc,
         );
         // Equipment divider
-        self.draw_overlay_text(3, lx + 20.0, ly + 178.0, [0.92, 0.78, 0.48, 0.96], sc, "EQUIPPED GEAR");
+        self.draw_overlay_text(
+            3,
+            lx + 20.0,
+            ly + 178.0,
+            [0.92, 0.78, 0.48, 0.96],
+            sc,
+            "EQUIPPED GEAR",
+        );
         self.draw_hud_fill(lx + 20.0, ly + 189.0, lw - 40.0, 1.0, [0.44, 0.36, 0.23, 0.65], sc);
     }
 }
-
 
 #[derive(Clone, Debug)]
 pub struct TeleportPin {
@@ -607,35 +658,50 @@ impl WgpuRenderer {
         let sc = self.full_viewport_scissor();
         let normalized = raw_text.replace('$', "\n");
         let target_active = self.target_frame.active && self.target_frame.locked;
-        let est_w = ((self.log_w as i32 - 320).clamp(420, 480).min((self.log_w as i32 - 16).max(200)) - 34) as f32;
+        let est_w =
+            ((self.log_w - 320).clamp(420, 480).min((self.log_w - 16).max(200)) - 34) as f32;
         let wrapped = self.wrap_ttf_lines(0, &normalized, est_w.max(120.0));
         let line_count = wrapped.len().max(1);
         let [x0, y0, x1, y1] = crate::gui::layout::compute_modern_tutor_rect(
-            self.log_w as i32,
-            self.log_h as i32,
+            self.log_w,
+            self.log_h,
             target_active,
             line_count,
         );
         let (lx, ly, lw, lh) = (x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32);
 
         self.draw_hud_fill(lx + 2.0, ly + 3.0, lw, lh, [0.0, 0.0, 0.0, 0.45], sc);
-        self.draw_ui_box(lx, ly, lw, lh, [0.048, 0.042, 0.039, 0.94], [0.46, 0.37, 0.24, 0.80], sc);
+        self.draw_ui_box(
+            [lx, ly, lw, lh],
+            [0.048, 0.042, 0.039, 0.94],
+            [0.46, 0.37, 0.24, 0.80],
+            sc,
+        );
         // Gold top accent hairline
         self.draw_hud_fill(lx + 1.0, ly, lw - 2.0, 1.5, [0.77, 0.61, 0.33, 0.95], sc);
 
         // Micro HINT pill
-        self.draw_ui_box(lx + 12.0, ly + 6.0, 34.0, 12.0, [0.16, 0.13, 0.08, 0.95], [0.72, 0.56, 0.30, 0.88], sc);
-        self.draw_overlay_text_centered(3, lx + 29.0, ly + 7.5, [0.94, 0.80, 0.48, 1.0], sc, "HINT");
+        self.draw_ui_box(
+            [lx + 12.0, ly + 6.0, 34.0, 12.0],
+            [0.16, 0.13, 0.08, 0.95],
+            [0.72, 0.56, 0.30, 0.88],
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            3,
+            lx + 29.0,
+            ly + 7.5,
+            [0.94, 0.80, 0.48, 1.0],
+            sc,
+            "HINT",
+        );
 
         // Compact [X] dismiss
         let bx = lx + lw - 22.0;
         let by = ly + 5.0;
         let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [bx, by, 16.0, 15.0]);
         self.draw_ui_box(
-            bx,
-            by,
-            16.0,
-            15.0,
+            [bx, by, 16.0, 15.0],
             if hov { [0.34, 0.14, 0.12, 0.94] } else { [0.09, 0.08, 0.075, 0.85] },
             if hov { [0.88, 0.56, 0.42, 0.96] } else { [0.44, 0.36, 0.24, 0.72] },
             sc,
@@ -666,10 +732,11 @@ impl WgpuRenderer {
         self.ensure_fonts();
         self.ensure_login_assets();
         let sc = self.full_viewport_scissor();
-        let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_color_rect(self.log_w as i32, self.log_h as i32);
+        let [px0, py0, px1, py1] =
+            crate::gui::layout::compute_modern_color_rect(self.log_w, self.log_h);
         let (lx, ly, lw, lh) = (px0 as f32, py0 as f32, (px1 - px0) as f32, (py1 - py0) as f32);
 
-        self.draw_frosted_panel_hud(px0, py0, px1, py1, "Character Colors", 0, 0);
+        self.draw_frosted_panel_hud([px0, py0, px1, py1], "Character Colors", [0, 0]);
         self.drawer_close_btn(lx, ly, lw, sc);
 
         let gold = [0.94, 0.80, 0.48, 1.0];
@@ -691,14 +758,36 @@ impl WgpuRenderer {
                 } else {
                     [0.76, 0.74, 0.70, 0.94]
                 };
-                self.draw_horiz_three_slice(TexKey::UiButtonIron, tx, ty, 48.0, 22.0, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
+                self.draw_horiz_three_slice(
+                    TexKey::UiButtonIron,
+                    tx,
+                    ty,
+                    48.0,
+                    22.0,
+                    32.0 / 384.0,
+                    32.0 / 138.0,
+                    tint,
+                    sc,
+                );
             } else {
-                self.draw_ui_box(tx, ty, 48.0, 22.0, [0.08, 0.07, 0.06, 0.92], [0.46, 0.37, 0.24, 0.78], sc);
+                self.draw_ui_box(
+                    [tx, ty, 48.0, 22.0],
+                    [0.08, 0.07, 0.06, 0.92],
+                    [0.46, 0.37, 0.24, 0.78],
+                    sc,
+                );
             }
             if active {
                 self.draw_hud_fill(tx + 4.0, ty + 20.0, 40.0, 2.0, gold, sc);
             }
-            self.draw_overlay_text_centered(1, tx + 24.0, ty + 5.5, if active { gold } else { muted }, sc, label);
+            self.draw_overlay_text_centered(
+                1,
+                tx + 24.0,
+                ty + 5.5,
+                if active { gold } else { muted },
+                sc,
+                label,
+            );
         }
 
         // 3 horizontal RGB sliders (1..=31) over painted bar chrome
@@ -730,7 +819,12 @@ impl WgpuRenderer {
                     [0.0, 0.0, 0.0, 0.0],
                 );
             } else {
-                self.draw_ui_box(track_x, ry + 1.0, track_w, track_h, [0.04, 0.036, 0.038, 0.94], [0.40, 0.33, 0.23, 0.78], sc);
+                self.draw_ui_box(
+                    [track_x, ry + 1.0, track_w, track_h],
+                    [0.04, 0.036, 0.038, 0.94],
+                    [0.40, 0.33, 0.23, 0.78],
+                    sc,
+                );
             }
             let t = (*val - 1) as f32 / 30.0;
             let fw = (track_w - 6.0) * t;
@@ -740,17 +834,48 @@ impl WgpuRenderer {
             }
             let thumb_x = (track_x + 3.0 + fw - 3.5).clamp(track_x, track_x + track_w - 7.0);
             self.draw_hud_fill(thumb_x, ry - 0.5, 7.0, track_h + 3.0, [0.22, 0.16, 0.08, 0.96], sc);
-            self.draw_hud_fill(thumb_x + 1.0, ry + 0.5, 5.0, track_h + 1.0, [0.94, 0.78, 0.44, 1.0], sc);
-            self.draw_hud_fill(thumb_x + 1.5, ry + 1.0, 2.0, track_h - 3.0, [1.0, 0.93, 0.72, 0.90], sc);
+            self.draw_hud_fill(
+                thumb_x + 1.0,
+                ry + 0.5,
+                5.0,
+                track_h + 1.0,
+                [0.94, 0.78, 0.44, 1.0],
+                sc,
+            );
+            self.draw_hud_fill(
+                thumb_x + 1.5,
+                ry + 1.0,
+                2.0,
+                track_h - 3.0,
+                [1.0, 0.93, 0.72, 0.90],
+                sc,
+            );
             let val_s = format!("{val}");
             self.draw_tabular_right(1, lx + 174.0, ry + 1.5, body, sc, &val_s);
         }
 
         // Active color swatch strip framed with bar chrome
-        let sw_col = [r.clamp(1, 31) as f32 / 31.0, g.clamp(1, 31) as f32 / 31.0, b.clamp(1, 31) as f32 / 31.0, 1.0];
-        self.draw_ui_box(lx + 16.0, ly + 162.0, 152.0, 16.0, sw_col, [0.68, 0.54, 0.30, 0.92], sc);
+        let sw_col = [
+            r.clamp(1, 31) as f32 / 31.0,
+            g.clamp(1, 31) as f32 / 31.0,
+            b.clamp(1, 31) as f32 / 31.0,
+            1.0,
+        ];
+        self.draw_ui_box(
+            [lx + 16.0, ly + 162.0, 152.0, 16.0],
+            sw_col,
+            [0.68, 0.54, 0.30, 0.92],
+            sc,
+        );
         self.draw_hud_fill(lx + 17.0, ly + 163.0, 150.0, 3.0, [1.0, 1.0, 1.0, 0.18], sc);
-        self.draw_overlay_text(3, lx + 16.0, ly + 184.0, muted, sc, "Matte 1-31  |  /col for glossy");
+        self.draw_overlay_text(
+            3,
+            lx + 16.0,
+            ly + 184.0,
+            muted,
+            sc,
+            "Matte 1-31  |  /col for glossy",
+        );
 
         // Right column: painted gothic arched portrait niche (3:4 exact)
         let bay_x = lx + 184.0;
@@ -774,11 +899,23 @@ impl WgpuRenderer {
                 [0.0, 0.0, 0.0, 0.0],
             );
         } else {
-            self.draw_ui_box(bay_x, bay_y, bay_w, bay_h, [0.04, 0.038, 0.040, 0.94], [0.46, 0.37, 0.24, 0.82], sc);
+            self.draw_ui_box(
+                [bay_x, bay_y, bay_w, bay_h],
+                [0.04, 0.038, 0.040, 0.94],
+                [0.46, 0.37, 0.24, 0.82],
+                sc,
+            );
         }
         // Rotate arrows below bay
         self.drawer_nav_btn(bay_x, ly + 192.0, 34.0, 17.0, "<", sc);
-        self.draw_overlay_text_centered(3, bay_x + bay_w * 0.5, ly + 196.5, muted, sc, if paused { "Held" } else { "Spin" });
+        self.draw_overlay_text_centered(
+            3,
+            bay_x + bay_w * 0.5,
+            ly + 196.5,
+            muted,
+            sc,
+            if paused { "Held" } else { "Spin" },
+        );
         self.drawer_nav_btn(bay_x + bay_w - 34.0, ly + 192.0, 34.0, 17.0, ">", sc);
 
         // Footer divider + Cancel / Apply buttons
@@ -790,29 +927,44 @@ impl WgpuRenderer {
         let ahov = Self::point_in_rect(self.hover_mx, self.hover_my, [ax, foot_y, 80.0, 24.0]);
         if self.ui_button_crimson.is_some() {
             let tint = if ahov { [1.16, 1.10, 1.04, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-            self.draw_horiz_three_slice(TexKey::UiButtonCrimson, ax, foot_y, 80.0, 24.0, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
-        } else {
-            self.draw_ui_box(
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonCrimson,
                 ax,
                 foot_y,
                 80.0,
                 24.0,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                tint,
+                sc,
+            );
+        } else {
+            self.draw_ui_box(
+                [ax, foot_y, 80.0, 24.0],
                 if ahov { [0.56, 0.16, 0.15, 0.96] } else { [0.42, 0.12, 0.12, 0.94] },
                 [0.86, 0.66, 0.34, 0.92],
                 sc,
             );
         }
-        self.draw_overlay_text_centered(1, ax + 40.0, foot_y + 6.5, [1.0, 0.94, 0.80, 1.0], sc, "Apply");
+        self.draw_overlay_text_centered(
+            1,
+            ax + 40.0,
+            foot_y + 6.5,
+            [1.0, 0.94, 0.80, 1.0],
+            sc,
+            "Apply",
+        );
     }
 
     pub unsafe fn draw_modern_teleport_frame(&mut self, clan_offset: i32) {
         self.ensure_fonts();
         self.ensure_login_assets();
         let sc = self.full_viewport_scissor();
-        let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_teleport_rect(self.log_w as i32, self.log_h as i32);
+        let [px0, py0, px1, py1] =
+            crate::gui::layout::compute_modern_teleport_rect(self.log_w, self.log_h);
         let (lx, ly, lw, lh) = (px0 as f32, py0 as f32, (px1 - px0) as f32, (py1 - py0) as f32);
 
-        self.draw_frosted_panel_hud(px0, py0, px1, py1, "Teleport Network", 0, 0);
+        self.draw_frosted_panel_hud([px0, py0, px1, py1], "Teleport Network", [0, 0]);
         // Clan Page 1/2 toggle button left of [X]
         let clan_lbl = if clan_offset == 0 { "Clan 1/2" } else { "Clan 2/2" };
         self.drawer_nav_btn(lx + lw - 134.0, ly + 14.0, 92.0, 19.0, clan_lbl, sc);
@@ -836,7 +988,12 @@ impl WgpuRenderer {
                 [0.0, 0.0, 0.0, 0.0],
             );
         } else {
-            self.draw_ui_box(lx + 13.0, ly + 37.0, 522.0, 322.0, [0.02, 0.02, 0.025, 0.96], [0.46, 0.37, 0.24, 0.82], sc);
+            self.draw_ui_box(
+                [lx + 13.0, ly + 37.0, 522.0, 322.0],
+                [0.02, 0.02, 0.025, 0.96],
+                [0.46, 0.37, 0.24, 0.82],
+                sc,
+            );
         }
         // Subtle ledger section headers in right charcoal-vellum panel
         let gold = [0.94, 0.80, 0.48, 0.98];
@@ -908,12 +1065,23 @@ impl WgpuRenderer {
             let tx = (self.hover_mx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0));
             let ty = (self.hover_my - 26.0).clamp(8.0, (self.log_h as f32 - 24.0).max(8.0));
             self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(tx, ty, tw, 18.0, [0.032, 0.028, 0.030, 0.94], [0.76, 0.61, 0.34, 0.90], sc);
-            self.draw_overlay_text_centered(0, tx + tw * 0.5, ty + 4.0, [0.97, 0.91, 0.76, 1.0], sc, hover_label);
+            self.draw_ui_box(
+                [tx, ty, tw, 18.0],
+                [0.032, 0.028, 0.030, 0.94],
+                [0.76, 0.61, 0.34, 0.90],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                0,
+                tx + tw * 0.5,
+                ty + 4.0,
+                [0.97, 0.91, 0.76, 1.0],
+                sc,
+                hover_label,
+            );
         }
     }
 }
-
 
 impl WgpuRenderer {
     pub unsafe fn draw_item_tooltip(
@@ -980,9 +1148,7 @@ impl WgpuRenderer {
         }
         .clamp(8.0, (lw - card_w - 8.0).max(8.0))
         .floor();
-        let ty = (anchor_y - 16.0)
-            .clamp(8.0, (lh - card_h - 8.0).max(8.0))
-            .floor();
+        let ty = (anchor_y - 16.0).clamp(8.0, (lh - card_h - 8.0).max(8.0)).floor();
 
         let (title_col, rim_col) = match data.tier {
             2 => ([0.99, 0.85, 0.44, 1.0], [0.84, 0.67, 0.30, 0.96]), // Silvered / Gilded
@@ -993,10 +1159,17 @@ impl WgpuRenderer {
 
         // Deep drop shadow + smoked-obsidian body + double antique-bronze border
         self.draw_hud_fill(tx + 3.0, ty + 4.0, card_w, card_h, [0.0, 0.0, 0.0, 0.62], sc);
-        self.draw_ui_box(tx, ty, card_w, card_h, [0.042, 0.037, 0.036, 0.97], rim_col, sc);
+        self.draw_ui_box([tx, ty, card_w, card_h], [0.042, 0.037, 0.036, 0.97], rim_col, sc);
         self.draw_hud_fill(tx + 1.0, ty, card_w - 2.0, 2.0, rim_col, sc);
         // Subtle dark inner vignette sheen
-        self.draw_hud_fill(tx + 2.0, ty + 2.0, card_w - 4.0, 24.0, [title_col[0] * 0.14, title_col[1] * 0.12, title_col[2] * 0.10, 0.35], sc);
+        self.draw_hud_fill(
+            tx + 2.0,
+            ty + 2.0,
+            card_w - 4.0,
+            24.0,
+            [title_col[0] * 0.14, title_col[1] * 0.12, title_col[2] * 0.10, 0.35],
+            sc,
+        );
 
         let ix = tx + pad_x;
         let iw = card_w - pad_x * 2.0;
@@ -1032,11 +1205,7 @@ impl WgpuRenderer {
             self.draw_overlay_text(3, ix, cy, [0.90, 0.76, 0.46, 0.92], sc, "REQUIREMENTS");
             cy += 12.0;
             for (r, unmet) in &data.requirements {
-                let col = if *unmet {
-                    [0.95, 0.38, 0.36, 1.0]
-                } else {
-                    [0.72, 0.78, 0.66, 0.94]
-                };
+                let col = if *unmet { [0.95, 0.38, 0.36, 1.0] } else { [0.72, 0.78, 0.66, 0.94] };
                 self.draw_overlay_text(0, ix, cy, col, sc, r);
                 cy += 13.0;
             }
@@ -1062,8 +1231,22 @@ impl WgpuRenderer {
                 format!("{}s", data.price)
             };
             self.draw_overlay_text(3, ix, cy + 1.5, [0.68, 0.62, 0.52, 0.94], sc, "VALUE");
-            self.draw_hud_fill(ix + iw - self.measure_ttf_text(1, &price_s) - 12.0, cy + 2.5, 7.0, 7.0, [0.95, 0.77, 0.28, 1.0], sc);
-            self.draw_hud_fill(ix + iw - self.measure_ttf_text(1, &price_s) - 10.0, cy + 4.0, 3.0, 3.0, [1.0, 0.94, 0.64, 1.0], sc);
+            self.draw_hud_fill(
+                ix + iw - self.measure_ttf_text(1, &price_s) - 12.0,
+                cy + 2.5,
+                7.0,
+                7.0,
+                [0.95, 0.77, 0.28, 1.0],
+                sc,
+            );
+            self.draw_hud_fill(
+                ix + iw - self.measure_ttf_text(1, &price_s) - 10.0,
+                cy + 4.0,
+                3.0,
+                3.0,
+                [1.0, 0.94, 0.64, 1.0],
+                sc,
+            );
             self.draw_overlay_text_right(1, ix + iw, cy, [0.98, 0.85, 0.44, 1.0], sc, &price_s);
         }
     }

@@ -244,7 +244,16 @@ pub fn force_ctrl() -> bool {
     state().lock().map(|st| st.enabled && st.force_ctrl).unwrap_or(false)
 }
 
-pub fn record_cam_sample(wx: f32, wy: f32, alpha: f32, tick: i32, step: u8, dur: u8, ox: i32, oy: i32) {
+pub fn record_cam_sample(
+    wpos: (f32, f32),
+    alpha: f32,
+    tick: i32,
+    step: u8,
+    dur: u8,
+    origin: (i32, i32),
+) {
+    let (wx, wy) = wpos;
+    let (ox, oy) = origin;
     let Ok(mut st) = state().lock() else {
         return;
     };
@@ -401,7 +410,9 @@ pub fn tick() {
                             let desc = b"A weathered knight stationed in Cameron's courtyard. Speak with him to begin your first quest and recover Lydia's stolen potion.\0";
                             lk.name[..name.len()].copy_from_slice(name);
                             lk.desc[..desc.len()].copy_from_slice(desc);
-                            let map_mid = (crate::net::server_map::DIST * 2 + 1) * (crate::net::server_map::DIST * 2 + 1) / 2;
+                            let map_mid = (crate::net::server_map::DIST * 2 + 1)
+                                * (crate::net::server_map::DIST * 2 + 1)
+                                / 2;
                             lk.sprite = crate::net::WORLD.map[map_mid].csprite as i32;
                             if lk.sprite == 0 {
                                 lk.sprite = 1;
@@ -448,8 +459,12 @@ pub fn tick() {
                     let kind = parts.next().unwrap_or("");
                     let idx = parts.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
                     match kind {
-                        "inv" => crate::gui::tooltip::set_forced_hover(Some(crate::gui::tooltip::ItemTipKey::Inv(idx))),
-                        "con" => crate::gui::tooltip::set_forced_hover(Some(crate::gui::tooltip::ItemTipKey::Con(idx))),
+                        "inv" => crate::gui::tooltip::set_forced_hover(Some(
+                            crate::gui::tooltip::ItemTipKey::Inv(idx),
+                        )),
+                        "con" => crate::gui::tooltip::set_forced_hover(Some(
+                            crate::gui::tooltip::ItemTipKey::Con(idx),
+                        )),
                         _ => crate::gui::tooltip::set_forced_hover(None),
                     }
                     log_line(&format!("autotest: hover {spec}"));

@@ -22,16 +22,8 @@ fn fifo_pending_parses_full_item_modifiers_and_preserves_chat() {
         s.capture = None;
         s.manual_look_until_ms = 0;
         let now = ticks_ms();
-        s.pending.push_back(PendingReq {
-            key: ItemTipKey::Inv(9),
-            sprite: 12345,
-            sent_ms: now,
-        });
-        s.pending.push_back(PendingReq {
-            key: ItemTipKey::Inv(32),
-            sprite: 22222,
-            sent_ms: now,
-        });
+        s.pending.push_back(PendingReq { key: ItemTipKey::Inv(9), sprite: 12345, sent_ms: now });
+        s.pending.push_back(PendingReq { key: ItemTipKey::Inv(32), sprite: 22222, sent_ms: now });
     }
 
     assert!(intercept_sv_text(b"\xB0c5Ring of Minor Shield:"));

@@ -133,10 +133,8 @@ impl QuestCatalog {
         progress_lookup: impl Fn(&str) -> (QuestState, u32),
     ) -> Option<QuestOutcome> {
         let lower = said.to_ascii_lowercase();
-        let words: Vec<&str> = lower
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .collect();
+        let words: Vec<&str> =
+            lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
 
         // First check active quests matching completion words near that quest's NPC.
         for q in &self.quests {
@@ -147,10 +145,8 @@ impl QuestCatalog {
             if st != QuestState::Active {
                 continue;
             }
-            let kw_match = q
-                .complete_words
-                .iter()
-                .any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
+            let kw_match =
+                q.complete_words.iter().any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
             if !kw_match {
                 continue;
             }
@@ -159,7 +155,10 @@ impl QuestCatalog {
                 let item_hint = q.turnin_item.as_deref().unwrap_or("the requested item");
                 return Some(QuestOutcome::Progress {
                     npc: q.npc.clone(),
-                    text: format!("Bring me '{item_hint}' and use Give on me to finish {}.", q.title),
+                    text: format!(
+                        "Bring me '{item_hint}' and use Give on me to finish {}.",
+                        q.title
+                    ),
                 });
             }
             // Kill-count quests gate completion until target_kills is met.
@@ -167,7 +166,10 @@ impl QuestCatalog {
                 let tgt = q.target_npc.as_deref().unwrap_or("foes");
                 return Some(QuestOutcome::Progress {
                     npc: q.npc.clone(),
-                    text: format!("You have defeated {prog}/{} {tgt}. Keep hunting!", q.target_kills),
+                    text: format!(
+                        "You have defeated {prog}/{} {tgt}. Keep hunting!",
+                        q.target_kills
+                    ),
                 });
             }
             return Some(QuestOutcome::Completed {
@@ -186,10 +188,8 @@ impl QuestCatalog {
             if !npc_near(&q.npc) {
                 continue;
             }
-            let matches = q
-                .trigger_words
-                .iter()
-                .any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
+            let matches =
+                q.trigger_words.iter().any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
             if !matches || player_level < q.requires_level {
                 continue;
             }
@@ -299,7 +299,10 @@ impl QuestCatalog {
 
     /// Build the 100-byte `CQuest` array for `SV_QUESTLOG`.
     /// When multiple quests share a slot, preserve the highest state (`Completed > Active > NotStarted`).
-    pub fn build_questlog_bytes(&self, state_lookup: impl Fn(&str) -> QuestState) -> [u8; MAXQUEST] {
+    pub fn build_questlog_bytes(
+        &self,
+        state_lookup: impl Fn(&str) -> QuestState,
+    ) -> [u8; MAXQUEST] {
         let mut out = [0u8; MAXQUEST];
         let mut rank = [0u8; MAXQUEST];
         for (pos, q) in self.quests.iter().enumerate() {
@@ -358,14 +361,17 @@ mod tests {
         .unwrap();
 
         let flags = HashSet::new();
-        let rates = WorldRates {
-            exp_multiplier: 10,
-            gold_multiplier: 3,
-            ..WorldRates::default()
-        };
+        let rates = WorldRates { exp_multiplier: 10, gold_multiplier: 3, ..WorldRates::default() };
 
         let o1 = cat
-            .handle_speech("Hello James!", 1, &flags, &rates, |npc| npc == "James", |_| (QuestState::NotStarted, 0))
+            .handle_speech(
+                "Hello James!",
+                1,
+                &flags,
+                &rates,
+                |npc| npc == "James",
+                |_| (QuestState::NotStarted, 0),
+            )
             .unwrap();
         assert_eq!(
             o1,
@@ -377,7 +383,14 @@ mod tests {
         );
 
         let o2 = cat
-            .handle_speech("done", 1, &flags, &rates, |npc| npc == "James", |_| (QuestState::Active, 0))
+            .handle_speech(
+                "done",
+                1,
+                &flags,
+                &rates,
+                |npc| npc == "James",
+                |_| (QuestState::Active, 0),
+            )
             .unwrap();
         assert_eq!(
             o2,
@@ -431,13 +444,20 @@ mod tests {
 
         // Not enough kills yet -> Progress reminder
         let p = cat
-            .handle_speech("done", 1, &flags, &rates, |npc| npc == "Yoakin", |id| {
-                if id == "bear_hunt" {
-                    (QuestState::Active, 1)
-                } else {
-                    (QuestState::NotStarted, 0)
-                }
-            })
+            .handle_speech(
+                "done",
+                1,
+                &flags,
+                &rates,
+                |npc| npc == "Yoakin",
+                |id| {
+                    if id == "bear_hunt" {
+                        (QuestState::Active, 1)
+                    } else {
+                        (QuestState::NotStarted, 0)
+                    }
+                },
+            )
             .unwrap();
         assert!(matches!(p, QuestOutcome::Progress { .. }));
 
@@ -459,19 +479,15 @@ mod tests {
             sprite: 50007,
             ..ItemInstance::default()
         };
-        let done = cat
-            .handle_item_turnin("Gwendylon", &skull, &rates, |_| QuestState::Active)
-            .unwrap();
+        let done =
+            cat.handle_item_turnin("Gwendylon", &skull, &rates, |_| QuestState::Active).unwrap();
         assert!(matches!(done, QuestOutcome::Completed { .. }));
     }
 
     #[test]
     fn loads_all_repo_quest_tomls() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("data")
-            .join("quests");
+        let dir =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("data").join("quests");
         let cat = QuestCatalog::load_dir(dir).unwrap();
         assert!(cat.quests.len() >= 20, "expected >= 20 quests, got {}", cat.quests.len());
         let mut seen_ids = HashSet::new();

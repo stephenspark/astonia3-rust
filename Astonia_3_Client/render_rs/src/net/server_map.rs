@@ -89,12 +89,7 @@ unsafe fn read_u16(buf: *const u8, off: usize) -> u16 {
 
 #[inline]
 unsafe fn read_u32(buf: *const u8, off: usize) -> u32 {
-    u32::from_le_bytes([
-        *buf.add(off),
-        *buf.add(off + 1),
-        *buf.add(off + 2),
-        *buf.add(off + 3),
-    ])
+    u32::from_le_bytes([*buf.add(off), *buf.add(off + 1), *buf.add(off + 2), *buf.add(off + 3)])
 }
 
 #[inline]
@@ -111,7 +106,7 @@ unsafe fn decode_map_cursor(buf: *const u8, last: *mut i32, fn_name: &str) -> (u
         (3usize, read_u16(buf, 1) as i32)
     };
     if c < 0 || (c as usize) > MAP_CELLS {
-        eprintln!("{} illegal call with c={}", fn_name, c);
+        eprintln!("{fn_name} illegal call with c={c}");
         std::process::exit(-1);
     }
     (p, c as usize)

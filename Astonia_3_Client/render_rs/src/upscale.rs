@@ -26,11 +26,7 @@ pub fn rgb565_to_rgb8(c: u16) -> [u8; 3] {
     let r5 = ((c >> 11) & 0x1F) as u8;
     let g6 = ((c >> 5) & 0x3F) as u8;
     let b5 = (c & 0x1F) as u8;
-    [
-        (r5 << 3) | (r5 >> 2),
-        (g6 << 2) | (g6 >> 4),
-        (b5 << 3) | (b5 >> 2),
-    ]
+    [(r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)]
 }
 
 #[inline]
@@ -39,11 +35,7 @@ pub fn irgb_to_rgb8(c: u16) -> [u8; 3] {
     let r5 = ((c >> 10) & 0x1F) as u8;
     let g5 = ((c >> 5) & 0x1F) as u8;
     let b5 = (c & 0x1F) as u8;
-    [
-        (r5 << 3) | (r5 >> 2),
-        (g5 << 3) | (g5 >> 2),
-        (b5 << 3) | (b5 >> 2),
-    ]
+    [(r5 << 3) | (r5 >> 2), (g5 << 3) | (g5 >> 2), (b5 << 3) | (b5 >> 2)]
 }
 
 const HD_PNG_CACHE_SIZE: usize = 2048;
@@ -59,14 +51,7 @@ pub struct HdPngEntry {
 
 impl Default for HdPngEntry {
     fn default() -> Self {
-        Self {
-            sprite_id: -1,
-            status: 0,
-            w: 0,
-            h: 0,
-            rgba: Vec::new(),
-            last_use: 0,
-        }
+        Self { sprite_id: -1, status: 0, w: 0, h: 0, rgba: Vec::new(), last_use: 0 }
     }
 }
 
@@ -83,12 +68,7 @@ impl PngDiskCache {
         for _ in 0..HD_PNG_CACHE_SIZE {
             entries.push(HdPngEntry::default());
         }
-        Self {
-            entries,
-            tick: 1,
-            checked_dir: false,
-            gfx_hd_exists: false,
-        }
+        Self { entries, tick: 1, checked_dir: false, gfx_hd_exists: false }
     }
 
     pub fn lookup(&mut self, sprite_id: i32) -> Option<(u32, u32, &[u8])> {
@@ -123,7 +103,7 @@ impl PngDiskCache {
         }
 
         let bucket = (sprite_id / 1000) * 1000;
-        let path = format!("../gfx_hd/{:08}/{:08}.png", bucket, sprite_id);
+        let path = format!("../gfx_hd/{bucket:08}/{sprite_id:08}.png");
         let e = &mut self.entries[victim];
         e.sprite_id = sprite_id;
         e.last_use = self.tick;
@@ -146,9 +126,7 @@ impl PngDiskCache {
 fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
     let file = File::open(path).ok()?;
     let mut decoder = png::Decoder::new(BufReader::new(file));
-    decoder.set_transformations(
-        png::Transformations::EXPAND | png::Transformations::STRIP_16,
-    );
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
     let mut buf = vec![0u8; reader.output_buffer_size()];
     let info = reader.next_frame(&mut buf).ok()?;
@@ -160,14 +138,14 @@ fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
         png::ColorType::Rgba => src.to_vec(),
         png::ColorType::Rgb => {
             let mut out = Vec::with_capacity((w * h * 4) as usize);
-            for chunk in src.chunks_exact(3) {
+            for chunk in src.as_chunks::<3>().0 {
                 out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
             }
             out
         }
         png::ColorType::GrayscaleAlpha => {
             let mut out = Vec::with_capacity((w * h * 4) as usize);
-            for chunk in src.chunks_exact(2) {
+            for chunk in src.as_chunks::<2>().0 {
                 out.extend_from_slice(&[chunk[0], chunk[0], chunk[0], chunk[1]]);
             }
             out
@@ -220,9 +198,14 @@ pub unsafe fn build_sprite_rgba(
 
     if !apix_ptr.is_null() && acnt > 0 {
         let apix = std::slice::from_raw_parts(apix_ptr, acnt as usize);
-        let freeze_table = if freeze > 0 && freeze < DDFX_MAX_FREEZE && !rgbfx_freeze_lut.is_null() {
+        let freeze_table = if freeze > 0 && freeze < DDFX_MAX_FREEZE && !rgbfx_freeze_lut.is_null()
+        {
             let p = *rgbfx_freeze_lut.add(freeze as usize);
-            if p.is_null() { None } else { Some(p) }
+            if p.is_null() {
+                None
+            } else {
+                Some(p)
+            }
         } else {
             None
         };

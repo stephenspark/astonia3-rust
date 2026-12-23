@@ -3,19 +3,96 @@
 use crate::renderer::*;
 
 impl WgpuRenderer {
-    pub(super) fn draw_frosted_box(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, rgba: [f32; 4], border: [f32; 4], sc: [u32; 4]) {
+    pub(super) fn draw_frosted_box(
+        &mut self,
+        rect: [f32; 4],
+        rgba: [f32; 4],
+        border: [f32; 4],
+        sc: [u32; 4],
+    ) {
+        let [lx, ly, lw, lh] = rect;
         let px0 = self.map_raw_lx(lx);
         let py0 = self.map_raw_ly(ly);
         let px1 = self.map_raw_lx(lx + lw);
         let py1 = self.map_raw_ly(ly + lh);
         let mode = if self.tuning.frosted_ui && self.world_batch_end > 0 { 8.0 } else { 0.0 };
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, rgba, [0.0, mode, 0.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            rgba,
+            [0.0, mode, 0.0, 0.0],
+        );
 
         let t = 1.0;
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py0 + t, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py1 - t, px1, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px0 + t, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px1 - t, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py0 + t,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py1 - t,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px0 + t,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px1 - t,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
     }
 
     /// Horizontal 3-slice renderer so brass end caps & rivets never stretch on wide/narrow buttons & strips.
@@ -46,14 +123,35 @@ impl WgpuRenderer {
             if px1 <= px0 {
                 continue;
             }
-            self.push_quad_px(tex, BlendKind::Alpha, sc, px0, py0, px1, py1, us[col], 0.0, us[col + 1], 1.0, tint, [0.0, 0.0, 0.0, 0.0]);
+            self.push_quad_px(
+                tex,
+                BlendKind::Alpha,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                us[col],
+                0.0,
+                us[col + 1],
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
         }
     }
 
     /// True 9-slice renderer for `ui_drawer_panel.png` (504x1097) so corner gold filigree,
     /// riveted iron rails, and the inner gold pinstripe keep identical unstretched thickness
     /// on every drawer size (Bag, Skills, Container, Help, Quest, and F12).
-    pub(super) unsafe fn draw_drawer_nine_slice(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, sc: [u32; 4]) {
+    pub(super) unsafe fn draw_drawer_nine_slice(
+        &mut self,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        sc: [u32; 4],
+    ) {
         const TEX_W: f32 = 504.0;
         const TEX_H: f32 = 1097.0;
         const SLICE_X: f32 = 128.0;
@@ -104,18 +202,95 @@ impl WgpuRenderer {
         }
     }
 
-    pub(super) fn draw_ui_box(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, rgba: [f32; 4], border: [f32; 4], sc: [u32; 4]) {
+    pub(super) fn draw_ui_box(
+        &mut self,
+        rect: [f32; 4],
+        rgba: [f32; 4],
+        border: [f32; 4],
+        sc: [u32; 4],
+    ) {
+        let [lx, ly, lw, lh] = rect;
         let px0 = self.map_raw_lx(lx);
         let py0 = self.map_raw_ly(ly);
         let px1 = self.map_raw_lx(lx + lw);
         let py1 = self.map_raw_ly(ly + lh);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, rgba, [0.0, 0.0, 0.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            rgba,
+            [0.0, 0.0, 0.0, 0.0],
+        );
 
         let t = 1.0;
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py0 + t, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py1 - t, px1, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px0 + t, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px1 - t, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, border, [0.0, 0.0, 0.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py0 + t,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py1 - t,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px0 + t,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px1 - t,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            border,
+            [0.0, 0.0, 0.0, 0.0],
+        );
     }
 
     pub(super) fn measure_ttf_text(&self, font_idx: usize, text: &str) -> f32 {
@@ -142,11 +317,7 @@ impl WgpuRenderer {
             }
             let mut cur = String::new();
             for word in para.split_whitespace() {
-                let cand = if cur.is_empty() {
-                    word.to_string()
-                } else {
-                    format!("{cur} {word}")
-                };
+                let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
                 if !cur.is_empty() && self.measure_ttf_text(font_idx, &cand) > max_w {
                     out.push(cur);
                     cur = word.to_string();
@@ -199,18 +370,26 @@ impl WgpuRenderer {
             let digit_w = (b'0'..=b'9')
                 .map(|d| {
                     let g = slot.glyphs[d as usize];
-                    if g.valid { g.adv_x * fscale } else { 6.0 }
+                    if g.valid {
+                        g.adv_x * fscale
+                    } else {
+                        6.0
+                    }
                 })
                 .fold(0.0f32, f32::max);
             text.bytes()
-                .map(|b| {
+                .map(|b: u8| {
                     let g_adv = if (32..127).contains(&b) {
                         let g = slot.glyphs[b as usize];
-                        if g.valid { g.adv_x * fscale } else { digit_w * 0.6 }
+                        if g.valid {
+                            g.adv_x * fscale
+                        } else {
+                            digit_w * 0.6
+                        }
                     } else {
                         0.0
                     };
-                    let adv = if (b'0'..=b'9').contains(&b) { digit_w } else { g_adv };
+                    let adv = if b.is_ascii_digit() { digit_w } else { g_adv };
                     (b, adv, g_adv)
                 })
                 .collect()
@@ -276,21 +455,26 @@ impl WgpuRenderer {
     /// translucent vertical depth, 1px hairline border, and subtle 3px corner ticks.
     pub(super) unsafe fn draw_ornate_frame(
         &mut self,
-        lx: f32,
-        ly: f32,
-        lw: f32,
-        lh: f32,
+        rect: [f32; 4],
         bg: [f32; 4],
         accent: [f32; 4],
         sc: [u32; 4],
     ) {
+        let [lx, ly, lw, lh] = rect;
         let a = bg[3].clamp(0.0, 1.0);
         // Soft ambient drop shadow
         self.draw_hud_fill(lx + 1.0, ly + 2.5, lw, lh, [0.0, 0.0, 0.0, 0.42 * a], sc);
         // Smoked-obsidian body with ultra-subtle outer dark rim
-        self.draw_frosted_box(lx, ly, lw, lh, bg, [0.02, 0.02, 0.02, 0.72 * a], sc);
+        self.draw_frosted_box([lx, ly, lw, lh], bg, [0.02, 0.02, 0.02, 0.72 * a], sc);
         // Subtle top-to-bottom lighting gradient (very quiet glass sheen, dark base)
-        self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, (lh * 0.45).min(26.0), [1.0, 0.96, 0.88, 0.035 * a], sc);
+        self.draw_hud_fill(
+            lx + 1.0,
+            ly + 1.0,
+            lw - 2.0,
+            (lh * 0.45).min(26.0),
+            [1.0, 0.96, 0.88, 0.035 * a],
+            sc,
+        );
         self.draw_hud_fill(lx + 1.0, ly + lh - 12.0, lw - 2.0, 11.0, [0.0, 0.0, 0.0, 0.16 * a], sc);
 
         // Clean 1px muted-bronze hairline border inset by 1px
@@ -307,11 +491,23 @@ impl WgpuRenderer {
         self.draw_hud_fill(bx + bw - 1.0, by, 1.0, bh, side, sc);
 
         // Subtle 1px highlight glint at the top edge
-        self.draw_hud_fill(bx + 8.0, by + 1.0, (bw - 16.0).max(0.0), 1.0, [1.0, 0.95, 0.84, 0.06 * a], sc);
+        self.draw_hud_fill(
+            bx + 8.0,
+            by + 1.0,
+            (bw - 16.0).max(0.0),
+            1.0,
+            [1.0, 0.95, 0.84, 0.06 * a],
+            sc,
+        );
 
         // Refined 4px bronze corner ticks (delicate, never chunky)
         let tick = 4.0f32.min(lw * 0.12).min(lh * 0.25);
-        let hi = [(accent[0] * 1.18).min(1.0), (accent[1] * 1.15).min(1.0), (accent[2] * 1.10).min(1.0), accent[3] * 0.85];
+        let hi = [
+            (accent[0] * 1.18).min(1.0),
+            (accent[1] * 1.15).min(1.0),
+            (accent[2] * 1.10).min(1.0),
+            accent[3] * 0.85,
+        ];
         self.draw_hud_fill(bx, by, tick, 1.0, hi, sc);
         self.draw_hud_fill(bx, by, 1.0, tick, hi, sc);
         self.draw_hud_fill(bx + bw - tick, by, tick, 1.0, hi, sc);
@@ -337,9 +533,16 @@ impl WgpuRenderer {
         label: &str,
         sc: [u32; 4],
     ) {
-        let hovered = self.hover_mx >= lx && self.hover_mx <= lx + lw && self.hover_my >= ly && self.hover_my <= ly + lh;
+        let hovered = self.hover_mx >= lx
+            && self.hover_mx <= lx + lw
+            && self.hover_my >= ly
+            && self.hover_my <= ly + lh;
         let bg = if active {
-            if hovered { [0.18, 0.145, 0.095, 0.96] } else { [0.14, 0.115, 0.08, 0.94] }
+            if hovered {
+                [0.18, 0.145, 0.095, 0.96]
+            } else {
+                [0.14, 0.115, 0.08, 0.94]
+            }
         } else if hovered {
             [0.14, 0.125, 0.11, 0.94]
         } else {
@@ -348,42 +551,93 @@ impl WgpuRenderer {
         let bdr = if active {
             [0.78, 0.62, 0.34, 0.90]
         } else if hovered {
-            [(accent[0] * 1.1).min(1.0), (accent[1] * 1.1).min(1.0), (accent[2] * 1.1).min(1.0), 0.78]
+            [
+                (accent[0] * 1.1).min(1.0),
+                (accent[1] * 1.1).min(1.0),
+                (accent[2] * 1.1).min(1.0),
+                0.78,
+            ]
         } else {
             [accent[0] * 0.70, accent[1] * 0.70, accent[2] * 0.70, 0.42]
         };
 
         if self.ui_button_iron.is_some() {
             let tint = if active {
-                if hovered { [1.26, 1.14, 0.90, 1.0] } else { [1.14, 1.02, 0.80, 1.0] }
+                if hovered {
+                    [1.26, 1.14, 0.90, 1.0]
+                } else {
+                    [1.14, 1.02, 0.80, 1.0]
+                }
             } else if hovered {
                 [1.14, 1.08, 0.98, 1.0]
             } else {
                 [0.86, 0.84, 0.80, 0.96]
             };
-            self.draw_horiz_three_slice(TexKey::UiButtonIron, lx, ly, lw, lh, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonIron,
+                lx,
+                ly,
+                lw,
+                lh,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                tint,
+                sc,
+            );
             if active {
-                self.draw_hud_fill(lx + 4.0, ly + lh - 2.0, (lw - 8.0).max(2.0), 1.5, [0.95, 0.74, 0.32, 0.96], sc);
+                self.draw_hud_fill(
+                    lx + 4.0,
+                    ly + lh - 2.0,
+                    (lw - 8.0).max(2.0),
+                    1.5,
+                    [0.95, 0.74, 0.32, 0.96],
+                    sc,
+                );
             }
         } else {
-            self.draw_ui_box(lx, ly, lw, lh, bg, bdr, sc);
-            self.draw_hud_fill(lx + 1.0, ly + 1.0, lw - 2.0, (lh * 0.42).min(9.0), [1.0, 0.96, 0.88, if hovered || active { 0.07 } else { 0.03 }], sc);
+            self.draw_ui_box([lx, ly, lw, lh], bg, bdr, sc);
+            self.draw_hud_fill(
+                lx + 1.0,
+                ly + 1.0,
+                lw - 2.0,
+                (lh * 0.42).min(9.0),
+                [1.0, 0.96, 0.88, if hovered || active { 0.07 } else { 0.03 }],
+                sc,
+            );
             if active {
                 // Clean amber bottom indicator line for active state
-                self.draw_hud_fill(lx + 4.0, ly + lh - 2.0, (lw - 8.0).max(2.0), 1.5, [0.92, 0.72, 0.32, 0.95], sc);
+                self.draw_hud_fill(
+                    lx + 4.0,
+                    ly + lh - 2.0,
+                    (lw - 8.0).max(2.0),
+                    1.5,
+                    [0.92, 0.72, 0.32, 0.95],
+                    sc,
+                );
             }
         }
 
-        let txt_col = if active || hovered {
-            [0.98, 0.94, 0.84, 1.0]
-        } else {
-            [0.82, 0.78, 0.72, 0.95]
-        };
+        let txt_col =
+            if active || hovered { [0.98, 0.94, 0.84, 1.0] } else { [0.82, 0.78, 0.72, 0.95] };
         if let Some(pcol) = pip {
             self.draw_hud_fill(lx + 7.0, ly + lh * 0.5 - 2.0, 4.0, 4.0, pcol, sc);
-            self.draw_overlay_text_centered(0, lx + lw * 0.5 + 3.5, ly + (lh - 10.0) * 0.5, txt_col, sc, label);
+            self.draw_overlay_text_centered(
+                0,
+                lx + lw * 0.5 + 3.5,
+                ly + (lh - 10.0) * 0.5,
+                txt_col,
+                sc,
+                label,
+            );
         } else {
-            self.draw_overlay_text_centered(0, lx + lw * 0.5, ly + (lh - 10.0) * 0.5, txt_col, sc, label);
+            self.draw_overlay_text_centered(
+                0,
+                lx + lw * 0.5,
+                ly + (lh - 10.0) * 0.5,
+                txt_col,
+                sc,
+                label,
+            );
         }
     }
 
@@ -411,7 +665,12 @@ impl WgpuRenderer {
         if fill_w > 0.5 {
             let deep = [core[0] * 0.46, core[1] * 0.46, core[2] * 0.46, core[3]];
             let mid = [core[0] * 0.86, core[1] * 0.86, core[2] * 0.86, core[3]];
-            let sheen = [(core[0] * 1.18).min(1.0), (core[1] * 1.18).min(1.0), (core[2] * 1.18).min(1.0), core[3]];
+            let sheen = [
+                (core[0] * 1.18).min(1.0),
+                (core[1] * 1.18).min(1.0),
+                (core[2] * 1.18).min(1.0),
+                core[3],
+            ];
             self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, lh - 4.0, deep, sc);
             self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, (lh - 4.0) * 0.62, mid, sc);
             self.draw_hud_fill(lx + 2.0, ly + 2.0, fill_w, (lh - 4.0) * 0.28, sheen, sc);
@@ -443,14 +702,33 @@ impl WgpuRenderer {
                 [0.0, 0.0, 0.0, 0.0],
             );
         } else {
-            self.draw_ui_box(lx, ly, lw, lh, [0.0, 0.0, 0.0, 0.0], [rim[0], rim[1], rim[2], rim[3] * 0.55], sc);
+            self.draw_ui_box(
+                [lx, ly, lw, lh],
+                [0.0, 0.0, 0.0, 0.0],
+                [rim[0], rim[1], rim[2], rim[3] * 0.55],
+                sc,
+            );
         }
 
-        self.draw_overlay_text_centered(0, lx + lw * 0.5, ly + (lh - 9.5) * 0.5, [0.98, 0.94, 0.86, 1.0], sc, label);
+        self.draw_overlay_text_centered(
+            0,
+            lx + lw * 0.5,
+            ly + (lh - 9.5) * 0.5,
+            [0.98, 0.94, 0.86, 1.0],
+            sc,
+            label,
+        );
     }
 
     /// 9-slice renderer for `ui_action_bar.png` (1024x221, exact dark groove at 114px L/R, 50px top, 51px bot).
-    pub(super) unsafe fn draw_action_bar_nine_slice(&mut self, ax: f32, ay: f32, aw: f32, ah: f32, sc: [u32; 4]) {
+    pub(super) unsafe fn draw_action_bar_nine_slice(
+        &mut self,
+        ax: f32,
+        ay: f32,
+        aw: f32,
+        ah: f32,
+        sc: [u32; 4],
+    ) {
         const TEX_W: f32 = 1024.0;
         const TEX_H: f32 = 221.0;
         const INSET_X: f32 = 114.0;
@@ -511,7 +789,14 @@ impl WgpuRenderer {
 
     /// 9-slice renderer for `ui_login_panel.png` (768x1075, exact inner groove at 91px L/R, 116px top, 93px bot)
     /// with a 5-segment top rail so the centered gothic arch crest stays crisp and unstretched.
-    pub(super) unsafe fn draw_login_panel_nine_slice(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, sc: [u32; 4]) {
+    pub(super) unsafe fn draw_login_panel_nine_slice(
+        &mut self,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        sc: [u32; 4],
+    ) {
         const TEX_W: f32 = 768.0;
         const TEX_H: f32 = 1075.0;
         const INSET_X: f32 = 91.0;
@@ -670,7 +955,15 @@ impl WgpuRenderer {
         self.draw_overlay_text_centered(0, cx, cy + 1.0, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
     }
 
-    pub(super) unsafe fn draw_hud_fill(&mut self, lx: f32, ly: f32, lw: f32, lh: f32, color: [f32; 4], sc: [u32; 4]) {
+    pub(super) unsafe fn draw_hud_fill(
+        &mut self,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        color: [f32; 4],
+        sc: [u32; 4],
+    ) {
         if lw <= 0.5 || lh <= 0.5 {
             return;
         }
@@ -679,7 +972,21 @@ impl WgpuRenderer {
         let px1 = self.map_raw_lx(lx + lw);
         let py1 = self.map_raw_ly(ly + lh);
         if px1 > px0 && py1 > py0 {
-            self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, color, [0.0, 0.0, 0.0, 0.0]);
+            self.push_quad_px(
+                TexKey::White,
+                BlendKind::Alpha,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                color,
+                [0.0, 0.0, 0.0, 0.0],
+            );
         }
     }
 
@@ -696,14 +1003,14 @@ impl WgpuRenderer {
             png::ColorType::Rgba => raw.to_vec(),
             png::ColorType::Rgb => {
                 let mut out = Vec::with_capacity((w * h * 4) as usize);
-                for ch in raw.chunks_exact(3) {
+                for ch in raw.as_chunks::<3>().0 {
                     out.extend_from_slice(&[ch[0], ch[1], ch[2], 255]);
                 }
                 out
             }
             png::ColorType::GrayscaleAlpha => {
                 let mut out = Vec::with_capacity((w * h * 4) as usize);
-                for ch in raw.chunks_exact(2) {
+                for ch in raw.as_chunks::<2>().0 {
                     out.extend_from_slice(&[ch[0], ch[0], ch[0], ch[1]]);
                 }
                 out
@@ -747,7 +1054,8 @@ impl WgpuRenderer {
         text: &str,
     ) -> f32 {
         let fidx = font_idx.min(1);
-        let fscale = (self.login_fonts[fidx].logical_h / self.login_fonts[fidx].raster_px as f32) * scale;
+        let fscale =
+            (self.login_fonts[fidx].logical_h / self.login_fonts[fidx].raster_px as f32) * scale;
         let inv_w = 1.0 / TTF_ATLAS_W as f32;
         let inv_h = 1.0 / TTF_ATLAS_H as f32;
         let mut cur_x = lx;
@@ -818,15 +1126,85 @@ impl WgpuRenderer {
         let py1 = self.map_raw_ly(ly + lh);
 
         // Main stone/iron fill
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, fill, [0.0, 0.0, 1.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            fill,
+            [0.0, 0.0, 1.0, 0.0],
+        );
 
         // Top & left burnished bronze highlight bevel
         let t = 1.4;
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px1, py0 + t, 0.0, 0.0, 1.0, 1.0, hi, [0.0, 0.0, 1.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py0, px0 + t, py1, 0.0, 0.0, 1.0, 1.0, hi, [0.0, 0.0, 1.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px1,
+            py0 + t,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            hi,
+            [0.0, 0.0, 1.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py0,
+            px0 + t,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            hi,
+            [0.0, 0.0, 1.0, 0.0],
+        );
         // Bottom & right forged shadow bevel
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px0, py1 - t, px1, py1, 0.0, 0.0, 1.0, 1.0, lo, [0.0, 0.0, 1.0, 0.0]);
-        self.push_quad_px(TexKey::White, BlendKind::Alpha, sc, px1 - t, py0, px1, py1, 0.0, 0.0, 1.0, 1.0, lo, [0.0, 0.0, 1.0, 0.0]);
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px0,
+            py1 - t,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            lo,
+            [0.0, 0.0, 1.0, 0.0],
+        );
+        self.push_quad_px(
+            TexKey::White,
+            BlendKind::Alpha,
+            sc,
+            px1 - t,
+            py0,
+            px1,
+            py1,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            lo,
+            [0.0, 0.0, 1.0, 0.0],
+        );
 
         if rivets {
             let rv = [0.68, 0.54, 0.34, 0.90];

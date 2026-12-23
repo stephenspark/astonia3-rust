@@ -71,7 +71,7 @@ impl AppState {
             launcher_server,
             largetext: 0,
             vendor: 1,
-            user_keys: [b'Q', b'W', b'E', b'A', b'S', b'D', b'Z', b'X', b'C', b'V'],
+            user_keys: *b"QWEASDZXCV",
             save_pwd: 1,
             enable_sound: 1,
         }
@@ -447,12 +447,14 @@ impl ApplicationHandler for ClientApp {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
+                    let mut consumed = false;
                     if let PhysicalKey::Code(code) = event.physical_key {
                         if let Some(vk) = platform::keycode_to_vk(code) {
-                            handle_key_down(vk);
+                            consumed = handle_key_down(vk);
                         }
                     }
-                    if !event.repeat {
+                    if !event.repeat && !consumed && !platform::alt_down() && !platform::ctrl_down()
+                    {
                         if let Some(text) = event.text {
                             for ch in text.chars() {
                                 handle_char(ch);
@@ -478,74 +480,72 @@ impl ApplicationHandler for ClientApp {
         }
 
         match &mut self.phase {
-            ClientPhase::Login => {
-                unsafe {
-                    if crate::hd_login_active() == 0 {
-                        if crate::hd_login_result() != 1 {
-                            self.cleanup();
-                            event_loop.exit();
-                            return;
-                        }
-                        let mut host_buf = [0u8; 80];
-                        let mut srv_port = 5556i32;
-                        let mut login_wide = if crate::RENDER_CFG.widescreen != 0 { 1 } else { 0 };
-                        crate::hd_login_get_result(
-                            (&raw mut PLAYER_STATE.username) as *mut c_char,
-                            40,
-                            (&raw mut PLAYER_STATE.password) as *mut c_char,
-                            16,
-                            host_buf.as_mut_ptr() as *mut c_char,
-                            80,
-                            &mut srv_port,
-                            &raw mut APP.save_pwd,
-                            &raw mut DD_CFG.windowed,
-                            &mut login_wide,
-                            &raw mut APP.enable_sound,
-                        );
-                        if login_wide == 0 {
-                            crate::RENDER_CFG.widescreen = 0;
-                        } else if crate::RENDER_CFG.widescreen == 0 {
-                            crate::RENDER_CFG.widescreen = 1;
-                        }
-                        let srv_host = CStr::from_ptr(host_buf.as_ptr() as *const c_char)
-                            .to_string_lossy()
-                            .into_owned();
-                        let ls = format!("{srv_host}:{srv_port}");
-                        copy_str_to_buf(&mut *(&raw mut APP.launcher_server), &ls);
-                        save_options();
-                        VIEW.x_max = VIEW.x_offset + 800;
-                        VIEW.y_max = VIEW.y_offset + 600;
-
-                        if !self.begin_game(srv_host, srv_port) {
-                            APP.quit = 1;
-                            self.cleanup();
-                            event_loop.exit();
-                        } else {
-                            event_loop.set_control_flow(ControlFlow::Poll);
-                        }
+            ClientPhase::Login => unsafe {
+                if crate::hd_login_active() == 0 {
+                    if crate::hd_login_result() != 1 {
+                        self.cleanup();
+                        event_loop.exit();
                         return;
                     }
+                    let mut host_buf = [0u8; 80];
+                    let mut srv_port = 5556i32;
+                    let mut login_wide = if crate::RENDER_CFG.widescreen != 0 { 1 } else { 0 };
+                    crate::hd_login_get_result(
+                        (&raw mut PLAYER_STATE.username) as *mut c_char,
+                        40,
+                        (&raw mut PLAYER_STATE.password) as *mut c_char,
+                        16,
+                        host_buf.as_mut_ptr() as *mut c_char,
+                        80,
+                        &mut srv_port,
+                        &raw mut APP.save_pwd,
+                        &raw mut DD_CFG.windowed,
+                        &mut login_wide,
+                        &raw mut APP.enable_sound,
+                    );
+                    if login_wide == 0 {
+                        crate::RENDER_CFG.widescreen = 0;
+                    } else if crate::RENDER_CFG.widescreen == 0 {
+                        crate::RENDER_CFG.widescreen = 1;
+                    }
+                    let srv_host = CStr::from_ptr(host_buf.as_ptr() as *const c_char)
+                        .to_string_lossy()
+                        .into_owned();
+                    let ls = format!("{srv_host}:{srv_port}");
+                    copy_str_to_buf(&mut *(&raw mut APP.launcher_server), &ls);
+                    save_options();
+                    VIEW.x_max = VIEW.x_offset + 800;
+                    VIEW.y_max = VIEW.y_offset + 600;
 
-                    let mut tog_fs = 0i32;
-                    let mut tog_wide = 0i32;
-                    crate::hd_login_poll_actions(&mut tog_fs, &mut tog_wide);
-                    if tog_fs != 0 {
-                        dd_toggle_fullscreen();
-                        crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
+                    if !self.begin_game(srv_host, srv_port) {
+                        APP.quit = 1;
+                        self.cleanup();
+                        event_loop.exit();
+                    } else {
+                        event_loop.set_control_flow(ControlFlow::Poll);
                     }
-                    if tog_wide != 0 {
-                        dd_toggle_widescreen();
-                        crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
-                    }
-
-                    let now = Instant::now();
-                    if now >= self.next_login_ms {
-                        crate::hd_login_render_frame();
-                        self.next_login_ms = now + Duration::from_millis(14);
-                    }
-                    event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_login_ms));
+                    return;
                 }
-            }
+
+                let mut tog_fs = 0i32;
+                let mut tog_wide = 0i32;
+                crate::hd_login_poll_actions(&mut tog_fs, &mut tog_wide);
+                if tog_fs != 0 {
+                    dd_toggle_fullscreen();
+                    crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
+                }
+                if tog_wide != 0 {
+                    dd_toggle_widescreen();
+                    crate::hd_login_sync_display(DD_CFG.windowed, crate::RENDER_CFG.widescreen);
+                }
+
+                let now = Instant::now();
+                if now >= self.next_login_ms {
+                    crate::hd_login_render_frame();
+                    self.next_login_ms = now + Duration::from_millis(14);
+                }
+                event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_login_ms));
+            },
             ClientPhase::Game(gl) => {
                 let wake = gl.step();
                 if unsafe { APP.quit != 0 } {
@@ -633,9 +633,7 @@ pub fn run_client() {
             (VERSION >> 8) & 255,
             VERSION & 255
         );
-        let login_shot = std::env::var("MOAC_LOGIN_SHOT")
-            .ok()
-            .filter(|v| !v.is_empty());
+        let login_shot = std::env::var("MOAC_LOGIN_SHOT").ok().filter(|v| !v.is_empty());
 
         let event_loop = match EventLoop::new() {
             Ok(el) => el,

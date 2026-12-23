@@ -141,20 +141,12 @@ impl WorldMap {
             } else if let Some(ch_key) = t.strip_prefix("ch=") {
                 let key = ch_key.trim();
                 if !key.is_empty() {
-                    map.char_spawns.push(MapCharSpawn {
-                        x: cx,
-                        y: cy,
-                        template: key.to_string(),
-                    });
+                    map.char_spawns.push(MapCharSpawn { x: cx, y: cy, template: key.to_string() });
                 }
             } else if let Some(it_key) = t.strip_prefix("it=") {
                 let key = it_key.trim();
                 if !key.is_empty() {
-                    map.item_spawns.push(MapItemSpawn {
-                        x: cx,
-                        y: cy,
-                        template: key.to_string(),
-                    });
+                    map.item_spawns.push(MapItemSpawn { x: cx, y: cy, template: key.to_string() });
                 }
             }
         }
@@ -164,10 +156,7 @@ impl WorldMap {
     #[inline]
     pub fn get(&self, x: i32, y: i32) -> MapTile {
         if x < 0 || y < 0 || x as usize >= self.width || y as usize >= self.height {
-            return MapTile {
-                flags: MF_MOVEBLOCK | MF_SIGHTBLOCK,
-                ..MapTile::default()
-            };
+            return MapTile { flags: MF_MOVEBLOCK | MF_SIGHTBLOCK, ..MapTile::default() };
         }
         self.tiles[x as usize + y as usize * self.width]
     }
@@ -219,6 +208,59 @@ impl WorldMap {
         }
     }
 
+    /// Walk a Bresenham ray from `(x0, y0)` toward `(x1, y1)`, returning the last open tile
+    /// `(ix, iy)` before hitting a wall/sightblocker and whether the ray was blocked.
+    pub fn trace_ray_until_blocked<F>(
+        &self,
+        x0: i32,
+        y0: i32,
+        x1: i32,
+        y1: i32,
+        mut extra_blocker: F,
+    ) -> (i32, i32, bool)
+    where
+        F: FnMut(i32, i32) -> bool,
+    {
+        let mut x = x0;
+        let mut y = y0;
+        let mut last_open = (x0, y0);
+        let dx = (x1 - x0).abs();
+        let dy = -(y1 - y0).abs();
+        let sx = if x0 < x1 { 1 } else { -1 };
+        let sy = if y0 < y1 { 1 } else { -1 };
+        let mut err = dx + dy;
+
+        loop {
+            if (x, y) != (x0, y0) {
+                let flags = self.get(x, y).flags;
+                if (flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK | MF_MOVEBLOCK)) != 0
+                    || extra_blocker(x, y)
+                {
+                    return (last_open.0, last_open.1, true);
+                }
+                last_open = (x, y);
+            }
+            if (x, y) == (x1, y1) {
+                return (x1, y1, false);
+            }
+            let e2 = err * 2;
+            if e2 >= dy {
+                if x == x1 {
+                    return (last_open.0, last_open.1, false);
+                }
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                if y == y1 {
+                    return (last_open.0, last_open.1, false);
+                }
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
     /// Bounded 8-directional A* returning the immediate next tile `(nx, ny)` toward `goal`.
     /// Stops once Chebyshev distance to `goal` is `<= stop_dist` (use `0` to reach the tile
     /// itself, `1` to walk adjacent to an NPC, chest, or door).
@@ -256,12 +298,7 @@ impl WorldMap {
         let mut came_from: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
 
         g_score.insert(start, 0);
-        open.push(AStarNode {
-            f: heuristic(sx, sy, gx, gy),
-            g: 0,
-            x: sx,
-            y: sy,
-        });
+        open.push(AStarNode { f: heuristic(sx, sy, gx, gy), g: 0, x: sx, y: sy });
 
         let mut expansions = 0usize;
         let mut found: Option<(i32, i32)> = None;
@@ -301,12 +338,7 @@ impl WorldMap {
                 if ng < *g_score.get(&(nx, ny)).unwrap_or(&i32::MAX) {
                     g_score.insert((nx, ny), ng);
                     came_from.insert((nx, ny), pos);
-                    open.push(AStarNode {
-                        f: ng + heuristic(nx, ny, gx, gy),
-                        g: ng,
-                        x: nx,
-                        y: ny,
-                    });
+                    open.push(AStarNode { f: ng + heuristic(nx, ny, gx, gy), g: ng, x: nx, y: ny });
                 }
             }
         }
@@ -376,5 +408,14 @@ mod tests {
         // Dynamic closed-door blocker blocks LOS too.
         assert!(!m.has_los(2, 5, 10, 5, |x, y| x == 5 && y == 5));
         assert!(m.has_los(2, 5, 5, 5, |x, y| x == 5 && y == 5));
+    }
+
+    #[test]
+    fn trace_ray_stops_before_wall() {
+        let mut m = WorldMap::empty(16, 16);
+        assert_eq!(m.trace_ray_until_blocked(2, 2, 10, 2, |_, _| false), (10, 2, false));
+        m.tiles[6 + 2 * 16].flags |= MF_SIGHTBLOCK | MF_MOVEBLOCK;
+        assert_eq!(m.trace_ray_until_blocked(2, 2, 10, 2, |_, _| false), (5, 2, true));
+        assert_eq!(m.trace_ray_until_blocked(2, 5, 10, 5, |x, y| x == 4 && y == 5), (3, 5, true));
     }
 }

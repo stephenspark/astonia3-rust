@@ -11,12 +11,12 @@ use astonia_proto::{
     IF_USE, INVENTORYSIZE, ITEM_WIRE_FLAGS_MASK, MAPDX, MAP_CELLS, MAXEF, MAXQUEST, MF_SIGHTBLOCK,
     MF_TSIGHTBLOCK, MF_UNDERWATER, P_MAX, SV_ACT, SV_CEFFECT, SV_CONCNT, SV_CONNAME, SV_CONTAINER,
     SV_CONTYPE, SV_CPRICE, SV_ENDURANCE, SV_EXIT, SV_EXP, SV_EXP_USED, SV_FIGHTMODE, SV_GOLD,
-    SV_ITEMPRICE, SV_LIFESHIELD, SV_LOGINDONE, SV_LOOKINV, SV_MAP01, SV_MAP10, SV_MAP11, SV_MAPPOS, SV_MIL_EXP,
-    SV_MIRROR, SV_NAME, SV_PING, SV_PRICE, SV_PROF, SV_QUESTLOG, SV_REALTIME, SV_SCROLL_DOWN,
-    SV_SCROLL_LEFT, SV_SCROLL_LEFTDOWN, SV_SCROLL_LEFTUP, SV_SCROLL_RIGHT, SV_SCROLL_RIGHTDOWN,
-    SV_SCROLL_RIGHTUP, SV_SCROLL_UP, SV_SETCITEM, SV_SETHP, SV_SETITEM, SV_SETMANA, SV_SETORIGIN,
-    SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SETRAGE, SV_SPEEDMODE, SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT,
-    V_LIGHT, V_MAX,
+    SV_ITEMPRICE, SV_LIFESHIELD, SV_LOGINDONE, SV_LOOKINV, SV_MAP01, SV_MAP10, SV_MAP11, SV_MAPPOS,
+    SV_MIL_EXP, SV_MIRROR, SV_NAME, SV_PING, SV_PRICE, SV_PROF, SV_QUESTLOG, SV_REALTIME,
+    SV_SCROLL_DOWN, SV_SCROLL_LEFT, SV_SCROLL_LEFTDOWN, SV_SCROLL_LEFTUP, SV_SCROLL_RIGHT,
+    SV_SCROLL_RIGHTDOWN, SV_SCROLL_RIGHTUP, SV_SCROLL_UP, SV_SETCITEM, SV_SETHP, SV_SETITEM,
+    SV_SETMANA, SV_SETORIGIN, SV_SETRAGE, SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SPEEDMODE,
+    SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT, V_LIGHT, V_MAX,
 };
 use flate2::{Compress, Compression, FlushCompress, Status};
 
@@ -40,7 +40,9 @@ impl FrameEncoder {
 
     fn mark_cmd_boundary(&mut self) {
         let last = self.frame_splits.last().copied().unwrap_or(0);
-        if self.pending.len().saturating_sub(last) >= 48_000 {
+        // Keep every uncompressed chunk well under the 14-bit frame header max (0x3FFF = 16,383)
+        // so high VIEW_RADIUS login bursts never overflow uncompressed or compressed frame headers.
+        if self.pending.len().saturating_sub(last) >= 12_000 {
             self.frame_splits.push(self.pending.len());
         }
     }
@@ -396,12 +398,10 @@ impl FrameEncoder {
         self.pending.push(hdr);
         self.pending.extend_from_slice(&(cell as u16).to_le_bytes());
         if let Some((g1, g2)) = g {
-            self.pending
-                .extend_from_slice(&((g1 as u32) | ((g2 as u32) << 16)).to_le_bytes());
+            self.pending.extend_from_slice(&((g1 as u32) | ((g2 as u32) << 16)).to_le_bytes());
         }
         if let Some((f1, f2)) = f {
-            self.pending
-                .extend_from_slice(&((f1 as u32) | ((f2 as u32) << 16)).to_le_bytes());
+            self.pending.extend_from_slice(&((f1 as u32) | ((f2 as u32) << 16)).to_le_bytes());
         }
         if let Some(ispr) = i {
             self.pending.extend_from_slice(&ispr.to_le_bytes());
@@ -490,7 +490,7 @@ impl FrameEncoder {
                 let status = self
                     .zlib
                     .compress(chunk, &mut out, FlushCompress::Sync)
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
                 let produced = (self.zlib.total_out() - before_out) as usize;
                 if matches!(status, Status::Ok | Status::BufError | Status::StreamEnd)
                     && produced > 0
@@ -577,6 +577,15 @@ pub struct ClientViewport {
     sent_ueffect: u64,
     sent_companion: Option<[u8; COMPANION_PKT_LEN]>,
     sent_prof: Option<[u8; P_MAX]>,
+}
+
+pub struct ViewportParams<'a> {
+    pub ox: i32,
+    pub oy: i32,
+    pub radius: i32,
+    pub player_light: i32,
+    pub no_fog_of_war: bool,
+    pub chars: &'a [VisibleChar],
 }
 
 impl ClientViewport {
@@ -685,13 +694,9 @@ impl ClientViewport {
         &mut self,
         enc: &mut FrameEncoder,
         world: &World,
-        ox: i32,
-        oy: i32,
-        radius: i32,
-        player_light: i32,
-        no_fog_of_war: bool,
-        chars: &[VisibleChar],
+        view: ViewportParams<'_>,
     ) {
+        let ViewportParams { ox, oy, radius, player_light, no_fog_of_war, chars } = view;
         let r = radius.min(DIST as i32);
         let mut char_grid: std::collections::HashMap<usize, &VisibleChar> =
             std::collections::HashMap::with_capacity(chars.len());
@@ -743,9 +748,7 @@ impl ClientViewport {
                 let t = world.map.get(mx, my);
                 let visible = no_fog_of_war
                     || (dx.abs() <= 1 && dy.abs() <= 1)
-                    || world
-                        .map
-                        .has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
+                    || world.map.has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
 
                 let (isprite, flags, ef0) = if !visible {
                     (0u32, 0u32, 0u32)
@@ -756,15 +759,12 @@ impl ClientViewport {
                     // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
                     let dist = dx.abs().max(dy.abs());
                     let light_radius = if no_fog_of_war {
-                        18 + (player_light / 40).clamp(0, 6)
+                        36 + (player_light / 40).clamp(0, 8)
                     } else {
-                        10 + (player_light / 35).clamp(0, 10)
+                        12 + (player_light / 35).clamp(0, 10)
                     };
-                    let mut light = if dist <= light_radius {
-                        1i32
-                    } else {
-                        1 + (dist - light_radius) / 2
-                    };
+                    let mut light =
+                        if dist <= light_radius { 1i32 } else { 1 + (dist - light_radius) / 2 };
                     // Carve warm pools around nearby torches/lamps/glowing items.
                     if light > 1 && !local_lights.is_empty() {
                         let mut best_boost = 0i32;
@@ -926,14 +926,14 @@ impl ClientViewport {
             self.sent_gold = ch.gold;
         }
 
-        for slot in 0..INVENTORYSIZE {
+        for (slot, sent) in self.sent_items.iter_mut().enumerate().take(INVENTORYSIZE) {
             let (spr, fl) = match ch.inventory.get(slot).and_then(|o| o.as_ref()) {
                 Some(it) => (it.sprite, (it.flags & ITEM_WIRE_FLAGS_MASK) as u32),
                 None => (0, 0),
             };
-            if self.sent_items[slot] != (spr, fl) {
+            if *sent != (spr, fl) {
                 enc.push_setitem(slot as u8, spr, fl);
-                self.sent_items[slot] = (spr, fl);
+                *sent = (spr, fl);
             }
         }
 

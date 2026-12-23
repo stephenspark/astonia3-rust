@@ -1,11 +1,11 @@
 //! Command execution dispatcher (`exec_cmd`) and client option setters (`exec_gen`).
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
-use crate::display::window::{DD_CFG};
-use crate::sprite_loader::GFX_CFG;
-use crate::gui::state::{weatab, SEL, GUI_CFG, GUI_PANEL, GUI_RT, GUI_BUFS};
-use crate::app::{APP};
+use crate::app::APP;
+use crate::display::window::DD_CFG;
+use crate::gui::state::{weatab, GUI_BUFS, GUI_CFG, GUI_PANEL, GUI_RT, SEL};
 use crate::net::{PLAYER_STATE, WORLD};
+use crate::sprite_loader::GFX_CFG;
 use std::ffi::c_char;
 
 use crate::display::cache::{dd_exit_cache, dd_init_cache, dd_reset_cache};
@@ -114,7 +114,6 @@ const GEN_SET_LIGHTQUALITY: i32 = 4;
 const GEN_SET_LIGHTEFFECT: i32 = 5;
 const GEN_FORCE_DH: i32 = 6;
 
-
 pub fn exec_cmd(cmd: i32, a: i32) {
     unsafe {
         let cells = &*(&raw const WORLD.map);
@@ -149,13 +148,24 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             CMD_MAP_LOOK => cmd_look_map(wx(SEL.mapsel), wy(SEL.mapsel)),
             CMD_ITM_LOOK => cmd_look_item(wx(SEL.itmsel), wy(SEL.itmsel)),
             CMD_CHR_LOOK => cmd_look_char(cells[SEL.chrsel as usize].cn as i32),
-            CMD_INV_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_inv(SEL.invsel); }
-            CMD_WEA_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_inv(wt[SEL.weasel as usize]); }
-            CMD_CON_LOOK => { crate::gui::tooltip::mark_manual_look(); cmd_look_con(SEL.consel); }
+            CMD_INV_LOOK => {
+                crate::gui::tooltip::mark_manual_look();
+                cmd_look_inv(SEL.invsel);
+            }
+            CMD_WEA_LOOK => {
+                crate::gui::tooltip::mark_manual_look();
+                cmd_look_inv(wt[SEL.weasel as usize]);
+            }
+            CMD_CON_LOOK => {
+                crate::gui::tooltip::mark_manual_look();
+                cmd_look_con(SEL.consel);
+            }
 
             CMD_MAP_CAST_L => cmd_some_spell(CL_FIREBALL, wx(SEL.mapsel), wy(SEL.mapsel), 0),
             CMD_ITM_CAST_L => cmd_some_spell(CL_FIREBALL, wx(SEL.itmsel), wy(SEL.itmsel), 0),
-            CMD_CHR_CAST_L => cmd_some_spell(CL_FIREBALL, 0, 0, cells[SEL.chrsel as usize].cn as i32),
+            CMD_CHR_CAST_L => {
+                cmd_some_spell(CL_FIREBALL, 0, 0, cells[SEL.chrsel as usize].cn as i32)
+            }
             CMD_MAP_CAST_R => cmd_some_spell(CL_BALL, wx(SEL.mapsel), wy(SEL.mapsel), 0),
             CMD_ITM_CAST_R => cmd_some_spell(CL_BALL, wx(SEL.itmsel), wy(SEL.itmsel), 0),
             CMD_CHR_CAST_R => cmd_some_spell(CL_BALL, 0, 0, cells[SEL.chrsel as usize].cn as i32),
@@ -167,7 +177,7 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             CMD_SPL_SET_L => GUI_PANEL.curspell_l = SEL.splsel,
             CMD_SPL_SET_R => GUI_PANEL.curspell_r = SEL.splsel,
 
-            CMD_SKL_RAISE => cmd_raise(GUI_BUFS.skltab_vec[(SEL.sklsel as usize) as usize].v),
+            CMD_SKL_RAISE => cmd_raise(GUI_BUFS.skltab_vec[SEL.sklsel as usize].v),
 
             CMD_INV_OFF_UP => set_invoff(0, GUI_PANEL.invoff - 1),
             CMD_INV_OFF_DW => set_invoff(0, GUI_PANEL.invoff + 1),
@@ -219,15 +229,13 @@ pub fn exec_cmd(cmd: i32, a: i32) {
                 }
             }
 
-            CMD_TELEPORT => {
-                if SEL.telsel == 1099 { POPUP_STATE.teleporter = 0; } else if SEL.telsel == 1098 { } else if SEL.telsel == 1042 {
-                    POPUP_STATE.clan_offset = 16 - POPUP_STATE.clan_offset;
-                } else if { let ts = SEL.telsel; (64..=100).contains(&ts) } {
-                    cmd_teleport(SEL.telsel + POPUP_STATE.clan_offset);
-                } else {
-                    cmd_teleport(SEL.telsel);
-                }
-            }
+            CMD_TELEPORT => match SEL.telsel {
+                1099 => POPUP_STATE.teleporter = 0,
+                1098 => {}
+                1042 => POPUP_STATE.clan_offset = 16 - POPUP_STATE.clan_offset,
+                64..=100 => cmd_teleport(SEL.telsel + POPUP_STATE.clan_offset),
+                ts => cmd_teleport(ts),
+            },
             CMD_COLOR => cmd_color(SEL.colsel),
             CMD_SKL_LOOK => cmd_look_skill(SEL.skl_look_sel),
 

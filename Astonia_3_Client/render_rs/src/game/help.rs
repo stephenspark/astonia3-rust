@@ -1,8 +1,8 @@
 //! In-game help pages (do_display_help).
 //! Direct ABI-compatible port of do_display_help in Astonia_3_Client/moac/game.c.
 
-use crate::display::text::{dd_drawtext_break};
-use crate::gui::state::{GUI_COLORS};
+use crate::display::text::dd_drawtext_break;
+use crate::gui::state::GUI_COLORS;
 use std::ffi::c_char;
 
 #[inline]
@@ -160,18 +160,67 @@ pub fn do_display_help(nr: i32) -> i32 {
             y += 5;
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Walk: LEFT-CLICK\0");
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Look on Ground:  RIGHT-CLICK\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Take/Drop/Use: SHIFT LEFT-CLICK\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Look at Item: SHIFT RIGHT-CLICK\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Take/Drop/Use: SHIFT LEFT-CLICK\0",
+            );
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Look at Item: SHIFT RIGHT-CLICK\0",
+            );
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Attack/Give: CTRL LEFT-CLICK\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Look at Character: CTRL RIGHT-CLICK\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Use Item in Inventory: LEFT-CLICK or F1...F4\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Look at Character: CTRL RIGHT-CLICK\0",
+            );
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Use Item in Inventory: LEFT-CLICK or F1...F4\0",
+            );
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Fast/Normal/Stealth: F5/F6/F7\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Scroll Chat Window: PAGE-UP/PAGE-DOWN\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Scroll Chat Window: PAGE-UP/PAGE-DOWN\0",
+            );
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Repeat last Tell: TAB\0");
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Close Help: F11\0");
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Show Walls: F8\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Quit Game: F12 - preferably on blue square\0");
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Assign Wheel Button: Use Wheel\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Quit Game: F12 - preferably on blue square\0",
+            );
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Assign Wheel Button: Use Wheel\0",
+            );
             y += 10;
             oldy = y;
             y = draw(10, y, 202, unsafe { GUI_COLORS.lightblue }, 0, b"* A\0");
@@ -256,9 +305,23 @@ pub fn do_display_help(nr: i32) -> i32 {
             y += 10;
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"/col1 <R><G><B> shirt color\0");
             y += 5;
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"/col2 <R><G><B> pants/skirt/cape color\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"/col2 <R><G><B> pants/skirt/cape color\0",
+            );
             y += 5;
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"/col3 <R><G><B> hair/cap color\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"/col3 <R><G><B> hair/cap color\0",
+            );
             y += 10;
         }
         7 => {
@@ -276,7 +339,14 @@ pub fn do_display_help(nr: i32) -> i32 {
             y += 5;
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"When you die, you will suddenly find yourself on a blue square - the last blue square that you stepped on.  You may see a message displayed on your screen telling you the name and level of the enemy that killed you.  If you were not saved, then your corpse will be at the place where you died and all of your items from your Equipment area and your Inventory will still be on your corpse. You have 30 minutes to make it back to your corpse to get these items. After 30 minutes, your corpse disappears, along with your items.\0");
             y += 10;
-            y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"Allowing Access to Your Corpse:\0");
+            y = draw(
+                10,
+                y,
+                202,
+                unsafe { GUI_COLORS.gray },
+                0,
+                b"Allowing Access to Your Corpse:\0",
+            );
             y += 5;
             y = draw(10, y, 202, unsafe { GUI_COLORS.gray }, 0, b"You can allow another player to retrieve your items from your corpse by typing: /allow <player name> Quest items and keys can only be retrieved from a corpse by the one who has died, even if you /allow someone to access to your corpse.\0");
             y += 10;

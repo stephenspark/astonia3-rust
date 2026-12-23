@@ -1,0 +1,10 @@
+exclude = ["**/target/**", "Astonia_3_Server/**"]
+
+[formatting]
+align_entries = false
+align_comments = true
+array_auto_expand = true
+array_auto_collapse = true
+compact_arrays = true
+column_width = 100
+indent_string = "  "

@@ -235,6 +235,16 @@ pub const CEF_BLESS: i32 = 9;
 pub const CEF_HEAL: i32 = 10;
 pub const CEF_FREEZE: i32 = 11;
 pub const CEF_PULSE: i32 = 21;
+pub const CEF_PULSEBACK: i32 = 22;
+pub const CEF_FIRERING: i32 = 23;
+
+// Player action states (`SV_ACT`) matching `Astonia_3_Client/render_rs/src/game/overlays.rs`.
+pub const PAC_IDLE: u16 = 0;
+pub const PAC_MOVE: u16 = 1;
+pub const PAC_TAKE: u16 = 2;
+pub const PAC_DROP: u16 = 3;
+pub const PAC_KILL: u16 = 4;
+pub const PAC_USE: u16 = 5;
 
 // Companion protocol constants (matching Astonia_3_Client/render_rs/src/renderer/ui/companion.rs)
 pub const COMP_STATE_DISMISSED: u8 = 0;
@@ -453,62 +463,62 @@ pub struct SkillMeta {
     pub start: i16,
 }
 
-const fn sk(name: &'static str, base1: i8, base2: i8, base3: i8, cost: u8, start: i16) -> SkillMeta {
-    SkillMeta {
-        name,
-        base1,
-        base2,
-        base3,
-        cost,
-        start,
-    }
+const fn sk(
+    name: &'static str,
+    base1: i8,
+    base2: i8,
+    base3: i8,
+    cost: u8,
+    start: i16,
+) -> SkillMeta {
+    SkillMeta { name, base1, base2, base3, cost, start }
 }
 
 /// Skill table matching `Astonia_3_Server/skill.c` and client `skill.rs`.
 pub const SKILL_TABLE: [SkillMeta; V_MAX] = [
-    sk("Hitpoints", -1, -1, -1, 3, 10),         // 0
-    sk("Endurance", -1, -1, -1, 3, 10),         // 1
-    sk("Mana", -1, -1, -1, 3, 10),              // 2
-    sk("Wisdom", -1, -1, -1, 2, 10),            // 3
-    sk("Intuition", -1, -1, -1, 2, 10),         // 4
-    sk("Agility", -1, -1, -1, 2, 10),           // 5
-    sk("Strength", -1, -1, -1, 2, 10),          // 6
-    sk("Armor", -1, -1, -1, 0, 0),              // 7
-    sk("Weapon", -1, -1, -1, 0, 0),             // 8
-    sk("Light", -1, -1, -1, 0, 0),              // 9
-    sk("Speed", 5, 5, 6, 0, 0),                 // 10
-    sk("Pulse", 4, 4, 3, 1, 1),                 // 11
-    sk("Dagger", 4, 5, 6, 1, 1),                // 12
-    sk("Hand to Hand", 5, 6, 6, 1, 1),          // 13
-    sk("Staff", 4, 5, 6, 1, 1),                 // 14
-    sk("Sword", 4, 5, 6, 1, 1),                 // 15
-    sk("Two-Handed", 5, 6, 6, 1, 1),            // 16
-    sk("Armor Skill", 5, 5, 6, 1, 1),           // 17
-    sk("Attack", 4, 5, 6, 1, 1),                // 18
-    sk("Parry", 4, 5, 6, 1, 1),                 // 19
-    sk("Warcry", 4, 5, 6, 1, 1),                // 20
-    sk("Tactics", 4, 5, 6, 1, 1),               // 21
-    sk("Surround Hit", 4, 5, 6, 1, 1),          // 22
-    sk("Body Control", 4, 5, 6, 1, 1),          // 23
-    sk("Speed Skill", 4, 5, 6, 1, 1),           // 24
-    sk("Bartering", 4, 4, 3, 1, 1),             // 25
-    sk("Perception", 4, 4, 3, 1, 1),            // 26
-    sk("Stealth", 4, 5, 5, 1, 1),               // 27
-    sk("Bless", 4, 4, 3, 1, 1),                 // 28
-    sk("Heal", 4, 4, 3, 1, 1),                  // 29
-    sk("Freeze", 4, 4, 3, 1, 1),                // 30
-    sk("Magic Shield", 4, 4, 3, 1, 1),          // 31
-    sk("Lightning", 4, 4, 3, 1, 1),             // 32
-    sk("Fire", 4, 4, 3, 1, 1),                  // 33
-    sk("empty", 4, 4, 3, 1, 1),                 // 34
-    sk("Regenerate", 6, 6, 6, 1, 1),            // 35
-    sk("Meditate", 3, 3, 3, 1, 1),              // 36
-    sk("Immunity", 4, 3, 6, 1, 1),              // 37
-    sk("Ancient Knowledge", 4, 3, 6, 0, 1),     // 38
-    sk("Duration", 4, 3, 6, 1, 1),              // 39
-    sk("Rage", 4, 6, 6, 1, 1),                  // 40
-    sk("Resist Cold", -1, -1, -1, 0, 1),        // 41
-    sk("Profession", -1, -1, -1, 3, 1),         // 42
+    sk("Hitpoints", -1, -1, -1, 3, 10),     // 0
+    sk("Endurance", -1, -1, -1, 3, 10),     // 1
+    sk("Mana", -1, -1, -1, 3, 10),          // 2
+    sk("Wisdom", -1, -1, -1, 2, 10),        // 3
+    sk("Intuition", -1, -1, -1, 2, 10),     // 4
+    sk("Agility", -1, -1, -1, 2, 10),       // 5
+    sk("Strength", -1, -1, -1, 2, 10),      // 6
+    sk("Armor", -1, -1, -1, 0, 0),          // 7
+    sk("Weapon", -1, -1, -1, 0, 0),         // 8
+    sk("Light", -1, -1, -1, 0, 0),          // 9
+    sk("Speed", 5, 5, 6, 0, 0),             // 10
+    sk("Pulse", 4, 4, 3, 1, 1),             // 11
+    sk("Dagger", 4, 5, 6, 1, 1),            // 12
+    sk("Hand to Hand", 5, 6, 6, 1, 1),      // 13
+    sk("Staff", 4, 5, 6, 1, 1),             // 14
+    sk("Sword", 4, 5, 6, 1, 1),             // 15
+    sk("Two-Handed", 5, 6, 6, 1, 1),        // 16
+    sk("Armor Skill", 5, 5, 6, 1, 1),       // 17
+    sk("Attack", 4, 5, 6, 1, 1),            // 18
+    sk("Parry", 4, 5, 6, 1, 1),             // 19
+    sk("Warcry", 4, 5, 6, 1, 1),            // 20
+    sk("Tactics", 4, 5, 6, 1, 1),           // 21
+    sk("Surround Hit", 4, 5, 6, 1, 1),      // 22
+    sk("Body Control", 4, 5, 6, 1, 1),      // 23
+    sk("Speed Skill", 4, 5, 6, 1, 1),       // 24
+    sk("Bartering", 4, 4, 3, 1, 1),         // 25
+    sk("Perception", 4, 4, 3, 1, 1),        // 26
+    sk("Stealth", 4, 5, 5, 1, 1),           // 27
+    sk("Bless", 4, 4, 3, 1, 1),             // 28
+    sk("Heal", 4, 4, 3, 1, 1),              // 29
+    sk("Freeze", 4, 4, 3, 1, 1),            // 30
+    sk("Magic Shield", 4, 4, 3, 1, 1),      // 31
+    sk("Lightning", 4, 4, 3, 1, 1),         // 32
+    sk("Fire", 4, 4, 3, 1, 1),              // 33
+    sk("empty", 4, 4, 3, 1, 1),             // 34
+    sk("Regenerate", 6, 6, 6, 1, 1),        // 35
+    sk("Meditate", 3, 3, 3, 1, 1),          // 36
+    sk("Immunity", 4, 3, 6, 1, 1),          // 37
+    sk("Ancient Knowledge", 4, 3, 6, 0, 1), // 38
+    sk("Duration", 4, 3, 6, 1, 1),          // 39
+    sk("Rage", 4, 6, 6, 1, 1),              // 40
+    sk("Resist Cold", -1, -1, -1, 0, 1),    // 41
+    sk("Profession", -1, -1, -1, 3, 1),     // 42
 ];
 
 /// Experience to character level (matching client `exp2level`).
@@ -597,16 +607,20 @@ impl WorldRates {
     pub fn set_field(&mut self, key: &str, value: &str) -> Result<(), String> {
         match key.to_ascii_lowercase().as_str() {
             "exp" | "exp_multiplier" => {
-                self.exp_multiplier = value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
+                self.exp_multiplier =
+                    value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
             }
             "gold" | "gold_multiplier" => {
-                self.gold_multiplier = value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
+                self.gold_multiplier =
+                    value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
             }
             "military" | "mil" | "military_multiplier" => {
-                self.military_multiplier = value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
+                self.military_multiplier =
+                    value.parse::<u32>().map_err(|_| "expected integer 1..=1000")?;
             }
             "speed" | "player_speed_bonus" => {
-                self.player_speed_bonus = value.parse::<u32>().map_err(|_| "expected integer 0..=1000")?;
+                self.player_speed_bonus =
+                    value.parse::<u32>().map_err(|_| "expected integer 0..=1000")?;
             }
             "skill_max" | "skillmax" => {
                 self.skill_max = value.parse::<u32>().map_err(|_| "expected integer 100..=1000")?;

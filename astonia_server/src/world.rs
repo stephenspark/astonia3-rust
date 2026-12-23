@@ -5,18 +5,18 @@ use std::collections::HashMap;
 
 use astonia_proto::{
     dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy, WorldRates, AC_ATTACK1,
-    AC_ATTACK2, AC_BLESS_SELF,
-    AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD, AC_PULSE, AC_USE, AC_WALK,
-    AC_WARCRY, BAG_START, CEF_BLESS, CEF_EXPLODE, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE,
+    AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD,
+    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_EXPLODE,
+    CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE, CEF_PULSEBACK,
     CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK, CF_PLAYERLIKE,
-    IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY,
-    IF_MOVEBLOCK, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF, IF_STEPACTION,
-    IF_SWORD, IF_TAKE,
-    IF_TWOHAND, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST,
-    P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI, V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER,
-    V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_INT, V_MAGICSHIELD,
-    V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_RAGE, V_REGENERATE, V_SPEED, V_STAFF, V_STR, V_SURROUND,
-    V_SWORD, V_TACTICS, V_TWOHAND, V_WEAPON, V_WIS, WN_RHAND,
+    IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY, IF_MOVEBLOCK,
+    IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF, IF_STEPACTION, IF_SWORD, IF_TAKE,
+    IF_TWOHAND, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN,
+    P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI,
+    V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_ENDURANCE, V_FIREBALL,
+    V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE,
+    V_PARRY, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_STAFF, V_STR, V_SURROUND, V_SWORD,
+    V_TACTICS, V_TWOHAND, V_WEAPON, V_WIS, WN_RHAND,
 };
 
 use crate::db::CharacterRecord;
@@ -154,12 +154,7 @@ pub enum StepActionOutcome {
 pub enum WorldUseOutcome {
     None,
     Messages(Vec<String>),
-    Teleport {
-        area: u16,
-        x: i32,
-        y: i32,
-        msg: String,
-    },
+    Teleport { area: u16, x: i32, y: i32, msg: String },
     OpenTeleportMap,
     OpenDepot,
     ShrineUsed(String),
@@ -202,11 +197,7 @@ impl World {
         for sp in item_spawns {
             if let Some(tpl) = world.templates.items.get(&sp.template) {
                 let inst = ItemInstance::from_template(tpl);
-                let chest_nr = if inst.driver == 5 {
-                    inst.drdata.first().copied()
-                } else {
-                    None
-                };
+                let chest_nr = if inst.driver == 5 { inst.drdata.first().copied() } else { None };
                 world.items.insert(
                     (sp.x, sp.y),
                     WorldItem {
@@ -224,18 +215,16 @@ impl World {
 
         // Ensure James exists in the starting courtyard even on minimal/empty maps.
         if !world.npcs.iter().any(|n| n.name.eq_ignore_ascii_case("James")) {
-            let tpl = world
-                .templates
-                .chars
-                .get("knight_castle_james")
-                .cloned()
-                .unwrap_or_else(|| CharTemplate {
-                    key: "knight_castle_james".into(),
-                    name: "James".into(),
-                    description: "Courtyard Quartermaster.".into(),
-                    sprite: 86,
-                    flags: CF_NOATTACK | CF_IMMORTAL | CF_HASNAME,
-                    ..CharTemplate::default()
+            let tpl =
+                world.templates.chars.get("knight_castle_james").cloned().unwrap_or_else(|| {
+                    CharTemplate {
+                        key: "knight_castle_james".into(),
+                        name: "James".into(),
+                        description: "Courtyard Quartermaster.".into(),
+                        sprite: 86,
+                        flags: CF_NOATTACK | CF_IMMORTAL | CF_HASNAME,
+                        ..CharTemplate::default()
+                    }
                 });
             world.spawn_npc_from_template(&tpl, 122, 183);
         }
@@ -258,15 +247,18 @@ impl World {
         nr
     }
 
-    pub fn spawn_char_effect(&mut self, ef_type: i32, payload: &[i32], expires_at_tick: u32) -> i32 {
+    pub fn spawn_char_effect(
+        &mut self,
+        ef_type: i32,
+        payload: &[i32],
+        expires_at_tick: u32,
+    ) -> i32 {
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
         words[1] = ef_type;
         let n = payload.len().min(6);
-        for i in 0..n {
-            words[2 + i] = payload[i];
-        }
+        words[2..(n + 2)].copy_from_slice(&payload[..n]);
         self.effects.push(ActiveEffect {
             nr,
             words,
@@ -277,14 +269,18 @@ impl World {
         nr
     }
 
-    pub fn spawn_tile_effect(&mut self, x: i32, y: i32, type_and_payload: &[i32], expires_at_tick: u32) -> i32 {
+    pub fn spawn_tile_effect(
+        &mut self,
+        x: i32,
+        y: i32,
+        type_and_payload: &[i32],
+        expires_at_tick: u32,
+    ) -> i32 {
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
         let n = type_and_payload.len().min(7);
-        for i in 0..n {
-            words[1 + i] = type_and_payload[i];
-        }
+        words[1..(n + 1)].copy_from_slice(&type_and_payload[..n]);
         self.effects.push(ActiveEffect {
             nr,
             words,
@@ -301,10 +297,7 @@ impl World {
 
     #[inline]
     pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
-        self.items
-            .get(&(x, y))
-            .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
-            .unwrap_or(false)
+        self.items.get(&(x, y)).map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0).unwrap_or(false)
     }
 
     fn open_door_at(&mut self, tx: i32, ty: i32, tick: u32) -> bool {
@@ -346,11 +339,8 @@ impl World {
         if driver == 10 && drdata.len() >= 4 {
             let tx = u16::from_le_bytes([drdata[0], drdata[1]]) as i32;
             let ty = u16::from_le_bytes([drdata[2], drdata[3]]) as i32;
-            let area = if drdata.len() >= 6 {
-                u16::from_le_bytes([drdata[4], drdata[5]])
-            } else {
-                0
-            };
+            let area =
+                if drdata.len() >= 6 { u16::from_le_bytes([drdata[4], drdata[5]]) } else { 0 };
             if (1..255).contains(&tx) && (1..255).contains(&ty) {
                 return Some(StepActionOutcome::Teleport { area, x: tx, y: ty });
             }
@@ -433,9 +423,7 @@ impl World {
         if ch.citem.as_ref().map(|i| i.id == key_id).unwrap_or(false) {
             return true;
         }
-        ch.inventory
-            .iter()
-            .any(|o| o.as_ref().map(|i| i.id == key_id).unwrap_or(false))
+        ch.inventory.iter().any(|o| o.as_ref().map(|i| i.id == key_id).unwrap_or(false))
     }
 
     pub fn learn_or_raise_prof(
@@ -468,10 +456,7 @@ impl World {
         ch.exp_used = ch.exp_used.saturating_add(cost);
         ch.prof[prof_id] = cur + 1;
         Self::recalc_char_stats(ch, rates, bless_bonus);
-        Ok(format!(
-            "\u{00B0}c2Trained {} to {} (-{cost} EXP).",
-            meta.name, ch.prof[prof_id]
-        ))
+        Ok(format!("\u{00B0}c2Trained {} to {} (-{cost} EXP).", meta.name, ch.prof[prof_id]))
     }
 
     pub fn depot_swap(ch: &mut CharacterRecord, slot: usize) -> Result<(), String> {
@@ -540,7 +525,9 @@ impl World {
         for sp in &tpl.spells {
             if let Some(n) = sp.strip_prefix("weapon_spell_").and_then(|s| s.parse::<i32>().ok()) {
                 weapon_dmg = weapon_dmg.max(n);
-            } else if let Some(n) = sp.strip_prefix("armor_spell_").and_then(|s| s.parse::<i32>().ok()) {
+            } else if let Some(n) =
+                sp.strip_prefix("armor_spell_").and_then(|s| s.parse::<i32>().ok())
+            {
                 armor = armor.max(n * 8);
             }
         }
@@ -576,21 +563,14 @@ impl World {
             loot_templates = tpl.items.clone();
         }
 
-        let respawn_ticks = if tpl.respawn > 0 {
-            tpl.respawn.saturating_mul(TICKS)
-        } else {
-            45 * TICKS
-        };
+        let respawn_ticks =
+            if tpl.respawn > 0 { tpl.respawn.saturating_mul(TICKS) } else { 45 * TICKS };
 
         let idx = self.npcs.len();
         self.npcs.push(WorldNpc {
             cn,
             template_key: tpl.key.clone(),
-            name: if tpl.name.is_empty() {
-                tpl.key.clone()
-            } else {
-                tpl.name.clone()
-            },
+            name: if tpl.name.is_empty() { tpl.key.clone() } else { tpl.name.clone() },
             description: tpl.description.clone(),
             sprite: tpl.sprite,
             flags: tpl.flags,
@@ -725,7 +705,8 @@ impl World {
         ch.hp = ch.hp.clamp(0, ch.max_hp);
         ch.endurance = ch.endurance.clamp(0, ch.max_endurance);
         ch.mana = ch.mana.clamp(0, ch.max_mana);
-        ch.lifeshield = ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(ch.lifeshield).max(0));
+        ch.lifeshield =
+            ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(ch.lifeshield).max(0));
         ch.level = exp2level(ch.exp);
     }
 
@@ -757,10 +738,7 @@ impl World {
         ch.exp_used = ch.exp_used.saturating_add(cost);
         ch.base_values[v] += 1;
         Self::recalc_char_stats(ch, rates, bless_bonus);
-        Ok(format!(
-            "\u{00B0}c2Raised {} to {} (-{cost} EXP).",
-            meta.name, ch.base_values[v]
-        ))
+        Ok(format!("\u{00B0}c2Raised {} to {} (-{cost} EXP).", meta.name, ch.base_values[v]))
     }
 
     pub fn swap_item(
@@ -788,7 +766,10 @@ impl World {
         Ok(())
     }
 
-    pub fn enhance_item_with_orb(target: &mut ItemInstance, orb: &ItemInstance) -> Result<String, String> {
+    pub fn enhance_item_with_orb(
+        target: &mut ItemInstance,
+        orb: &ItemInstance,
+    ) -> Result<String, String> {
         if (target.flags & IF_WEAR) == 0 {
             return Err("Orbs can only enhance wearable equipment.".into());
         }
@@ -809,7 +790,10 @@ impl World {
         for (mi, mv) in target.mods.iter_mut() {
             if *mi == skill_v as i16 && *mv > 0 {
                 if *mv >= cap && skill_v != V_ARMOR && skill_v != V_WEAPON {
-                    return Err(format!("{} is already at the modifier cap (+{cap}).", SKILL_TABLE[skill_v].name));
+                    return Err(format!(
+                        "{} is already at the modifier cap (+{cap}).",
+                        SKILL_TABLE[skill_v].name
+                    ));
                 }
                 let next = if skill_v == V_ARMOR || skill_v == V_WEAPON {
                     mv.saturating_add(amount)
@@ -833,19 +817,16 @@ impl World {
         let Some(slot) = target.mods.iter_mut().find(|s| s.0 == 0 && s.1 == 0) else {
             return Err("This item has no free modifier slots.".into());
         };
-        let applied = if skill_v == V_ARMOR || skill_v == V_WEAPON {
-            amount
-        } else {
-            amount.min(cap)
-        };
+        let applied =
+            if skill_v == V_ARMOR || skill_v == V_WEAPON { amount } else { amount.min(cap) };
         *slot = (skill_v as i16, applied);
-        Ok(format!(
-            "\u{00B0}c2Enhanced {}: +{applied} {}!",
-            target.name, SKILL_TABLE[skill_v].name
-        ))
+        Ok(format!("\u{00B0}c2Enhanced {}: +{applied} {}!", target.name, SKILL_TABLE[skill_v].name))
     }
 
-    pub fn enhance_item_with_metal(target: &mut ItemInstance, metal: &ItemInstance) -> Result<String, String> {
+    pub fn enhance_item_with_metal(
+        target: &mut ItemInstance,
+        metal: &ItemInstance,
+    ) -> Result<String, String> {
         if (target.flags & IF_WEAR) == 0 {
             return Err("Silver and Gold can only enhance wearable equipment.".into());
         }
@@ -854,13 +835,8 @@ impl World {
         }
         let kind = metal.drdata.first().copied().unwrap_or(1);
         let units = if metal.drdata.len() >= 5 {
-            u32::from_le_bytes([
-                metal.drdata[1],
-                metal.drdata[2],
-                metal.drdata[3],
-                metal.drdata[4],
-            ])
-            .max(1)
+            u32::from_le_bytes([metal.drdata[1], metal.drdata[2], metal.drdata[3], metal.drdata[4]])
+                .max(1)
         } else {
             1
         };
@@ -897,10 +873,7 @@ impl World {
         if !target.description.contains(&tag) {
             target.description.push_str(&tag);
         }
-        Ok(format!(
-            "\u{00B0}c2{label} {} ({applied_desc})!",
-            target.name
-        ))
+        Ok(format!("\u{00B0}c2{label} {} ({applied_desc})!", target.name))
     }
 
     pub fn brew_potion(
@@ -924,13 +897,13 @@ impl World {
         };
         let ing_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
             o.as_ref().and_then(|it| {
-                (i != fslot
-                    && (it.template_key.starts_with("alc_") || it.id == 0x0100_0043))
+                (i != fslot && (it.template_key.starts_with("alc_") || it.id == 0x0100_0043))
                     .then_some(i)
             })
         });
         let ing_in_citem = ing_slot.is_none()
-            && ch.citem
+            && ch
+                .citem
                 .as_ref()
                 .map(|it| it.template_key.starts_with("alc_") || it.id == 0x0100_0043)
                 .unwrap_or(false);
@@ -1043,7 +1016,12 @@ impl World {
         Err(format!("You cannot use {}.", item.name))
     }
 
-    pub fn player_take_item(&mut self, ch: &mut CharacterRecord, x: i32, y: i32) -> Result<String, String> {
+    pub fn player_take_item(
+        &mut self,
+        ch: &mut CharacterRecord,
+        x: i32,
+        y: i32,
+    ) -> Result<String, String> {
         let Some(wi) = self.items.get(&(x, y)) else {
             return Err("Nothing to take there.".into());
         };
@@ -1071,7 +1049,13 @@ impl World {
         Err("Your backpack is full.".into())
     }
 
-    pub fn player_drop_item(&mut self, ch: &mut CharacterRecord, x: i32, y: i32, tick: u32) -> Result<String, String> {
+    pub fn player_drop_item(
+        &mut self,
+        ch: &mut CharacterRecord,
+        x: i32,
+        y: i32,
+        tick: u32,
+    ) -> Result<String, String> {
         let Some(item) = ch.citem.clone() else {
             return Err("You are not holding an item.".into());
         };
@@ -1120,12 +1104,8 @@ impl World {
         }
         // World Shrines (driver == 112 or name contains "shrine")
         if wi.item.driver == 112 || wi.item.name.to_ascii_lowercase().contains("shrine") {
-            let nr = wi
-                .item
-                .drdata
-                .first()
-                .copied()
-                .unwrap_or(((x.abs() + y.abs()) % 64) as u8) as usize;
+            let nr = wi.item.drdata.first().copied().unwrap_or(((x.abs() + y.abs()) % 64) as u8)
+                as usize;
             let word = (nr / 32).min(7);
             let bit = 1u32 << (nr & 31);
             if (ch.shrine_used[word] & bit) != 0 {
@@ -1181,21 +1161,17 @@ impl World {
         // Herbalist gathering: flowers, berries, mushrooms (`driver == 33`, `crt_*` -> `alc_*`).
         if wi.item.driver == 33 {
             if wi.respawn_at_tick.is_some() {
-                return WorldUseOutcome::Messages(vec![
-                    "Nothing left to pick here yet.".into(),
-                ]);
+                return WorldUseOutcome::Messages(vec!["Nothing left to pick here yet.".into()]);
             }
             let alc_key = wi.item.template_key.replacen("crt_", "alc_", 1);
-            let picked = self
-                .templates
-                .items
-                .get(&alc_key)
-                .map(ItemInstance::from_template)
-                .unwrap_or_else(|| {
-                    let mut c = wi.item.clone();
-                    c.flags |= IF_TAKE;
-                    c
-                });
+            let picked =
+                self.templates.items.get(&alc_key).map(ItemInstance::from_template).unwrap_or_else(
+                    || {
+                        let mut c = wi.item.clone();
+                        c.flags |= IF_TAKE;
+                        c
+                    },
+                );
             let name = picked.name.clone();
             if let Some(slot) = Self::find_free_bag_slot(ch) {
                 ch.inventory[slot] = Some(picked);
@@ -1340,9 +1316,7 @@ impl World {
         ch.gold = ch.gold.saturating_add(gold_gain);
         Self::recalc_char_stats(ch, rates, 0);
 
-        msgs.push(format!(
-            "\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."
-        ));
+        msgs.push(format!("\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."));
         if ch.level > old_lvl {
             msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
         }
@@ -1401,12 +1375,8 @@ impl World {
 
     /// Compute effective weapon skill bonus from equipped weapon flags.
     pub fn weapon_skill_value(ch: &CharacterRecord) -> i32 {
-        let flags = ch
-            .inventory
-            .get(WN_RHAND)
-            .and_then(|o| o.as_ref())
-            .map(|i| i.flags)
-            .unwrap_or(0);
+        let flags =
+            ch.inventory.get(WN_RHAND).and_then(|o| o.as_ref()).map(|i| i.flags).unwrap_or(0);
         if (flags & IF_DAGGER) != 0 {
             ch.eff_values[V_DAGGER] as i32
         } else if (flags & IF_STAFF) != 0 {
@@ -1448,11 +1418,7 @@ impl World {
         };
         let wep_skill = Self::weapon_skill_value(ch);
         let tactics = ch.eff_values[V_TACTICS] as i32 / 3;
-        let rage_bonus = if ch.eff_values[V_RAGE] > 0 {
-            (*rage / 10).min(20)
-        } else {
-            0
-        };
+        let rage_bonus = if ch.eff_values[V_RAGE] > 0 { (*rage / 10).min(20) } else { 0 };
         let assassin_bonus = ch.prof[P_ASSASSIN] as i32 * 2;
         let atk = ch.eff_values[V_ATTACK] as i32
             + wep_skill / 2
@@ -1522,14 +1488,8 @@ impl World {
                 .map(|(i, _)| i)
                 .collect();
             for sidx in adj_hostiles {
-                let (smsgs, sk) = self.damage_npc_magic(
-                    sidx,
-                    ch,
-                    cleave_dmg,
-                    "Surround Hit",
-                    rates,
-                    tick,
-                );
+                let (smsgs, sk) =
+                    self.damage_npc_magic(sidx, ch, cleave_dmg, "Surround Hit", rates, tick);
                 msgs.extend(smsgs);
                 if let Some(k) = sk {
                     kills.push(k);
@@ -1590,7 +1550,9 @@ impl World {
             if let Some(dead_until) = self.npcs[idx].dead_until_tick {
                 if tick >= dead_until {
                     let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
-                    if !self.npc_pos.contains_key(&(hx, hy)) && !player_positions.contains(&(hx, hy)) {
+                    if !self.npc_pos.contains_key(&(hx, hy))
+                        && !player_positions.contains(&(hx, hy))
+                    {
                         self.npcs[idx].dead_until_tick = None;
                         self.npcs[idx].x = hx;
                         self.npcs[idx].y = hy;
@@ -1793,7 +1755,11 @@ impl World {
                 let heal = (ch.eff_values[V_HEAL] as i32 * 2).min(missing).max(2);
                 ch.mana -= cost;
                 ch.hp = (ch.hp + heal).min(ch.max_hp);
-                self.spawn_char_effect(CEF_HEAL, &[caster_cn as i32, tick as i32], tick + 24);
+                self.spawn_char_effect(
+                    CEF_HEAL,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(12),
+                );
                 msgs.push(format!("\u{00B0}c2Heal restores +{heal} HP (-{cost} mana)."));
                 (msgs, AC_HEAL_SELF, kills)
             }
@@ -1824,13 +1790,21 @@ impl World {
                 let max_ls = ch.eff_values[V_MAGICSHIELD] as i32 * 2;
                 let need = (max_ls - ch.lifeshield).max(0);
                 if need == 0 || ch.mana < 1 {
-                    return (vec!["Magic Shield is already full or out of mana.".into()], AC_IDLE, kills);
+                    return (
+                        vec!["Magic Shield is already full or out of mana.".into()],
+                        AC_IDLE,
+                        kills,
+                    );
                 }
                 let mana_cost = ((need + 1) / 2).min(ch.mana);
                 let gain = (mana_cost * 2).min(need);
                 ch.mana -= mana_cost;
                 ch.lifeshield += gain;
-                self.spawn_char_effect(CEF_SHIELD, &[caster_cn as i32, tick as i32], tick + 36);
+                self.spawn_char_effect(
+                    CEF_SHIELD,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(18),
+                );
                 msgs.push(format!("\u{00B0}c2Magic Shield raised by +{gain} (-{mana_cost} mana)."));
                 (msgs, AC_MAGICSHIELD, kills)
             }
@@ -1841,7 +1815,7 @@ impl World {
                 if ch.mana < 3 {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
-                let (tx, ty) = if let Some(cn) = target_cn {
+                let (raw_tx, raw_ty) = if let Some(cn) = target_cn {
                     let Some(npc) = self.npc_by_cn(cn) else {
                         return (vec!["Invalid target.".into()], AC_IDLE, kills);
                     };
@@ -1849,8 +1823,29 @@ impl World {
                 } else {
                     (x, y)
                 };
+                // Clamp projectile range to 16 tiles and trace ray so Fireball never passes through walls.
+                let tx = raw_tx.clamp(ch.x - 16, ch.x + 16);
+                let ty = raw_ty.clamp(ch.y - 16, ch.y + 16);
+                let (ix, iy, hit_wall) =
+                    self.map.trace_ray_until_blocked(ch.x, ch.y, tx, ty, |bx, by| {
+                        self.tile_blocks_sight(bx, by)
+                    });
                 ch.mana -= 3;
-                self.spawn_tile_effect(tx, ty, &[CEF_EXPLODE, tick as i32, 59000], tick + 20);
+                if (ix, iy) != (ch.x, ch.y) {
+                    let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
+                    let flight = ticks_from_legacy(dist.clamp(2, 16));
+                    self.spawn_char_effect(
+                        CEF_FIREBALL,
+                        &[tick as i32, ch.x, ch.y, ix, iy],
+                        tick + flight,
+                    );
+                }
+                self.spawn_tile_effect(
+                    ix,
+                    iy,
+                    &[CEF_EXPLODE, tick as i32, 50450],
+                    tick + ticks_from_legacy(10),
+                );
                 let dmg = 6 + ch.eff_values[V_FIREBALL] as i32;
                 let targets: Vec<usize> = self
                     .npcs
@@ -1859,7 +1854,10 @@ impl World {
                     .filter(|(_, n)| {
                         n.is_alive()
                             && !n.is_friendly()
-                            && (n.x - tx).abs().max((n.y - ty).abs()) <= 2
+                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                            && self
+                                .map
+                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
                     })
                     .map(|(i, _)| i)
                     .collect();
@@ -1871,9 +1869,81 @@ impl World {
                     }
                 }
                 if msgs.is_empty() {
-                    msgs.push("Your Fireball erupts harmlessly.".into());
+                    if hit_wall {
+                        msgs.push("Your Fireball slams into a wall.".into());
+                    } else {
+                        msgs.push("Your Fireball erupts harmlessly.".into());
+                    }
                 }
                 (msgs, AC_ATTACK1, kills)
+            }
+            SpellCast::Ball { x, y, target_cn } => {
+                if ch.eff_values[V_FLASH] <= 0 {
+                    return (vec!["You do not know Lightning.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 3 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                let (raw_tx, raw_ty) = if let Some(cn) = target_cn {
+                    let Some(npc) = self.npc_by_cn(cn) else {
+                        return (vec!["Invalid target.".into()], AC_IDLE, kills);
+                    };
+                    (npc.x, npc.y)
+                } else {
+                    (x, y)
+                };
+                let tx = raw_tx.clamp(ch.x - 16, ch.x + 16);
+                let ty = raw_ty.clamp(ch.y - 16, ch.y + 16);
+                let (ix, iy, hit_wall) =
+                    self.map.trace_ray_until_blocked(ch.x, ch.y, tx, ty, |bx, by| {
+                        self.tile_blocks_sight(bx, by)
+                    });
+                ch.mana -= 3;
+                if (ix, iy) != (ch.x, ch.y) {
+                    let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
+                    let flight = ticks_from_legacy((dist * 2).clamp(4, 24));
+                    self.spawn_char_effect(
+                        CEF_BALL,
+                        &[tick as i32, ch.x, ch.y, ix, iy],
+                        tick + flight,
+                    );
+                }
+                let dmg = 5 + ch.eff_values[V_FLASH] as i32;
+                let targets: Vec<(usize, u16)> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                            && self
+                                .map
+                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    })
+                    .map(|(i, n)| (i, n.cn))
+                    .collect();
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_STRIKE,
+                        &[ncn as i32, ix, iy],
+                        tick + ticks_from_legacy(14),
+                    );
+                    let (dmsgs, k) =
+                        self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if msgs.is_empty() {
+                    if hit_wall {
+                        msgs.push("Your Lightning Ball fizzles against a wall.".into());
+                    } else {
+                        msgs.push("Your Lightning Ball dissipates.".into());
+                    }
+                }
+                (msgs, AC_FLASH, kills)
             }
             SpellCast::Flash => {
                 if ch.eff_values[V_FLASH] <= 0 {
@@ -1883,9 +1953,13 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 3;
-                self.spawn_char_effect(CEF_FLASH, &[caster_cn as i32], tick + 18);
+                self.spawn_char_effect(
+                    CEF_FLASH,
+                    &[caster_cn as i32],
+                    tick + ticks_from_legacy(18),
+                );
                 let dmg = 5 + ch.eff_values[V_FLASH] as i32;
-                let targets: Vec<(usize, i32, i32)> = self
+                let targets: Vec<(usize, u16)> = self
                     .npcs
                     .iter()
                     .enumerate()
@@ -1893,11 +1967,18 @@ impl World {
                         n.is_alive()
                             && !n.is_friendly()
                             && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
                     })
-                    .map(|(i, n)| (i, n.x, n.y))
+                    .map(|(i, n)| (i, n.cn))
                     .collect();
-                for (idx, nx, ny) in targets {
-                    self.spawn_char_effect(CEF_STRIKE, &[caster_cn as i32, nx, ny], tick + 14);
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_STRIKE,
+                        &[ncn as i32, ch.x, ch.y],
+                        tick + ticks_from_legacy(14),
+                    );
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Lightning", rates, tick);
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
@@ -1924,8 +2005,20 @@ impl World {
                         && !npc.is_friendly()
                         && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 3
                     {
-                        npc.frozen_until_tick = until;
-                        frozen_cns.push(npc.cn);
+                        let blocked = {
+                            let nx = npc.x;
+                            let ny = npc.y;
+                            !self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
+                                self.items
+                                    .get(&(bx, by))
+                                    .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
+                                    .unwrap_or(false)
+                            })
+                        };
+                        if !blocked {
+                            npc.frozen_until_tick = until;
+                            frozen_cns.push(npc.cn);
+                        }
                     }
                 }
                 let count = frozen_cns.len();
@@ -1945,22 +2038,107 @@ impl World {
                 }
                 ch.endurance -= 4;
                 let until = tick + 3 * TICKS;
-                self.spawn_char_effect(CEF_WARCRY, &[caster_cn as i32, until as i32], tick + 36);
-                let mut count = 0usize;
+                self.spawn_char_effect(
+                    CEF_WARCRY,
+                    &[caster_cn as i32, until as i32],
+                    tick + ticks_from_legacy(36),
+                );
+                let mut stunned_cns = Vec::new();
                 for npc in &mut self.npcs {
                     if npc.is_alive()
                         && !npc.is_friendly()
                         && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 2
                     {
-                        npc.stunned_until_tick = until;
-                        count += 1;
+                        let nx = npc.x;
+                        let ny = npc.y;
+                        let los = self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
+                            self.items
+                                .get(&(bx, by))
+                                .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
+                                .unwrap_or(false)
+                        });
+                        if los {
+                            npc.stunned_until_tick = until;
+                            stunned_cns.push(npc.cn);
+                        }
                     }
+                }
+                let count = stunned_cns.len();
+                for ncn in stunned_cns {
+                    self.spawn_char_effect(
+                        CEF_WARCRY,
+                        &[ncn as i32, until as i32],
+                        tick + ticks_from_legacy(36),
+                    );
                 }
                 msgs.push(format!("\u{00B0}c5You roar a Warcry! {count} enemy(s) stunned."));
                 (msgs, AC_WARCRY, kills)
             }
             SpellCast::Pulse => {
-                self.spawn_tile_effect(ch.x, ch.y, &[CEF_PULSE, tick as i32], tick + 20);
+                if ch.eff_values[V_PULSE] <= 0 {
+                    return (vec!["You do not know Pulse.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 2 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 2;
+                self.spawn_tile_effect(
+                    ch.x,
+                    ch.y,
+                    &[CEF_PULSE, tick as i32],
+                    tick + ticks_from_legacy(20),
+                );
+                let dmg = 4 + ch.eff_values[V_PULSE] as i32;
+                let targets: Vec<(usize, u16)> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 4
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                    })
+                    .map(|(i, n)| (i, n.cn))
+                    .collect();
+                let mut gained = 0i32;
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_PULSEBACK,
+                        &[ncn as i32, ch.x, ch.y],
+                        tick + ticks_from_legacy(14),
+                    );
+                    gained += 2;
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Pulse", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if gained > 0 {
+                    ch.mana = (ch.mana + gained).min(ch.max_mana);
+                    msgs.push(format!("\u{00B0}c2Pulse drains +{gained} mana!"));
+                } else {
+                    msgs.push("An arcane pulse ripples outward.".into());
+                }
+                (msgs, AC_PULSE, kills)
+            }
+            SpellCast::FireRing => {
+                if ch.eff_values[V_FIREBALL] <= 0 {
+                    return (vec!["You do not know Fire.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 4 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 4;
+                self.spawn_char_effect(
+                    CEF_FIRERING,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(14),
+                );
+                let dmg = 5 + ch.eff_values[V_FIREBALL] as i32;
                 let targets: Vec<usize> = self
                     .npcs
                     .iter()
@@ -1968,26 +2146,24 @@ impl World {
                     .filter(|(_, n)| {
                         n.is_alive()
                             && !n.is_friendly()
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
-                            && n.hp * 100 <= n.max_hp * 35
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 2
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
                     })
                     .map(|(i, _)| i)
                     .collect();
-                let mut gained = 0i32;
                 for idx in targets {
-                    let take = self.npcs[idx].hp.max(1);
-                    gained += take;
-                    let (kmsgs, kname, ktpl) = self.kill_npc(idx, ch, rates, tick);
-                    msgs.extend(kmsgs);
-                    kills.push((kname, ktpl));
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fire Ring", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
                 }
-                if gained > 0 {
-                    ch.mana = (ch.mana + gained).min(ch.max_mana);
-                    msgs.push(format!("\u{00B0}c2Pulse drains +{gained} mana!"));
-                } else {
-                    msgs.push("No weakened enemies nearby for Pulse.".into());
+                if msgs.is_empty() {
+                    msgs.push("A ring of fire erupts around you!".into());
                 }
-                (msgs, AC_PULSE, kills)
+                (msgs, AC_ATTACK1, kills)
             }
         }
     }
@@ -2022,15 +2198,13 @@ pub enum SpellCast {
     Heal,
     Bless,
     MagicShield,
-    Fireball {
-        x: i32,
-        y: i32,
-        target_cn: Option<u16>,
-    },
+    Fireball { x: i32, y: i32, target_cn: Option<u16> },
+    Ball { x: i32, y: i32, target_cn: Option<u16> },
     Flash,
     Freeze,
     Warcry,
     Pulse,
+    FireRing,
 }
 
 #[cfg(test)]
@@ -2080,12 +2254,7 @@ pub fn open_depot_window(enc: &mut crate::wire::FrameEncoder, ch: &CharacterReco
     enc.push_conname("Your Depot");
     enc.push_concnt(MAXDEPOT as u8);
     for slot in 0..MAXDEPOT {
-        let sprite = ch
-            .depot
-            .get(slot)
-            .and_then(|o| o.as_ref())
-            .map(|i| i.sprite)
-            .unwrap_or(0);
+        let sprite = ch.depot.get(slot).and_then(|o| o.as_ref()).map(|i| i.sprite).unwrap_or(0);
         enc.push_container(slot as u8, sprite);
     }
 }
@@ -2137,13 +2306,7 @@ mod tests {
                 sprite: 10200,
                 value: 100,
                 flags: IF_TAKE | IF_WNRHAND,
-                mods: [
-                    (V_WEAPON as i16, 12),
-                    (-(V_SWORD as i16), 1),
-                    (0, 0),
-                    (0, 0),
-                    (0, 0),
-                ],
+                mods: [(V_WEAPON as i16, 12), (-(V_SWORD as i16), 1), (0, 0), (0, 0), (0, 0)],
                 ..ItemTemplate::default()
             },
         );
@@ -2196,11 +2359,7 @@ mod tests {
         tpl.chars.insert("baby_bear".into(), bear);
 
         let mut map = WorldMap::empty(64, 64);
-        map.item_spawns.push(crate::map::MapItemSpawn {
-            x: 10,
-            y: 10,
-            template: "door".into(),
-        });
+        map.item_spawns.push(crate::map::MapItemSpawn { x: 10, y: 10, template: "door".into() });
         World::from_map_and_templates(map, tpl)
     }
 
@@ -2221,11 +2380,7 @@ mod tests {
     #[test]
     fn melee_combat_kills_and_respawns_npc() {
         let mut world = test_world();
-        let rates = WorldRates {
-            exp_multiplier: 2,
-            gold_multiplier: 3,
-            ..WorldRates::default()
-        };
+        let rates = WorldRates { exp_multiplier: 2, gold_multiplier: 3, ..WorldRates::default() };
         let cn = world.spawn_npc("baby_bear", 15, 15).unwrap();
         let mut ch = make_test_char(1, 10);
         ch.x = 14;
@@ -2264,12 +2419,14 @@ mod tests {
         ch.mana = 20;
 
         let mut bless = None;
-        let (heal_msgs, _, _) = world.cast_spell(&mut ch, 100, SpellCast::Heal, &rates, 10, &mut bless);
+        let (heal_msgs, _, _) =
+            world.cast_spell(&mut ch, 100, SpellCast::Heal, &rates, 10, &mut bless);
         assert!(heal_msgs[0].contains("Heal restores"));
         assert!(ch.hp > 5);
         assert!(!world.effects.is_empty());
 
-        let (bless_msgs, _, _) = world.cast_spell(&mut ch, 100, SpellCast::Bless, &rates, 10, &mut bless);
+        let (bless_msgs, _, _) =
+            world.cast_spell(&mut ch, 100, SpellCast::Bless, &rates, 10, &mut bless);
         assert!(bless_msgs[0].contains("Blessed"));
         assert!(bless.is_some());
 
@@ -2284,10 +2441,7 @@ mod tests {
 
         // Door toggle
         assert!(world.is_tile_blocked(10, 10, None));
-        assert_eq!(
-            world.use_world_item(&mut ch, 10, 10, &rates, 10),
-            WorldUseOutcome::None
-        );
+        assert_eq!(world.use_world_item(&mut ch, 10, 10, &rates, 10), WorldUseOutcome::None);
         assert!(!world.is_tile_blocked(10, 10, None));
         world.use_world_item(&mut ch, 10, 10, &rates, 11);
         assert!(world.is_tile_blocked(10, 10, None));
@@ -2332,10 +2486,7 @@ mod tests {
         world.items.insert(
             (13, 13),
             WorldItem {
-                item: ItemInstance {
-                    driver: 18,
-                    ..ItemInstance::default()
-                },
+                item: ItemInstance { driver: 18, ..ItemInstance::default() },
                 is_door_open: false,
                 closed_sprite: 0,
                 decay_at_tick: None,
@@ -2352,10 +2503,7 @@ mod tests {
         world.items.insert(
             (14, 14),
             WorldItem {
-                item: ItemInstance {
-                    flags: IF_DEPOT,
-                    ..ItemInstance::default()
-                },
+                item: ItemInstance { flags: IF_DEPOT, ..ItemInstance::default() },
                 is_door_open: false,
                 closed_sprite: 0,
                 decay_at_tick: None,
@@ -2364,10 +2512,7 @@ mod tests {
                 respawn_at_tick: None,
             },
         );
-        assert_eq!(
-            world.use_world_item(&mut ch, 14, 14, &rates, 14),
-            WorldUseOutcome::OpenDepot
-        );
+        assert_eq!(world.use_world_item(&mut ch, 14, 14, &rates, 14), WorldUseOutcome::OpenDepot);
 
         ch.citem = Some(ItemInstance {
             name: "Gem".into(),
@@ -2451,9 +2596,13 @@ mod tests {
             },
         );
         let picked = world.use_world_item(&mut ch, 22, 22, &rates, 20);
-        assert!(matches!(picked, WorldUseOutcome::Messages(ref m) if m[0].contains("picked Adygalah")));
+        assert!(
+            matches!(picked, WorldUseOutcome::Messages(ref m) if m[0].contains("picked Adygalah"))
+        );
         let picked_again = world.use_world_item(&mut ch, 22, 22, &rates, 21);
-        assert!(matches!(picked_again, WorldUseOutcome::Messages(ref m) if m[0].contains("Nothing left")));
+        assert!(
+            matches!(picked_again, WorldUseOutcome::Messages(ref m) if m[0].contains("Nothing left"))
+        );
     }
 
     #[test]
@@ -2552,7 +2701,9 @@ mod tests {
         assert!(matches!(s1, WorldUseOutcome::ShrineUsed(_)));
         assert_ne!(ch.shrine_used[0] & (1 << 3), 0);
         let s2 = world.use_world_item(&mut ch, 30, 30, &rates, 11);
-        assert!(matches!(s2, WorldUseOutcome::Messages(ref m) if m[0].contains("already received")));
+        assert!(
+            matches!(s2, WorldUseOutcome::Messages(ref m) if m[0].contains("already received"))
+        );
     }
 
     #[test]
@@ -2622,11 +2773,7 @@ mod tests {
         );
         assert_eq!(
             world.trigger_step_action(15, 15, 100),
-            Some(StepActionOutcome::Teleport {
-                area: 2,
-                x: 50,
-                y: 60
-            })
+            Some(StepActionOutcome::Teleport { area: 2, x: 50, y: 60 })
         );
 
         // Ball trap (driver 3) firing +6 east with power 40
@@ -2651,5 +2798,65 @@ mod tests {
         assert!(misses.is_empty());
         let hits = world.tick_balltraps(200, &[(100, 23, 20)]);
         assert_eq!(hits, vec![(100, 20)]);
+    }
+
+    #[test]
+    fn spells_blocked_by_walls_and_cover_all_ten() {
+        let mut map = WorldMap::empty(32, 32);
+        // Solid wall along x = 12 blocking sight and movement
+        for y in 0..32 {
+            map.tiles[12 + y * 32].flags |=
+                astonia_proto::MF_SIGHTBLOCK | astonia_proto::MF_MOVEBLOCK;
+        }
+        let mut tpl = TemplateCatalog::default();
+        tpl.chars.insert(
+            "skel".into(),
+            CharTemplate {
+                key: "skel".into(),
+                name: "Skeleton".into(),
+                flags: CF_HASNAME,
+                base_values: {
+                    let mut bv = [0i16; astonia_proto::V_MAX];
+                    bv[astonia_proto::V_HP] = 50;
+                    bv
+                },
+                ..CharTemplate::default()
+            },
+        );
+        let mut world = World::from_map_and_templates(map, tpl);
+        world.spawn_npc("skel", 13, 10);
+        let mut ch = make_test_char(2, 20);
+        ch.x = 10;
+        ch.y = 10;
+        ch.mana = 100;
+        ch.max_mana = 100;
+        ch.endurance = 50;
+        ch.max_endurance = 50;
+        ch.base_values[V_FIREBALL] = 10;
+        ch.base_values[V_FLASH] = 10;
+        ch.base_values[V_FREEZE] = 10;
+        ch.base_values[V_PULSE] = 10;
+        let rates = WorldRates::default();
+        World::recalc_char_stats(&mut ch, &rates, 0);
+        let mut bless = None;
+
+        // Fireball, Ball, Flash, Freeze, Pulse, and FireRing must not hit enemy behind wall.
+        for spell in [
+            SpellCast::Fireball { x: 13, y: 10, target_cn: None },
+            SpellCast::Ball { x: 13, y: 10, target_cn: None },
+            SpellCast::Flash,
+            SpellCast::Freeze,
+            SpellCast::Pulse,
+            SpellCast::FireRing,
+        ] {
+            world.cast_spell(&mut ch, 100, spell, &rates, 100, &mut bless);
+        }
+        assert_eq!(world.npcs[0].hp, world.npcs[0].max_hp);
+        assert_eq!(world.npcs[0].frozen_until_tick, 0);
+        assert!(world.effects.iter().any(|e| e.words[1] == CEF_FIREBALL));
+        assert!(world.effects.iter().any(|e| e.words[1] == CEF_BALL));
+        assert!(world.effects.iter().any(|e| e.words[1] == CEF_FLASH));
+        assert!(world.effects.iter().any(|e| e.words[1] == CEF_PULSE));
+        assert!(world.effects.iter().any(|e| e.words[1] == CEF_FIRERING));
     }
 }

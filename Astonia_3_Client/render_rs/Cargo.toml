@@ -2,6 +2,7 @@
 name = "astonia_render"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Modern Rust wgpu + WGSL shader renderer and cpal audio engine for Astonia 3"
 
 [lib]
@@ -24,8 +25,18 @@ fontdue = "0.9"
 winit = "0.30"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 1
 panic = "abort"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+# Rust 1.100 Clippy still flags `&mut *(&raw mut STATIC)` with `deref_addrof`,
+# while its suggestion (`&mut STATIC`) triggers rustc's `static_mut_refs`.
+deref_addrof = "allow"

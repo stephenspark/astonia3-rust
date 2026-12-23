@@ -1,17 +1,19 @@
 //! Target cycling, smart interact, HUD bars/tooltips, active buffs, exp, military rank, and VITALS.rage.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
+use crate::display::window::VIEW;
+use crate::gui::cmd::display_cmd;
+use crate::gui::state::{GUI_BUFS, GUI_COLORS, GUI_RT, INPUT, SEL};
+use crate::net::{PLAYER_STATE, SYNC, VITALS, WORLD};
 use crate::{hd_set_environment, hd_set_player_status};
-use crate::display::window::{VIEW};
-use crate::gui::cmd::{display_cmd};
-use crate::gui::state::{GUI_COLORS, INPUT, SEL, GUI_BUFS, GUI_RT};
-use crate::net::{VITALS, SYNC, PLAYER_STATE, WORLD};
 use std::ffi::{c_char, CStr};
 use std::io::Write;
 
 use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_display_text, dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_scantext};
-use crate::game::display_list::{TARGET_LOCK};
+use crate::display::text::{
+    dd_display_text, dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_scantext,
+};
+use crate::game::display_list::TARGET_LOCK;
 use crate::game::map::hd_is_friendly_char;
 use crate::gui::math::{dx_copysprite_emerald, dx_drawtext_gold, mil_rank, trans_date};
 use crate::net::protocol::{cmd_kill, cmd_move, cmd_take, cmd_text, cmd_use, exp2level, level2exp};
@@ -61,15 +63,8 @@ struct HdTargetCand {
     mn: i32,
 }
 
-const EMPTY_CAND: HdTargetCand = HdTargetCand {
-    cand_type: 0,
-    prio: 0,
-    dist2: 0,
-    cn: 0,
-    wx: 0,
-    wy: 0,
-    mn: 0,
-};
+const EMPTY_CAND: HdTargetCand =
+    HdTargetCand { cand_type: 0, prio: 0, dist2: 0, cn: 0, wx: 0, wy: 0, mn: 0 };
 
 struct HudState {
     time_text: [u8; 120],
@@ -136,7 +131,6 @@ static RANKNAME: [&str; 25] = [
     "Earl of Astonia",
     "Warlord of Astonia",
 ];
-
 
 #[inline]
 fn set_cstr(dst: &mut [u8; 120], s: &str) {
@@ -218,10 +212,7 @@ pub fn hd_cycle_target(reverse: i32) {
         }
 
         cands[..count].sort_unstable_by(|a, b| {
-            a.prio
-                .cmp(&b.prio)
-                .then_with(|| a.dist2.cmp(&b.dist2))
-                .then_with(|| a.mn.cmp(&b.mn))
+            a.prio.cmp(&b.prio).then_with(|| a.dist2.cmp(&b.dist2)).then_with(|| a.mn.cmp(&b.mn))
         });
 
         let mut cur_idx: Option<usize> = None;
@@ -285,7 +276,10 @@ pub fn hd_smart_interact() {
                             if d2 <= 9 {
                                 cmd_text(c"hi".as_ptr());
                             } else {
-                                cmd_move(PLAYER_STATE.originx - cx + gx, PLAYER_STATE.originy - cy + gy);
+                                cmd_move(
+                                    PLAYER_STATE.originx - cx + gx,
+                                    PLAYER_STATE.originy - cy + gy,
+                                );
                             }
                         } else {
                             cmd_kill(TARGET_LOCK.cn as i32);
@@ -429,24 +423,23 @@ pub fn display_screen() {
 
         let tt = &mut *(&raw mut HUD_STATE.time_text);
         let mut w = &mut tt[..119];
-        let _ = write!(w, "{:02}:{:02} Astonia Standard Time", h, m);
+        let _ = write!(w, "{h:02}:{m:02} Astonia Standard Time");
         let written = 119 - w.len();
         tt[written] = 0;
 
         let cmn = mapmn((MAPDX / 2) as i32, (MAPDY / 2) as i32) as usize;
         let cell = &(*(&raw const WORLD.map))[cmn];
-        let indoor = if (cell.flags & CMF_UNDERWATER) != 0 {
-            1
-        } else if cell.rlight < 10 && (7..19).contains(&h) {
-            1
-        } else {
-            0
-        };
+        let indoor =
+            if (cell.flags & CMF_UNDERWATER) != 0 || (cell.rlight < 10 && (7..19).contains(&h)) {
+                1
+            } else {
+                0
+            };
         hd_set_environment(indoor, h);
 
         let vals = &*(&raw const WORLD.value);
-        let mhp = vals[0][V_HP] as i32;
-        let mmn = vals[0][V_MANA] as i32;
+        let mhp = vals[0][V_HP];
+        let mmn = vals[0][V_MANA];
         let hp_pct = if mhp > 0 { VITALS.hp as f32 / mhp as f32 } else { 1.0 };
         let mn_pct = if mmn > 0 { VITALS.mana as f32 / mmn as f32 } else { 1.0 };
         let sh_pct = if mhp > 0 { VITALS.lifeshield as f32 / mhp as f32 } else { 0.0 };
@@ -467,7 +460,7 @@ pub fn display_text() {
 
 pub fn display_gold() {
     unsafe {
-        let g = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_GLD) as usize];
+        let g = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_GLD];
         let x = g.x;
         let y = g.y;
         let light = if SEL.lcmd == CMD_TAKE_GOLD || SEL.lcmd == CMD_DROP_GOLD {
@@ -476,8 +469,12 @@ pub fn display_gold() {
             DDFX_NLIGHT
         };
         if crate::RENDER_CFG.modern_hud != 0 {
-            let ([bx0, by0, _, _], _, _) =
-                crate::gui::layout::compute_modern_drawer_rects(VIEW.XRES, VIEW.YRES, VIEW.x_offset, VIEW.y_offset);
+            let ([bx0, by0, _, _], _, _) = crate::gui::layout::compute_modern_drawer_rects(
+                VIEW.XRES,
+                VIEW.YRES,
+                VIEW.x_offset,
+                VIEW.y_offset,
+            );
             let [gx0, gy0, gx1, gy1] = crate::gui::layout::modern_gold_rect(bx0, by0);
             let hov = SEL.butsel == BUT_GLD as i32;
             let bdr = if hov || SEL.capbut == BUT_GLD as i32 {
@@ -510,11 +507,17 @@ pub fn display_gold() {
             if shown > 99 {
                 let _ = write!(w, "{}.{:02}G", shown / 100, shown % 100);
             } else {
-                let _ = write!(w, "{}s", shown);
+                let _ = write!(w, "{shown}s");
             }
             let written = 63 - w.len();
             buf[written] = 0;
-            dd_drawtext(bx0 + 182, by0 + 212, GUI_COLORS.text, DD_SMALL | DD_FRAME, buf.as_ptr() as *const c_char);
+            dd_drawtext(
+                bx0 + 182,
+                by0 + 212,
+                GUI_COLORS.text,
+                DD_SMALL | DD_FRAME,
+                buf.as_ptr() as *const c_char,
+            );
             return;
         }
         dd_copysprite(SPR_GOLD_BEG + 7, x, y, light, DD_CENTER);
@@ -530,7 +533,8 @@ pub fn display_gold() {
 pub fn display_mode() {
     static SPEEDTEXT: [&CStr; 3] = [c"NORMAL", c"FAST", c"STEALTH"];
     unsafe {
-        let (seltxt, lg, col) = if SEL.butsel >= BUT_MOD_WALK0 as i32 && SEL.butsel <= BUT_MOD_WALK2 as i32
+        let (seltxt, lg, col) = if SEL.butsel >= BUT_MOD_WALK0 as i32
+            && SEL.butsel <= BUT_MOD_WALK2 as i32
         {
             let st = SEL.butsel - BUT_MOD_WALK0 as i32;
             (st, 2, if st == PLAYER_STATE.pspeed { GUI_COLORS.lightblue } else { GUI_COLORS.blue })
@@ -538,17 +542,35 @@ pub fn display_mode() {
             (PLAYER_STATE.pspeed, 1, GUI_COLORS.lightblue)
         };
         let sel = PLAYER_STATE.pspeed;
-        let b0 = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_MOD_WALK0) as usize];
-        let b1 = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_MOD_WALK1) as usize];
-        let b2 = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_MOD_WALK2) as usize];
+        let b0 = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_MOD_WALK0];
+        let b1 = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_MOD_WALK1];
+        let b2 = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_MOD_WALK2];
 
         dx_copysprite_emerald(b0.x, b0.y, 4, if sel == 0 { lg } else { 0 });
         dx_copysprite_emerald(b1.x, b1.y, 4, if sel == 1 { lg } else { 0 });
         dx_copysprite_emerald(b2.x, b2.y, 4, if sel == 2 { lg } else { 0 });
 
-        dd_drawtext(b0.x, b0.y + 7, GUI_COLORS.blue, DD_SMALL | DD_FRAME | DD_CENTER, c"F6".as_ptr());
-        dd_drawtext(b1.x, b1.y + 7, GUI_COLORS.blue, DD_SMALL | DD_FRAME | DD_CENTER, c"F5".as_ptr());
-        dd_drawtext(b2.x, b2.y + 7, GUI_COLORS.blue, DD_SMALL | DD_FRAME | DD_CENTER, c"F7".as_ptr());
+        dd_drawtext(
+            b0.x,
+            b0.y + 7,
+            GUI_COLORS.blue,
+            DD_SMALL | DD_FRAME | DD_CENTER,
+            c"F6".as_ptr(),
+        );
+        dd_drawtext(
+            b1.x,
+            b1.y + 7,
+            GUI_COLORS.blue,
+            DD_SMALL | DD_FRAME | DD_CENTER,
+            c"F5".as_ptr(),
+        );
+        dd_drawtext(
+            b2.x,
+            b2.y + 7,
+            GUI_COLORS.blue,
+            DD_SMALL | DD_FRAME | DD_CENTER,
+            c"F7".as_ptr(),
+        );
 
         if (0..3).contains(&seltxt) {
             dd_drawtext(
@@ -568,38 +590,81 @@ pub fn display_mouseover() {
         let my = INPUT.mousey;
         if (496..=551).contains(&my) {
             if (207..=214).contains(&mx) {
-                dd_drawtext(INPUT.mousex, INPUT.mousey - 16, 0xffff, DD_BIG | DD_FRAME | DD_CENTER, (*(&raw const HUD_STATE.rage_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex,
+                    INPUT.mousey - 16,
+                    0xffff,
+                    DD_BIG | DD_FRAME | DD_CENTER,
+                    (*(&raw const HUD_STATE.rage_text)).as_ptr() as *const c_char,
+                );
             }
             if (197..=204).contains(&mx) {
-                dd_drawtext(INPUT.mousex, INPUT.mousey - 16, 0xffff, DD_BIG | DD_FRAME | DD_CENTER, (*(&raw const HUD_STATE.bless_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex,
+                    INPUT.mousey - 16,
+                    0xffff,
+                    DD_BIG | DD_FRAME | DD_CENTER,
+                    (*(&raw const HUD_STATE.bless_text)).as_ptr() as *const c_char,
+                );
             }
             if (187..=194).contains(&mx) {
-                dd_drawtext(INPUT.mousex, INPUT.mousey - 16, 0xffff, DD_BIG | DD_FRAME | DD_CENTER, (*(&raw const HUD_STATE.freeze_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex,
+                    INPUT.mousey - 16,
+                    0xffff,
+                    DD_BIG | DD_FRAME | DD_CENTER,
+                    (*(&raw const HUD_STATE.freeze_text)).as_ptr() as *const c_char,
+                );
             }
             if (177..=184).contains(&mx) {
-                dd_drawtext(INPUT.mousex, INPUT.mousey - 16, 0xffff, DD_BIG | DD_FRAME | DD_CENTER, (*(&raw const HUD_STATE.potion_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex,
+                    INPUT.mousey - 16,
+                    0xffff,
+                    DD_BIG | DD_FRAME | DD_CENTER,
+                    (*(&raw const HUD_STATE.potion_text)).as_ptr() as *const c_char,
+                );
             }
         }
         let top_my = INPUT.mousey + VIEW.y_offset;
         let mx = INPUT.mousex;
         if (25..=135).contains(&mx) {
             if (5..=13).contains(&top_my) {
-                dd_drawtext(INPUT.mousex + 16, INPUT.mousey - 4, 0xffff, DD_BIG | DD_FRAME, (*(&raw const HUD_STATE.level_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex + 16,
+                    INPUT.mousey - 4,
+                    0xffff,
+                    DD_BIG | DD_FRAME,
+                    (*(&raw const HUD_STATE.level_text)).as_ptr() as *const c_char,
+                );
             }
             if (22..=30).contains(&top_my) {
-                dd_drawtext(INPUT.mousex + 16, INPUT.mousey - 4, 0xffff, DD_BIG | DD_FRAME, (*(&raw const HUD_STATE.rank_text)).as_ptr() as *const c_char);
+                dd_drawtext(
+                    INPUT.mousex + 16,
+                    INPUT.mousey - 4,
+                    0xffff,
+                    DD_BIG | DD_FRAME,
+                    (*(&raw const HUD_STATE.rank_text)).as_ptr() as *const c_char,
+                );
             }
         }
         let mx = INPUT.mousex;
         if (728..=772).contains(&mx) && (7..=17).contains(&top_my) {
-            dd_drawtext(INPUT.mousex - 16, INPUT.mousey - 4, 0xffff, DD_BIG | DD_FRAME | DD_RIGHT, (*(&raw const HUD_STATE.time_text)).as_ptr() as *const c_char);
+            dd_drawtext(
+                INPUT.mousex - 16,
+                INPUT.mousey - 4,
+                0xffff,
+                DD_BIG | DD_FRAME | DD_RIGHT,
+                (*(&raw const HUD_STATE.time_text)).as_ptr() as *const c_char,
+            );
         }
     }
 }
 
 pub fn display_selfspells() {
     unsafe {
-        let cn = (*(&raw const WORLD.map))[mapmn((MAPDX / 2) as i32, (MAPDY / 2) as i32) as usize].cn;
+        let cn =
+            (*(&raw const WORLD.map))[mapmn((MAPDX / 2) as i32, (MAPDY / 2) as i32) as usize].cn;
         if cn == 0 {
             return;
         }
@@ -654,11 +719,8 @@ pub fn display_selfspells() {
                     let step = 50 - 50 * rem / dur;
                     dd_push_clip();
                     dd_more_clip(0, 0, 800, 119 + 430);
-                    let l = if step >= 40 && (SYNC.tick & 4) != 0 {
-                        DDFX_BRIGHT
-                    } else {
-                        DDFX_NLIGHT
-                    };
+                    let l =
+                        if step >= 40 && (SYNC.tick & 4) != 0 { DDFX_BRIGHT } else { DDFX_NLIGHT };
                     dd_copysprite(997, 179, 68 + 430 + step, l, DD_NORMAL);
                     dd_pop_clip();
                     let pt = &mut *(&raw mut HUD_STATE.potion_text);
@@ -697,11 +759,7 @@ pub fn display_exp() {
                 996,
                 31,
                 7 - VIEW.y_offset,
-                if HUD_STATE.exp_ticker != 0 {
-                    DDFX_BRIGHT
-                } else {
-                    DDFX_NLIGHT
-                },
+                if HUD_STATE.exp_ticker != 0 { DDFX_BRIGHT } else { DDFX_NLIGHT },
                 DD_NORMAL,
             );
             dd_pop_clip();
@@ -710,7 +768,7 @@ pub fn display_exp() {
             }
             let lt = &mut *(&raw mut HUD_STATE.level_text);
             let mut wr = &mut lt[..119];
-            let _ = write!(wr, "Level: From {} to {}", clevel, nlevel);
+            let _ = write!(wr, "Level: From {clevel} to {nlevel}");
             let len = 119 - wr.len();
             lt[len] = 0;
         }
@@ -786,7 +844,7 @@ pub fn display_military() {
 pub fn display_rage() {
     unsafe {
         set_cstr(&mut *(&raw mut HUD_STATE.rage_text), "Rage: Not active");
-        let max_rage = (*(&raw const WORLD.value))[0][V_RAGE] as i32;
+        let max_rage = (*(&raw const WORLD.value))[0][V_RAGE];
         if max_rage == 0 || VITALS.rage == 0 {
             return;
         }

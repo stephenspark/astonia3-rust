@@ -24,18 +24,23 @@ Guidance for coding agents working in `astonia3-modded`.
 Always run from the repository root:
 
 ```powershell
-cargo xtask build               # Compiles release Astonia3(.exe) & moac(.exe) on Windows/Linux/macOS
-cargo xtask test                # Runs client tests: `cargo test --release --lib -- --test-threads=1` (62 tests)
-cargo xtask test-server         # Runs `astonia_proto` (7 tests) + `astonia_server` (31 tests)
-cargo xtask play [-server h:p]  # Launches Astonia3(.exe) (default 127.0.0.1:5556)
-cargo xtask qa [png]            # Runs silent headless QA check as QATest
-cargo xtask server-rs [args]    # Builds & runs pure-Rust SQLite server (no Docker; e.g. --port 5557)
-cargo xtask server              # Builds and starts the legacy C server + MariaDB via Docker
+cargo xtask build [--dev]              # Compiles Astonia3(.exe) & moac(.exe) (release default; --dev for fast iteration)
+cargo xtask check                      # Fast `cargo check --all-targets` across all 4 crates (no linking)
+cargo xtask test [--release] [filter]  # Runs client unit tests (dev profile + opt-level=2 deps, --test-threads=1)
+cargo xtask test-server                # Runs `astonia_proto` + `astonia_server` unit tests
+cargo xtask fmt [--check]            # Formats (or checks) all 4 Rust crates + TOML files via taplo
+cargo xtask lint                     # Runs clippy --all-targets -D warnings across all 4 crates + taplo check
+cargo xtask deny                     # Runs cargo-deny audit across all 4 crates
+cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `test-server` + `test`
+cargo xtask play [-server h:p]         # Launches Astonia3(.exe) (default 127.0.0.1:5556)
+cargo xtask qa [opts] [png]            # Silent headless QA (--mage, --server h:p, --wait ms, --script s)
+cargo xtask server-rs [--dev] [args]   # Builds & runs pure-Rust SQLite server (no Docker; e.g. --port 5557)
+cargo xtask server                     # Builds and starts the legacy C server + MariaDB via Docker
 ```
 
 - **Close `moac.exe` / `Astonia3.exe` before running `cargo xtask build`**, or the final copy will fail with a file-in-use error.
 - **Run client tests with `--test-threads=1`** (already set in `cargo xtask test`) because modules share `static mut` state structs.
-- On Windows, `build.rs` compiles `resource.rc` via `rc.exe`, so `cargo xtask` automatically loads VS Build Tools `vcvars64.bat` when `rc.exe` is not already on `PATH`.
+- On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
 
 ## QA & Verification Workflow
 
@@ -61,7 +66,12 @@ Pop-Location
 
 ## Code & Architecture Conventions
 
-- **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, and `astonia_render`.
+- **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, `astonia_render`, and `xtask` (`cargo xtask lint` enforces `-D warnings`, and `.agents/plugins/rust-analyzer/mcp_config.json` enables live `check.command=clippy`).
+- **Formatting & TOML:** Stable `rustfmt.toml` (`newline_style = "Auto"` preserves CRLF/LF) and `.taplo.toml` govern `.rs` and `.toml` (including `data/quests/*.toml`). The one-time bulk reformat commit is recorded in `.git-blame-ignore-revs`.
+- **Dependency audit:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates.
+- **Code search & navigation:**
+  - Prefer the repo-scoped `rust-analyzer` MCP tools (`rust-analyzer_lsp`) for Rust semantic navigation, hover types/docs, definitions, references, rename previews, and diagnostics (calling `rust_analyzer_set_workspace` for the target crate first).
+  - Use `rg` (ripgrep) instead of PowerShell `Select-String` for fast text searches across non-Rust files (`.wgsl`, `.toml`, `.md`, logs, `Astonia_3_Server/*.c`). Always pass an explicit path (e.g., `rg <pattern> .` or `rg <pattern> Astonia_3_Server`) so `rg` never blocks waiting on stdin in non-interactive shells.
 - **Unit tests:** Use sibling test files (`foo_tests.rs` wired via `#[cfg(test)] #[path = "foo_tests.rs"] mod tests;`) matching `autotest_tests.rs`, `platform_tests.rs`, `display/text_tests.rs`, `display/window_tests.rs`, `gui/math_tests.rs`, `gui/cmd_tests.rs`, `gui/tooltip_tests.rs`, `net/protocol_tests.rs`, `net/server_state_tests.rs`, `net/unique_tests.rs`, `skill_tests.rs`, and `renderer/tests.rs`.
 - **State management:** Group globals into cohesive typed structs rather than adding loose `static mut` variables. Do not reintroduce mirror raw pointers alongside `Vec<T>` backing stores.
 - **Art / scaling:** Do not reintroduce AI/CPU/WGSL upscalers. Use native `wgpu` scaling; custom replacement art goes in `Astonia_3_Client/gfx_hd/<bucket>/<sprite_id>.png` (`bucket = floor(sprite_id / 1000)`).

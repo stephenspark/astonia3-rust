@@ -35,9 +35,7 @@ impl WgpuRenderer {
 
         macro_rules! load_ui_png {
             ($field:ident, $path:literal) => {
-                if let Some((w, h, rgba)) =
-                    Self::decode_embedded_png(include_bytes!($path))
-                {
+                if let Some((w, h, rgba)) = Self::decode_embedded_png(include_bytes!($path)) {
                     self.$field = Some(Self::upload_rgba_tex(
                         &self.device,
                         &self.queue,
@@ -62,6 +60,7 @@ impl WgpuRenderer {
         load_ui_png!(ui_chat_frame, "../../../../moac/res/ui_chat_frame.png");
         load_ui_png!(ui_button_crimson, "../../../../moac/res/ui_button_crimson.png");
         load_ui_png!(ui_button_iron, "../../../../moac/res/ui_button_iron.png");
+        load_ui_png!(ui_move_target, "../../../../moac/res/ui_move_target.png");
         load_ui_png!(ui_bar_frame, "../../../../moac/res/ui_bar_frame.png");
         load_ui_png!(ui_drawer_panel, "../../../../moac/res/ui_drawer_panel.png");
         load_ui_png!(ui_globe_frame, "../../../../moac/res/ui_globe_frame.png");
@@ -138,11 +137,7 @@ impl WgpuRenderer {
         blink_on: bool,
         sc: [u32; 4],
     ) {
-        let bg = if focused {
-            [0.055, 0.048, 0.040, 0.98]
-        } else {
-            [0.038, 0.033, 0.028, 0.96]
-        };
+        let bg = if focused { [0.055, 0.048, 0.040, 0.98] } else { [0.038, 0.033, 0.028, 0.96] };
         let (top_b, bot_b) = if is_error {
             ([0.84, 0.30, 0.24, 0.96], [0.56, 0.18, 0.14, 0.92])
         } else if is_match {
@@ -171,15 +166,7 @@ impl WgpuRenderer {
             r.x + 9.0
         } else {
             let shown = self.trailing_fit_slice(0, 1.02, val, max_text_w);
-            self.draw_login_text(
-                0,
-                1.02,
-                r.x + 9.0,
-                r.y + 7.0,
-                [0.92, 0.87, 0.77, 1.0],
-                sc,
-                shown,
-            )
+            self.draw_login_text(0, 1.02, r.x + 9.0, r.y + 7.0, [0.92, 0.87, 0.77, 1.0], sc, shown)
         };
 
         if is_match {
@@ -263,11 +250,7 @@ impl WgpuRenderer {
                 } else {
                     [0.08, 0.072, 0.068, 0.90]
                 },
-                if selected {
-                    [0.86, 0.68, 0.34, 0.95]
-                } else {
-                    [0.44, 0.35, 0.24, 0.88]
-                },
+                if selected { [0.86, 0.68, 0.34, 0.95] } else { [0.44, 0.35, 0.24, 0.88] },
                 [0.08, 0.06, 0.05, 0.95],
                 false,
                 sc,
@@ -329,10 +312,7 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ui_box(
-                r.x,
-                r.y,
-                r.w,
-                r.h,
+                [r.x, r.y, r.w, r.h],
                 if disabled {
                     [0.14, 0.08, 0.08, 0.72]
                 } else if hovered {
@@ -350,16 +330,20 @@ impl WgpuRenderer {
                 sc,
             );
         }
-        let tc = if disabled {
-            [0.55, 0.48, 0.46, 0.72]
-        } else {
-            [0.98, 0.92, 0.78, 1.0]
-        };
+        let tc = if disabled { [0.55, 0.48, 0.46, 0.72] } else { [0.98, 0.92, 0.78, 1.0] };
         let ty = r.y + (r.h - 12.5 * scale) * 0.5 + 1.0;
         self.draw_login_text_centered(1, scale, r.x + r.w * 0.5, ty, tc, sc, label, !disabled);
     }
 
-    pub(super) unsafe fn render_login_card(&mut self, state: &LoginState, log_w: f32, log_h: f32, t: f32, interactive: bool, sc: [u32; 4]) {
+    pub(super) unsafe fn render_login_card(
+        &mut self,
+        state: &LoginState,
+        log_w: f32,
+        log_h: f32,
+        t: f32,
+        interactive: bool,
+        sc: [u32; 4],
+    ) {
         let lay = LoginLayout::compute(log_w, log_h);
         let hx = if interactive { state.hover_x } else { -1.0 };
         let hy = if interactive { state.hover_y } else { -1.0 };
@@ -368,10 +352,7 @@ impl WgpuRenderer {
             self.draw_login_panel_nine_slice(lay.card.x, lay.card.y, lay.card.w, lay.card.h, sc);
         } else {
             self.draw_ornate_frame(
-                lay.card.x,
-                lay.card.y,
-                lay.card.w,
-                lay.card.h,
+                [lay.card.x, lay.card.y, lay.card.w, lay.card.h],
                 [0.042, 0.039, 0.038, 0.90],
                 [0.52, 0.44, 0.32, 0.78],
                 sc,
@@ -461,11 +442,12 @@ impl WgpuRenderer {
                     );
                 } else {
                     self.draw_ui_box(
-                        pill.x,
-                        pill.y,
-                        pill.w,
-                        pill.h,
-                        if selected { [0.16, 0.13, 0.09, 0.96] } else { [0.075, 0.070, 0.066, 0.88] },
+                        [pill.x, pill.y, pill.w, pill.h],
+                        if selected {
+                            [0.16, 0.13, 0.09, 0.96]
+                        } else {
+                            [0.075, 0.070, 0.066, 0.88]
+                        },
                         if selected { [0.74, 0.58, 0.32, 0.88] } else { [0.28, 0.24, 0.20, 0.58] },
                         sc,
                     );
@@ -481,11 +463,7 @@ impl WgpuRenderer {
                     );
                 }
                 let short_name: String = p.name.chars().take(14).collect();
-                let tc = if selected {
-                    [0.97, 0.92, 0.80, 1.0]
-                } else {
-                    [0.76, 0.71, 0.64, 1.0]
-                };
+                let tc = if selected { [0.97, 0.92, 0.80, 1.0] } else { [0.76, 0.71, 0.64, 1.0] };
                 self.draw_login_text(0, 0.90, pill.x + 8.0, pill.y + 5.0, tc, sc, &short_name);
 
                 let del_col = if del.contains(hx, hy) {
@@ -509,25 +487,36 @@ impl WgpuRenderer {
         // Recessed Obsidian Input Wells
         let blink_on = interactive && ((t * 2.0) as i32) % 2 == 0;
         let masked_pass: String = "*".repeat(state.password.len());
-        let pass_display = if state.show_password {
-            state.password.as_str()
-        } else {
-            masked_pass.as_str()
-        };
+        let pass_display =
+            if state.show_password { state.password.as_str() } else { masked_pass.as_str() };
 
         let fields: [(&str, Rect, &str, &str, LoginField); 3] = [
-            ("Character Name", lay.user_box, state.username.as_str(), "Enter character name", LoginField::Username),
-            ("Account Password", lay.pass_box, pass_display, "Enter password", LoginField::Password),
-            ("Realm Server", lay.server_box, state.server.as_str(), "127.0.0.1:5556", LoginField::Server),
+            (
+                "Character Name",
+                lay.user_box,
+                state.username.as_str(),
+                "Enter character name",
+                LoginField::Username,
+            ),
+            (
+                "Account Password",
+                lay.pass_box,
+                pass_display,
+                "Enter password",
+                LoginField::Password,
+            ),
+            (
+                "Realm Server",
+                lay.server_box,
+                state.server.as_str(),
+                "127.0.0.1:5556",
+                LoginField::Server,
+            ),
         ];
 
         for (label, r, val, placeholder, kind) in fields {
             let focused = interactive && state.focus == kind;
-            let lbl_col = if focused {
-                [0.88, 0.75, 0.50, 1.0]
-            } else {
-                [0.68, 0.61, 0.51, 0.96]
-            };
+            let lbl_col = if focused { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] };
             self.draw_login_text(0, 0.90, r.x, r.y - 14.0, lbl_col, sc, label);
             self.draw_login_input_well(
                 r,
@@ -567,10 +556,7 @@ impl WgpuRenderer {
             let by = r.y + 7.0;
             let bsz = 11.0;
             self.draw_ui_box(
-                bx,
-                by,
-                bsz,
-                bsz,
+                [bx, by, bsz, bsz],
                 [0.03, 0.028, 0.026, 0.96],
                 if on { [0.74, 0.58, 0.30, 0.92] } else { [0.36, 0.31, 0.26, 0.78] },
                 sc,
@@ -652,14 +638,7 @@ impl WgpuRenderer {
         );
 
         // Subtle bottom utility row: Create Character | Delete Character
-        self.draw_hud_fill(
-            lay.ix,
-            lay.util_div_y,
-            lay.inner_w,
-            1.0,
-            [0.52, 0.44, 0.30, 0.25],
-            sc,
-        );
+        self.draw_hud_fill(lay.ix, lay.util_div_y, lay.inner_w, 1.0, [0.52, 0.44, 0.30, 0.25], sc);
         let pipe_x = lay.ix + lay.inner_w * 0.5;
         self.draw_hud_fill(pipe_x, lay.util_div_y + 10.0, 1.0, 14.0, [0.52, 0.44, 0.30, 0.35], sc);
 
@@ -667,7 +646,14 @@ impl WgpuRenderer {
         let cr_hov = cr.contains(hx, hy);
         if cr_hov {
             self.draw_hud_fill(cr.x, cr.y, cr.w, cr.h, [1.0, 0.90, 0.66, 0.06], sc);
-            self.draw_hud_fill(cr.x + 28.0, cr.y + cr.h - 2.0, cr.w - 56.0, 1.0, [0.86, 0.68, 0.34, 0.75], sc);
+            self.draw_hud_fill(
+                cr.x + 28.0,
+                cr.y + cr.h - 2.0,
+                cr.w - 56.0,
+                1.0,
+                [0.86, 0.68, 0.34, 0.75],
+                sc,
+            );
         }
         self.draw_login_text_centered(
             0,
@@ -684,7 +670,14 @@ impl WgpuRenderer {
         let dl_hov = dl.contains(hx, hy);
         if dl_hov {
             self.draw_hud_fill(dl.x, dl.y, dl.w, dl.h, [0.88, 0.26, 0.20, 0.07], sc);
-            self.draw_hud_fill(dl.x + 28.0, dl.y + dl.h - 2.0, dl.w - 56.0, 1.0, [0.88, 0.32, 0.26, 0.75], sc);
+            self.draw_hud_fill(
+                dl.x + 28.0,
+                dl.y + dl.h - 2.0,
+                dl.w - 56.0,
+                1.0,
+                [0.88, 0.32, 0.26, 0.75],
+                sc,
+            );
         }
         self.draw_login_text_centered(
             0,
@@ -698,7 +691,14 @@ impl WgpuRenderer {
         );
     }
 
-    pub(super) unsafe fn render_create_card(&mut self, state: &LoginState, log_w: f32, log_h: f32, t: f32, sc: [u32; 4]) {
+    pub(super) unsafe fn render_create_card(
+        &mut self,
+        state: &LoginState,
+        log_w: f32,
+        log_h: f32,
+        t: f32,
+        sc: [u32; 4],
+    ) {
         let lay = CreateLayout::compute(log_w, log_h);
         let busy = state.pending != PendingAction::None;
         let hx = if busy { -1.0 } else { state.hover_x };
@@ -710,10 +710,7 @@ impl WgpuRenderer {
             self.draw_login_panel_nine_slice(c.x, c.y, c.w, c.h, sc);
         } else {
             self.draw_ornate_frame(
-                c.x,
-                c.y,
-                c.w,
-                c.h,
+                [c.x, c.y, c.w, c.h],
                 [0.042, 0.039, 0.038, 0.94],
                 [0.52, 0.44, 0.32, 0.82],
                 sc,
@@ -742,10 +739,25 @@ impl WgpuRenderer {
             false,
         );
         self.draw_hud_fill(lay.ix, c.y + 68.0, lay.inner_w, 1.0, [0.58, 0.48, 0.32, 0.38], sc);
-        self.draw_hud_fill(c.x + c.w * 0.5 - 2.5, c.y + 66.0, 5.0, 5.0, [0.84, 0.68, 0.36, 0.82], sc);
+        self.draw_hud_fill(
+            c.x + c.w * 0.5 - 2.5,
+            c.y + 66.0,
+            5.0,
+            5.0,
+            [0.84, 0.68, 0.36, 0.82],
+            sc,
+        );
 
         // Left Column: Class Portrait Cards
-        self.draw_login_text(0, 0.90, lay.ix, c.y + 80.0, [0.80, 0.72, 0.54, 1.0], sc, "Choose Class");
+        self.draw_login_text(
+            0,
+            0.90,
+            lay.ix,
+            c.y + 80.0,
+            [0.80, 0.72, 0.54, 1.0],
+            sc,
+            "Choose Class",
+        );
 
         let classes: [(Rect, &str, CharClass, TexKey, bool); 2] = [
             (
@@ -808,11 +820,23 @@ impl WgpuRenderer {
                     [0.0, 0.0, 1.0, 0.0],
                 );
             } else {
-                self.draw_ui_box(r.x, r.y, r.w, r.h, [0.09, 0.08, 0.075, 0.96], [0.46, 0.38, 0.28, 0.88], sc);
+                self.draw_ui_box(
+                    [r.x, r.y, r.w, r.h],
+                    [0.09, 0.08, 0.075, 0.96],
+                    [0.46, 0.38, 0.28, 0.88],
+                    sc,
+                );
             }
 
             // Bottom name scrim inside card
-            self.draw_hud_fill(r.x + 2.0, r.y + r.h - 26.0, r.w - 4.0, 24.0, [0.04, 0.035, 0.03, 0.84], sc);
+            self.draw_hud_fill(
+                r.x + 2.0,
+                r.y + r.h - 26.0,
+                r.w - 4.0,
+                24.0,
+                [0.04, 0.035, 0.03, 0.84],
+                sc,
+            );
             self.draw_login_text_centered(
                 1,
                 0.90,
@@ -875,8 +899,26 @@ impl WgpuRenderer {
         } else {
             "Arcane spellcaster."
         };
-        self.draw_login_text_centered(0, 0.78, lay.ix + 108.0, c.y + 244.0, [0.78, 0.72, 0.62, 0.94], sc, blurb, false);
-        self.draw_login_text_centered(0, 0.76, lay.ix + 108.0, c.y + 258.0, [0.56, 0.51, 0.45, 0.90], sc, "Begins in Cameron.", false);
+        self.draw_login_text_centered(
+            0,
+            0.78,
+            lay.ix + 108.0,
+            c.y + 244.0,
+            [0.78, 0.72, 0.62, 0.94],
+            sc,
+            blurb,
+            false,
+        );
+        self.draw_login_text_centered(
+            0,
+            0.76,
+            lay.ix + 108.0,
+            c.y + 258.0,
+            [0.56, 0.51, 0.45, 0.90],
+            sc,
+            "Begins in Cameron.",
+            false,
+        );
 
         // Gender selector
         self.draw_login_text(0, 0.90, lay.ix, c.y + 286.0, [0.80, 0.72, 0.54, 1.0], sc, "Gender");
@@ -928,7 +970,15 @@ impl WgpuRenderer {
         );
         let cnt = format!("{}/39", state.create_name.len());
         let cnt_w = self.measure_login_text(0, 0.76, &cnt);
-        self.draw_login_text(0, 0.76, rx + lay.rw - cnt_w, c.y + 82.0, [0.54, 0.49, 0.42, 0.90], sc, &cnt);
+        self.draw_login_text(
+            0,
+            0.76,
+            rx + lay.rw - cnt_w,
+            c.y + 82.0,
+            [0.54, 0.49, 0.42, 0.90],
+            sc,
+            &cnt,
+        );
         self.draw_login_input_well(
             lay.name_box,
             &state.create_name,
@@ -940,7 +990,15 @@ impl WgpuRenderer {
             blink_on,
             sc,
         );
-        self.draw_login_text(0, 0.75, rx, c.y + 131.0, [0.52, 0.47, 0.41, 0.88], sc, "Letters only (A-Z, a-z), 3-39 chars");
+        self.draw_login_text(
+            0,
+            0.75,
+            rx,
+            c.y + 131.0,
+            [0.52, 0.47, 0.41, 0.88],
+            sc,
+            "Letters only (A-Z, a-z), 3-39 chars",
+        );
 
         let pass_foc = !busy && state.create_focus == CreateField::Password;
         self.draw_login_text(
@@ -978,7 +1036,15 @@ impl WgpuRenderer {
             busy,
             sc,
         );
-        self.draw_login_text(0, 0.75, rx, c.y + 207.0, [0.52, 0.47, 0.41, 0.88], sc, "1-15 characters (masked by default)");
+        self.draw_login_text(
+            0,
+            0.75,
+            rx,
+            c.y + 207.0,
+            [0.52, 0.47, 0.41, 0.88],
+            sc,
+            "1-15 characters (masked by default)",
+        );
 
         let email_foc = !busy && state.create_focus == CreateField::Email;
         self.draw_login_text(
@@ -1001,12 +1067,33 @@ impl WgpuRenderer {
             blink_on,
             sc,
         );
-        self.draw_login_text(0, 0.73, rx, c.y + 283.0, [0.52, 0.47, 0.41, 0.88], sc, "Existing email: verifies password & attaches.");
-        self.draw_login_text(0, 0.73, rx, c.y + 296.0, [0.52, 0.47, 0.41, 0.88], sc, "Blank or new email: creates new account.");
+        self.draw_login_text(
+            0,
+            0.73,
+            rx,
+            c.y + 283.0,
+            [0.52, 0.47, 0.41, 0.88],
+            sc,
+            "Existing email: verifies password & attaches.",
+        );
+        self.draw_login_text(
+            0,
+            0.73,
+            rx,
+            c.y + 296.0,
+            [0.52, 0.47, 0.41, 0.88],
+            sc,
+            "Blank or new email: creates new account.",
+        );
 
         // Read-only Realm pill
         let rp = lay.realm_pill;
-        self.draw_ui_box(rp.x, rp.y, rp.w, rp.h, [0.032, 0.028, 0.024, 0.92], [0.34, 0.28, 0.20, 0.72], sc);
+        self.draw_ui_box(
+            [rp.x, rp.y, rp.w, rp.h],
+            [0.032, 0.028, 0.024, 0.92],
+            [0.34, 0.28, 0.20, 0.72],
+            sc,
+        );
         let realm_txt = format!("Realm: {}", state.server.trim());
         let realm_shown = self.trailing_fit_slice(0, 0.80, &realm_txt, rp.w - 14.0);
         self.draw_login_text_centered(
@@ -1019,7 +1106,15 @@ impl WgpuRenderer {
             realm_shown,
             false,
         );
-        self.draw_login_text(0, 0.73, rx, c.y + 356.0, [0.52, 0.47, 0.41, 0.85], sc, "Auto-saves to local profiles on success.");
+        self.draw_login_text(
+            0,
+            0.73,
+            rx,
+            c.y + 356.0,
+            [0.52, 0.47, 0.41, 0.85],
+            sc,
+            "Auto-saves to local profiles on success.",
+        );
 
         // Status Band
         self.draw_hud_fill(lay.ix, c.y + 380.0, lay.inner_w, 1.0, [0.52, 0.44, 0.30, 0.28], sc);
@@ -1037,11 +1132,12 @@ impl WgpuRenderer {
                 false,
             );
         } else if !state.create_error.is_empty() {
-            let err_scale = if self.measure_login_text(0, 0.88, &state.create_error) > lay.inner_w - 16.0 {
-                0.78
-            } else {
-                0.88
-            };
+            let err_scale =
+                if self.measure_login_text(0, 0.88, &state.create_error) > lay.inner_w - 16.0 {
+                    0.78
+                } else {
+                    0.88
+                };
             self.draw_login_text_centered(
                 0,
                 err_scale,
@@ -1085,7 +1181,14 @@ impl WgpuRenderer {
         );
     }
 
-    pub(super) unsafe fn render_delete_modal(&mut self, state: &LoginState, log_w: f32, log_h: f32, t: f32, sc: [u32; 4]) {
+    pub(super) unsafe fn render_delete_modal(
+        &mut self,
+        state: &LoginState,
+        log_w: f32,
+        log_h: f32,
+        t: f32,
+        sc: [u32; 4],
+    ) {
         // Full-viewport dimming scrim over the login screen
         self.draw_hud_fill(0.0, 0.0, log_w, log_h, [0.015, 0.012, 0.010, 0.72], sc);
 
@@ -1101,10 +1204,7 @@ impl WgpuRenderer {
             self.draw_login_panel_nine_slice(c.x, c.y, c.w, c.h, sc);
         } else {
             self.draw_ornate_frame(
-                c.x,
-                c.y,
-                c.w,
-                c.h,
+                [c.x, c.y, c.w, c.h],
                 [0.048, 0.036, 0.034, 0.96],
                 [0.72, 0.34, 0.28, 0.88],
                 sc,
@@ -1130,14 +1230,55 @@ impl WgpuRenderer {
                 [0.0, 0.0, 0.0, 0.0],
             );
         } else {
-            self.draw_ui_box(em.x, em.y, em.w, em.h, [0.22, 0.08, 0.08, 0.95], [0.84, 0.34, 0.28, 0.92], sc);
-            self.draw_login_text_centered(1, 1.6, em.x + em.w * 0.5, em.y + 12.0, [0.96, 0.44, 0.34, 1.0], sc, "!", true);
+            self.draw_ui_box(
+                [em.x, em.y, em.w, em.h],
+                [0.22, 0.08, 0.08, 0.95],
+                [0.84, 0.34, 0.28, 0.92],
+                sc,
+            );
+            self.draw_login_text_centered(
+                1,
+                1.6,
+                em.x + em.w * 0.5,
+                em.y + 12.0,
+                [0.96, 0.44, 0.34, 1.0],
+                sc,
+                "!",
+                true,
+            );
         }
 
         let center_x = c.x + c.w * 0.5;
-        self.draw_login_text_centered(1, 1.30, center_x, c.y + 68.0, [0.94, 0.46, 0.36, 1.0], sc, "DELETE CHARACTER", true);
-        self.draw_login_text_centered(0, 0.84, center_x, c.y + 92.0, [0.82, 0.72, 0.66, 0.96], sc, "Permanent server deletion. This cannot be undone.", false);
-        self.draw_login_text_centered(0, 0.76, center_x, c.y + 106.0, [0.58, 0.52, 0.47, 0.90], sc, "To only forget locally, use the 'x' on a profile chip.", false);
+        self.draw_login_text_centered(
+            1,
+            1.30,
+            center_x,
+            c.y + 68.0,
+            [0.94, 0.46, 0.36, 1.0],
+            sc,
+            "DELETE CHARACTER",
+            true,
+        );
+        self.draw_login_text_centered(
+            0,
+            0.84,
+            center_x,
+            c.y + 92.0,
+            [0.82, 0.72, 0.66, 0.96],
+            sc,
+            "Permanent server deletion. This cannot be undone.",
+            false,
+        );
+        self.draw_login_text_centered(
+            0,
+            0.76,
+            center_x,
+            c.y + 106.0,
+            [0.58, 0.52, 0.47, 0.90],
+            sc,
+            "To only forget locally, use the 'x' on a profile chip.",
+            false,
+        );
         self.draw_hud_fill(lay.ix, c.y + 124.0, lay.inner_w, 1.0, [0.64, 0.24, 0.20, 0.48], sc);
 
         // Character Name
@@ -1255,11 +1396,12 @@ impl WgpuRenderer {
                 false,
             );
         } else if !state.delete_error.is_empty() {
-            let err_scale = if self.measure_login_text(0, 0.86, &state.delete_error) > lay.inner_w - 16.0 {
-                0.76
-            } else {
-                0.86
-            };
+            let err_scale =
+                if self.measure_login_text(0, 0.86, &state.delete_error) > lay.inner_w - 16.0 {
+                    0.76
+                } else {
+                    0.86
+                };
             self.draw_login_text_centered(
                 0,
                 err_scale,

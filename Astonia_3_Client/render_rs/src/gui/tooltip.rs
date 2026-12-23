@@ -217,7 +217,8 @@ pub fn forced_hover_anchor() -> Option<(f32, f32)> {
             );
         let (x, y) = match k {
             ItemTipKey::Inv(slot) => {
-                if let Some(wi) = crate::gui::state::weatab.iter().position(|&w| w as usize == slot) {
+                if let Some(wi) = crate::gui::state::weatab.iter().position(|&w| w as usize == slot)
+                {
                     crate::gui::layout::modern_paperdoll_slot_pos(bx0, by0, wi)
                 } else {
                     let rel = slot.saturating_sub(30) % 16;
@@ -333,7 +334,10 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
                 } else if clean.contains("quest item") {
                     cap.data.tier = 3;
                 }
-                if clean.starts_with("This ") || clean.starts_with("Duration:") || clean.starts_with("The item ") {
+                if clean.starts_with("This ")
+                    || clean.starts_with("Duration:")
+                    || clean.starts_with("The item ")
+                {
                     cap.data.tags.push(clean);
                 } else {
                     let unmet = is_unmet_req(&clean);
@@ -391,7 +395,8 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
                     let slot = crate::gui::state::weatab[sel.weasel as usize] as usize;
                     let spr = WORLD.item[slot];
                     if spr != 0 {
-                        let price = if CON.cnt != 0 && CON.kind == 2 { CON.itemprice[slot] } else { 0 };
+                        let price =
+                            if CON.cnt != 0 && CON.kind == 2 { CON.itemprice[slot] } else { 0 };
                         Some((ItemTipKey::Inv(slot), spr, price))
                     } else {
                         None
@@ -400,7 +405,8 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
                     let slot = sel.invsel as usize;
                     let spr = WORLD.item[slot];
                     if spr != 0 {
-                        let price = if CON.cnt != 0 && CON.kind == 2 { CON.itemprice[slot] } else { 0 };
+                        let price =
+                            if CON.cnt != 0 && CON.kind == 2 { CON.itemprice[slot] } else { 0 };
                         Some((ItemTipKey::Inv(slot), spr, price))
                     } else {
                         None
@@ -466,11 +472,7 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
     if hovered_ms >= HOVER_DEBOUNCE_MS && !already_pending && !recently_req && s.pending.len() < 4 {
         s.last_req_key = Some((key.clone(), sprite));
         s.last_req_ms = now;
-        s.pending.push_back(PendingReq {
-            key: key.clone(),
-            sprite,
-            sent_ms: now,
-        });
+        s.pending.push_back(PendingReq { key: key.clone(), sprite, sent_ms: now });
         drop(s);
         match key {
             ItemTipKey::Inv(slot) => cmd_look_inv(slot as i32),

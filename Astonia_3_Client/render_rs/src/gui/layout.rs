@@ -1,8 +1,8 @@
 //! Layout dots, buttons, and Modern/Classic HUD drawer rect computation.
 //! Direct ABI-compatible port of the corresponding section in `Astonia_3_Client/moac/gui.c`.
 
-use crate::display::window::{VIEW};
-use crate::gui::state::{GUI_PANEL, GUI_BUFS};
+use crate::display::window::VIEW;
+use crate::gui::state::{GUI_BUFS, GUI_PANEL};
 use crate::net::CON;
 
 const FDX: i32 = 40;
@@ -65,33 +65,24 @@ pub struct CBut {
 const _: () = assert!(std::mem::size_of::<CDot>() == 12);
 const _: () = assert!(std::mem::size_of::<CBut>() == 32);
 
-
 pub fn set_dot(didx: i32, x: i32, y: i32, flags: i32) {
     unsafe {
         if (*(&raw const GUI_BUFS.dot_vec)).is_empty() {
             return;
         }
-        let d = &mut (&mut (*(&raw mut GUI_BUFS.dot_vec)))[(didx as usize) as usize];
+        let d = &mut (&mut (*(&raw mut GUI_BUFS.dot_vec)))[didx as usize];
         d.flags = flags;
         d.x = x;
         d.y = y;
     }
 }
 
-pub fn set_but(
-    bidx: i32,
-    x: i32,
-    y: i32,
-    hitrad: i32,
-    id: i32,
-    val: i32,
-    flags: i32,
-) {
+pub fn set_but(bidx: i32, x: i32, y: i32, hitrad: i32, id: i32, val: i32, flags: i32) {
     unsafe {
         if (*(&raw const GUI_BUFS.but_vec)).is_empty() {
             return;
         }
-        let b = &mut (&mut (*(&raw mut GUI_BUFS.but_vec)))[(bidx as usize) as usize];
+        let b = &mut (&mut (*(&raw mut GUI_BUFS.but_vec)))[bidx as usize];
         b.flags = flags;
         b.id = id;
         b.val = val;
@@ -163,11 +154,8 @@ pub fn compute_modern_help_quest_rect(
     let screen_px0 = px0 + x_offset;
     // Clear the MP globe on narrow viewports; on widescreen the drawer sits right of the MP globe above nav strip.
     let mp_right_est = (xres / 2) + 278;
-    let safe_bottom = if screen_px0 >= mp_right_est + 8 {
-        yres - y_offset - 50
-    } else {
-        (yres - 116) - y_offset
-    };
+    let safe_bottom =
+        if screen_px0 >= mp_right_est + 8 { yres - y_offset - 50 } else { (yres - 116) - y_offset };
     let min_top = -y_offset + 188;
     let py1 = safe_bottom.max(min_top + 220);
     let py0 = (py1 - ph).max(min_top);
@@ -196,7 +184,12 @@ pub fn compute_modern_teleport_rect(xres: i32, yres: i32) -> [i32; 4] {
 }
 
 /// Pure screen-space rect `[x0, y0, x1, y1]` for the Modern HUD Tutor Hint (top-center below Target Frame).
-pub fn compute_modern_tutor_rect(xres: i32, _yres: i32, target_active: bool, lines: usize) -> [i32; 4] {
+pub fn compute_modern_tutor_rect(
+    xres: i32,
+    _yres: i32,
+    target_active: bool,
+    lines: usize,
+) -> [i32; 4] {
     let pw = (xres - 320).clamp(420, 480).min((xres - 16).max(200));
     let ph = (lines as i32 * 14 + 34).clamp(52, 120);
     let px0 = ((xres - pw) / 2).max(8);
@@ -218,7 +211,7 @@ pub fn hit_test_modern_color(sx: i32, sy: i32, rect: [i32; 4]) -> (i32, i32) {
     let pw = x1 - x0;
     let ph = y1 - y0;
     // Header [X]
-    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+    if lx >= pw - 36 && lx <= pw - 12 && (12..=34).contains(&ly) {
         return (7, 0);
     }
     // Segmented tabs: Shirt | Pants | Hair (y: 44..66, x: 16..170)
@@ -355,10 +348,10 @@ pub fn hit_test_modern_teleport_frame(sx: i32, sy: i32, rect: [i32; 4]) -> i32 {
     let lx = sx - x0;
     let ly = sy - y0;
     let pw = x1 - x0;
-    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+    if lx >= pw - 36 && lx <= pw - 12 && (12..=34).contains(&ly) {
         return 1;
     }
-    if lx >= pw - 134 && lx <= pw - 42 && ly >= 14 && ly <= 33 {
+    if lx >= pw - 134 && lx <= pw - 42 && (14..=33).contains(&ly) {
         return 2;
     }
     0
@@ -374,7 +367,7 @@ pub enum HelpQuestHit {
     BackToIndex,
     TabQuests,
     TabShrines,
-    HelpTopic(i32), // page 2..=24
+    HelpTopic(i32),   // page 2..=24
     QuestReopen(i32), // slot 0..
     Inside,
 }
@@ -383,20 +376,20 @@ pub const MODERN_QUEST_CARDS_PER_PAGE: usize = 5;
 
 /// Shared hit-test math matching `renderer/ui/drawers.rs` pixel-for-pixel.
 pub fn hit_test_modern_help_quest(
-    lx: i32,
-    ly: i32,
-    pw: i32,
-    ph: i32,
+    pos: (i32, i32),
+    size: (i32, i32),
     display_help: i32,
     display_quest: i32,
     quest_reopen_mask: u16,
     quest_total_pages: i32,
 ) -> HelpQuestHit {
+    let (lx, ly) = pos;
+    let (pw, ph) = size;
     if lx < 0 || lx > pw || ly < 0 || ly > ph {
         return HelpQuestHit::None;
     }
     // Close [X] in header bar (lx: pw-36..pw-12, ly: 12..34)
-    if lx >= pw - 36 && lx <= pw - 12 && ly >= 12 && ly <= 34 {
+    if lx >= pw - 36 && lx <= pw - 12 && (12..=34).contains(&ly) {
         return HelpQuestHit::Close;
     }
     let foot_y = ph - 34;
@@ -422,16 +415,16 @@ pub fn hit_test_modern_help_quest(
                     return HelpQuestHit::HelpTopic(idx + 2);
                 }
             }
-        } else if lx >= 16 && lx <= 82 && ly >= 38 && ly <= 58 {
+        } else if (16..=82).contains(&lx) && (38..=58).contains(&ly) {
             return HelpQuestHit::BackToIndex;
         }
     } else if display_quest != 0 {
         // Tabs: Quests | Shrines
-        if ly >= 37 && ly <= 58 {
-            if lx >= 16 && lx <= 104 {
+        if (37..=58).contains(&ly) {
+            if (16..=104).contains(&lx) {
                 return HelpQuestHit::TabQuests;
             }
-            if lx >= 108 && lx <= 212 {
+            if (108..=212).contains(&lx) {
                 return HelpQuestHit::TabShrines;
             }
         }
@@ -474,18 +467,18 @@ pub fn modern_paperdoll_slot_pos(bx0: i32, by0: i32, slot_idx: usize) -> (i32, i
     let r3 = by0 + 176;
     let r4 = by0 + 212;
     match slot_idx {
-        0 => (col_l, r3), // RING (L)
-        1 => (col_l, r2), // MAIN HAND
-        2 => (col_r, r2), // OFF HAND
-        3 => (col_r, r3), // RING (R)
-        4 => (col_r, r0), // NECK
-        5 => (col_c, r0), // HEAD
-        6 => (col_l, r1), // BACK
-        7 => (col_c, r1), // BODY
-        8 => (col_c, r2), // BELT
-        9 => (col_r, r1), // ARMS
+        0 => (col_l, r3),  // RING (L)
+        1 => (col_l, r2),  // MAIN HAND
+        2 => (col_r, r2),  // OFF HAND
+        3 => (col_r, r3),  // RING (R)
+        4 => (col_r, r0),  // NECK
+        5 => (col_c, r0),  // HEAD
+        6 => (col_l, r1),  // BACK
+        7 => (col_c, r1),  // BODY
+        8 => (col_c, r2),  // BELT
+        9 => (col_r, r1),  // ARMS
         10 => (col_c, r3), // LEGS
-        _ => (col_c, r4), // FEET
+        _ => (col_c, r4),  // FEET
     }
 }
 
@@ -518,24 +511,51 @@ pub fn gui_get_modern_drawer_rects(
         let ([bx0, by0, bx1, by1], [cx0, cy0, cx1, cy1], [sx0, sy0, sx1, sy1]) =
             compute_modern_drawer_rects(VIEW.XRES, VIEW.YRES, VIEW.x_offset, VIEW.y_offset);
 
-        if !bag_x0.is_null() { *bag_x0 = bx0; }
-        if !bag_y0.is_null() { *bag_y0 = by0; }
-        if !bag_x1.is_null() { *bag_x1 = bx1; }
-        if !bag_y1.is_null() { *bag_y1 = by1; }
-        if !con_x0.is_null() { *con_x0 = cx0; }
-        if !con_y0.is_null() { *con_y0 = cy0; }
-        if !con_x1.is_null() { *con_x1 = cx1; }
-        if !con_y1.is_null() { *con_y1 = cy1; }
-        if !skl_x0.is_null() { *skl_x0 = sx0; }
-        if !skl_y0.is_null() { *skl_y0 = sy0; }
-        if !skl_x1.is_null() { *skl_x1 = sx1; }
-        if !skl_y1.is_null() { *skl_y1 = sy1; }
+        if !bag_x0.is_null() {
+            *bag_x0 = bx0;
+        }
+        if !bag_y0.is_null() {
+            *bag_y0 = by0;
+        }
+        if !bag_x1.is_null() {
+            *bag_x1 = bx1;
+        }
+        if !bag_y1.is_null() {
+            *bag_y1 = by1;
+        }
+        if !con_x0.is_null() {
+            *con_x0 = cx0;
+        }
+        if !con_y0.is_null() {
+            *con_y0 = cy0;
+        }
+        if !con_x1.is_null() {
+            *con_x1 = cx1;
+        }
+        if !con_y1.is_null() {
+            *con_y1 = cy1;
+        }
+        if !skl_x0.is_null() {
+            *skl_x0 = sx0;
+        }
+        if !skl_y0.is_null() {
+            *skl_y0 = sy0;
+        }
+        if !skl_x1.is_null() {
+            *skl_x1 = sx1;
+        }
+        if !skl_y1.is_null() {
+            *skl_y1 = sy1;
+        }
     }
 }
 
 pub fn gui_update_top_layout() {
     unsafe {
-        if (*(&raw const GUI_BUFS.dot_vec)).is_empty() || (*(&raw const GUI_BUFS.but_vec)).is_empty() || GUI_BUFS.dot_vec[(DOT_BR) as usize].x == 0 {
+        if (*(&raw const GUI_BUFS.dot_vec)).is_empty()
+            || (*(&raw const GUI_BUFS.but_vec)).is_empty()
+            || GUI_BUFS.dot_vec[DOT_BR].x == 0
+        {
             return;
         }
 
@@ -551,13 +571,13 @@ pub fn gui_update_top_layout() {
             set_dot(DOT_SCU as i32, 0, 445, DOTF_H);
             set_dot(DOT_SCD as i32, 0, 590, DOTF_H);
 
-            let dw = GUI_BUFS.dot_vec[(DOT_WEA) as usize].x;
-            let dwy = GUI_BUFS.dot_vec[(DOT_WEA) as usize].y;
+            let dw = GUI_BUFS.dot_vec[DOT_WEA].x;
+            let dwy = GUI_BUFS.dot_vec[DOT_WEA].y;
             for i in 0..12 {
                 set_but((BUT_WEA_BEG + i) as i32, dw + i as i32 * FDX, dwy, 40, BUTID_WEA, 0, 0);
             }
-            let di = GUI_BUFS.dot_vec[(DOT_INV) as usize].x;
-            let diy = GUI_BUFS.dot_vec[(DOT_INV) as usize].y;
+            let di = GUI_BUFS.dot_vec[DOT_INV].x;
+            let diy = GUI_BUFS.dot_vec[DOT_INV].y;
             for x in 0..4 {
                 for y in 0..4 {
                     set_but(
@@ -571,8 +591,8 @@ pub fn gui_update_top_layout() {
                     );
                 }
             }
-            let dc = GUI_BUFS.dot_vec[(DOT_CON) as usize].x;
-            let dcy = GUI_BUFS.dot_vec[(DOT_CON) as usize].y;
+            let dc = GUI_BUFS.dot_vec[DOT_CON].x;
+            let dcy = GUI_BUFS.dot_vec[DOT_CON].y;
             for x in 0..4 {
                 for y in 0..4 {
                     set_but(
@@ -586,10 +606,10 @@ pub fn gui_update_top_layout() {
                     );
                 }
             }
-            let ds = GUI_BUFS.dot_vec[(DOT_SKL) as usize].x;
-            let dsy = GUI_BUFS.dot_vec[(DOT_SKL) as usize].y;
+            let ds = GUI_BUFS.dot_vec[DOT_SKL].x;
+            let dsy = GUI_BUFS.dot_vec[DOT_SKL].y;
             for i in 0..16 {
-                let flags = GUI_BUFS.but_vec[(BUT_SKL_BEG + i) as usize].flags;
+                let flags = GUI_BUFS.but_vec[BUT_SKL_BEG + i].flags;
                 set_but(
                     (BUT_SKL_BEG + i) as i32,
                     ds,
@@ -601,27 +621,27 @@ pub fn gui_update_top_layout() {
                 );
             }
 
-            let dcl = GUI_BUFS.dot_vec[(DOT_SCL) as usize].x;
-            let dcr = GUI_BUFS.dot_vec[(DOT_SCR) as usize].x;
-            let dcu = GUI_BUFS.dot_vec[(DOT_SCU) as usize].y;
-            let dcd = GUI_BUFS.dot_vec[(DOT_SCD) as usize].y;
+            let dcl = GUI_BUFS.dot_vec[DOT_SCL].x;
+            let dcr = GUI_BUFS.dot_vec[DOT_SCR].x;
+            let dcu = GUI_BUFS.dot_vec[DOT_SCU].y;
+            let dcd = GUI_BUFS.dot_vec[DOT_SCD].y;
 
-            GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = dcl;
-            GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = dcu;
-            GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = dcl;
-            GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = dcl;
-            GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = dcd;
+            GUI_BUFS.but_vec[BUT_SCL_UP].x = dcl;
+            GUI_BUFS.but_vec[BUT_SCL_UP].y = dcu;
+            GUI_BUFS.but_vec[BUT_SCL_TR].x = dcl;
+            GUI_BUFS.but_vec[BUT_SCL_DW].x = dcl;
+            GUI_BUFS.but_vec[BUT_SCL_DW].y = dcd;
 
-            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].x = dcr;
-            GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].y = dcu;
-            GUI_BUFS.but_vec[(BUT_SCR_TR) as usize].x = dcr;
-            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].x = dcr;
-            GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].y = dcd;
+            GUI_BUFS.but_vec[BUT_SCR_UP].x = dcr;
+            GUI_BUFS.but_vec[BUT_SCR_UP].y = dcu;
+            GUI_BUFS.but_vec[BUT_SCR_TR].x = dcr;
+            GUI_BUFS.but_vec[BUT_SCR_DW].x = dcr;
+            GUI_BUFS.but_vec[BUT_SCR_DW].y = dcd;
 
-            GUI_BUFS.but_vec[(BUT_GLD) as usize].x = GUI_BUFS.dot_vec[(DOT_GLD) as usize].x;
-            GUI_BUFS.but_vec[(BUT_GLD) as usize].y = GUI_BUFS.dot_vec[(DOT_GLD) as usize].y;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].x = GUI_BUFS.dot_vec[(DOT_JNK) as usize].x;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].y = GUI_BUFS.dot_vec[(DOT_JNK) as usize].y;
+            GUI_BUFS.but_vec[BUT_GLD].x = GUI_BUFS.dot_vec[DOT_GLD].x;
+            GUI_BUFS.but_vec[BUT_GLD].y = GUI_BUFS.dot_vec[DOT_GLD].y;
+            GUI_BUFS.but_vec[BUT_JNK].x = GUI_BUFS.dot_vec[DOT_JNK].x;
+            GUI_BUFS.but_vec[BUT_JNK].y = GUI_BUFS.dot_vec[DOT_JNK].y;
         } else {
             let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
             let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
@@ -634,15 +654,7 @@ pub fn gui_update_top_layout() {
             // Paper-doll equipment column (left side of Bag drawer)
             for i in 0..12 {
                 let (px, py) = modern_paperdoll_slot_pos(bx0, by0, i);
-                set_but(
-                    (BUT_WEA_BEG + i) as i32,
-                    px,
-                    py,
-                    18,
-                    BUTID_WEA,
-                    0,
-                    0,
-                );
+                set_but((BUT_WEA_BEG + i) as i32, px, py, 18, BUTID_WEA, 0, 0);
             }
             // 4x4 Backpack grid (right side of Bag drawer)
             for x in 0..4 {
@@ -659,17 +671,41 @@ pub fn gui_update_top_layout() {
                 }
             }
             // Right-aligned Bag scrollbar
-            set_but(BUT_SCR_UP as i32, bx0 + 327, by0 + 58, 12, GUI_BUFS.but_vec[BUT_SCR_UP].id, GUI_BUFS.but_vec[BUT_SCR_UP].val, GUI_BUFS.but_vec[BUT_SCR_UP].flags);
-            set_but(BUT_SCR_TR as i32, bx0 + 327, GUI_BUFS.but_vec[BUT_SCR_TR].y, 14, GUI_BUFS.but_vec[BUT_SCR_TR].id, GUI_BUFS.but_vec[BUT_SCR_TR].val, GUI_BUFS.but_vec[BUT_SCR_TR].flags);
-            set_but(BUT_SCR_DW as i32, bx0 + 327, by0 + 194, 12, GUI_BUFS.but_vec[BUT_SCR_DW].id, GUI_BUFS.but_vec[BUT_SCR_DW].val, GUI_BUFS.but_vec[BUT_SCR_DW].flags);
+            set_but(
+                BUT_SCR_UP as i32,
+                bx0 + 327,
+                by0 + 58,
+                12,
+                GUI_BUFS.but_vec[BUT_SCR_UP].id,
+                GUI_BUFS.but_vec[BUT_SCR_UP].val,
+                GUI_BUFS.but_vec[BUT_SCR_UP].flags,
+            );
+            set_but(
+                BUT_SCR_TR as i32,
+                bx0 + 327,
+                GUI_BUFS.but_vec[BUT_SCR_TR].y,
+                14,
+                GUI_BUFS.but_vec[BUT_SCR_TR].id,
+                GUI_BUFS.but_vec[BUT_SCR_TR].val,
+                GUI_BUFS.but_vec[BUT_SCR_TR].flags,
+            );
+            set_but(
+                BUT_SCR_DW as i32,
+                bx0 + 327,
+                by0 + 194,
+                12,
+                GUI_BUFS.but_vec[BUT_SCR_DW].id,
+                GUI_BUFS.but_vec[BUT_SCR_DW].val,
+                GUI_BUFS.but_vec[BUT_SCR_DW].flags,
+            );
 
             // Footer Gold & Junk centers (exact rect hit-test in gui/pick.rs)
             let [gx0, gy0, gx1, gy1] = modern_gold_rect(bx0, by0);
             let [jx0, jy0, jx1, jy1] = modern_junk_rect(bx0, by0);
-            GUI_BUFS.but_vec[(BUT_GLD) as usize].x = (gx0 + gx1) / 2;
-            GUI_BUFS.but_vec[(BUT_GLD) as usize].y = (gy0 + gy1) / 2;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].x = (jx0 + jx1) / 2;
-            GUI_BUFS.but_vec[(BUT_JNK) as usize].y = (jy0 + jy1) / 2;
+            GUI_BUFS.but_vec[BUT_GLD].x = (gx0 + gx1) / 2;
+            GUI_BUFS.but_vec[BUT_GLD].y = (gy0 + gy1) / 2;
+            GUI_BUFS.but_vec[BUT_JNK].x = (jx0 + jx1) / 2;
+            GUI_BUFS.but_vec[BUT_JNK].y = (jy0 + jy1) / 2;
 
             // 4x4 Container/Shop grid (docked left of Bag drawer)
             for x in 0..4 {
@@ -687,10 +723,10 @@ pub fn gui_update_top_layout() {
             }
             let mut sy_row = sy0 + 46;
             for i in 0..16 {
-                let flags = GUI_BUFS.but_vec[(BUT_SKL_BEG + i) as usize].flags;
+                let flags = GUI_BUFS.but_vec[BUT_SKL_BEG + i].flags;
                 let sidx = (GUI_PANEL.skloff as usize) + i;
-                let is_empty = (sidx as i32) < GUI_PANEL.skltab_cnt
-                    && GUI_BUFS.skltab_vec[sidx].v == -1;
+                let is_empty =
+                    (sidx as i32) < GUI_PANEL.skltab_cnt && GUI_BUFS.skltab_vec[sidx].v == -1;
                 let ry = sy_row;
                 sy_row += if is_empty { 9 } else { 16 };
                 set_but(
@@ -705,28 +741,55 @@ pub fn gui_update_top_layout() {
             }
 
             if CON.cnt > 0 {
-                set_but(BUT_SCL_UP as i32, cx0 + 175, cy0 + 58, 12, GUI_BUFS.but_vec[BUT_SCL_UP].id, GUI_BUFS.but_vec[BUT_SCL_UP].val, GUI_BUFS.but_vec[BUT_SCL_UP].flags);
-                set_but(BUT_SCL_TR as i32, cx0 + 175, GUI_BUFS.but_vec[BUT_SCL_TR].y, 14, GUI_BUFS.but_vec[BUT_SCL_TR].id, GUI_BUFS.but_vec[BUT_SCL_TR].val, GUI_BUFS.but_vec[BUT_SCL_TR].flags);
-                set_but(BUT_SCL_DW as i32, cx0 + 175, cy0 + 194, 12, GUI_BUFS.but_vec[BUT_SCL_DW].id, GUI_BUFS.but_vec[BUT_SCL_DW].val, GUI_BUFS.but_vec[BUT_SCL_DW].flags);
+                set_but(
+                    BUT_SCL_UP as i32,
+                    cx0 + 175,
+                    cy0 + 58,
+                    12,
+                    GUI_BUFS.but_vec[BUT_SCL_UP].id,
+                    GUI_BUFS.but_vec[BUT_SCL_UP].val,
+                    GUI_BUFS.but_vec[BUT_SCL_UP].flags,
+                );
+                set_but(
+                    BUT_SCL_TR as i32,
+                    cx0 + 175,
+                    GUI_BUFS.but_vec[BUT_SCL_TR].y,
+                    14,
+                    GUI_BUFS.but_vec[BUT_SCL_TR].id,
+                    GUI_BUFS.but_vec[BUT_SCL_TR].val,
+                    GUI_BUFS.but_vec[BUT_SCL_TR].flags,
+                );
+                set_but(
+                    BUT_SCL_DW as i32,
+                    cx0 + 175,
+                    cy0 + 194,
+                    12,
+                    GUI_BUFS.but_vec[BUT_SCL_DW].id,
+                    GUI_BUFS.but_vec[BUT_SCL_DW].val,
+                    GUI_BUFS.but_vec[BUT_SCL_DW].flags,
+                );
             } else {
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].x = sx1 - 24;
-                GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y = sy0 + 46;
-                GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].x = sx1 - 24;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].x = sx1 - 24;
-                GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y = sy1 - 24;
+                GUI_BUFS.but_vec[BUT_SCL_UP].x = sx1 - 24;
+                GUI_BUFS.but_vec[BUT_SCL_UP].y = sy0 + 46;
+                GUI_BUFS.but_vec[BUT_SCL_TR].x = sx1 - 24;
+                GUI_BUFS.but_vec[BUT_SCL_DW].x = sx1 - 24;
+                GUI_BUFS.but_vec[BUT_SCL_DW].y = sy1 - 24;
             }
         }
 
-        let r_up = GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].y;
-        let r_dw = GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].y;
-        GUI_BUFS.but_vec[(BUT_SCR_TR) as usize].y = r_up + 10 + (r_dw - r_up - 20) * GUI_PANEL.invoff / GUI_PANEL.max_invoff.max(1);
+        let r_up = GUI_BUFS.but_vec[BUT_SCR_UP].y;
+        let r_dw = GUI_BUFS.but_vec[BUT_SCR_DW].y;
+        GUI_BUFS.but_vec[BUT_SCR_TR].y =
+            r_up + 10 + (r_dw - r_up - 20) * GUI_PANEL.invoff / GUI_PANEL.max_invoff.max(1);
 
-        let l_up = GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y;
-        let l_dw = GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y;
+        let l_up = GUI_BUFS.but_vec[BUT_SCL_UP].y;
+        let l_dw = GUI_BUFS.but_vec[BUT_SCL_DW].y;
         if CON.cnt > 0 {
-            GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].y = l_up + 10 + (l_dw - l_up - 20) * GUI_PANEL.conoff / GUI_PANEL.max_conoff.max(1);
+            GUI_BUFS.but_vec[BUT_SCL_TR].y =
+                l_up + 10 + (l_dw - l_up - 20) * GUI_PANEL.conoff / GUI_PANEL.max_conoff.max(1);
         } else {
-            GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].y = l_up + 10 + (l_dw - l_up - 20) * GUI_PANEL.skloff / GUI_PANEL.max_skloff.max(1);
+            GUI_BUFS.but_vec[BUT_SCL_TR].y =
+                l_up + 10 + (l_dw - l_up - 20) * GUI_PANEL.skloff / GUI_PANEL.max_skloff.max(1);
         }
     }
 }

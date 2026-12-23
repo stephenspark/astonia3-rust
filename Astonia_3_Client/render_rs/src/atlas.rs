@@ -86,14 +86,7 @@ impl AtlasPage {
             ],
         });
 
-        Self {
-            tex,
-            _view: view,
-            bg_linear,
-            bg_nearest,
-            shelves: Vec::with_capacity(64),
-            next_y: 0,
-        }
+        Self { tex, _view: view, bg_linear, bg_nearest, shelves: Vec::with_capacity(64), next_y: 0 }
     }
 
     fn reset(&mut self) {
@@ -126,11 +119,7 @@ impl AtlasPage {
         if self.next_y + ph <= ATLAS_SIZE && pw <= ATLAS_SIZE {
             let y = self.next_y;
             self.next_y += ph;
-            self.shelves.push(Shelf {
-                y,
-                height: ph,
-                cursor_x: pw,
-            });
+            self.shelves.push(Shelf { y, height: ph, cursor_x: pw });
             return Some((0, y));
         }
 
@@ -155,10 +144,7 @@ pub struct SpriteAtlas {
 
 impl SpriteAtlas {
     pub fn new() -> Self {
-        Self {
-            pages: Vec::with_capacity(4),
-            scratch: Vec::new(),
-        }
+        Self { pages: Vec::with_capacity(4), scratch: Vec::new() }
     }
 
     pub fn reset(&mut self) {
@@ -172,12 +158,12 @@ impl SpriteAtlas {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         tex_bgl: &wgpu::BindGroupLayout,
-        sampler_linear: &wgpu::Sampler,
-        sampler_nearest: &wgpu::Sampler,
-        w: u32,
-        h: u32,
+        samplers: [&wgpu::Sampler; 2],
+        size: (u32, u32),
         rgba: &[u8],
     ) -> Option<AtlasRegion> {
+        let [sampler_linear, sampler_nearest] = samplers;
+        let (w, h) = size;
         if w == 0 || h == 0 || w > ATLAS_MAX_SPRITE || h > ATLAS_MAX_SPRITE {
             return None;
         }
@@ -238,11 +224,7 @@ impl SpriteAtlas {
                 bytes_per_row: Some(pw * 4),
                 rows_per_image: Some(ph),
             },
-            wgpu::Extent3d {
-                width: pw,
-                height: ph,
-                depth_or_array_layers: 1,
-            },
+            wgpu::Extent3d { width: pw, height: ph, depth_or_array_layers: 1 },
         );
 
         let inv = 1.0 / ATLAS_SIZE as f32;

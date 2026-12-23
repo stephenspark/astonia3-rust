@@ -69,10 +69,11 @@ fn paperdoll_slots_and_footer_buttons_stay_inside_bag_canvas() {
     assert!(jnk[2] <= inner_r && jnk[3] <= inner_b);
 }
 
-
 #[test]
 fn help_quest_rect_clears_minimap_and_dock_across_resolutions() {
-    for (w, h, ox, oy) in [(800, 600, 0, 0), (960, 540, 80, -30), (1360, 570, 280, -15), (1280, 720, 240, 60)] {
+    for (w, h, ox, oy) in
+        [(800, 600, 0, 0), (960, 540, 80, -30), (1360, 570, 280, -15), (1280, 720, 240, 60)]
+    {
         let [x0, y0, x1, y1] = compute_modern_help_quest_rect(w, h, ox, oy);
         assert_eq!(x1 - x0, 332);
         assert!(y1 - y0 >= 220 && y1 - y0 <= 376, "res {w}x{h} height={}", y1 - y0);
@@ -84,28 +85,34 @@ fn help_quest_rect_clears_minimap_and_dock_across_resolutions() {
 
 #[test]
 fn help_quest_hit_test_covers_both_columns_tabs_and_reopen() {
-    let (pw, ph) = (332, 376);
-    assert_eq!(hit_test_modern_help_quest(pw - 24, 22, pw, ph, 1, 0, 0, 1), HelpQuestHit::Close);
-    assert_eq!(hit_test_modern_help_quest(pw - 90, ph - 20, pw, ph, 1, 0, 0, 1), HelpQuestHit::Prev);
-    assert_eq!(hit_test_modern_help_quest(pw - 40, ph - 20, pw, ph, 1, 0, 0, 1), HelpQuestHit::Next);
+    let sz = (332, 376);
+    let (pw, ph) = sz;
+    assert_eq!(hit_test_modern_help_quest((pw - 24, 22), sz, 1, 0, 0, 1), HelpQuestHit::Close);
+    assert_eq!(hit_test_modern_help_quest((pw - 90, ph - 20), sz, 1, 0, 0, 1), HelpQuestHit::Prev);
+    assert_eq!(hit_test_modern_help_quest((pw - 40, ph - 20), sz, 1, 0, 0, 1), HelpQuestHit::Next);
     // Left column topic 0 (Accounts -> page 2) and Right column topic 12 (Leaving -> page 14)
-    assert_eq!(hit_test_modern_help_quest(40, 152, pw, ph, 1, 0, 0, 1), HelpQuestHit::HelpTopic(2));
-    assert_eq!(hit_test_modern_help_quest(200, 152, pw, ph, 1, 0, 0, 1), HelpQuestHit::HelpTopic(14));
-    assert_eq!(hit_test_modern_help_quest(200, 152 + 10 * 15, pw, ph, 1, 0, 0, 1), HelpQuestHit::HelpTopic(24));
+    assert_eq!(hit_test_modern_help_quest((40, 152), sz, 1, 0, 0, 1), HelpQuestHit::HelpTopic(2));
+    assert_eq!(hit_test_modern_help_quest((200, 152), sz, 1, 0, 0, 1), HelpQuestHit::HelpTopic(14));
+    assert_eq!(
+        hit_test_modern_help_quest((200, 152 + 10 * 15), sz, 1, 0, 0, 1),
+        HelpQuestHit::HelpTopic(24)
+    );
     // Back pill on topic page
-    assert_eq!(hit_test_modern_help_quest(40, 48, pw, ph, 5, 0, 0, 1), HelpQuestHit::BackToIndex);
+    assert_eq!(hit_test_modern_help_quest((40, 48), sz, 5, 0, 0, 1), HelpQuestHit::BackToIndex);
     // Quest tabs & Re-Open chip
-    assert_eq!(hit_test_modern_help_quest(50, 48, pw, ph, 0, 10, 0, 1), HelpQuestHit::TabQuests);
-    assert_eq!(hit_test_modern_help_quest(150, 48, pw, ph, 0, 1, 0, 1), HelpQuestHit::TabShrines);
-    assert_eq!(hit_test_modern_help_quest(pw - 50, 82, pw, ph, 0, 1, 0b1, 1), HelpQuestHit::QuestReopen(0));
-    assert_eq!(hit_test_modern_help_quest(pw - 50, 82, pw, ph, 0, 1, 0, 1), HelpQuestHit::Inside);
+    assert_eq!(hit_test_modern_help_quest((50, 48), sz, 0, 10, 0, 1), HelpQuestHit::TabQuests);
+    assert_eq!(hit_test_modern_help_quest((150, 48), sz, 0, 1, 0, 1), HelpQuestHit::TabShrines);
+    assert_eq!(
+        hit_test_modern_help_quest((pw - 50, 82), sz, 0, 1, 0b1, 1),
+        HelpQuestHit::QuestReopen(0)
+    );
+    assert_eq!(hit_test_modern_help_quest((pw - 50, 82), sz, 0, 1, 0, 1), HelpQuestHit::Inside);
     // Every help topic 2..=24 has content
     assert_eq!(crate::game::help::HELP_TOPIC_TITLES.len(), 23);
     for pg in 2..=24 {
         assert!(!crate::game::help::help_page_sections(pg).is_empty(), "help page {pg} empty");
     }
 }
-
 
 #[test]
 fn modern_popups_fit_and_hit_test_cleanly_across_resolutions() {
@@ -148,23 +155,31 @@ fn modern_popups_fit_and_hit_test_cleanly_across_resolutions() {
     assert_eq!(hit_test_modern_teleport_frame(tr[0] - 5, tr[1] + 100, tr), -1);
 }
 
-
 #[test]
 fn teleport_pin_positions_stay_in_bounds_and_distinct() {
     let mut seen = std::collections::HashSet::new();
     for idx in [0, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25] {
         let (x, y) = modern_teleport_pin_pos(0, idx).expect("world pin missing");
-        assert!(x >= 10 && x <= 510 && y >= 10 && y <= 310, "world pin {idx} out of bounds: ({x},{y})");
+        assert!(
+            (10..=510).contains(&x) && (10..=310).contains(&y),
+            "world pin {idx} out of bounds: ({x},{y})"
+        );
         assert!(seen.insert((x, y)), "world pin {idx} overlaps another pin");
     }
     for idx in 0..16 {
         let (x, y) = modern_teleport_pin_pos(1, idx).expect("clan pin missing");
-        assert!(x >= 325 && x <= 510 && y >= 28 && y <= 145, "clan pin {idx} out of bounds");
+        assert!(
+            (325..=510).contains(&x) && (28..=145).contains(&y),
+            "clan pin {idx} out of bounds"
+        );
         assert!(seen.insert((x, y)), "clan pin {idx} overlaps");
     }
     for idx in 0..26 {
         let (x, y) = modern_teleport_pin_pos(2, idx).expect("mirror pin missing");
-        assert!(x >= 325 && x <= 510 && y >= 248 && y <= 312, "mirror pin {idx} out of bounds");
+        assert!(
+            (325..=510).contains(&x) && (248..=312).contains(&y),
+            "mirror pin {idx} out of bounds"
+        );
         assert!(seen.insert((x, y)), "mirror pin {idx} overlaps");
     }
 }

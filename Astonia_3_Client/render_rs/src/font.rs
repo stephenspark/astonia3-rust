@@ -24,7 +24,6 @@ pub const DD_SMALL: i32 = 8;
 pub const DD_FRAME: i32 = 16;
 pub const DD_BIG: i32 = 32;
 
-
 pub unsafe fn metric_font_ptr(font_idx: usize) -> *const DdFont {
     match font_idx {
         1 => fontb.as_ptr(),
@@ -150,7 +149,12 @@ fn find_system_font(face_name: &str, bold: bool) -> Option<Vec<u8>> {
     None
 }
 
-pub fn rasterize_ttf_atlas_face(face_name: &str, pixel_h: i32, bold: bool, logical_h: f32) -> TtfAtlasData {
+pub fn rasterize_ttf_atlas_face(
+    face_name: &str,
+    pixel_h: i32,
+    bold: bool,
+    logical_h: f32,
+) -> TtfAtlasData {
     let aw = TTF_ATLAS_W as usize;
     let ah = TTF_ATLAS_H as usize;
     let mut pixels = vec![0u8; aw * ah * 4];
@@ -164,10 +168,7 @@ pub fn rasterize_ttf_atlas_face(face_name: &str, pixel_h: i32, bold: bool, logic
     };
 
     let px_size = pixel_h.max(8) as f32;
-    let ascent = font
-        .horizontal_line_metrics(px_size)
-        .map(|m| m.ascent)
-        .unwrap_or(px_size * 0.8);
+    let ascent = font.horizontal_line_metrics(px_size).map(|m| m.ascent).unwrap_or(px_size * 0.8);
 
     for c in 32u8..127u8 {
         let ch = c as char;
@@ -189,7 +190,8 @@ pub fn rasterize_ttf_atlas_face(face_name: &str, pixel_h: i32, bold: bool, logic
 
         let cell_x = (c as usize % TTF_COLS as usize) * TTF_CELL_W as usize;
         let cell_y = (c as usize / TTF_COLS as usize) * TTF_CELL_H as usize;
-        let base_y = (ascent - (metrics.ymin as f32 + metrics.height as f32)).round().max(0.0) as i32;
+        let base_y =
+            (ascent - (metrics.ymin as f32 + metrics.height as f32)).round().max(0.0) as i32;
         let base_x = metrics.xmin.max(0);
 
         glyphs[c as usize] = TtfGlyphInfo {
@@ -217,10 +219,5 @@ pub fn rasterize_ttf_atlas_face(face_name: &str, pixel_h: i32, bold: bool, logic
         }
     }
 
-    TtfAtlasData {
-        raster_px: pixel_h,
-        logical_h,
-        glyphs,
-        pixels,
-    }
+    TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels }
 }

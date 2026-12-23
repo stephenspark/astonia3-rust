@@ -23,22 +23,22 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use astonia_proto::{
     dir_from_delta, find_prof_by_name, read_cstr, ticks_from_legacy, xor_password, WorldRates,
-    ACCT_OP_CREATE,
-    ACCT_OP_DELETE, ACCT_REQ_MAGIC, ACCT_RESP_MAGIC, AC_IDLE, AC_WALK, CLIENT_INFO_SIZE, CL_BALL,
-    CL_BLESS, CL_CLIENTINFO, CL_CONTAINER, CL_CONTAINER_FAST, CL_DROP, CL_DROP_GOLD, CL_FASTSELL,
-    CL_FIGHTMODE, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_GETQUESTLOG, CL_GIVE, CL_HEAL, CL_JUNK_ITEM,
-    CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM, CL_LOOK_MAP,
-    CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE, CL_REOPENQUEST, CL_SPEED,
-    CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE, CL_USE_INV,
-    CL_WARCRY, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE, COMP_TYPE_MAGE,
-    COMP_TYPE_WARRIOR, CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_QUEST, MAX_PASSWORD,
-    MAX_USERNAME, PROF_TABLE, P_MERCENARY, P_TRADER, TICKS,
+    ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, ACCT_RESP_MAGIC, AC_IDLE, AC_WALK,
+    CLIENT_INFO_SIZE, CL_BALL, CL_BLESS, CL_CLIENTINFO, CL_CONTAINER, CL_CONTAINER_FAST, CL_DROP,
+    CL_DROP_GOLD, CL_FASTSELL, CL_FIGHTMODE, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_GETQUESTLOG,
+    CL_GIVE, CL_HEAL, CL_JUNK_ITEM, CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV,
+    CL_LOOK_ITEM, CL_LOOK_MAP, CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE,
+    CL_REOPENQUEST, CL_SPEED, CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT,
+    CL_TICKER, CL_USE, CL_USE_INV, CL_WARCRY, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE,
+    COMP_STANCE_PASSIVE, COMP_TYPE_MAGE, COMP_TYPE_WARRIOR, CREATE_PKT_LEN, DEFAULT_PORT,
+    DELETE_PKT_LEN, IF_QUEST, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE,
+    PAC_USE, PROF_TABLE, P_MERCENARY, P_TRADER, TICKS,
 };
 use companion::CompanionState;
 use db::{CharacterRecord, QuestState, SqliteStore, Store};
 use items::{format_item_look, ItemInstance};
 use quests::{QuestCatalog, QuestOutcome};
-use wire::{ClientViewport, FrameEncoder, VisibleChar};
+use wire::{ClientViewport, FrameEncoder, ViewportParams, VisibleChar};
 use world::{
     open_depot_window, open_merchant_store, PlayerIntent, SpellCast, StepActionOutcome, World,
     WorldUseOutcome, SPAWN_X, SPAWN_Y,
@@ -48,7 +48,7 @@ use zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
 const LOGIN_PKT_LEN: usize = MAX_USERNAME + MAX_PASSWORD + 4 + 12; // 72 bytes
 const PLAYER_CN_BASE: u16 = 100;
 const COMP_CN_BASE: u16 = 300;
-const VIEW_RADIUS: i32 = 26;
+const VIEW_RADIUS: i32 = 44;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OpenContainer {
@@ -183,10 +183,7 @@ fn install_shutdown_handler() {
     }
     #[link(name = "kernel32")]
     extern "system" {
-        fn SetConsoleCtrlHandler(
-            handler: Option<extern "system" fn(u32) -> i32>,
-            add: i32,
-        ) -> i32;
+        fn SetConsoleCtrlHandler(handler: Option<extern "system" fn(u32) -> i32>, add: i32) -> i32;
     }
     unsafe {
         SetConsoleCtrlHandler(Some(handler), 1);
@@ -220,10 +217,7 @@ fn run_rolling_backup(store: &SqliteStore, db_path: &Path) -> Result<PathBuf, St
 }
 
 fn unix_now_u32() -> u32 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as u32)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0)
 }
 
 struct ClientSession {
@@ -249,6 +243,7 @@ struct ClientSession {
     bless: Option<(u32, i16)>,
     rage: i32,
     sent_rage: i32,
+    sent_act: (u16, u16, u16),
     container: OpenContainer,
     ignored: HashSet<String>,
     greeted: bool,
@@ -281,6 +276,7 @@ impl ClientSession {
             bless: None,
             rage: 0,
             sent_rage: 0,
+            sent_act: (PAC_IDLE, 0, 0),
             container: OpenContainer::None,
             ignored: HashSet::new(),
             greeted: false,
@@ -368,9 +364,8 @@ fn record_npc_kills(
         ch.mil_exp = ch.mil_exp.saturating_add(mil_gain);
         let new_rank = military_rank_name(ch.mil_exp);
         if new_rank != old_rank {
-            sess.enc.push_text(&format!(
-                "\u{00B0}c5Promoted! Your new military rank is {new_rank}!"
-            ));
+            sess.enc
+                .push_text(&format!("\u{00B0}c5Promoted! Your new military rank is {new_rank}!"));
         }
     }
     for (kname, ktpl) in kills {
@@ -384,12 +379,20 @@ fn record_npc_kills(
                     "\u{00B0}c2Quest Ready [{title}]: {cur}/{target}! Return to {giver} and say 'report'."
                 ));
             } else {
-                sess.enc.push_text(&format!(
-                    "\u{00B0}c5Quest Progress [{title}]: {cur}/{target}."
-                ));
+                sess.enc.push_text(&format!("\u{00B0}c5Quest Progress [{title}]: {cur}/{target}."));
             }
         }
     }
+}
+
+struct QuestReward {
+    quest_id: String,
+    npc: String,
+    text: String,
+    exp_awarded: u32,
+    gold_awarded: u32,
+    grants_flags: Vec<String>,
+    reward_items: Vec<String>,
 }
 
 fn complete_quest_rewards(
@@ -398,14 +401,10 @@ fn complete_quest_rewards(
     quests: &QuestCatalog,
     rates: &WorldRates,
     world: &World,
-    quest_id: String,
-    npc: String,
-    text: String,
-    exp_awarded: u32,
-    gold_awarded: u32,
-    grants_flags: Vec<String>,
-    reward_items: Vec<String>,
+    reward: QuestReward,
 ) {
+    let QuestReward { quest_id, npc, text, exp_awarded, gold_awarded, grants_flags, reward_items } =
+        reward;
     let Some(ch) = sess.char_rec.as_mut() else { return };
     let cid = ch.id;
     let _ = store.set_quest_state(cid, &quest_id, QuestState::Completed);
@@ -432,7 +431,8 @@ fn complete_quest_rewards(
     }
     let _ = store.save_character(ch);
     sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
-    let mut reward_line = format!("\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{gold_awarded} Gold");
+    let mut reward_line =
+        format!("\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{gold_awarded} Gold");
     if !got_names.is_empty() {
         reward_line.push_str(&format!(", received {}", got_names.join(", ")));
     }
@@ -460,7 +460,6 @@ fn transition_player_zone(
     sess.action = AC_IDLE;
     sess.duration = 1;
     sess.step = 0;
-    let changed_zone = sess.char_rec.as_ref().map(|c| c.area_id != target_area).unwrap_or(false);
     if let Some(ch) = sess.char_rec.as_mut() {
         ch.area_id = target_area;
         ch.x = tx.clamp(1, 254);
@@ -472,9 +471,7 @@ fn transition_player_zone(
         }
         let _ = store.save_character(ch);
     }
-    if changed_zone || true {
-        sess.vp.clear_cells(&mut sess.enc);
-    }
+    sess.vp.clear_cells(&mut sess.enc);
     if let Some(m) = msg {
         sess.enc.push_text(m);
     }
@@ -530,7 +527,9 @@ fn handle_command(
                             match store.create_clan(ch.id, &nm) {
                                 Ok(cid) => {
                                     ch.clan_id = cid;
-                                    sess.enc.push_text(&format!("\u{00B0}c2Founded clan '{nm}' (id={cid})!"));
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c2Founded clan '{nm}' (id={cid})!"
+                                    ));
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -573,7 +572,8 @@ fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("You are not in a clan. Use /clan create <name> or /clan join <name>.");
                             } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
-                                let members: Vec<String> = info.members.iter().map(|(n, _)| n.clone()).collect();
+                                let members: Vec<String> =
+                                    info.members.iter().map(|(n, _)| n.clone()).collect();
                                 sess.enc.push_text(&format!(
                                     "\u{00B0}c5Clan {} (id={}): \u{00B0}c0{}",
                                     info.name,
@@ -591,7 +591,8 @@ fn handle_command(
                     "send" if parts.len() >= 4 => {
                         let to = parts[2];
                         let body = parts[3..].join(" ");
-                        let from = sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                        let from =
+                            sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
                         match store.send_mail(&from, to, &body) {
                             Ok(()) => sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}.")),
                             Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -607,11 +608,13 @@ fn handle_command(
                         if let Some(ch) = sess.char_rec.as_ref() {
                             let inbox = store.list_mail(&ch.name).unwrap_or_default();
                             if inbox.is_empty() {
-                                sess.enc.push_text("No mail. Send with /mail send <player> <message>.");
+                                sess.enc
+                                    .push_text("No mail. Send with /mail send <player> <message>.");
                             } else {
                                 sess.enc.push_text(&format!("\u{00B0}c5Mail ({}):", inbox.len()));
                                 for m in inbox.iter().take(10) {
-                                    sess.enc.push_text(&format!("  From {}: {}", m.sender, m.content));
+                                    sess.enc
+                                        .push_text(&format!("  From {}: {}", m.sender, m.content));
                                 }
                             }
                         }
@@ -710,7 +713,8 @@ fn handle_command(
                             }
                         }
                     } else {
-                        sess.enc.push_text(&format!("\u{00B0}c3Unknown profession '{}'.", parts[2]));
+                        sess.enc
+                            .push_text(&format!("\u{00B0}c3Unknown profession '{}'.", parts[2]));
                     }
                 } else if let Some(ch) = sess.char_rec.as_ref() {
                     sess.enc.push_text("\u{00B0}c5Professions (use /prof train <name>):");
@@ -723,7 +727,8 @@ fn handle_command(
             }
             "pos" => {
                 if let Some(ch) = sess.char_rec.as_ref() {
-                    sess.enc.push_text(&format!("Zone {} Position: ({}, {})", ch.area_id, ch.x, ch.y));
+                    sess.enc
+                        .push_text(&format!("Zone {} Position: ({}, {})", ch.area_id, ch.x, ch.y));
                 }
             }
             "who" => {
@@ -830,15 +835,18 @@ fn handle_command(
                 match sub.as_str() {
                     "warrior" | "knight" => {
                         if let Some(ch) = sess.char_rec.as_ref() {
-                            let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_WARRIOR);
-                            sess.enc.push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            let c =
+                                CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_WARRIOR);
+                            sess.enc
+                                .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.companion = Some(c);
                         }
                     }
                     "mage" => {
                         if let Some(ch) = sess.char_rec.as_ref() {
                             let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_MAGE);
-                            sess.enc.push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            sess.enc
+                                .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.companion = Some(c);
                         }
                     }
@@ -866,14 +874,17 @@ fn handle_command(
                         sess.enc.push_text("Companion dismissed.");
                     }
                     _ => {
-                        sess.enc.push_text("Usage: /companion warrior|mage|aggressive|defensive|passive|dismiss");
+                        sess.enc.push_text(
+                            "Usage: /companion warrior|mage|aggressive|defensive|passive|dismiss",
+                        );
                     }
                 }
             }
             "tp" if parts.len() >= 3 => {
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
-                } else if let (Ok(tx), Ok(ty)) = (parts[1].parse::<i32>(), parts[2].parse::<i32>()) {
+                } else if let (Ok(tx), Ok(ty)) = (parts[1].parse::<i32>(), parts[2].parse::<i32>())
+                {
                     if (1..255).contains(&tx) && (1..255).contains(&ty) {
                         transition_player_zone(
                             sess,
@@ -900,18 +911,23 @@ fn handle_command(
             "spawn" if parts.len() >= 2 => {
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
-                } else if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone_mut(cur_area)) {
+                } else if let (Some(ch), Some(world)) =
+                    (sess.char_rec.as_ref(), zones.zone_mut(cur_area))
+                {
                     if let Some(cn) = world.spawn_npc(parts[1], ch.x + 1, ch.y) {
                         sess.enc.push_text(&format!("\u{00B0}c2Spawned '{}' (cn={cn}).", parts[1]));
                     } else {
-                        sess.enc.push_text(&format!("\u{00B0}c3Unknown NPC template '{}'.", parts[1]));
+                        sess.enc
+                            .push_text(&format!("\u{00B0}c3Unknown NPC template '{}'.", parts[1]));
                     }
                 }
             }
             "giveitem" if parts.len() >= 2 => {
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
-                } else if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
+                } else if let (Some(ch), Some(world)) =
+                    (sess.char_rec.as_mut(), zones.zone(cur_area))
+                {
                     if let Some(tpl) = world.templates.items.get(parts[1]) {
                         let inst = ItemInstance::from_template(tpl);
                         let name = inst.name.clone();
@@ -925,7 +941,8 @@ fn handle_command(
                             sess.enc.push_text("\u{00B0}c3Backpack is full.");
                         }
                     } else {
-                        sess.enc.push_text(&format!("\u{00B0}c3Unknown item template '{}'.", parts[1]));
+                        sess.enc
+                            .push_text(&format!("\u{00B0}c3Unknown item template '{}'.", parts[1]));
                     }
                 }
             }
@@ -934,7 +951,9 @@ fn handle_command(
                     push_rates_summary(&mut sess.enc, rates);
                 } else if parts[1].eq_ignore_ascii_case("reset") {
                     if !is_admin {
-                        sess.enc.push_text("\u{00B0}c3Admin permission required to change world rates.");
+                        sess.enc.push_text(
+                            "\u{00B0}c3Admin permission required to change world rates.",
+                        );
                     } else {
                         *rates = WorldRates::default();
                         let _ = store.save_rates(rates);
@@ -945,7 +964,9 @@ fn handle_command(
                     }
                 } else if parts[1].eq_ignore_ascii_case("set") && parts.len() >= 4 {
                     if !is_admin {
-                        sess.enc.push_text("\u{00B0}c3Admin permission required to change world rates.");
+                        sess.enc.push_text(
+                            "\u{00B0}c3Admin permission required to change world rates.",
+                        );
                     } else {
                         match rates.set_field(parts[2], parts[3]) {
                             Ok(()) => {
@@ -975,7 +996,9 @@ fn handle_command(
                                 quest_dir.display()
                             ));
                         }
-                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3Quest reload failed: {e}")),
+                        Err(e) => {
+                            sess.enc.push_text(&format!("\u{00B0}c3Quest reload failed: {e}"))
+                        }
                     }
                 }
             }
@@ -983,9 +1006,8 @@ fn handle_command(
                 let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
                 sess.enc.push_text("\u{00B0}c5Active / Available Quests:");
                 for q in &quests.quests {
-                    let (st, prog) = store
-                        .get_quest_progress(cid, &q.id)
-                        .unwrap_or((QuestState::NotStarted, 0));
+                    let (st, prog) =
+                        store.get_quest_progress(cid, &q.id).unwrap_or((QuestState::NotStarted, 0));
                     let tag = match st {
                         QuestState::NotStarted => "New".to_string(),
                         QuestState::Active if q.target_kills > 0 => {
@@ -995,28 +1017,37 @@ fn handle_command(
                         QuestState::Active => "Active".to_string(),
                         QuestState::Completed => "Done".to_string(),
                     };
-                    sess.enc.push_text(&format!("  [{tag}] {} ({}) - {}", q.title, q.npc, q.description));
+                    sess.enc.push_text(&format!(
+                        "  [{tag}] {} ({}) - {}",
+                        q.title, q.npc, q.description
+                    ));
                 }
             }
             "givexp" if parts.len() >= 2 => {
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
-                } else if let (Ok(raw), Some(ch)) = (parts[1].parse::<u32>(), sess.char_rec.as_mut()) {
+                } else if let (Ok(raw), Some(ch)) =
+                    (parts[1].parse::<u32>(), sess.char_rec.as_mut())
+                {
                     let gain = raw.saturating_mul(rates.exp_multiplier);
                     ch.exp = ch.exp.saturating_add(gain);
                     World::recalc_char_stats(ch, rates, bless);
                     let _ = store.save_character(ch);
-                    sess.enc.push_text(&format!("\u{00B0}c2+{gain} EXP ({}x)", rates.exp_multiplier));
+                    sess.enc
+                        .push_text(&format!("\u{00B0}c2+{gain} EXP ({}x)", rates.exp_multiplier));
                 }
             }
             "givegold" if parts.len() >= 2 => {
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
-                } else if let (Ok(raw), Some(ch)) = (parts[1].parse::<u32>(), sess.char_rec.as_mut()) {
+                } else if let (Ok(raw), Some(ch)) =
+                    (parts[1].parse::<u32>(), sess.char_rec.as_mut())
+                {
                     let gain = raw.saturating_mul(rates.gold_multiplier);
                     ch.gold = ch.gold.saturating_add(gain);
                     let _ = store.save_character(ch);
-                    sess.enc.push_text(&format!("\u{00B0}c2+{gain} Gold ({}x)", rates.gold_multiplier));
+                    sess.enc
+                        .push_text(&format!("\u{00B0}c2+{gain} Gold ({}x)", rates.gold_multiplier));
                 }
             }
             _ => {
@@ -1028,7 +1059,7 @@ fn handle_command(
 
     // Plain speech -> evaluate declarative TOML quests near each quest's own NPC + return broadcast.
     let (speaker, outcome) = {
-        let Some(ch) = sess.char_rec.as_ref() else { return None };
+        let ch = sess.char_rec.as_ref()?;
         let out = if let Some(w) = zones.zone(ch.area_id) {
             let cid = ch.id;
             quests.handle_speech(
@@ -1037,11 +1068,7 @@ fn handle_command(
                 &sess.flags,
                 rates,
                 |npc_name| w.find_nearby_quest_npc(ch.x, ch.y, npc_name, 10),
-                |qid| {
-                    store
-                        .get_quest_progress(cid, qid)
-                        .unwrap_or((QuestState::NotStarted, 0))
-                },
+                |qid| store.get_quest_progress(cid, qid).unwrap_or((QuestState::NotStarted, 0)),
             )
         } else {
             None
@@ -1076,13 +1103,15 @@ fn handle_command(
                         quests,
                         rates,
                         world,
-                        quest_id,
-                        npc,
-                        text,
-                        exp_awarded,
-                        gold_awarded,
-                        grants_flags,
-                        reward_items,
+                        QuestReward {
+                            quest_id,
+                            npc,
+                            text,
+                            exp_awarded,
+                            gold_awarded,
+                            grants_flags,
+                            reward_items,
+                        },
                     );
                 }
             }
@@ -1203,7 +1232,9 @@ fn consume_client_commands(
                         Ok((msg, teleported)) => {
                             sess.enc.push_text(&msg);
                             if teleported {
-                                transition_player_zone(sess, zones, store, 1, SPAWN_X, SPAWN_Y, None);
+                                transition_player_zone(
+                                    sess, zones, store, 1, SPAWN_X, SPAWN_Y, None,
+                                );
                             }
                         }
                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -1279,7 +1310,9 @@ fn consume_client_commands(
                         }
                     }
                     OpenContainer::Merchant(mcn) => {
-                        if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_mut(), zones.zone(cur_area))
+                        {
                             if let Some(npc) = world.npc_by_cn(mcn) {
                                 if let Some(ware) = npc.wares.get(slot).cloned() {
                                     let price = World::shop_buy_price(
@@ -1311,7 +1344,9 @@ fn consume_client_commands(
                                             "\u{00B0}c2Bought {name} for {price} gold."
                                         ));
                                     } else {
-                                        sess.enc.push_text("\u{00B0}c3Empty your cursor before buying.");
+                                        sess.enc.push_text(
+                                            "\u{00B0}c3Empty your cursor before buying.",
+                                        );
                                     }
                                 }
                             }
@@ -1352,18 +1387,31 @@ fn consume_client_commands(
                     CL_HEAL => SpellCast::Heal,
                     CL_BLESS => SpellCast::Bless,
                     CL_MAGICSHIELD => SpellCast::MagicShield,
-                    CL_FIREBALL | CL_BALL => {
+                    CL_FIREBALL => {
                         let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                         let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
                         let target_cn = (x == 0 && y > 0).then_some(y as u16);
-                        SpellCast::Fireball { x, y, target_cn }
+                        let (px, py) = sess.char_rec.as_ref().map(|c| (c.x, c.y)).unwrap_or((0, 0));
+                        if target_cn == Some(sess_cn) || (x == px && y == py) {
+                            SpellCast::FireRing
+                        } else {
+                            SpellCast::Fireball { x, y, target_cn }
+                        }
+                    }
+                    CL_BALL => {
+                        let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                        let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                        let target_cn = (x == 0 && y > 0).then_some(y as u16);
+                        SpellCast::Ball { x, y, target_cn }
                     }
                     CL_FLASH => SpellCast::Flash,
                     CL_FREEZE => SpellCast::Freeze,
                     CL_WARCRY => SpellCast::Warcry,
                     _ => SpellCast::Pulse,
                 };
-                let spell_kills = if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
+                let spell_kills = if let (Some(ch), Some(world)) =
+                    (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
+                {
                     let (msgs, anim, ks) =
                         world.cast_spell(ch, sess_cn, spell, rates, tick, &mut sess.bless);
                     for m in msgs {
@@ -1405,8 +1453,11 @@ fn consume_client_commands(
                         }
                     }
                     OpenContainer::Merchant(mcn) => {
-                        if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(cur_area)) {
-                            if let Some(ware) = world.npc_by_cn(mcn).and_then(|n| n.wares.get(slot)) {
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_ref(), zones.zone(cur_area))
+                        {
+                            if let Some(ware) = world.npc_by_cn(mcn).and_then(|n| n.wares.get(slot))
+                            {
                                 for line in format_item_look(ware, &ch.base_values, ch.is_admin) {
                                     sess.enc.push_text(&line);
                                 }
@@ -1431,10 +1482,8 @@ fn consume_client_commands(
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
                 if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&cn) {
                     social.push(SocialEvent::InspectPlayer { viewer_cn: sess_cn, target_cn: cn });
-                } else if let Some(npc) = zones
-                    .zone(cur_area)
-                    .and_then(|w| w.npc_by_cn(cn))
-                    .cloned()
+                } else if let Some(npc) =
+                    zones.zone(cur_area).and_then(|w| w.npc_by_cn(cn)).cloned()
                 {
                     sess.enc.push_text(&format!("\u{00B0}c5{} (Lv.{}):", npc.name, npc.level));
                     if !npc.description.is_empty() {
@@ -1581,7 +1630,9 @@ fn step_player_intent(
             PlayerIntent::TakeItem(x, y)
             | PlayerIntent::UseItem(x, y)
             | PlayerIntent::DropItem(x, y) => ((x, y), 1),
-            PlayerIntent::AttackNpc(cn) | PlayerIntent::OpenMerchant(cn) | PlayerIntent::GiveNpc(cn) => {
+            PlayerIntent::AttackNpc(cn)
+            | PlayerIntent::OpenMerchant(cn)
+            | PlayerIntent::GiveNpc(cn) => {
                 let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
                     sess.intent = PlayerIntent::Idle;
                     return;
@@ -1667,7 +1718,10 @@ fn step_player_intent(
                             ch.citem = None;
                             pending_turnin = Some(o);
                         } else {
-                            sess.enc.push_text(&format!("{} doesn't seem to want {}.", npc.name, item.name));
+                            sess.enc.push_text(&format!(
+                                "{} doesn't seem to want {}.",
+                                npc.name, item.name
+                            ));
                         }
                     }
                     sess.intent = PlayerIntent::Idle;
@@ -1747,13 +1801,15 @@ fn step_player_intent(
                 quests,
                 rates,
                 world,
-                quest_id,
-                npc,
-                text,
-                exp_awarded,
-                gold_awarded,
-                grants_flags,
-                reward_items,
+                QuestReward {
+                    quest_id,
+                    npc,
+                    text,
+                    exp_awarded,
+                    gold_awarded,
+                    grants_flags,
+                    reward_items,
+                },
             );
         }
     }
@@ -1785,11 +1841,7 @@ fn main() {
     if !cfg.grant_admins.is_empty() {
         for name in &cfg.grant_admins {
             let ok = store.set_admin(name, true).unwrap_or(false);
-            println!(
-                "{}: {}",
-                name,
-                if ok { "granted admin" } else { "character not found" }
-            );
+            println!("{}: {}", name, if ok { "granted admin" } else { "character not found" });
         }
         return;
     }
@@ -1852,10 +1904,8 @@ fn main() {
             sessions.push(ClientSession::new(stream, cn, ccn));
         }
 
-        let online_names: Vec<String> = sessions
-            .iter()
-            .filter_map(|s| s.char_rec.as_ref().map(|c| c.name.clone()))
-            .collect();
+        let online_names: Vec<String> =
+            sessions.iter().filter_map(|s| s.char_rec.as_ref().map(|c| c.name.clone())).collect();
         let mut broadcasts: Vec<(String, String)> = Vec::new();
         let mut social: Vec<SocialEvent> = Vec::new();
         let mut dead: Vec<usize> = Vec::new();
@@ -1883,11 +1933,7 @@ fn main() {
             if !sess.logged_in {
                 if sess.inbuf.len() >= 3 && sess.inbuf[0..2] == ACCT_REQ_MAGIC {
                     let op = sess.inbuf[2];
-                    let need = if op == ACCT_OP_CREATE {
-                        CREATE_PKT_LEN
-                    } else {
-                        DELETE_PKT_LEN
-                    };
+                    let need = if op == ACCT_OP_CREATE { CREATE_PKT_LEN } else { DELETE_PKT_LEN };
                     if sess.inbuf.len() < need {
                         continue;
                     }
@@ -1899,15 +1945,23 @@ fn main() {
                         let class_id = if (pkt[3] & 1) != 0 { 2 } else { 1 };
                         let female = (pkt[3] & 2) != 0;
                         match store.create_character(&name, &pw, &email, class_id, female) {
-                            Ok(_) => send_acct_reply(&mut sess.stream, true, &format!("Created {name}!")),
+                            Ok(_) => {
+                                send_acct_reply(&mut sess.stream, true, &format!("Created {name}!"))
+                            }
                             Err(e) => send_acct_reply(&mut sess.stream, false, &e),
                         }
                     } else if op == ACCT_OP_DELETE {
                         let (name, pw) =
                             parse_login_name_pw(&pkt[4..4 + MAX_USERNAME + MAX_PASSWORD]);
                         match store.delete_character(&name, &pw) {
-                            Ok(true) => send_acct_reply(&mut sess.stream, true, &format!("Deleted {name}.")),
-                            Ok(false) => send_acct_reply(&mut sess.stream, false, "Invalid name or password."),
+                            Ok(true) => {
+                                send_acct_reply(&mut sess.stream, true, &format!("Deleted {name}."))
+                            }
+                            Ok(false) => send_acct_reply(
+                                &mut sess.stream,
+                                false,
+                                "Invalid name or password.",
+                            ),
                             Err(e) => send_acct_reply(&mut sess.stream, false, &e),
                         }
                     }
@@ -1951,7 +2005,10 @@ fn main() {
                         ));
                         sess.enc.push_text("Say 'hello' near James for a quest. Try /help, /teleport, /depot, /bank, or /companion.");
                         push_rates_summary(&mut sess.enc, &rates);
-                        println!("[auth] {} logged in (zone {} at {}, {})", ch.name, ch.area_id, ch.x, ch.y);
+                        println!(
+                            "[auth] {} logged in (zone {} at {}, {})",
+                            ch.name, ch.area_id, ch.x, ch.y
+                        );
                         sess.char_rec = Some(ch);
                         sess.logged_in = true;
                         sess.last_cmd_tick = tick;
@@ -1989,11 +2046,9 @@ fn main() {
                 // Tick active AI companion
                 let area_id = sess.area_id();
                 let scn = sess.cn;
-                if let (Some(comp), Some(ch), Some(world)) = (
-                    sess.companion.as_mut(),
-                    sess.char_rec.as_mut(),
-                    zones.zone_mut(area_id),
-                ) {
+                if let (Some(comp), Some(ch), Some(world)) =
+                    (sess.companion.as_mut(), sess.char_rec.as_mut(), zones.zone_mut(area_id))
+                {
                     let cmsgs = comp.tick_companion(ch, scn, world, &rates, tick);
                     for m in cmsgs {
                         sess.enc.push_text(&m);
@@ -2015,7 +2070,9 @@ fn main() {
             match ev {
                 SocialEvent::Shout { speaker, msg } => {
                     let key = speaker.to_ascii_lowercase();
-                    for s in sessions.iter_mut().filter(|s| s.logged_in && !s.ignored.contains(&key)) {
+                    for s in
+                        sessions.iter_mut().filter(|s| s.logged_in && !s.ignored.contains(&key))
+                    {
                         s.enc.push_text(&format!("\u{00B0}c5[Shout] {speaker}: \u{00B0}c0{msg}"));
                     }
                 }
@@ -2029,20 +2086,29 @@ fn main() {
                 SocialEvent::Tell { from, to, msg } => {
                     let from_low = from.to_ascii_lowercase();
                     let delivered = if let Some(dst) = sessions.iter_mut().find(|s| {
-                        s.char_rec.as_ref().map(|c| c.name.eq_ignore_ascii_case(&to)).unwrap_or(false)
+                        s.char_rec
+                            .as_ref()
+                            .map(|c| c.name.eq_ignore_ascii_case(&to))
+                            .unwrap_or(false)
                     }) {
                         if !dst.ignored.contains(&from_low) {
-                            dst.enc.push_text(&format!("\u{00B0}c4[Tell from {from}]: \u{00B0}c0{msg}"));
+                            dst.enc.push_text(&format!(
+                                "\u{00B0}c4[Tell from {from}]: \u{00B0}c0{msg}"
+                            ));
                         }
                         true
                     } else {
                         false
                     };
                     if let Some(src) = sessions.iter_mut().find(|s| {
-                        s.char_rec.as_ref().map(|c| c.name.eq_ignore_ascii_case(&from)).unwrap_or(false)
+                        s.char_rec
+                            .as_ref()
+                            .map(|c| c.name.eq_ignore_ascii_case(&from))
+                            .unwrap_or(false)
                     }) {
                         if delivered {
-                            src.enc.push_text(&format!("\u{00B0}c4[Tell to {to}]: \u{00B0}c0{msg}"));
+                            src.enc
+                                .push_text(&format!("\u{00B0}c4[Tell to {to}]: \u{00B0}c0{msg}"));
                         } else {
                             src.enc.push_text(&format!("\u{00B0}c3Player '{to}' is not online."));
                         }
@@ -2052,8 +2118,13 @@ fn main() {
                     let info = sessions.iter().find(|s| s.cn == target_cn).and_then(|t| {
                         let c = t.char_rec.as_ref()?;
                         let mut worn = [0u32; 12];
-                        for slot in 0..12 {
-                            worn[slot] = c.inventory.get(slot).and_then(|o| o.as_ref()).map(|i| i.sprite).unwrap_or(0);
+                        for (slot, dst) in worn.iter_mut().enumerate() {
+                            *dst = c
+                                .inventory
+                                .get(slot)
+                                .and_then(|o| o.as_ref())
+                                .map(|i| i.sprite)
+                                .unwrap_or(0);
                         }
                         Some((c.name.clone(), c.level, c.sprite, worn))
                     });
@@ -2070,7 +2141,11 @@ fn main() {
                     if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
                         if fi != ti {
                             let item_opt = sessions[fi].char_rec.as_mut().and_then(|c| {
-                                if c.citem.as_ref().map(|i| (i.flags & IF_QUEST) != 0).unwrap_or(false) {
+                                if c.citem
+                                    .as_ref()
+                                    .map(|i| (i.flags & IF_QUEST) != 0)
+                                    .unwrap_or(false)
+                                {
                                     None
                                 } else {
                                     c.citem.take()
@@ -2089,13 +2164,25 @@ fn main() {
                                     false
                                 };
                                 if gave {
-                                    let fname = sessions[fi].char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
-                                    let tname = sessions[ti].char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
+                                    let fname = sessions[fi]
+                                        .char_rec
+                                        .as_ref()
+                                        .map(|c| c.name.clone())
+                                        .unwrap_or_default();
+                                    let tname = sessions[ti]
+                                        .char_rec
+                                        .as_ref()
+                                        .map(|c| c.name.clone())
+                                        .unwrap_or_default();
                                     sessions[fi].enc.push_text(&format!("Gave {nm} to {tname}."));
-                                    sessions[ti].enc.push_text(&format!("\u{00B0}c2Received {nm} from {fname}."));
+                                    sessions[ti].enc.push_text(&format!(
+                                        "\u{00B0}c2Received {nm} from {fname}."
+                                    ));
                                 } else if let Some(fc) = sessions[fi].char_rec.as_mut() {
                                     fc.citem = Some(item);
-                                    sessions[fi].enc.push_text("\u{00B0}c3That player's backpack is full.");
+                                    sessions[fi]
+                                        .enc
+                                        .push_text("\u{00B0}c3That player's backpack is full.");
                                 }
                             }
                         }
@@ -2116,7 +2203,8 @@ fn main() {
 
         // Passive rage decay while idle
         for sess in sessions.iter_mut() {
-            if sess.rage > 0 && tick % (TICKS * 2) == 0 && sess.intent == PlayerIntent::Idle {
+            if sess.rage > 0 && tick.is_multiple_of(TICKS * 2) && sess.intent == PlayerIntent::Idle
+            {
                 sess.rage = (sess.rage - 2).max(0);
             }
             if sess.sent_rage != sess.rage {
@@ -2167,12 +2255,14 @@ fn main() {
                                 sess.intent = PlayerIntent::Idle;
                                 sess.close_container();
                                 sess.vp.clear_cells(&mut sess.enc);
-                                sess.enc.push_text("\u{00B0}c3You have been defeated! Returning to the courtyard.");
+                                sess.enc.push_text(
+                                    "\u{00B0}c3You have been defeated! Returning to the courtyard.",
+                                );
                             }
                         }
                     }
                 }
-                if tick % (TICKS * 2) == 0 {
+                if tick.is_multiple_of(TICKS * 2) {
                     let trap_hits = world.tick_balltraps(tick, plist);
                     for (player_cn, dmg) in trap_hits {
                         if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
@@ -2296,21 +2386,37 @@ fn main() {
                         sess.vp.sync_viewport(
                             &mut sess.enc,
                             world,
-                            ch.x,
-                            ch.y,
-                            VIEW_RADIUS,
-                            ClientViewport::get_light(ch),
-                            rates.no_fog_of_war,
-                            vis,
+                            ViewportParams {
+                                ox: ch.x,
+                                oy: ch.y,
+                                radius: VIEW_RADIUS,
+                                player_light: ClientViewport::get_light(ch),
+                                no_fog_of_war: rates.no_fog_of_war,
+                                chars: vis,
+                            },
                         );
                         sess.vp.sync_effects(&mut sess.enc, &world.effects);
+                        let desired_act = match sess.intent {
+                            PlayerIntent::MoveTo(tx, ty) => (PAC_MOVE, tx as u16, ty as u16),
+                            PlayerIntent::TakeItem(tx, ty) => (PAC_TAKE, tx as u16, ty as u16),
+                            PlayerIntent::UseItem(tx, ty) => (PAC_USE, tx as u16, ty as u16),
+                            PlayerIntent::AttackNpc(ncn) => world
+                                .npc_by_cn(ncn)
+                                .map(|n| (PAC_KILL, n.x as u16, n.y as u16))
+                                .unwrap_or((PAC_IDLE, 0, 0)),
+                            _ => (PAC_IDLE, 0, 0),
+                        };
+                        if desired_act != sess.sent_act {
+                            sess.enc.push_act(desired_act.0, desired_act.1, desired_act.2);
+                            sess.sent_act = desired_act;
+                        }
                     }
                     sess.vp.sync_stats_and_items(&mut sess.enc, ch);
                 }
                 if let Some(comp) = sess.companion.as_ref() {
                     sess.vp.sync_companion(&mut sess.enc, comp.to_packet(tick));
                 }
-                if tick % TICKS == 0 {
+                if tick.is_multiple_of(TICKS) {
                     sess.enc.push_tick(tick);
                 }
             }

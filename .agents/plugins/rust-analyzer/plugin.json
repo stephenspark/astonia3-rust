@@ -1,0 +1,11 @@
+{
+  "name": "rust-analyzer",
+  "displayName": "Rust Analyzer LSP",
+  "version": "1.0.0",
+  "description": "Repo-scoped semantic Rust code intelligence powered by rust-analyzer over MCP: go-to-definition, find references, hover types and docs, symbol lookup, and diagnostics.",
+  "suggestedPrompts": [
+    "Find all references and callers of a Rust function or struct across the crate",
+    "Inspect the inferred type signature and docs for a symbol with rust-analyzer hover",
+    "Check rust-analyzer diagnostics across one of the Astonia 3 Rust crates"
+  ]
+}

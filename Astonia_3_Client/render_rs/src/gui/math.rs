@@ -31,12 +31,7 @@ pub struct MapScroll {
 
 impl MapScroll {
     pub const fn new() -> Self {
-        Self {
-            mapoffx: 0,
-            mapoffy: 0,
-            mapaddx: 0,
-            mapaddy: 0,
-        }
+        Self { mapoffx: 0, mapoffy: 0, mapaddx: 0, mapaddy: 0 }
     }
 }
 
@@ -100,11 +95,7 @@ pub fn dx_copysprite_emerald(scrx: i32, scry: i32, emx: i32, emy: i32) {
         clipsy: (emy * 10) as i16,
         clipey: (emy * 10 + 10) as i16,
     };
-    dd_copysprite_fx(
-        &mut ddfx,
-        scrx - ddfx.clipsx as i32 - 5,
-        scry - ddfx.clipsy as i32 - 5,
-    );
+    dd_copysprite_fx(&mut ddfx, scrx - ddfx.clipsx as i32 - 5, scry - ddfx.clipsy as i32 - 5);
 }
 
 pub fn dx_drawtext_gold(x: i32, y: i32, color: u16, amount: i32) {
@@ -113,17 +104,11 @@ pub fn dx_drawtext_gold(x: i32, y: i32, color: u16, amount: i32) {
     if amount > 99 {
         let _ = write!(w, "{}.{:02}G", amount / 100, amount % 100);
     } else {
-        let _ = write!(w, "{}s", amount);
+        let _ = write!(w, "{amount}s");
     }
     let written = 63 - w.len();
     buf[written] = 0;
-    dd_drawtext(
-        x,
-        y,
-        color,
-        DD_CENTER | DD_FRAME | DD_SMALL,
-        buf.as_ptr() as *const c_char,
-    );
+    dd_drawtext(x, y, color, DD_CENTER | DD_FRAME | DD_SMALL, buf.as_ptr() as *const c_char);
 }
 
 pub fn trans_date(t: i32, phour: *mut i32, pmin: *mut i32) {
@@ -154,7 +139,7 @@ pub fn strcasestr(mut haystack: *const c_char, needle: *const c_char) -> *mut c_
         let mut p = needle as *const u8;
         let mut h = haystack as *const u8;
         while *h != 0 {
-            if (*p).to_ascii_uppercase() == (*h).to_ascii_uppercase() {
+            if (*p).eq_ignore_ascii_case(&(*h)) {
                 p = p.add(1);
                 if *p == 0 {
                     let off = (needle as *const u8).offset_from(p) + 1;

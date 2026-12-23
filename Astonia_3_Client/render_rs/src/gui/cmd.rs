@@ -1,20 +1,20 @@
 //! Chat command line input, history, `/set` keybinds, `#*` debug commands, and `/tell` recall.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
-use crate::display::cache::rgb2scr_at;
-use crate::display::window::{DD_CFG};
-use crate::sprite_loader::GFX_CFG;
-use crate::gui::actions::{exec_gen};
-use crate::gui::state::{keytab, GUI_CFG};
 use crate::app::APP;
-use crate::util::save_options;
+use crate::display::cache::rgb2scr_at;
+use crate::display::window::DD_CFG;
+use crate::gui::actions::exec_gen;
+use crate::gui::state::{keytab, GUI_CFG};
 use crate::net::{PLAYER_STATE, WORLD};
+use crate::sprite_loader::GFX_CFG;
+use crate::util::save_options;
 use std::ffi::{c_char, CStr};
 use std::ptr;
 
 use crate::display::text::{dd_char_len, dd_drawtext_char, dd_shaded_rect};
 use crate::gui::math::strcasestr;
-use crate::gui::popups::{POPUP_STATE};
+use crate::gui::popups::POPUP_STATE;
 use crate::net::protocol::cmd_text;
 
 const DIST: usize = crate::net::server_map::DIST;
@@ -74,7 +74,6 @@ impl CmdState {
 
 pub static mut CMD_STATE: CmdState = CmdState::new();
 
-
 #[inline]
 unsafe fn atoi_bytes(mut p: *const u8) -> i32 {
     while *p == b' ' || *p == b'\t' {
@@ -94,7 +93,11 @@ unsafe fn atoi_bytes(mut p: *const u8) -> i32 {
         v = v.wrapping_mul(10).wrapping_add((*p - b'0') as i32);
         p = p.add(1);
     }
-    if neg { -v } else { v }
+    if neg {
+        -v
+    } else {
+        v
+    }
 }
 
 #[inline]
@@ -214,7 +217,9 @@ pub fn client_cmd(buf: *mut c_char) -> i32 {
             );
             return 1;
         }
-        if !strcasestr(buf, (*(&raw const PLAYER_STATE.password)).as_ptr() as *const c_char).is_null() {
+        if !strcasestr(buf, (*(&raw const PLAYER_STATE.password)).as_ptr() as *const c_char)
+            .is_null()
+        {
             crate::log_addline!("\u{00b0}c3Sorry, but you are not allowed to say your PLAYER_STATE.password. No matter what you're promised, do not give your PLAYER_STATE.password to anyone! The only things which happened to players who did are: Loss of all items, lots of negative VITALS.experience, bad karma and locked characters. If you really, really think you have to tell your PLAYER_STATE.password to someone, then I'm sure you'll find a way around this block.");
             return 1;
         }
@@ -266,9 +271,9 @@ pub fn cmd_remember(ptr: *mut c_char) {
         }
         let mut tmp = [0u8; 256];
         let mut len = (p.offset_from(start) as usize + 1).min(255);
-        for i in 0..len {
+        for (i, dst) in tmp.iter_mut().enumerate().take(len) {
             let b = *start.add(i);
-            tmp[i] = b;
+            *dst = b;
             if b == 0 {
                 len = i;
                 break;
@@ -277,7 +282,8 @@ pub fn cmd_remember(ptr: *mut c_char) {
         tmp[len] = 0;
 
         let rb = &mut *(&raw mut CMD_STATE.rem_buf);
-        let cur = CStr::from_ptr(rb[CMD_STATE.rem_in as usize].as_ptr() as *const c_char).to_bytes();
+        let cur =
+            CStr::from_ptr(rb[CMD_STATE.rem_in as usize].as_ptr() as *const c_char).to_bytes();
         if cur != &tmp[..len] {
             CMD_STATE.rem_in = (CMD_STATE.rem_in + 1) % 10;
             let dst = &mut rb[CMD_STATE.rem_in as usize];
@@ -456,7 +462,6 @@ pub fn display_cmd() {
         }
     }
 }
-
 
 #[cfg(test)]
 #[path = "cmd_tests.rs"]

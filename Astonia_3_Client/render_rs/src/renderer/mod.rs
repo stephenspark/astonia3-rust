@@ -18,8 +18,8 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::atlas::{AtlasRegion, SpriteAtlas};
 use crate::font::{
-    self, BMP_ATLAS_H, BMP_ATLAS_W, BMP_CELL, DDT, DD_BIG, DD_CENTER, DD_FRAME, DD_RIGHT,
-    DD_SHADE, DD_SMALL, TTF_ATLAS_H, TTF_ATLAS_W, TTF_CELL_H, TTF_CELL_W, TTF_COLS, TtfGlyphInfo,
+    self, TtfGlyphInfo, BMP_ATLAS_H, BMP_ATLAS_W, BMP_CELL, DDT, DD_BIG, DD_CENTER, DD_FRAME,
+    DD_RIGHT, DD_SHADE, DD_SMALL, TTF_ATLAS_H, TTF_ATLAS_W, TTF_CELL_H, TTF_CELL_W, TTF_COLS,
 };
 use crate::particles::{GpuParticle, GpuParticleSpawner, ParticleSimUniforms, MAX_GPU_PARTICLES};
 use crate::upscale::{self, HdApix, PngDiskCache};
@@ -159,6 +159,7 @@ enum TexKey {
     UiChatFrame,
     UiButtonCrimson,
     UiButtonIron,
+    UiMoveTarget,
     UiBarFrame,
     UiDrawerPanel,
     UiGlobeFrame,
@@ -197,12 +198,7 @@ struct SpriteSlot {
 
 impl Default for SpriteSlot {
     fn default() -> Self {
-        Self {
-            atlas: None,
-            tex: None,
-            built_hd: -1,
-            is_hd_square: false,
-        }
+        Self { atlas: None, tex: None, built_hd: -1, is_hd_square: false }
     }
 }
 
@@ -215,12 +211,7 @@ struct TtfSlot {
 
 impl Default for TtfSlot {
     fn default() -> Self {
-        Self {
-            tex: None,
-            raster_px: 24,
-            logical_h: 10.5,
-            glyphs: [TtfGlyphInfo::default(); 128],
-        }
+        Self { tex: None, raster_px: 24, logical_h: 10.5, glyphs: [TtfGlyphInfo::default(); 128] }
     }
 }
 
@@ -282,32 +273,31 @@ struct Pipelines {
 
 /// Interactive F12 tuning parameters (controlled by hotkeys & tabbed mouse sliders)
 pub struct RenderTuning {
-    pub bloom_intensity: f32,     // 0.0..1.0 (default 0.28)
-    pub cas_sharpness: f32,       // 0.0..1.0 (default 0.48)
-    pub light_strength: f32,      // 0.0..2.0 (default 1.0)
-    pub night_tint: f32,          // 0.0..1.0 (default 0.65 -> rich moonlit indigo)
+    pub bloom_intensity: f32, // 0.0..1.0 (default 0.28)
+    pub cas_sharpness: f32,   // 0.0..1.0 (default 0.48)
+    pub light_strength: f32,  // 0.0..2.0 (default 1.0)
+    pub night_tint: f32,      // 0.0..1.0 (default 0.65 -> rich moonlit indigo)
     pub water_fx: bool,
     pub water_reflections: bool,
     pub particles_enabled: bool,
     pub shadows_enabled: bool,
-    pub show_rpg_stats: bool,
-    pub rtgi_enabled: bool,       // 2.5D GPU Ray-Traced Shadows + Multi-Bounce Path-Traced GI
-    pub sun_shadows: bool,        // 24h rotating directional sun & moon shadows + grading
-    pub normal_strength: f32,     // 0.0..1.0 (2.5D Sobel auto-normal maps & specular)
-    pub fog_strength: f32,        // 0.0..1.0 (Volumetric ground fog & light shafts)
-    pub dof_strength: f32,        // 0.0..1.0 (Tilt-Shift HD-2D Depth-of-Field diorama blur)
-    pub weather_mode: u32,        // 0=Clear, 1=Rain, 2=Snow, 3=Volcanic Ash
-    pub weather_intensity: f32,   // 0.0..1.0
-    pub distortion_fx: bool,      // Shockwave refraction, heat haze & camera shake
-    pub gpu_upscale: f32,         // 0.0..1.0 (WGSL real-time edge-aware sprite upscaler)
-    pub show_minimap: bool,       // Live GPU corner minimap / radar
-    pub native_unit_bars: bool,   // Crisp native-res world HP/Shield/Mana/Cast bars
-    pub frosted_ui: bool,         // Frosted-glass backdrop blur on F12 panel & minimap
-    pub hdr_output: bool,         // True HDR10 / scRGB swapchain output (when supported)
-    pub photo_mode: bool,         // Hide HUD & boost Tilt-Shift DoF for screenshots
-    pub debug_view: u32,          // 0=Normal, 1=RT-GI, 2=RT-AO, 3=Occluders, 4=Normals, 5=Bloom
-    pub audio_occlusion: bool,    // 3D ray-traced audio wall occlusion via t_rt_grid
-    pub f12_tab: usize,           // 0=Lighting & RT, 1=VFX & Post, 2=UI & Debug, 3=World Rates
+    pub rtgi_enabled: bool, // 2.5D GPU Ray-Traced Shadows + Multi-Bounce Path-Traced GI
+    pub sun_shadows: bool,  // 24h rotating directional sun & moon shadows + grading
+    pub normal_strength: f32, // 0.0..1.0 (2.5D Sobel auto-normal maps & specular)
+    pub fog_strength: f32,  // 0.0..1.0 (Volumetric ground fog & light shafts)
+    pub dof_strength: f32,  // 0.0..1.0 (Tilt-Shift HD-2D Depth-of-Field diorama blur)
+    pub weather_mode: u32,  // 0=Clear, 1=Rain, 2=Snow, 3=Volcanic Ash
+    pub weather_intensity: f32, // 0.0..1.0
+    pub distortion_fx: bool, // Shockwave refraction, heat haze & camera shake
+    pub gpu_upscale: f32,   // 0.0..1.0 (WGSL real-time edge-aware sprite upscaler)
+    pub show_minimap: bool, // Live GPU corner minimap / radar
+    pub native_unit_bars: bool, // Crisp native-res world HP/Shield/Mana/Cast bars
+    pub frosted_ui: bool,   // Frosted-glass backdrop blur on F12 panel & minimap
+    pub hdr_output: bool,   // True HDR10 / scRGB swapchain output (when supported)
+    pub photo_mode: bool,   // Hide HUD & boost Tilt-Shift DoF for screenshots
+    pub debug_view: u32,    // 0=Normal, 1=RT-GI, 2=RT-AO, 3=Occluders, 4=Normals, 5=Bloom
+    pub audio_occlusion: bool, // 3D ray-traced audio wall occlusion via t_rt_grid
+    pub f12_tab: usize,     // 0=Lighting & RT, 1=VFX & Post, 2=UI & Debug, 3=World Rates
     // Server world rates synced via /rates set <key> <val>
     pub rate_exp: u32,            // 1..=1000 (default 1 = vanilla)
     pub rate_gold: u32,           // 1..=1000 (default 1 = vanilla)
@@ -329,7 +319,6 @@ impl Default for RenderTuning {
             water_reflections: true,
             particles_enabled: true,
             shadows_enabled: true,
-            show_rpg_stats: true,
             rtgi_enabled: true,
             sun_shadows: true,
             normal_strength: 0.62,
@@ -521,6 +510,7 @@ pub struct WgpuRenderer {
     ui_chat_frame: Option<GpuTex>,
     ui_button_crimson: Option<GpuTex>,
     ui_button_iron: Option<GpuTex>,
+    ui_move_target: Option<GpuTex>,
     ui_bar_frame: Option<GpuTex>,
     ui_drawer_panel: Option<GpuTex>,
     ui_globe_frame: Option<GpuTex>,
@@ -584,10 +574,6 @@ pub struct WgpuRenderer {
     cur_fps: f32,
     fps_frames: u32,
     fps_last_ms: u32,
-
-    session_start: Instant,
-    session_exp: i64,
-    session_gold: i64,
 
     // Interactive F12 panel tuning & drag state
     pub tuning: RenderTuning,

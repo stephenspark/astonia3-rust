@@ -8,9 +8,9 @@ use std::path::Path;
 use astonia_proto::{
     CF_ALIVE, CF_ARCH, CF_FEMALE, CF_GOD, CF_HASNAME, CF_IMMORTAL, CF_MAGE, CF_MALE, CF_NOATTACK,
     CF_NOGIVE, CF_NOPLRATT, CF_PAID, CF_PLAYER, CF_PLAYERLIKE, CF_QUESTITEM, CF_RESPAWN, CF_STAFF,
-    CF_USED, CF_WARRIOR, IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_BONDTAKE, IF_BONDWEAR, IF_DAGGER,
-    IF_DEPOT, IF_DOOR, IF_FRONTWALL, IF_HAND, IF_LABITEM, IF_MONEY, IF_MOVEBLOCK, IF_NODECAY,
-    IF_NODEPOT, IF_NODROP, IF_NOENHANCE, IF_NOJUNK, IF_PLAYERBODY, IF_QUEST, IF_SHIELD,
+    CF_USED, CF_WARRIOR, IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_BONDTAKE, IF_BONDWEAR,
+    IF_DAGGER, IF_DEPOT, IF_DOOR, IF_FRONTWALL, IF_HAND, IF_LABITEM, IF_MONEY, IF_MOVEBLOCK,
+    IF_NODECAY, IF_NODEPOT, IF_NODROP, IF_NOENHANCE, IF_NOJUNK, IF_PLAYERBODY, IF_QUEST, IF_SHIELD,
     IF_SIGHTBLOCK, IF_SOUNDBLOCK, IF_STAFF, IF_STEPACTION, IF_SWORD, IF_TAKE, IF_TWOHAND, IF_USE,
     IF_USED, IF_VOID, IF_WNARMS, IF_WNBELT, IF_WNBODY, IF_WNCLOAK, IF_WNFEET, IF_WNHEAD, IF_WNLEGS,
     IF_WNLHAND, IF_WNLRING, IF_WNNECK, IF_WNRHAND, IF_WNRRING, IF_WNTWOHANDED, MAXMOD, V_AGI,
@@ -18,8 +18,8 @@ use astonia_proto::{
     V_DURATION, V_EMPTY, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP,
     V_IMMUNITY, V_INT, V_LIGHT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT,
     V_PROFESSION, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR,
-    V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_ARMS, WN_BELT, WN_BODY,
-    WN_CLOAK, WN_FEET, WN_HEAD, WN_LEGS, WN_LHAND, WN_LRING, WN_NECK, WN_RHAND, WN_RRING,
+    V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_ARMS, WN_BELT,
+    WN_BODY, WN_CLOAK, WN_FEET, WN_HEAD, WN_LEGS, WN_LHAND, WN_LRING, WN_NECK, WN_RHAND, WN_RRING,
 };
 
 #[derive(Clone, Debug, Default)]
@@ -102,9 +102,7 @@ impl CharTemplate {
     }
 
     pub fn initial_dir(&self) -> u8 {
-        self.arg_int("dir")
-            .map(|d| d.clamp(1, 8) as u8)
-            .unwrap_or(3) // DX_DOWN
+        self.arg_int("dir").map(|d| d.clamp(1, 8) as u8).unwrap_or(3) // DX_DOWN
     }
 
     pub fn aggro_dist(&self) -> i32 {
@@ -371,10 +369,7 @@ impl TemplateCatalog {
                 if let Some(key) = line.strip_suffix(':') {
                     let k = key.trim().to_string();
                     if !k.is_empty() {
-                        cur = Some(ItemTemplate {
-                            key: k,
-                            ..ItemTemplate::default()
-                        });
+                        cur = Some(ItemTemplate { key: k, ..ItemTemplate::default() });
                         mod_idx = 0;
                         pending_mod_idx = None;
                     }
@@ -473,10 +468,7 @@ impl TemplateCatalog {
                 if let Some(key) = line.strip_suffix(':') {
                     let k = key.trim().to_string();
                     if !k.is_empty() {
-                        cur = Some(CharTemplate {
-                            key: k,
-                            ..CharTemplate::default()
-                        });
+                        cur = Some(CharTemplate { key: k, ..CharTemplate::default() });
                     }
                 }
                 continue;

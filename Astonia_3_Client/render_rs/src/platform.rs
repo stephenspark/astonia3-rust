@@ -88,11 +88,7 @@ impl Default for PlatformState {
             fullscreen: false,
             last_title: String::new(),
             last_cursor: None,
-            custom_cursors: CustomCursors {
-                default: None,
-                attack: None,
-                spell: None,
-            },
+            custom_cursors: CustomCursors { default: None, attack: None, spell: None },
             cached_frame_ms: 0.0,
         }
     }
@@ -127,10 +123,7 @@ pub fn clear_window() {
 }
 
 pub fn has_window() -> bool {
-    state()
-        .lock()
-        .map(|st| st.window.is_some())
-        .unwrap_or(false)
+    state().lock().map(|st| st.window.is_some()).unwrap_or(false)
 }
 
 pub fn window_arc() -> Option<Arc<Window>> {
@@ -180,11 +173,7 @@ pub fn set_fullscreen(enable: bool) {
         st.window.clone()
     };
     if let Some(w) = win {
-        w.set_fullscreen(if enable {
-            Some(Fullscreen::Borderless(None))
-        } else {
-            None
-        });
+        w.set_fullscreen(if enable { Some(Fullscreen::Borderless(None)) } else { None });
     }
 }
 
@@ -197,10 +186,9 @@ fn decode_png_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let raw = &buf[..info.buffer_size()];
     let rgba = match info.color_type {
         png::ColorType::Rgba => raw.to_vec(),
-        png::ColorType::Rgb => raw
-            .chunks_exact(3)
-            .flat_map(|c| [c[0], c[1], c[2], 255])
-            .collect(),
+        png::ColorType::Rgb => {
+            raw.as_chunks::<3>().0.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect()
+        }
         _ => return None,
     };
     Some((info.width, info.height, rgba))
@@ -223,11 +211,7 @@ pub fn init_custom_cursors(event_loop: &ActiveEventLoop) {
     let attack = make(include_bytes!("../../moac/res/cursor_attack.png"), 1, 1);
     let spell = make(include_bytes!("../../moac/res/cursor_spell.png"), 20, 20);
     if let Ok(mut st) = state().lock() {
-        st.custom_cursors = CustomCursors {
-            default,
-            attack,
-            spell,
-        };
+        st.custom_cursors = CustomCursors { default, attack, spell };
         st.last_cursor = None;
     }
     set_game_cursor(GameCursor::Default);
@@ -330,22 +314,13 @@ pub fn set_cursor_pos(x: i32, y: i32) {
 }
 
 pub fn cursor_pos() -> (i32, i32) {
-    state()
-        .lock()
-        .map(|st| (st.cursor_x, st.cursor_y))
-        .unwrap_or((0, 0))
+    state().lock().map(|st| (st.cursor_x, st.cursor_y)).unwrap_or((0, 0))
 }
 
 pub fn refresh_frame_ms() -> f64 {
     state()
         .lock()
-        .map(|st| {
-            if st.cached_frame_ms > 0.0 {
-                st.cached_frame_ms
-            } else {
-                1000.0 / 120.0
-            }
-        })
+        .map(|st| if st.cached_frame_ms > 0.0 { st.cached_frame_ms } else { 1000.0 / 120.0 })
         .unwrap_or(1000.0 / 120.0)
 }
 

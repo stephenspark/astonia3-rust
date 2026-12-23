@@ -1,0 +1,9 @@
+*
+!astonia_proto
+!astonia_proto/**
+!astonia_server
+!astonia_server/**
+!data
+!data/quests
+!data/quests/**
+**/target

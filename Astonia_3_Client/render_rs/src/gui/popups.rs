@@ -2,9 +2,9 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::cache::rgb2scr_at;
-use crate::gui::state::{SEL};
+use crate::gui::state::SEL;
+use crate::net::protocol::cmd_text;
 use crate::net::{SYNC, WORLD};
-use crate::net::protocol::{cmd_text};
 use std::ffi::c_char;
 use std::io::Write;
 
@@ -103,7 +103,6 @@ impl PopupState {
 
 pub static mut POPUP_STATE: PopupState = PopupState::new();
 
-
 pub fn get_teleport(x: i32, y: i32) -> i32 {
     unsafe {
         if POPUP_STATE.teleporter == 0 {
@@ -155,7 +154,8 @@ pub fn get_teleport(x: i32, y: i32) -> i32 {
                 continue;
             }
             let (px, py) = if modern {
-                crate::gui::layout::modern_teleport_pin_pos(1, n).unwrap_or((336, 38 + n as i32 * 13))
+                crate::gui::layout::modern_teleport_pin_pos(1, n)
+                    .unwrap_or((336, 38 + n as i32 * 13))
             } else {
                 (337, 24 + n as i32 * 12)
             };
@@ -171,7 +171,8 @@ pub fn get_teleport(x: i32, y: i32) -> i32 {
                 continue;
             }
             let (px, py) = if modern {
-                crate::gui::layout::modern_teleport_pin_pos(1, n + 8).unwrap_or((408, 38 + n as i32 * 13))
+                crate::gui::layout::modern_teleport_pin_pos(1, n + 8)
+                    .unwrap_or((408, 38 + n as i32 * 13))
             } else {
                 (389, 24 + n as i32 * 12)
             };
@@ -181,7 +182,8 @@ pub fn get_teleport(x: i32, y: i32) -> i32 {
         }
         for n in 0..26usize {
             let (px, py) = if modern {
-                crate::gui::layout::modern_teleport_pin_pos(2, n).unwrap_or((MIRROR_POS[n * 2], MIRROR_POS[n * 2 + 1]))
+                crate::gui::layout::modern_teleport_pin_pos(2, n)
+                    .unwrap_or((MIRROR_POS[n * 2], MIRROR_POS[n * 2 + 1]))
             } else {
                 (MIRROR_POS[n * 2], MIRROR_POS[n * 2 + 1])
             };
@@ -192,7 +194,11 @@ pub fn get_teleport(x: i32, y: i32) -> i32 {
         if !modern && (389 + tx - x).abs() < 8 && (24 + 8 * 12 + ty - y).abs() < 8 {
             return 1042;
         }
-        if modern { 1098 } else { -1 }
+        if modern {
+            1098
+        } else {
+            -1
+        }
     }
 }
 
@@ -224,26 +230,29 @@ pub fn display_teleport() {
                 let Some((px, py)) = crate::gui::layout::modern_teleport_pin_pos(0, n) else {
                     continue;
                 };
-                let label = crate::gui::layout::modern_teleport_world_label(n)
-                    .unwrap_or("")
-                    .to_string();
+                let label =
+                    crate::gui::layout::modern_teleport_world_label(n).unwrap_or("").to_string();
                 let state = if mt[n] == 0 {
                     0
                 } else if SEL.telsel == n as i32 {
-                    hover_label = if label.is_empty() {
-                        format!("Waystone #{n}")
-                    } else {
-                        label.clone()
-                    };
+                    hover_label =
+                        if label.is_empty() { format!("Waystone #{n}") } else { label.clone() };
                     2
                 } else {
                     1
                 };
-                pins.push(crate::renderer::ui::drawers::TeleportPin { x: px, y: py, state, label, compact: false });
+                pins.push(crate::renderer::ui::drawers::TeleportPin {
+                    x: px,
+                    y: py,
+                    state,
+                    label,
+                    compact: false,
+                });
             }
             for n in 0..8usize {
                 let idx = n + 64 + POPUP_STATE.clan_offset as usize;
-                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(1, n).unwrap_or((336, 38 + n as i32 * 13));
+                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(1, n)
+                    .unwrap_or((336, 38 + n as i32 * 13));
                 let cname = format!("Clan {}", 1 + n + POPUP_STATE.clan_offset as usize);
                 let state = if mt[idx] == 0 {
                     0
@@ -253,14 +262,21 @@ pub fn display_teleport() {
                 } else {
                     1
                 };
-                pins.push(crate::renderer::ui::drawers::TeleportPin { x: px, y: py, state, label: cname, compact: false });
+                pins.push(crate::renderer::ui::drawers::TeleportPin {
+                    x: px,
+                    y: py,
+                    state,
+                    label: cname,
+                    compact: false,
+                });
             }
             for n in 0..8usize {
                 if 8 + POPUP_STATE.clan_offset + n as i32 == 31 {
                     continue;
                 }
                 let idx = n + 64 + 8 + POPUP_STATE.clan_offset as usize;
-                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(1, n + 8).unwrap_or((408, 38 + n as i32 * 13));
+                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(1, n + 8)
+                    .unwrap_or((408, 38 + n as i32 * 13));
                 let cname = format!("Clan {}", 9 + n + POPUP_STATE.clan_offset as usize);
                 let state = if mt[idx] == 0 {
                     0
@@ -270,10 +286,17 @@ pub fn display_teleport() {
                 } else {
                     1
                 };
-                pins.push(crate::renderer::ui::drawers::TeleportPin { x: px, y: py, state, label: cname, compact: false });
+                pins.push(crate::renderer::ui::drawers::TeleportPin {
+                    x: px,
+                    y: py,
+                    state,
+                    label: cname,
+                    compact: false,
+                });
             }
             for n in 0..26usize {
-                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(2, n).unwrap_or((MIRROR_POS[n * 2], MIRROR_POS[n * 2 + 1]));
+                let (px, py) = crate::gui::layout::modern_teleport_pin_pos(2, n)
+                    .unwrap_or((MIRROR_POS[n * 2], MIRROR_POS[n * 2 + 1]));
                 let mname = format!("M{}", n + 1);
                 let state = if SEL.telsel == (n + 101) as i32 {
                     hover_label = format!("Mirror #{}", n + 1);
@@ -283,7 +306,13 @@ pub fn display_teleport() {
                 } else {
                     1
                 };
-                pins.push(crate::renderer::ui::drawers::TeleportPin { x: px, y: py, state, label: mname, compact: true });
+                pins.push(crate::renderer::ui::drawers::TeleportPin {
+                    x: px,
+                    y: py,
+                    state,
+                    label: mname,
+                    compact: true,
+                });
             }
             crate::hd_draw_modern_teleport_pins(map_x0, map_y0, &pins, &hover_label);
             return;
@@ -362,7 +391,10 @@ pub fn display_tutor() {
             return;
         }
         if crate::RENDER_CFG.modern_hud != 0 {
-            let bytes = std::ffi::CStr::from_ptr((*(&raw const POPUP_STATE.tutor_text)).as_ptr() as *const c_char).to_bytes();
+            let bytes = std::ffi::CStr::from_ptr(
+                (*(&raw const POPUP_STATE.tutor_text)).as_ptr() as *const c_char
+            )
+            .to_bytes();
             let text = String::from_utf8_lossy(bytes);
             crate::hd_draw_modern_tutor_hint(&text);
             return;
@@ -423,7 +455,8 @@ pub fn display_color() {
         }
         let modern = crate::RENDER_CFG.modern_hud != 0;
         if modern {
-            let cur = (*(&raw const POPUP_STATE.show_color_c))[POPUP_STATE.show_cur as usize] as u16;
+            let cur =
+                (*(&raw const POPUP_STATE.show_color_c))[POPUP_STATE.show_cur as usize] as u16;
             crate::hd_draw_modern_color_toolbox(
                 POPUP_STATE.show_cur,
                 iget_r(cur),
@@ -434,25 +467,46 @@ pub fn display_color() {
         } else {
             dd_copysprite(51082, COLO_X, COLO_Y, 14, 0);
 
-            dx_copysprite_emerald(COLO_X - 38, COLO_Y + 40, 2, if POPUP_STATE.show_cur == 0 { 2 } else { 1 });
-            dx_copysprite_emerald(COLO_X - 26, COLO_Y + 40, 2, if POPUP_STATE.show_cur == 1 { 2 } else { 1 });
-            dx_copysprite_emerald(COLO_X - 14, COLO_Y + 40, 2, if POPUP_STATE.show_cur == 2 { 2 } else { 1 });
+            dx_copysprite_emerald(
+                COLO_X - 38,
+                COLO_Y + 40,
+                2,
+                if POPUP_STATE.show_cur == 0 { 2 } else { 1 },
+            );
+            dx_copysprite_emerald(
+                COLO_X - 26,
+                COLO_Y + 40,
+                2,
+                if POPUP_STATE.show_cur == 1 { 2 } else { 1 },
+            );
+            dx_copysprite_emerald(
+                COLO_X - 14,
+                COLO_Y + 40,
+                2,
+                if POPUP_STATE.show_cur == 2 { 2 } else { 1 },
+            );
 
-            let cur = (*(&raw const POPUP_STATE.show_color_c))[POPUP_STATE.show_cur as usize] as u16;
+            let cur =
+                (*(&raw const POPUP_STATE.show_color_c))[POPUP_STATE.show_cur as usize] as u16;
             dd_copysprite(51083, COLO_X - 55, COLO_Y - 50 + 64 - iget_r(cur) * 2, 14, 0);
             dd_copysprite(51083, COLO_X - 35, COLO_Y - 50 + 64 - iget_g(cur) * 2, 14, 0);
             dd_copysprite(51083, COLO_X - 15, COLO_Y - 50 + 64 - iget_b(cur) * 2, 14, 0);
         }
 
-        let (mut scale, mut cr, mut cg, mut cb, mut light, mut sat) = (0, 0, 0, 0, 0, 0);
-        let (mut c1, mut c2, mut c3, mut shine) = (0, 0, 0, 0);
+        let mut cout = crate::sprite::CharSpriteOut::default();
         let base_cs = (*(&raw const WORLD.map))[MAPDX * MAPDY / 2].csprite as i32;
-        let csprite = trans_charno(
-            base_cs, &mut scale, &mut cr, &mut cg, &mut cb, &mut light, &mut sat, &mut c1, &mut c2,
-            &mut c3, &mut shine,
-        );
+        let csprite = trans_charno(base_cs, Some(&mut cout));
+        let (scale, cr, cg, cb, light, sat) =
+            (cout.scale, cout.cr, cout.cg, cout.cb, cout.light, cout.sat);
+        let shine = cout.shine;
 
-        let sprite = get_player_sprite(csprite, POPUP_STATE.col_dir, POPUP_STATE.col_anim, POPUP_STATE.col_step, 16);
+        let sprite = get_player_sprite(
+            csprite,
+            POPUP_STATE.col_dir,
+            POPUP_STATE.col_anim,
+            POPUP_STATE.col_step,
+            16,
+        );
         if !POPUP_STATE.col_paused {
             POPUP_STATE.col_step += 1;
             if POPUP_STATE.col_step == 16 {
@@ -596,8 +650,8 @@ pub fn cmd_color(nr: i32) {
             }
             8 => {
                 let mut buf = [0u8; 80];
-                for i in 0..3 {
-                    let c = colors[i] as u16;
+                for (i, &col) in colors.iter().enumerate() {
+                    let c = col as u16;
                     let mut w = &mut buf[..79];
                     let _ = write!(w, "/col{} {} {} {}", i + 1, iget_r(c), iget_g(c), iget_b(c));
                     let written = 79 - w.len();

@@ -22,7 +22,11 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -60.0 || lx > self.log_w as f32 + 60.0 || ly < -20.0 || ly > self.log_h as f32 + 20.0 {
+        if lx < -60.0
+            || lx > self.log_w as f32 + 60.0
+            || ly < -20.0
+            || ly > self.log_h as f32 + 20.0
+        {
             return;
         }
         self.world_labels.push(WorldLabel { lx, ly, text, kind });
@@ -33,11 +37,11 @@ impl WgpuRenderer {
         active: bool,
         name: String,
         level: i32,
-        hp_pct: f32,
-        shield_pct: f32,
+        vitals: (f32, f32),
         kind: i32,
         locked: bool,
     ) {
+        let (hp_pct, shield_pct) = vitals;
         self.target_frame = TargetFrameState {
             active,
             name,
@@ -125,7 +129,7 @@ impl WgpuRenderer {
     }
 
     pub fn hud_chat_push(&mut self, line: String, color: [f32; 4]) {
-        if self.hud_chat_lines.len() < 16 {
+        if self.hud_chat_lines.len() < 24 {
             self.hud_chat_lines.push((line, color));
         }
     }
@@ -161,11 +165,8 @@ impl WgpuRenderer {
         let bar_h = 66.0f32;
         let bar_y = lh - bar_h - 21.0;
         let ideal_bar_x = ((lw - bar_w) * 0.5).floor();
-        let chat_w = if ideal_bar_x >= 470.0 {
-            344.0
-        } else {
-            (ideal_bar_x - 128.0).clamp(210.0, 336.0)
-        };
+        let chat_w =
+            if ideal_bar_x >= 470.0 { 344.0 } else { (ideal_bar_x - 128.0).clamp(210.0, 336.0) };
         let bar_x = ideal_bar_x.max(chat_w + 124.0).min((lw - bar_w - 118.0).max(10.0));
         let action_bar = [bar_x, bar_y, bar_w, bar_h];
 
@@ -252,29 +253,32 @@ impl WgpuRenderer {
                 bytes_per_row: Some(RT_GRID_W * 4),
                 rows_per_image: Some(RT_GRID_H),
             },
-            wgpu::Extent3d {
-                width: RT_GRID_W,
-                height: RT_GRID_H,
-                depth_or_array_layers: 1,
-            },
+            wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
         );
 
         let size = 112.0f32;
         let mx = self.log_w as f32 - size - 12.0;
-        let my = if self.tuning.show_rpg_stats && (self.session_exp > 0 || self.session_gold > 0) {
-            72.0
-        } else {
-            58.0
-        };
+        let my = 58.0;
 
-        let radar_hov = Self::point_in_rect(self.hover_mx, self.hover_my, [mx - 4.0, my - 4.0, size + 8.0, size + 8.0]);
+        let radar_hov = Self::point_in_rect(
+            self.hover_mx,
+            self.hover_my,
+            [mx - 4.0, my - 4.0, size + 8.0, size + 8.0],
+        );
         let px0 = self.map_raw_lx(mx);
         let py0 = self.map_raw_ly(my);
         let px1 = self.map_raw_lx(mx + size);
         let py1 = self.map_raw_ly(my + size);
         if self.ui_radar_frame.is_some() {
             // Draw radar backing & live map, then overlay the carved-stone compass frame cutout
-            self.draw_hud_fill(mx - 2.0, my - 2.0, size + 4.0, size + 4.0, [0.02, 0.02, 0.025, 0.92], sc);
+            self.draw_hud_fill(
+                mx - 2.0,
+                my - 2.0,
+                size + 4.0,
+                size + 4.0,
+                [0.02, 0.02, 0.025, 0.92],
+                sc,
+            );
             self.push_quad_px(
                 TexKey::Minimap,
                 BlendKind::Alpha,
@@ -314,10 +318,7 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ornate_frame(
-                mx - 3.0,
-                my - 3.0,
-                size + 6.0,
-                size + 6.0,
+                [mx - 3.0, my - 3.0, size + 6.0, size + 6.0],
                 [0.035, 0.034, 0.036, 0.90],
                 [0.46, 0.39, 0.28, 0.70],
                 sc,
@@ -340,7 +341,14 @@ impl WgpuRenderer {
         }
         let ncx = mx + size * 0.5;
         if radar_hov {
-            self.draw_overlay_text_centered(0, ncx, my + size + 14.0, [0.88, 0.80, 0.64, 0.90], sc, "Ctrl+M to hide");
+            self.draw_overlay_text_centered(
+                0,
+                ncx,
+                my + size + 14.0,
+                [0.88, 0.80, 0.64, 0.90],
+                sc,
+                "Ctrl+M to hide",
+            );
         }
     }
 
@@ -350,20 +358,22 @@ impl WgpuRenderer {
         let casting = p.cast_pct > 0.01;
         let mana_low = p.mana_pct > 0.01 && p.mana_pct < 0.99;
         let active_focus = p.is_locked || p.is_hovered || p.highlight_all;
-        let show_hp = p.hp_pct > 0.01 && (damaged || has_shield || active_focus || (!p.is_friendly && !p.is_self && p.is_locked));
+        let show_hp = p.hp_pct > 0.01
+            && (damaged
+                || has_shield
+                || active_focus
+                || (!p.is_friendly && !p.is_self && p.is_locked));
         let show_mana = p.mana_pct > 0.01 && (mana_low || (active_focus && !p.is_self));
         let show_cast = casting;
         let show_pill_bg = damaged || has_shield || casting || active_focus;
-        let show_name = if p.is_self {
-            damaged || has_shield || casting || p.highlight_all
-        } else {
-            true
-        };
+        let show_name =
+            if p.is_self { damaged || has_shield || casting || p.highlight_all } else { true };
         (show_name, show_pill_bg, show_hp || has_shield, show_mana, show_cast)
     }
 
     pub(super) unsafe fn render_world_unit_plates(&mut self, sc: [u32; 4]) -> Vec<[f32; 4]> {
-        let mut placed: Vec<[f32; 4]> = Vec::with_capacity(self.world_unit_plates.len() + self.world_labels.len());
+        let mut placed: Vec<[f32; 4]> =
+            Vec::with_capacity(self.world_unit_plates.len() + self.world_labels.len());
         if self.world_unit_plates.is_empty() {
             return placed;
         }
@@ -377,17 +387,25 @@ impl WgpuRenderer {
         let mut order: Vec<usize> = (0..plates.len()).collect();
         order.sort_by_key(|&i| {
             let p = &plates[i];
-            if p.is_locked { 0 }
-            else if p.is_self { 1 }
-            else if !p.is_friendly { 2 }
-            else if p.is_companion { 3 }
-            else if p.is_hovered { 4 }
-            else { 5 }
+            if p.is_locked {
+                0
+            } else if p.is_self {
+                1
+            } else if !p.is_friendly {
+                2
+            } else if p.is_companion {
+                3
+            } else if p.is_hovered {
+                4
+            } else {
+                5
+            }
         });
 
         for idx in order {
             let p = &plates[idx];
-            let (show_name, show_pill_bg, mut show_hp, mut show_mana, mut show_cast) = Self::unit_plate_visibility(p);
+            let (show_name, show_pill_bg, mut show_hp, mut show_mana, mut show_cast) =
+                Self::unit_plate_visibility(p);
             if !show_bars_cfg {
                 show_hp = false;
                 show_mana = false;
@@ -400,22 +418,44 @@ impl WgpuRenderer {
             let name_txt = p.name.as_str();
             let lv_txt = if p.level > 0 { format!("Lv.{}", p.level) } else { String::new() };
             let name_w = if show_name { self.measure_ttf_text(1, name_txt) } else { 0.0 };
-            let pk_w = if show_name && !p.pk_sign.is_empty() { self.measure_ttf_text(3, &p.pk_sign) + 3.0 } else { 0.0 };
-            let lv_w = if show_name && !lv_txt.is_empty() { self.measure_ttf_text(3, &lv_txt) + 5.0 } else { 0.0 };
-            let pill_w = if show_name { (name_w + pk_w + lv_w + 12.0).clamp(40.0, 176.0) } else { 0.0 };
+            let pk_w = if show_name && !p.pk_sign.is_empty() {
+                self.measure_ttf_text(3, &p.pk_sign) + 3.0
+            } else {
+                0.0
+            };
+            let lv_w = if show_name && !lv_txt.is_empty() {
+                self.measure_ttf_text(3, &lv_txt) + 5.0
+            } else {
+                0.0
+            };
+            let pill_w =
+                if show_name { (name_w + pk_w + lv_w + 12.0).clamp(40.0, 176.0) } else { 0.0 };
             let pill_h = if show_name { 14.0 } else { 0.0 };
 
             let mut stack_h = 0.0f32;
-            if show_cast { stack_h += 4.0; }
-            if show_mana { stack_h += 3.5; }
-            if show_hp { stack_h += 6.0; }
+            if show_cast {
+                stack_h += 4.0;
+            }
+            if show_mana {
+                stack_h += 3.5;
+            }
+            if show_hp {
+                stack_h += 6.0;
+            }
             if show_name {
-                if stack_h > 0.0 { stack_h += 2.0; }
+                if stack_h > 0.0 {
+                    stack_h += 2.0;
+                }
                 stack_h += pill_h;
             }
-            let total_w = pill_w.max(if show_hp || show_mana || show_cast { bar_w + 2.0 } else { 0.0 });
-            let px = (p.lx - total_w * 0.5).clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0)).floor();
-            let mut base_y = (p.ly - 4.0).clamp(stack_h + 4.0, (self.log_h as f32 - 4.0).max(stack_h + 4.0)).floor();
+            let total_w =
+                pill_w.max(if show_hp || show_mana || show_cast { bar_w + 2.0 } else { 0.0 });
+            let px = (p.lx - total_w * 0.5)
+                .clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0))
+                .floor();
+            let mut base_y = (p.ly - 4.0)
+                .clamp(stack_h + 4.0, (self.log_h as f32 - 4.0).max(stack_h + 4.0))
+                .floor();
 
             for _ in 0..4 {
                 let top_y = base_y - stack_h;
@@ -438,24 +478,59 @@ impl WgpuRenderer {
 
             // Optional caret for Tab-locked target
             if p.is_locked {
-                self.draw_hud_fill(center_x - 3.0, cy + 1.0, 6.0, 1.5, [0.98, 0.80, 0.30, 0.96], sc);
-                self.draw_hud_fill(center_x - 1.5, cy + 2.5, 3.0, 1.5, [0.98, 0.80, 0.30, 0.96], sc);
+                self.draw_hud_fill(
+                    center_x - 3.0,
+                    cy + 1.0,
+                    6.0,
+                    1.5,
+                    [0.98, 0.80, 0.30, 0.96],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    center_x - 1.5,
+                    cy + 2.5,
+                    3.0,
+                    1.5,
+                    [0.98, 0.80, 0.30, 0.96],
+                    sc,
+                );
             }
 
             // 1. Cast bar (bottom-most, only while casting)
             if show_cast {
                 cy -= 3.0;
-                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 5.0, [0.03, 0.026, 0.028, 0.90], sc);
+                self.draw_hud_fill(
+                    bx - 1.0,
+                    cy - 1.0,
+                    bar_w + 2.0,
+                    5.0,
+                    [0.03, 0.026, 0.028, 0.90],
+                    sc,
+                );
                 self.draw_hud_fill(bx, cy, bar_w, 3.0, [0.08, 0.06, 0.04, 0.90], sc);
                 let fw = (bar_w * p.cast_pct.clamp(0.0, 1.0)).max(1.0);
                 self.draw_hud_fill(bx, cy, fw, 3.0, [0.96, 0.58, 0.16, 0.96], sc);
-                self.draw_hud_fill((bx + fw - 2.0).max(bx), cy, 2.0, 3.0, [1.0, 0.90, 0.56, 1.0], sc);
+                self.draw_hud_fill(
+                    (bx + fw - 2.0).max(bx),
+                    cy,
+                    2.0,
+                    3.0,
+                    [1.0, 0.90, 0.56, 1.0],
+                    sc,
+                );
                 cy -= 1.0;
             }
             // 2. Mana bar (sapphire)
             if show_mana {
                 cy -= 2.5;
-                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 4.5, [0.03, 0.026, 0.032, 0.90], sc);
+                self.draw_hud_fill(
+                    bx - 1.0,
+                    cy - 1.0,
+                    bar_w + 2.0,
+                    4.5,
+                    [0.03, 0.026, 0.032, 0.90],
+                    sc,
+                );
                 self.draw_hud_fill(bx, cy, bar_w, 2.5, [0.04, 0.06, 0.12, 0.88], sc);
                 let fw = (bar_w * p.mana_pct.clamp(0.0, 1.0)).max(1.0);
                 self.draw_hud_fill(bx, cy, fw, 2.5, [0.20, 0.54, 0.96, 0.96], sc);
@@ -480,7 +555,8 @@ impl WgpuRenderer {
                     } else if p.hp_pct > 0.25 {
                         [0.94, 0.70, 0.18, 0.96]
                     } else {
-                        let pulse = if p.hp_pct < 0.20 { 0.80 + 0.20 * (t * 6.0).sin() } else { 1.0 };
+                        let pulse =
+                            if p.hp_pct < 0.20 { 0.80 + 0.20 * (t * 6.0).sin() } else { 1.0 };
                         [0.92 * pulse, 0.22, 0.20, 0.98]
                     };
                     let fw = (bar_w * p.hp_pct.clamp(0.0, 1.0)).max(1.0);
@@ -523,11 +599,22 @@ impl WgpuRenderer {
                 let tx = nx + 6.0;
                 self.draw_overlay_text(1, tx, ny + 2.0, name_col, sc, name_txt);
                 if !p.pk_sign.is_empty() {
-                    let pk_col = if p.pk_sign.contains('*') { [0.98, 0.34, 0.32, 1.0] } else { [0.96, 0.82, 0.38, 1.0] };
+                    let pk_col = if p.pk_sign.contains('*') {
+                        [0.98, 0.34, 0.32, 1.0]
+                    } else {
+                        [0.96, 0.82, 0.38, 1.0]
+                    };
                     self.draw_overlay_text(3, tx + name_w + 3.0, ny + 3.0, pk_col, sc, &p.pk_sign);
                 }
                 if !lv_txt.is_empty() && (show_pill_bg || p.is_companion || !p.is_friendly) {
-                    self.draw_overlay_text(3, tx + name_w + pk_w + 5.0, ny + 3.0, [0.86, 0.73, 0.44, 0.96], sc, &lv_txt);
+                    self.draw_overlay_text(
+                        3,
+                        tx + name_w + pk_w + 5.0,
+                        ny + 3.0,
+                        [0.86, 0.73, 0.44, 0.96],
+                        sc,
+                        &lv_txt,
+                    );
                 }
             }
         }
@@ -547,9 +634,15 @@ impl WgpuRenderer {
             let lbl = &labels[idx];
             let (bg, accent, name_col) = match lbl.kind {
                 1 => ([0.04, 0.035, 0.02, 0.80], [0.92, 0.74, 0.28, 0.85], [0.98, 0.88, 0.56, 1.0]), // Loot
-                2 => ([0.05, 0.022, 0.026, 0.78], [0.88, 0.30, 0.28, 0.82], [0.98, 0.78, 0.76, 1.0]), // Enemy
-                3 => ([0.024, 0.036, 0.046, 0.78], [0.42, 0.78, 0.92, 0.78], [0.88, 0.95, 0.98, 1.0]), // NPC
-                4 => ([0.024, 0.042, 0.032, 0.78], [0.36, 0.82, 0.54, 0.78], [0.84, 0.96, 0.88, 1.0]), // Use
+                2 => {
+                    ([0.05, 0.022, 0.026, 0.78], [0.88, 0.30, 0.28, 0.82], [0.98, 0.78, 0.76, 1.0])
+                } // Enemy
+                3 => {
+                    ([0.024, 0.036, 0.046, 0.78], [0.42, 0.78, 0.92, 0.78], [0.88, 0.95, 0.98, 1.0])
+                } // NPC
+                4 => {
+                    ([0.024, 0.042, 0.032, 0.78], [0.36, 0.82, 0.54, 0.78], [0.84, 0.96, 0.88, 1.0])
+                } // Use
                 _ => {
                     let pulse = 0.78 + 0.22 * (t * 4.8).sin();
                     (
@@ -571,7 +664,8 @@ impl WgpuRenderer {
             let w = (base_w + lv_w + 14.0).clamp(32.0, 196.0);
             let h = 15.0;
             let x = (lbl.lx - w * 0.5).clamp(4.0, (self.log_w as f32 - w - 4.0).max(4.0)).floor();
-            let mut y = (lbl.ly - h + bob).clamp(4.0, (self.log_h as f32 - h - 4.0).max(4.0)).floor();
+            let mut y =
+                (lbl.ly - h + bob).clamp(4.0, (self.log_h as f32 - h - 4.0).max(4.0)).floor();
             for _ in 0..5 {
                 let hit = placed.iter().any(|r| {
                     x < r[0] + r[2] + 3.0
@@ -594,7 +688,14 @@ impl WgpuRenderer {
             }
             self.draw_overlay_text(0, x + 7.0, y + 3.0, name_col, sc, base_name);
             if let Some(lv) = lv_part {
-                self.draw_overlay_text(0, x + 7.0 + base_w + 6.0, y + 3.0, [0.84, 0.72, 0.44, 0.92], sc, lv);
+                self.draw_overlay_text(
+                    0,
+                    x + 7.0 + base_w + 6.0,
+                    y + 3.0,
+                    [0.84, 0.72, 0.44, 0.92],
+                    sc,
+                    lv,
+                );
             }
             if lbl.kind == 5 {
                 let cx = lbl.lx;
@@ -674,15 +775,16 @@ impl WgpuRenderer {
             slots.len()
         } else {
             // Balanced split closest to half the count
-            (slots.len() + 1) / 2
+            slots.len().div_ceil(2)
         };
-        let rows: Vec<&[(String, String, bool, f32, f32)]> = if split_idx < slots.len() {
+        type HotkeySlotMeasured = (String, String, bool, f32, f32);
+        let rows: Vec<&[HotkeySlotMeasured]> = if split_idx < slots.len() {
             vec![&slots[..split_idx], &slots[split_idx..]]
         } else {
             vec![&slots[..]]
         };
 
-        let row_w = |r: &[(String, String, bool, f32, f32)]| -> f32 {
+        let row_w = |r: &[HotkeySlotMeasured]| -> f32 {
             r.iter().map(|s| s.3 + 6.0 + s.4).sum::<f32>()
                 + item_gap * (r.len().saturating_sub(1) as f32)
         };
@@ -707,11 +809,32 @@ impl WgpuRenderer {
         let ribbon_y = (bottom_anchor - ribbon_h).max(52.0).floor();
 
         // Single sleek translucent obsidian ribbon — zero nested heavy rectangles!
-        self.draw_hud_fill(ribbon_x + 2.0, ribbon_y + 3.0, ribbon_w, ribbon_h, [0.0, 0.0, 0.0, 0.44], sc);
+        self.draw_hud_fill(
+            ribbon_x + 2.0,
+            ribbon_y + 3.0,
+            ribbon_w,
+            ribbon_h,
+            [0.0, 0.0, 0.0, 0.44],
+            sc,
+        );
         self.draw_hud_fill(ribbon_x, ribbon_y, ribbon_w, ribbon_h, [0.024, 0.022, 0.026, 0.86], sc);
         // Subtle antique-gold top & bottom hairline rules matching the forged-iron HUD language
-        self.draw_hud_fill(ribbon_x + 8.0, ribbon_y, ribbon_w - 16.0, 1.0, [0.76, 0.62, 0.34, 0.72], sc);
-        self.draw_hud_fill(ribbon_x + 8.0, ribbon_y + ribbon_h - 1.0, ribbon_w - 16.0, 1.0, [0.62, 0.50, 0.28, 0.58], sc);
+        self.draw_hud_fill(
+            ribbon_x + 8.0,
+            ribbon_y,
+            ribbon_w - 16.0,
+            1.0,
+            [0.76, 0.62, 0.34, 0.72],
+            sc,
+        );
+        self.draw_hud_fill(
+            ribbon_x + 8.0,
+            ribbon_y + ribbon_h - 1.0,
+            ribbon_w - 16.0,
+            1.0,
+            [0.62, 0.50, 0.28, 0.58],
+            sc,
+        );
 
         // Quiet centered modifier caption
         self.draw_overlay_text_centered(
@@ -779,11 +902,8 @@ impl WgpuRenderer {
                     sc,
                     key_lbl,
                 );
-                let name_col = if *active {
-                    [0.98, 0.92, 0.76, 1.0]
-                } else {
-                    [0.92, 0.89, 0.84, 0.95]
-                };
+                let name_col =
+                    if *active { [0.98, 0.92, 0.76, 1.0] } else { [0.92, 0.89, 0.84, 0.95] };
                 self.draw_hud_fill(x + kw + 3.5, ry + 7.5, 2.0, row_h - 15.0, school_col, sc);
                 self.draw_overlay_text(0, x + kw + 8.0, ry + 6.0, name_col, sc, nice_name);
                 x += entry_w + item_gap;
@@ -798,10 +918,21 @@ impl WgpuRenderer {
         let (_, _, _, r) = self.modern_hud_rects();
         let (x, y, w, h) = (r[0], r[1], r[2], r[3]);
         let (bdr, bar_col, name_col, role_lbl) = match self.target_frame.kind {
-            1 => ([0.96, 0.78, 0.24, 0.92], [0.92, 0.72, 0.20, 0.95], [1.0, 0.90, 0.50, 1.0], "LOOT"),
-            3 => ([0.34, 0.84, 0.98, 0.92], [0.22, 0.72, 0.90, 0.95], [0.78, 0.96, 1.0, 1.0], "NPC"),
-            4 => ([0.30, 0.90, 0.52, 0.92], [0.22, 0.80, 0.44, 0.95], [0.78, 1.0, 0.84, 1.0], "USE"),
-            _ => ([0.92, 0.32, 0.30, 0.94], [0.80, 0.16, 0.18, 0.96], [1.0, 0.86, 0.84, 1.0], "ENEMY"),
+            1 => {
+                ([0.96, 0.78, 0.24, 0.92], [0.92, 0.72, 0.20, 0.95], [1.0, 0.90, 0.50, 1.0], "LOOT")
+            }
+            3 => {
+                ([0.34, 0.84, 0.98, 0.92], [0.22, 0.72, 0.90, 0.95], [0.78, 0.96, 1.0, 1.0], "NPC")
+            }
+            4 => {
+                ([0.30, 0.90, 0.52, 0.92], [0.22, 0.80, 0.44, 0.95], [0.78, 1.0, 0.84, 1.0], "USE")
+            }
+            _ => (
+                [0.92, 0.32, 0.30, 0.94],
+                [0.80, 0.16, 0.18, 0.96],
+                [1.0, 0.86, 0.84, 1.0],
+                "ENEMY",
+            ),
         };
         if self.ui_top_strip.is_some() {
             self.draw_horiz_three_slice(
@@ -817,7 +948,7 @@ impl WgpuRenderer {
             );
             self.draw_hud_fill(x + 8.0, y + h - 2.0, w - 16.0, 1.5, bdr, sc);
         } else {
-            self.draw_ornate_frame(x, y, w, h, [0.055, 0.045, 0.045, 0.88], bdr, sc);
+            self.draw_ornate_frame([x, y, w, h], [0.055, 0.045, 0.045, 0.88], bdr, sc);
         }
 
         let title = if self.target_frame.level > 0 {
@@ -829,7 +960,17 @@ impl WgpuRenderer {
 
         if self.target_frame.locked {
             let lx = x + w - 56.0;
-            self.draw_ornate_button(lx, y + 4.5, 46.0, 15.0, true, [0.96, 0.78, 0.28, 0.96], None, "TAB X", sc);
+            self.draw_ornate_button(
+                lx,
+                y + 4.5,
+                46.0,
+                15.0,
+                true,
+                [0.96, 0.78, 0.28, 0.96],
+                None,
+                "TAB X",
+                sc,
+            );
         } else {
             // Subtle borderless role tag tucked cleanly inside right edge
             let rw = self.measure_ttf_text(0, role_lbl);
@@ -869,7 +1010,7 @@ impl WgpuRenderer {
                 continue;
             }
             let bucket = (sid / 1000) * 1000;
-            let path = format!("../gfx_hd/{:08}/{:08}.png", bucket, sid);
+            let path = format!("../gfx_hd/{bucket:08}/{sid:08}.png");
             if let Ok(bytes) = std::fs::read(&path) {
                 if let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes) {
                     let tex = Self::upload_rgba_tex(
@@ -912,10 +1053,7 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ornate_frame(
-                top_strip[0],
-                top_strip[1],
-                top_strip[2],
-                top_strip[3],
+                [top_strip[0], top_strip[1], top_strip[2], top_strip[3]],
                 [0.038, 0.036, 0.038, 0.84],
                 [0.48, 0.41, 0.30, 0.68],
                 sc,
@@ -937,18 +1075,26 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ui_box(
-                top_strip[0] + 5.0,
-                top_strip[1] + 5.0,
-                38.0,
-                16.0,
+                [top_strip[0] + 5.0, top_strip[1] + 5.0, 38.0, 16.0],
                 [0.18, 0.14, 0.08, 0.92],
                 [0.68, 0.55, 0.30, 0.78],
                 sc,
             );
         }
-        self.draw_overlay_text_centered(0, top_strip[0] + 24.0, top_strip[1] + 7.5, [0.98, 0.88, 0.62, 1.0], sc, &lv_lbl);
+        self.draw_overlay_text_centered(
+            0,
+            top_strip[0] + 24.0,
+            top_strip[1] + 7.5,
+            [0.98, 0.88, 0.62, 1.0],
+            sc,
+            &lv_lbl,
+        );
 
-        let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" { "Adventurer" } else { st.rank_name.as_str() };
+        let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" {
+            "Adventurer"
+        } else {
+            st.rank_name.as_str()
+        };
         let phase = if self.is_night { "Night" } else { "Day" };
         let gold_str = if st.gold > 99 {
             format!("{}.{:02}G", st.gold / 100, st.gold % 100)
@@ -958,18 +1104,48 @@ impl WgpuRenderer {
         let qx = top_strip[0] + top_strip[2] - 48.0;
         let hx = qx - 42.0;
         let max_top_w = (hx - (top_strip[0] + 50.0) - 8.0).max(80.0);
-        let mut top_txt = format!("{}  |  {} {}  |  {}", rank_short, phase, st.clock_text, gold_str);
+        let mut top_txt =
+            format!("{}  |  {} {}  |  {}", rank_short, phase, st.clock_text, gold_str);
         if self.measure_ttf_text(0, &top_txt) > max_top_w {
-            while top_txt.len() > 6 && self.measure_ttf_text(0, &format!("{}...", top_txt)) > max_top_w {
+            while top_txt.len() > 6
+                && self.measure_ttf_text(0, &format!("{top_txt}...")) > max_top_w
+            {
                 top_txt.pop();
             }
             top_txt.push_str("...");
         }
-        self.draw_overlay_text(0, top_strip[0] + 50.0, top_strip[1] + 7.5, [0.90, 0.85, 0.74, 0.98], sc, &top_txt);
+        self.draw_overlay_text(
+            0,
+            top_strip[0] + 50.0,
+            top_strip[1] + 7.5,
+            [0.90, 0.85, 0.74, 0.98],
+            sc,
+            &top_txt,
+        );
 
         // Compact understated [Help] and [Quest] buttons with comfortable border padding
-        self.draw_ornate_button(hx, top_strip[1] + 4.5, 38.0, 17.0, false, [0.46, 0.42, 0.36, 0.65], None, "Help", sc);
-        self.draw_ornate_button(qx, top_strip[1] + 4.5, 41.0, 17.0, false, [0.60, 0.50, 0.34, 0.70], None, "Quest", sc);
+        self.draw_ornate_button(
+            hx,
+            top_strip[1] + 4.5,
+            38.0,
+            17.0,
+            false,
+            [0.46, 0.42, 0.36, 0.65],
+            None,
+            "Help",
+            sc,
+        );
+        self.draw_ornate_button(
+            qx,
+            top_strip[1] + 4.5,
+            41.0,
+            17.0,
+            false,
+            [0.60, 0.50, 0.34, 0.70],
+            None,
+            "Quest",
+            sc,
+        );
 
         // 2. Bottom-Left Atmospheric Chat Chronicle
         let mut sig: u64 = self.hud_chat_lines.len() as u64;
@@ -1015,10 +1191,7 @@ impl WgpuRenderer {
             );
         } else {
             self.draw_ornate_frame(
-                chat_box[0],
-                chat_box[1],
-                chat_box[2],
-                chat_box[3],
+                [chat_box[0], chat_box[1], chat_box[2], chat_box[3]],
                 [0.032, 0.031, 0.033, 0.72 * chat_alpha],
                 [0.44, 0.38, 0.28, 0.58 * chat_alpha],
                 sc,
@@ -1026,7 +1199,8 @@ impl WgpuRenderer {
         }
 
         let max_px = chat_box[2] - 28.0;
-        let mut wrapped: Vec<(String, [f32; 4])> = Vec::with_capacity(self.hud_chat_lines.len() + 4);
+        let mut wrapped: Vec<(String, [f32; 4])> =
+            Vec::with_capacity(self.hud_chat_lines.len() + 4);
         for (line, mut col) in self.hud_chat_lines.iter().cloned() {
             col[3] = (0.72 + 0.28 * chat_alpha).min(1.0);
             if self.measure_ttf_text(0, &line) <= max_px {
@@ -1035,11 +1209,7 @@ impl WgpuRenderer {
             }
             let mut cur = String::new();
             for word in line.split_whitespace() {
-                let cand = if cur.is_empty() {
-                    word.to_string()
-                } else {
-                    format!("{cur} {word}")
-                };
+                let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
                 if !cur.is_empty() && self.measure_ttf_text(0, &cand) > max_px {
                     wrapped.push((cur, col));
                     cur = word.to_string();
@@ -1067,10 +1237,7 @@ impl WgpuRenderer {
             [0.34, 0.30, 0.26, 0.48 * chat_alpha]
         };
         self.draw_ui_box(
-            chat_box[0] + 13.0,
-            inp_y,
-            chat_box[2] - 26.0,
-            18.0,
+            [chat_box[0] + 13.0, inp_y, chat_box[2] - 26.0, 18.0],
             [0.020, 0.020, 0.022, 0.78 * chat_alpha],
             inp_bdr,
             sc,
@@ -1104,15 +1271,13 @@ impl WgpuRenderer {
             ("Freeze", st.freeze_pct, st.freeze_sec, [0.44, 0.80, 0.98, 0.92]),
             ("Rage", (st.rage as f32 / 100.0).clamp(0.0, 1.0), st.rage, [0.92, 0.36, 0.30, 0.92]),
         ];
-        let active_buffs: Vec<(&str, f32, i32, [f32; 4], f32, String)> = buffs
+        type ActiveBuffPill<'a> = (&'a str, f32, i32, [f32; 4], f32, String);
+        let active_buffs: Vec<ActiveBuffPill<'_>> = buffs
             .into_iter()
             .filter(|b| b.2 > 0)
             .map(|(name, pct, sec, col)| {
-                let txt = if name == "Rage" {
-                    format!("Rage {}", sec)
-                } else {
-                    format!("{}  {}s", name, sec)
-                };
+                let txt =
+                    if name == "Rage" { format!("Rage {sec}") } else { format!("{name}  {sec}s") };
                 let bw = (self.measure_ttf_text(0, &txt) + 26.0).clamp(66.0, 108.0);
                 (name, pct, sec, col, bw, txt)
             })
@@ -1124,13 +1289,39 @@ impl WgpuRenderer {
             let mut bx = (action_bar[0] + (action_bar[2] - total_bw) * 0.5).floor();
             for (_, pct, _, col, bw, txt) in active_buffs {
                 self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 20.0, [0.0, 0.0, 0.0, 0.48], sc);
-                self.draw_ui_box(bx, buff_y, bw, 20.0, [0.032, 0.028, 0.030, 0.92], [0.64, 0.52, 0.30, 0.78], sc);
+                self.draw_ui_box(
+                    [bx, buff_y, bw, 20.0],
+                    [0.032, 0.028, 0.030, 0.92],
+                    [0.64, 0.52, 0.30, 0.78],
+                    sc,
+                );
                 // Category-tinted left pip emblem
                 self.draw_hud_fill(bx + 5.0, buff_y + 6.5, 5.0, 5.0, col, sc);
                 // Duration bar along bottom edge
-                self.draw_hud_fill(bx + 1.0, buff_y + 18.0, bw - 2.0, 1.5, [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.55], sc);
-                self.draw_hud_fill(bx + 1.0, buff_y + 18.0, (bw - 2.0) * pct.clamp(0.0, 1.0), 1.5, col, sc);
-                self.draw_overlay_text_centered(0, bx + bw * 0.5 + 3.0, buff_y + 4.5, [0.96, 0.92, 0.84, 0.98], sc, &txt);
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    buff_y + 18.0,
+                    bw - 2.0,
+                    1.5,
+                    [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.55],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    buff_y + 18.0,
+                    (bw - 2.0) * pct.clamp(0.0, 1.0),
+                    1.5,
+                    col,
+                    sc,
+                );
+                self.draw_overlay_text_centered(
+                    0,
+                    bx + bw * 0.5 + 3.0,
+                    buff_y + 4.5,
+                    [0.96, 0.92, 0.84, 0.98],
+                    sc,
+                    &txt,
+                );
                 bx += bw + 6.0;
             }
         }
@@ -1146,10 +1337,7 @@ impl WgpuRenderer {
             self.draw_action_bar_nine_slice(ax, ay, aw, ah, sc);
         } else {
             self.draw_ornate_frame(
-                ax,
-                ay,
-                aw,
-                ah,
+                [ax, ay, aw, ah],
                 [0.038, 0.036, 0.038, 0.90],
                 [0.52, 0.44, 0.32, 0.72],
                 sc,
@@ -1198,15 +1386,34 @@ impl WgpuRenderer {
             }
             if self.ui_button_iron.is_some() {
                 let tint = if has_item {
-                    if hov { [1.22, 1.12, 0.90, 1.0] } else { [1.06, 0.96, 0.78, 1.0] }
+                    if hov {
+                        [1.22, 1.12, 0.90, 1.0]
+                    } else {
+                        [1.06, 0.96, 0.78, 1.0]
+                    }
                 } else if hov {
                     [1.08, 1.02, 0.94, 1.0]
                 } else {
                     [0.78, 0.76, 0.72, 0.95]
                 };
-                self.draw_horiz_three_slice(TexKey::UiButtonIron, px, r1_y, slot_w, slot_h, 32.0 / 384.0, 32.0 / 138.0, tint, sc);
+                self.draw_horiz_three_slice(
+                    TexKey::UiButtonIron,
+                    px,
+                    r1_y,
+                    slot_w,
+                    slot_h,
+                    32.0 / 384.0,
+                    32.0 / 138.0,
+                    tint,
+                    sc,
+                );
             } else {
-                self.draw_ui_box(px, r1_y, slot_w, slot_h, [0.05, 0.048, 0.046, 0.92], [0.46, 0.38, 0.26, 0.72], sc);
+                self.draw_ui_box(
+                    [px, r1_y, slot_w, slot_h],
+                    [0.05, 0.048, 0.046, 0.92],
+                    [0.46, 0.38, 0.26, 0.72],
+                    sc,
+                );
             }
             if has_item {
                 if self.fkey_tex[i].1.is_some() {
@@ -1229,11 +1436,32 @@ impl WgpuRenderer {
                         [0.0, 0.0, 0.0, 0.0],
                     );
                 } else {
-                    self.draw_hud_fill(px + slot_w - 11.0, r1_y + 12.0, 6.0, 6.0, [0.92, 0.68, 0.24, 0.94], sc);
+                    self.draw_hud_fill(
+                        px + slot_w - 11.0,
+                        r1_y + 12.0,
+                        6.0,
+                        6.0,
+                        [0.92, 0.68, 0.24, 0.94],
+                        sc,
+                    );
                 }
-                self.draw_hud_fill(px + 4.0, r1_y + slot_h - 2.0, slot_w - 8.0, 1.5, [0.95, 0.74, 0.32, 0.96], sc);
+                self.draw_hud_fill(
+                    px + 4.0,
+                    r1_y + slot_h - 2.0,
+                    slot_w - 8.0,
+                    1.5,
+                    [0.95, 0.74, 0.32, 0.96],
+                    sc,
+                );
             } else {
-                self.draw_overlay_text_centered(0, px + slot_w * 0.5, r1_y + 11.5, [0.48, 0.44, 0.40, 0.65], sc, "-");
+                self.draw_overlay_text_centered(
+                    0,
+                    px + slot_w * 0.5,
+                    r1_y + 11.5,
+                    [0.48, 0.44, 0.40, 0.65],
+                    sc,
+                    "-",
+                );
             }
             let fk = format!("F{}", i + 1);
             self.draw_overlay_text(0, px + 3.0, r1_y + 2.5, [0.96, 0.84, 0.52, 1.0], sc, &fk);
@@ -1250,16 +1478,44 @@ impl WgpuRenderer {
             _ => ("Walk", [0.50, 0.82, 0.54, 1.0]),
         };
         if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 66.0, slot_h]) {
-            tip = Some(("Movement Stance — Click to cycle Walk / Fast / Sneak", px + 33.0, dock_tip_y));
+            tip = Some((
+                "Movement Stance — Click to cycle Walk / Fast / Sneak",
+                px + 33.0,
+                dock_tip_y,
+            ));
         }
-        self.draw_ornate_button(px, r1_y, 66.0, slot_h, false, [0.52, 0.45, 0.34, 0.78], Some(spd_pip), spd_lbl, sc);
+        self.draw_ornate_button(
+            px,
+            r1_y,
+            66.0,
+            slot_h,
+            false,
+            [0.52, 0.45, 0.34, 0.78],
+            Some(spd_pip),
+            spd_lbl,
+            sc,
+        );
         px += 70.0;
 
         let act_w = (ax + aw - 10.0 - px).max(62.0);
         if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
-            tip = Some(("Interact [E] — Loot, open doors, or talk nearby", px + act_w * 0.5, dock_tip_y));
+            tip = Some((
+                "Interact [E] — Loot, open doors, or talk nearby",
+                px + act_w * 0.5,
+                dock_tip_y,
+            ));
         }
-        self.draw_ornate_button(px, r1_y, act_w, slot_h, false, [0.42, 0.72, 0.50, 0.82], Some([0.38, 0.86, 0.54, 1.0]), "Interact", sc);
+        self.draw_ornate_button(
+            px,
+            r1_y,
+            act_w,
+            slot_h,
+            false,
+            [0.42, 0.72, 0.50, 0.82],
+            Some([0.38, 0.86, 0.54, 1.0]),
+            "Interact",
+            sc,
+        );
 
         // Row 2: Full-width Endurance (EN) Bar + slim golden XP hairline
         let en_x = ax + 10.0;
@@ -1267,12 +1523,21 @@ impl WgpuRenderer {
         let en_w = aw - 20.0;
         let en_h = 14.0;
         if Self::point_in_rect(hm.0, hm.1, [en_x, en_y, en_w, en_h]) {
-            tip = Some(("Endurance (EN) — Used for running & attacks", en_x + en_w * 0.5, dock_tip_y));
+            tip = Some((
+                "Endurance (EN) — Used for running & attacks",
+                en_x + en_w * 0.5,
+                dock_tip_y,
+            ));
         }
         let en_frac = (st.endurance as f32 / st.max_endurance.max(1) as f32).clamp(0.0, 1.0);
         let en_lbl = format!("EN  {} / {}", st.endurance, st.max_endurance);
         self.draw_vital_bar(
-            en_x, en_y, en_w, en_h, en_frac, 0.0,
+            en_x,
+            en_y,
+            en_w,
+            en_h,
+            en_frac,
+            0.0,
             [0.035, 0.075, 0.048, 0.94],
             [0.18, 0.56, 0.32, 0.96],
             [0.36, 0.58, 0.42, 0.85],
@@ -1336,24 +1601,64 @@ impl WgpuRenderer {
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 128.0, nav[1], 60.0, nav[3]]) {
             tip = Some(("Engine & Graphics Settings [F12]", nav[0] + 158.0, nav[1] - 24.0));
         }
-        self.draw_ornate_button(nav[0], nav[1], 60.0, nav[3], bag_on, [0.64, 0.52, 0.32, 0.82], None, "Bag", sc);
-        self.draw_ornate_button(nav[0] + 64.0, nav[1], 60.0, nav[3], skl_on, [0.46, 0.58, 0.74, 0.82], None, "Skills", sc);
-        self.draw_ornate_button(nav[0] + 128.0, nav[1], 60.0, nav[3], f12_on, [0.54, 0.48, 0.38, 0.82], None, "Menu", sc);
+        self.draw_ornate_button(
+            nav[0],
+            nav[1],
+            60.0,
+            nav[3],
+            bag_on,
+            [0.64, 0.52, 0.32, 0.82],
+            None,
+            "Bag",
+            sc,
+        );
+        self.draw_ornate_button(
+            nav[0] + 64.0,
+            nav[1],
+            60.0,
+            nav[3],
+            skl_on,
+            [0.46, 0.58, 0.74, 0.82],
+            None,
+            "Skills",
+            sc,
+        );
+        self.draw_ornate_button(
+            nav[0] + 128.0,
+            nav[1],
+            60.0,
+            nav[3],
+            f12_on,
+            [0.54, 0.48, 0.38, 0.82],
+            None,
+            "Menu",
+            sc,
+        );
 
         // Contextual hover tooltip anchored over the hovered element (clamped to screen bounds)
         if let Some((txt, anchor_cx, anchor_y)) = tip {
             let tw = self.measure_ttf_text(0, txt) + 20.0;
-            let tx = (anchor_cx - tw * 0.5)
-                .clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0))
-                .floor();
+            let tx =
+                (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
             let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
             self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(tx, ty, tw, 18.0, [0.032, 0.028, 0.030, 0.94], [0.66, 0.54, 0.34, 0.84], sc);
-            self.draw_overlay_text_centered(0, tx + tw * 0.5, ty + 4.0, [0.97, 0.91, 0.76, 1.0], sc, txt);
+            self.draw_ui_box(
+                [tx, ty, tw, 18.0],
+                [0.032, 0.028, 0.030, 0.94],
+                [0.66, 0.54, 0.34, 0.84],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                0,
+                tx + tw * 0.5,
+                ty + 4.0,
+                [0.97, 0.91, 0.76, 1.0],
+                sc,
+                txt,
+            );
         }
     }
 }
-
 
 #[cfg(test)]
 #[path = "hud_tests.rs"]

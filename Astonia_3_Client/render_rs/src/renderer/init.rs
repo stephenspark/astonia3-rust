@@ -14,9 +14,8 @@ impl WgpuRenderer {
             backends: wgpu::Backends::PRIMARY,
             ..Default::default()
         });
-        let surface = instance
-            .create_surface(window)
-            .map_err(|e| format!("create_surface: {e}"))?;
+        let surface =
+            instance.create_surface(window).map_err(|e| format!("create_surface: {e}"))?;
         Self::new_from_surface(instance, surface, width, height, max_sc)
     }
 
@@ -40,7 +39,7 @@ impl WgpuRenderer {
         let backend_name = match info.backend {
             wgpu::Backend::Dx12 => "DX12".to_string(),
             wgpu::Backend::Vulkan => "Vulkan".to_string(),
-            other => format!("{:?}", other),
+            other => format!("{other:?}"),
         };
         let adapter_name = info.name.clone();
 
@@ -48,8 +47,7 @@ impl WgpuRenderer {
             &wgpu::DeviceDescriptor {
                 label: Some("astonia_wgpu_device"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default()
-                    .using_resolution(adapter.limits()),
+                required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
             },
             None,
@@ -61,15 +59,13 @@ impl WgpuRenderer {
             .formats
             .iter()
             .copied()
-            .find(|f| *f == wgpu::TextureFormat::Bgra8Unorm || *f == wgpu::TextureFormat::Rgba8Unorm)
-            .unwrap_or(caps.formats[0]);
-        let hdr_format_opt = caps
-            .formats
-            .iter()
-            .copied()
             .find(|f| {
-                *f == wgpu::TextureFormat::Rgba16Float || *f == wgpu::TextureFormat::Rgb10a2Unorm
-            });
+                *f == wgpu::TextureFormat::Bgra8Unorm || *f == wgpu::TextureFormat::Rgba8Unorm
+            })
+            .unwrap_or(caps.formats[0]);
+        let hdr_format_opt = caps.formats.iter().copied().find(|f| {
+            *f == wgpu::TextureFormat::Rgba16Float || *f == wgpu::TextureFormat::Rgb10a2Unorm
+        });
         let swap_format = sdr_format;
 
         let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
@@ -465,11 +461,7 @@ impl WgpuRenderer {
 
         let rt_grid_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("rt_grid_tex"),
-            size: wgpu::Extent3d {
-                width: RT_GRID_W,
-                height: RT_GRID_H,
-                depth_or_array_layers: 1,
-            },
+            size: wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -482,16 +474,13 @@ impl WgpuRenderer {
         let make_rt_gi = |label: &str| {
             let tex = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
-                size: wgpu::Extent3d {
-                    width: RT_GI_W,
-                    height: RT_GI_H,
-                    depth_or_array_layers: 1,
-                },
+                size: wgpu::Extent3d { width: RT_GI_W, height: RT_GI_H, depth_or_array_layers: 1 },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Rgba16Float,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             });
             let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
@@ -548,10 +537,7 @@ impl WgpuRenderer {
                         binding: 3,
                         resource: wgpu::BindingResource::Sampler(&sampler_nearest),
                     },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: u_scene.as_entire_binding(),
-                    },
+                    wgpu::BindGroupEntry { binding: 4, resource: u_scene.as_entire_binding() },
                 ],
             })
         };
@@ -575,14 +561,8 @@ impl WgpuRenderer {
             label: Some("bg_part_cs"),
             layout: &part_cs_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: part_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: u_part_sim.as_entire_binding(),
-                },
+                wgpu::BindGroupEntry { binding: 0, resource: part_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: u_part_sim.as_entire_binding() },
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&rt_grid_view),
@@ -597,14 +577,8 @@ impl WgpuRenderer {
             label: Some("bg_part_draw"),
             layout: &part_draw_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: part_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: u_part_sim.as_entire_binding(),
-                },
+                wgpu::BindGroupEntry { binding: 0, resource: part_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: u_part_sim.as_entire_binding() },
             ],
         });
 
@@ -730,6 +704,7 @@ impl WgpuRenderer {
             ui_chat_frame: None,
             ui_button_crimson: None,
             ui_button_iron: None,
+            ui_move_target: None,
             ui_bar_frame: None,
             ui_drawer_panel: None,
             ui_globe_frame: None,
@@ -785,9 +760,6 @@ impl WgpuRenderer {
             cur_fps: 0.0,
             fps_frames: 0,
             fps_last_ms: 0,
-            session_start: now,
-            session_exp: 0,
-            session_gold: 0,
             tuning: RenderTuning::default(),
             dragging_slider: None,
             panel_mouse_captured: false,
@@ -825,10 +797,7 @@ impl WgpuRenderer {
                 label: Some(label),
                 layout: scene_bgl,
                 entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: u_scene.as_entire_binding(),
-                    },
+                    wgpu::BindGroupEntry { binding: 0, resource: u_scene.as_entire_binding() },
                     wgpu::BindGroupEntry {
                         binding: 1,
                         resource: wgpu::BindingResource::TextureView(rt_grid_view),
@@ -1056,28 +1025,13 @@ impl WgpuRenderer {
             bind_group_layouts: &[world_post_bgl],
             push_constant_ranges: &[],
         });
-        let world_post = make_fs_pipe(
-            "world_post",
-            &world_post_layout,
-            "fs_world_post",
-            hdr_format,
-            None,
-        );
+        let world_post =
+            make_fs_pipe("world_post", &world_post_layout, "fs_world_post", hdr_format, None);
 
-        let bloom_extract = make_fs_pipe(
-            "bloom_extract",
-            &post_layout,
-            "fs_bloom_extract",
-            hdr_format,
-            None,
-        );
-        let kawase_down = make_fs_pipe(
-            "kawase_down",
-            &post_layout,
-            "fs_kawase_down",
-            hdr_format,
-            None,
-        );
+        let bloom_extract =
+            make_fs_pipe("bloom_extract", &post_layout, "fs_bloom_extract", hdr_format, None);
+        let kawase_down =
+            make_fs_pipe("kawase_down", &post_layout, "fs_kawase_down", hdr_format, None);
         let kawase_up = make_fs_pipe(
             "kawase_up",
             &post_layout,
@@ -1154,12 +1108,19 @@ impl WgpuRenderer {
         );
         let err = pollster::block_on(self.device.pop_error_scope());
         if let Some(e) = err {
-            eprintln!("WGSL hot-reload error in {}: {}", path, e);
-            self.spawn_popup("WGSL Syntax Error (see console)", 255, 90, 90, self.log_w / 2 - 80, 120);
+            eprintln!("WGSL hot-reload error in {path}: {e}");
+            self.spawn_popup(
+                "WGSL Syntax Error (see console)",
+                255,
+                90,
+                90,
+                self.log_w / 2 - 80,
+                120,
+            );
             false
         } else {
             self.pipes = new_pipes;
-            println!("NOTE: Hot-reloaded WGSL shaders from {}", path);
+            println!("NOTE: Hot-reloaded WGSL shaders from {path}");
             self.spawn_popup("WGSL Shaders Reloaded!", 120, 255, 160, self.log_w / 2 - 60, 120);
             true
         }
@@ -1219,11 +1180,7 @@ impl WgpuRenderer {
         let make_hdr = |label: &str, tw: u32, th: u32, extra_usage: wgpu::TextureUsages| {
             let tex = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
-                size: wgpu::Extent3d {
-                    width: tw,
-                    height: th,
-                    depth_or_array_layers: 1,
-                },
+                size: wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: 1 },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -1241,11 +1198,16 @@ impl WgpuRenderer {
         let (world_snap_tex, world_snap_view) =
             make_hdr("world_snap", w, h, wgpu::TextureUsages::COPY_DST);
 
-        let (bm0, bv0) = make_hdr("bloom_m0", mip_sizes[0].0, mip_sizes[0].1, wgpu::TextureUsages::empty());
-        let (bm1, bv1) = make_hdr("bloom_m1", mip_sizes[1].0, mip_sizes[1].1, wgpu::TextureUsages::empty());
-        let (bm2, bv2) = make_hdr("bloom_m2", mip_sizes[2].0, mip_sizes[2].1, wgpu::TextureUsages::empty());
-        let (bm3, bv3) = make_hdr("bloom_m3", mip_sizes[3].0, mip_sizes[3].1, wgpu::TextureUsages::empty());
-        let (frosted_tex, frosted_view) = make_hdr("frosted_ui", frost_w, frost_h, wgpu::TextureUsages::empty());
+        let (bm0, bv0) =
+            make_hdr("bloom_m0", mip_sizes[0].0, mip_sizes[0].1, wgpu::TextureUsages::empty());
+        let (bm1, bv1) =
+            make_hdr("bloom_m1", mip_sizes[1].0, mip_sizes[1].1, wgpu::TextureUsages::empty());
+        let (bm2, bv2) =
+            make_hdr("bloom_m2", mip_sizes[2].0, mip_sizes[2].1, wgpu::TextureUsages::empty());
+        let (bm3, bv3) =
+            make_hdr("bloom_m3", mip_sizes[3].0, mip_sizes[3].1, wgpu::TextureUsages::empty());
+        let (frosted_tex, frosted_view) =
+            make_hdr("frosted_ui", frost_w, frost_h, wgpu::TextureUsages::empty());
 
         let make_ubuf = |label: &str, size: usize| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -1258,16 +1220,8 @@ impl WgpuRenderer {
 
         let ps = std::mem::size_of::<PostParams>();
         let u_extract = make_ubuf("u_extract", ps);
-        let u_down = [
-            make_ubuf("u_down0", ps),
-            make_ubuf("u_down1", ps),
-            make_ubuf("u_down2", ps),
-        ];
-        let u_up = [
-            make_ubuf("u_up0", ps),
-            make_ubuf("u_up1", ps),
-            make_ubuf("u_up2", ps),
-        ];
+        let u_down = [make_ubuf("u_down0", ps), make_ubuf("u_down1", ps), make_ubuf("u_down2", ps)];
+        let u_up = [make_ubuf("u_up0", ps), make_ubuf("u_up1", ps), make_ubuf("u_up2", ps)];
         let u_frost = make_ubuf("u_frost", ps);
         let u_world_post = make_ubuf("u_world_post", std::mem::size_of::<WorldPostParams>());
         let u_composite = make_ubuf("u_composite", ps);
@@ -1285,10 +1239,7 @@ impl WgpuRenderer {
                         binding: 1,
                         resource: wgpu::BindingResource::Sampler(sampler_linear),
                     },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: ubuf.as_entire_binding(),
-                    },
+                    wgpu::BindGroupEntry { binding: 2, resource: ubuf.as_entire_binding() },
                 ],
             })
         };
@@ -1319,10 +1270,7 @@ impl WgpuRenderer {
                         binding: 1,
                         resource: wgpu::BindingResource::Sampler(sampler_linear),
                     },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: u_world_post.as_entire_binding(),
-                    },
+                    wgpu::BindGroupEntry { binding: 2, resource: u_world_post.as_entire_binding() },
                     wgpu::BindGroupEntry {
                         binding: 3,
                         resource: wgpu::BindingResource::TextureView(rt_grid_view),
@@ -1353,10 +1301,7 @@ impl WgpuRenderer {
                     binding: 1,
                     resource: wgpu::BindingResource::Sampler(sampler_linear),
                 },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: u_composite.as_entire_binding(),
-                },
+                wgpu::BindGroupEntry { binding: 2, resource: u_composite.as_entire_binding() },
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&bv0),
@@ -1405,11 +1350,7 @@ impl WgpuRenderer {
     ) -> GpuTex {
         let tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("sprite_tex"),
-            size: wgpu::Extent3d {
-                width: w.max(1),
-                height: h.max(1),
-                depth_or_array_layers: 1,
-            },
+            size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -1431,11 +1372,7 @@ impl WgpuRenderer {
                 bytes_per_row: Some(w * 4),
                 rows_per_image: Some(h),
             },
-            wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
 
         let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
@@ -1470,12 +1407,7 @@ impl WgpuRenderer {
             ],
         });
 
-        GpuTex {
-            tex,
-            _view: view,
-            bg_linear,
-            bg_nearest,
-        }
+        GpuTex { tex, _view: view, bg_linear, bg_nearest }
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -1518,5 +1450,4 @@ impl WgpuRenderer {
         self.bg_water_a = wa;
         self.bg_water_b = wb;
     }
-
 }

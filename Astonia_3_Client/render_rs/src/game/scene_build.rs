@@ -2,21 +2,27 @@
 //! Direct ABI-compatible port of `display_game_spells`, `display_game_spells2`,
 //! and `display_game_map` from `Astonia_3_Client/moac/game.c`.
 
-use crate::{hd_add_distortion, hd_add_light, hd_draw_magic_ring, hd_draw_world_label, hd_set_target_frame, hd_spawn_particles, hd_trigger_shake};
 use crate::display::window::{DD_CFG, VIEW};
 use crate::gui::math::{mtos, stom, MAP_SCROLL};
-use crate::gui::state::{SEL, GUI_CFG, GUI_RT};
-use crate::net::{SYNC, PLAYER_STATE, WORLD};
+use crate::gui::state::{GUI_CFG, GUI_RT, SEL};
+use crate::net::{PLAYER_STATE, SYNC, WORLD};
+use crate::{
+    hd_add_distortion, hd_add_light, hd_draw_magic_ring, hd_draw_world_label, hd_set_target_frame,
+    hd_spawn_particles, hd_trigger_shake,
+};
 use std::f64::consts::PI;
 use std::ffi::c_char;
 
-use crate::game::display_list::{dl_autogrid, dl_call_bless, dl_call_potion, dl_call_pulse, dl_call_pulseback, dl_call_rain2, dl_call_shadow, dl_call_strike, dl_next_set, dl_play, DL_STATS, TARGET_LOCK, DL_BUF};
+use crate::game::display_list::{
+    dl_autogrid, dl_call_bless, dl_call_potion, dl_call_pulse, dl_call_pulseback, dl_call_rain2,
+    dl_call_shadow, dl_call_strike, dl_next_set, dl_play, DL_BUF, DL_STATS, TARGET_LOCK,
+};
 use crate::game::map::{get_sink, hd_is_friendly_char};
 use crate::game::overlays::{add_bubble, display_game_act, show_bubbles, trans_x, trans_y, CDdfx};
 use crate::net::protocol::is_char_ceffect;
-use crate::sprite::{get_lay_sprite, get_offset_sprite};
 use crate::net::server_effects::find_ceffect;
 use crate::net::server_map::{CComplexSprite, CMap};
+use crate::sprite::{get_lay_sprite, get_offset_sprite};
 
 const DIST: i32 = crate::net::server_map::DIST as i32;
 const MAPDX: usize = crate::net::server_map::MAPDX;
@@ -52,7 +58,6 @@ const MMF_STRAIGHT_L: i32 = 1 << 7;
 const MMF_STRAIGHT_R: i32 = 1 << 8;
 
 const EXF_BRIGHT: u32 = 1 << 0;
-const PAC_MOVE: i32 = 1;
 
 #[inline]
 const fn irgb(r: i32, g: i32, b: i32) -> u16 {
@@ -102,16 +107,11 @@ fn apply_underwater_tint(ddfx: &mut CDdfx, flags: u32) {
 }
 
 #[inline]
-fn apply_neighbor_lights(
-    ddfx: &mut CDdfx,
-    q_mn: &[i32; 9],
-    cells: &[CMap],
-    default_light: i32,
-) {
+fn apply_neighbor_lights(ddfx: &mut CDdfx, q_mn: &[i32; 9], cells: &[CMap], default_light: i32) {
     let pick = |slot: usize| -> i8 {
         let mna = q_mn[slot];
         if mna != 0 && cells[mna as usize].rlight != 0 {
-            cells[mna as usize].rlight as i8
+            cells[mna as usize].rlight
         } else {
             default_light as i8
         }
@@ -121,7 +121,6 @@ fn apply_neighbor_lights(
     ddfx.ul = pick(1);
     ddfx.dl = pick(7);
 }
-
 
 pub fn display_game_spells() {
     unsafe {
@@ -203,8 +202,8 @@ pub fn display_game_spells() {
                     match ef_type {
                         1 => {
                             // shield: [2]=cn, [3]=start
-                            let diff = SYNC.tick - ef[3];
-                            if diff < 3 {
+                            let diff = (SYNC.tick - ef[3]) * 24 / crate::net::current_tickrate();
+                            if (0..3).contains(&diff) {
                                 let dl = dl_next_set(
                                     GME_LAY,
                                     1002 + diff,
@@ -268,8 +267,12 @@ pub fn display_game_spells() {
 
                             let h1 = if mna >= 0 && map_cells[mna as usize].cn != 0 {
                                 let ang = 2.0 * PI * (GUI_RT.now % 1000) as f64 / 1000.0;
-                                x1 = x1 + map_cells[mna as usize].xadd as i32 + (ang.cos() * 16.0) as i32;
-                                y1 = y1 + map_cells[mna as usize].yadd as i32 + (ang.sin() * 8.0) as i32;
+                                x1 = x1
+                                    + map_cells[mna as usize].xadd as i32
+                                    + (ang.cos() * 16.0) as i32;
+                                y1 = y1
+                                    + map_cells[mna as usize].yadd as i32
+                                    + (ang.sin() * 8.0) as i32;
                                 50
                             } else {
                                 20
@@ -308,17 +311,15 @@ pub fn display_game_spells() {
                         }
                         7 => {
                             // explode: [2]=start, [3]=base
-                            let diff = SYNC.tick - ef[2];
-                            if diff < 8 {
+                            let raw_diff = SYNC.tick - ef[2];
+                            let diff = raw_diff * 24 / crate::net::current_tickrate();
+                            if (0..8).contains(&diff) {
                                 let x = scrx;
                                 let y = scry;
                                 let base = ef[3];
                                 let dx = 15;
-                                let sprite = if (50450..=50454).contains(&base) {
-                                    50450
-                                } else {
-                                    base
-                                };
+                                let sprite =
+                                    if (50450..=50454).contains(&base) { 50450 } else { base };
 
                                 let fade = 1.0 - diff as f32 / 8.0;
                                 hd_add_light(
@@ -332,7 +333,7 @@ pub fn display_game_spells() {
                                     1.15 * fade,
                                     1.0,
                                 );
-                                if diff == 0 && crate::RENDER_CFG.subtick_alpha < 0.05 {
+                                if raw_diff == 0 && crate::RENDER_CFG.subtick_alpha < 0.05 {
                                     hd_spawn_particles(
                                         x as f32,
                                         (y - 14) as f32,
@@ -412,12 +413,27 @@ pub fn display_game_spells() {
                         }
                         9 => {
                             // bless: [2]=cn, [3]=start, [4]=stop, [5]=strength
-                            dl_call_bless(GME_LAY, scrx + mxadd, scry + myadd, ef[4] - SYNC.tick, ef[5], 1);
-                            dl_call_bless(GME_LAY, scrx + mxadd, scry + myadd, ef[4] - SYNC.tick, ef[5], 0);
+                            dl_call_bless(
+                                GME_LAY,
+                                scrx + mxadd,
+                                scry + myadd,
+                                ef[4] - SYNC.tick,
+                                ef[5],
+                                1,
+                            );
+                            dl_call_bless(
+                                GME_LAY,
+                                scrx + mxadd,
+                                scry + myadd,
+                                ef[4] - SYNC.tick,
+                                ef[5],
+                                0,
+                            );
                         }
                         10 => {
                             // heal: [2]=cn, [3]=start
-                            if SYNC.tick - ef[3] < 4 {
+                            let diff = (SYNC.tick - ef[3]) * 24 / crate::net::current_tickrate();
+                            if (0..4).contains(&diff) {
                                 let dl = dl_next_set(
                                     GME_LAY,
                                     50114,
@@ -434,7 +450,8 @@ pub fn display_game_spells() {
                             // burn
                             let x = scrx + mxadd;
                             let y = scry + myadd - 3;
-                            let dl = dl_next_set(GME_LAY, 1024 + (SYNC.tick % 10), x, y, DDFX_NLIGHT);
+                            let dl =
+                                dl_next_set(GME_LAY, 1024 + (SYNC.tick % 10), x, y, DDFX_NLIGHT);
                             if dl.is_null() {
                                 crate::log_note!("error in burn #1");
                             } else {
@@ -456,9 +473,10 @@ pub fn display_game_spells() {
                         }
                         13 => {
                             // mist: [2]=start
-                            let diff = SYNC.tick - ef[2];
-                            if diff < 24 {
-                                let dl = dl_next_set(GME_LAY + 1, 1034 + diff, scrx, scry, DDFX_NLIGHT);
+                            let diff = (SYNC.tick - ef[2]) * 24 / crate::net::current_tickrate();
+                            if (0..24).contains(&diff) {
+                                let dl =
+                                    dl_next_set(GME_LAY + 1, 1034 + diff, scrx, scry, DDFX_NLIGHT);
                                 if dl.is_null() {
                                     crate::log_note!("error in mist #1");
                                 }
@@ -466,8 +484,22 @@ pub fn display_game_spells() {
                         }
                         14 => {
                             // potion: [2]=cn, [3]=start, [4]=stop, [5]=strength
-                            dl_call_potion(GME_LAY, scrx + mxadd, scry + myadd, ef[4] - SYNC.tick, ef[5], 1);
-                            dl_call_potion(GME_LAY, scrx + mxadd, scry + myadd, ef[4] - SYNC.tick, ef[5], 0);
+                            dl_call_potion(
+                                GME_LAY,
+                                scrx + mxadd,
+                                scry + myadd,
+                                ef[4] - SYNC.tick,
+                                ef[5],
+                                1,
+                            );
+                            dl_call_potion(
+                                GME_LAY,
+                                scrx + mxadd,
+                                scry + myadd,
+                                ef[4] - SYNC.tick,
+                                ef[5],
+                                0,
+                            );
                         }
                         15 => {
                             // earthrain: [2]=strength
@@ -476,8 +508,10 @@ pub fn display_game_spells() {
                         }
                         16 => {
                             // earthmud
-                            let mapx = (mn % MAPDX) as i32 + PLAYER_STATE.originx - (MAPDX as i32) / 2;
-                            let mapy = (mn / MAPDX) as i32 + PLAYER_STATE.originy - (MAPDY as i32) / 2;
+                            let mapx =
+                                (mn % MAPDX) as i32 + PLAYER_STATE.originx - (MAPDX as i32) / 2;
+                            let mapy =
+                                (mn / MAPDX) as i32 + PLAYER_STATE.originy - (MAPDY as i32) / 2;
                             let dl = dl_next_set(
                                 GME_LAY - 1,
                                 50254 + (mapx % 3) + ((mapy / 3) % 3),
@@ -493,12 +527,43 @@ pub fn display_game_spells() {
                         }
                         21 => {
                             // pulse: [2]=start
-                            let size = ((SYNC.tick - ef[2]) % 6) * 4 + 10;
+                            let size =
+                                (((SYNC.tick - ef[2]) * 24 / crate::net::current_tickrate()) % 6)
+                                    * 4
+                                    + 10;
                             for n in 0..4 {
-                                dl_call_pulse(GME_LAY, scrx, scry - 3, n, size + 1, irgb(0, 12, 0) as i32);
-                                dl_call_pulse(GME_LAY, scrx, scry - 2, n, size - 2, irgb(0, 16, 0) as i32);
-                                dl_call_pulse(GME_LAY, scrx, scry - 1, n, size - 1, irgb(0, 20, 0) as i32);
-                                dl_call_pulse(GME_LAY, scrx, scry, n, size, irgb(16, 31, 16) as i32);
+                                dl_call_pulse(
+                                    GME_LAY,
+                                    scrx,
+                                    scry - 3,
+                                    n,
+                                    size + 1,
+                                    irgb(0, 12, 0) as i32,
+                                );
+                                dl_call_pulse(
+                                    GME_LAY,
+                                    scrx,
+                                    scry - 2,
+                                    n,
+                                    size - 2,
+                                    irgb(0, 16, 0) as i32,
+                                );
+                                dl_call_pulse(
+                                    GME_LAY,
+                                    scrx,
+                                    scry - 1,
+                                    n,
+                                    size - 1,
+                                    irgb(0, 20, 0) as i32,
+                                );
+                                dl_call_pulse(
+                                    GME_LAY,
+                                    scrx,
+                                    scry,
+                                    n,
+                                    size,
+                                    irgb(16, 31, 16) as i32,
+                                );
                             }
                         }
                         22 => {
@@ -510,11 +575,8 @@ pub fn display_game_spells() {
                             let mut y1 = 0i32;
                             mtos(mapx, mapy, &mut x1, &mut y1);
 
-                            let h1 = if mna >= 0 && map_cells[mna as usize].cn != 0 {
-                                50
-                            } else {
-                                20
-                            };
+                            let h1 =
+                                if mna >= 0 && map_cells[mna as usize].cn != 0 { 50 } else { 20 };
                             let x2 = scrx + mxadd;
                             let y2 = scry + myadd;
                             let h2 = 25;
@@ -524,8 +586,8 @@ pub fn display_game_spells() {
                         }
                         23 => {
                             // firering: [2]=cn, [3]=start
-                            let diff = SYNC.tick - ef[3];
-                            if diff < 7 {
+                            let diff = (SYNC.tick - ef[3]) * 24 / crate::net::current_tickrate();
+                            if (0..7).contains(&diff) {
                                 let dl1 = dl_next_set(
                                     GME_LAY,
                                     51601 + diff * 2,
@@ -537,13 +599,8 @@ pub fn display_game_spells() {
                                     (*dl1).h = 40;
                                     apply_underwater_tint(&mut (*dl1).ddfx, mflags);
                                 }
-                                let dl2 = dl_next_set(
-                                    GME_LAY,
-                                    51600 + diff * 2,
-                                    scrx,
-                                    scry,
-                                    DDFX_NLIGHT,
-                                );
+                                let dl2 =
+                                    dl_next_set(GME_LAY, 51600 + diff * 2, scrx, scry, DDFX_NLIGHT);
                                 if !dl2.is_null() {
                                     (*dl2).h = 20;
                                     apply_underwater_tint(&mut (*dl2).ddfx, mflags);
@@ -635,7 +692,15 @@ pub fn display_game_spells2() {
                     );
                     hd_add_distortion(x as f32, (y - 16) as f32, VIEW.x_offset, 48.0, 1.15, 1);
                     if crate::RENDER_CFG.subtick_alpha < 0.08 {
-                        hd_spawn_particles(x as f32, (y - 18) as f32, VIEW.x_offset, 1.0, 0.50, 0.12, 2);
+                        hd_spawn_particles(
+                            x as f32,
+                            (y - 18) as f32,
+                            VIEW.x_offset,
+                            1.0,
+                            0.50,
+                            0.12,
+                            2,
+                        );
                     }
                     let dl2 = dl_next_set(GME_LAY, 1001, x, y, DDFX_NLIGHT);
                     if dl2.is_null() {
@@ -890,11 +955,7 @@ pub fn display_game_map(cmap: *mut CMap) {
                         cell.ri.sprite as i32,
                         scrx,
                         scry - 8,
-                        if SEL.itmsel == mn || it_locked {
-                            DDFX_BRIGHT
-                        } else {
-                            light
-                        },
+                        if SEL.itmsel == mn || it_locked { DDFX_BRIGHT } else { light },
                     );
                     if dl.is_null() {
                         crate::log_note!("error in game #8 ({},{})", cell.ri.sprite, cell.isprite);
@@ -902,7 +963,9 @@ pub fn display_game_map(cmap: *mut CMap) {
                     }
                     if SEL.itmsel == mn
                         || it_locked
-                        || (crate::RENDER_CFG.highlight_all != 0 && it_kind != 0 && cell.rlight >= 4)
+                        || (crate::RENDER_CFG.highlight_all != 0
+                            && it_kind != 0
+                            && cell.rlight >= 4)
                     {
                         (*dl).highlight = if it_kind != 0 { it_kind as u8 } else { 1 };
                     }
@@ -917,11 +980,8 @@ pub fn display_game_map(cmap: *mut CMap) {
                                 && it_dist2 <= 196
                                 && cell.rlight >= 4))
                     {
-                        let ilbl = if it_kind == 1 {
-                            c"Loot".as_ptr()
-                        } else {
-                            c"Interact".as_ptr()
-                        };
+                        let ilbl =
+                            if it_kind == 1 { c"Loot".as_ptr() } else { c"Interact".as_ptr() };
                         hd_draw_world_label(
                             scrx as f32,
                             (scry - 24) as f32,
@@ -965,8 +1025,11 @@ pub fn display_game_map(cmap: *mut CMap) {
                     let is_self = mn == center_mn;
                     let is_fr = if is_self { 1 } else { hd_is_friendly_char(mn) };
                     let mcn = main_cells[mn as usize].cn;
-                    let ch_locked =
-                        is_main_map && !is_self && TARGET_LOCK.kind == 1 && mcn != 0 && mcn == TARGET_LOCK.cn;
+                    let ch_locked = is_main_map
+                        && !is_self
+                        && TARGET_LOCK.kind == 1
+                        && mcn != 0
+                        && mcn == TARGET_LOCK.cn;
                     let ch_dx = (mn % (MAPDX as i32)) - (MAPDX as i32) / 2;
                     let ch_dy = (mn / (MAPDX as i32)) - (MAPDY as i32) / 2;
                     let ch_dist2 = ch_dx * ch_dx + ch_dy * ch_dy;
@@ -975,12 +1038,10 @@ pub fn display_game_map(cmap: *mut CMap) {
 
                     dl_call_shadow(GND_LAY + 8, cx, cy + 2, 13, 6, 38);
                     if ch_locked {
-                        let pulse = 0.65 + 0.35 * (crate::util::ticks_ms() as f64 * 0.008).sin() as f32;
-                        let (r, g, b) = if is_fr != 0 {
-                            (0.30, 0.85, 1.0)
-                        } else {
-                            (1.0, 0.78, 0.22)
-                        };
+                        let pulse =
+                            0.65 + 0.35 * (crate::util::ticks_ms() as f64 * 0.008).sin() as f32;
+                        let (r, g, b) =
+                            if is_fr != 0 { (0.30, 0.85, 1.0) } else { (1.0, 0.78, 0.22) };
                         hd_draw_magic_ring(
                             cx as f32,
                             (cy + 1) as f32,
@@ -1002,11 +1063,7 @@ pub fn display_game_map(cmap: *mut CMap) {
                         cell.rc.sprite as i32,
                         cx,
                         cy,
-                        if SEL.chrsel == mn || ch_locked {
-                            DDFX_BRIGHT
-                        } else {
-                            light
-                        },
+                        if SEL.chrsel == mn || ch_locked { DDFX_BRIGHT } else { light },
                     );
                     if dl.is_null() {
                         crate::log_note!("error in game #9");
@@ -1026,7 +1083,9 @@ pub fn display_game_map(cmap: *mut CMap) {
                         && !is_self
                         && (SEL.chrsel == mn
                             || ch_locked
-                            || (crate::RENDER_CFG.highlight_all != 0 && ch_dist2 <= 256 && cell.rlight >= 4))
+                            || (crate::RENDER_CFG.highlight_all != 0
+                                && ch_dist2 <= 256
+                                && cell.rlight >= 4))
                     {
                         let mut lbl_buf = [0u8; 96];
                         let base_name = if mcn > 0
@@ -1048,9 +1107,12 @@ pub fn display_game_map(cmap: *mut CMap) {
                         };
                         let mut w = &mut lbl_buf[..95];
                         if lv > 0 {
-                            let _ = std::io::Write::write_fmt(&mut w, format_args!("{}  Lv.{}", base_name, lv));
+                            let _ = std::io::Write::write_fmt(
+                                &mut w,
+                                format_args!("{base_name}  Lv.{lv}"),
+                            );
                         } else {
-                            let _ = std::io::Write::write_fmt(&mut w, format_args!("{}", base_name));
+                            let _ = std::io::Write::write_fmt(&mut w, format_args!("{base_name}"));
                         }
                         let written = 95 - w.len();
                         lbl_buf[written] = 0;
@@ -1106,12 +1168,9 @@ pub fn display_game_map(cmap: *mut CMap) {
                                 ((*dl).ddfx.sat as i32 + (ef[5] / 4) + 5).min(20) as i8;
                             (*dl).ddfx.clight =
                                 ((*dl).ddfx.clight as i32 + ef[5] * 2 + 40).min(120) as i8;
-                            (*dl).ddfx.cr =
-                                ((*dl).ddfx.cr as i32 + ef[5] * 2 + 40).min(120) as i8;
-                            (*dl).ddfx.cg =
-                                ((*dl).ddfx.cg as i32 - ef[5] * 2 - 40).max(-120) as i8;
-                            (*dl).ddfx.cb =
-                                ((*dl).ddfx.cb as i32 - ef[5] * 2 - 40).max(-120) as i8;
+                            (*dl).ddfx.cr = ((*dl).ddfx.cr as i32 + ef[5] * 2 + 40).min(120) as i8;
+                            (*dl).ddfx.cg = ((*dl).ddfx.cg as i32 - ef[5] * 2 - 40).max(-120) as i8;
+                            (*dl).ddfx.cb = ((*dl).ddfx.cb as i32 - ef[5] * 2 - 40).max(-120) as i8;
                         }
                     }
 
@@ -1172,13 +1231,8 @@ pub fn display_game_map(cmap: *mut CMap) {
                 dl_autogrid();
             }
 
-            if PLAYER_STATE.act == PAC_MOVE {
-                display_game_act();
-            }
             dl_play();
-            if PLAYER_STATE.act != PAC_MOVE {
-                display_game_act();
-            }
+            display_game_act();
 
             // Top-Center Target Frame (Tab-locked takes priority over hover)
             let mut tf_set = false;
@@ -1200,11 +1254,7 @@ pub fn display_game_map(cmap: *mut CMap) {
                     } else {
                         c"Enemy".as_ptr()
                     };
-                    let lv = if cn < MAXCHARS {
-                        players[cn].level as i32
-                    } else {
-                        0
-                    };
+                    let lv = if cn < MAXCHARS { players[cn].level as i32 } else { 0 };
                     hd_set_target_frame(
                         1,
                         nm,
@@ -1267,11 +1317,7 @@ pub fn display_game_map(cmap: *mut CMap) {
                 } else {
                     c"Enemy".as_ptr()
                 };
-                let lv = if cn < MAXCHARS {
-                    players[cn].level as i32
-                } else {
-                    0
-                };
+                let lv = if cn < MAXCHARS { players[cn].level as i32 } else { 0 };
                 hd_set_target_frame(
                     1,
                     nm,

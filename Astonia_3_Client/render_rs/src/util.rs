@@ -1,9 +1,9 @@
 //! RNG, file I/O, validation helpers, and `conflict.dat`/`vendor.dat` options persistence.
 //! Direct replacement for the utility helpers previously in `Astonia_3_Client/moac/main.c`.
 
+use crate::app::APP;
+use crate::display::window::DD_CFG;
 use crate::hd_launcher_load_prefs;
-use crate::display::window::{DD_CFG};
-use crate::app::{APP};
 use crate::net::NET;
 use std::ffi::c_char;
 use std::fs::File;
@@ -135,22 +135,35 @@ pub fn load_options() {
 
         if let Ok(mut f) = File::open("conflict.dat") {
             let mut v = 0i32;
-            read_i32(&mut f, &mut v); DD_CFG.usealpha = v;
-            read_i32(&mut f, &mut v); DD_CFG.usesysmem = v;
-            read_i32(&mut f, &mut v); DD_CFG.maxtile = v;
+            read_i32(&mut f, &mut v);
+            DD_CFG.usealpha = v;
+            read_i32(&mut f, &mut v);
+            DD_CFG.usesysmem = v;
+            read_i32(&mut f, &mut v);
+            DD_CFG.maxtile = v;
             let _ = f.read_exact(&mut *(&raw mut crate::net::PLAYER_STATE.username));
             let _ = f.read_exact(&mut *(&raw mut crate::net::PLAYER_STATE.password));
-            read_i32(&mut f, &mut v); APP.save_pwd = v;
-            read_i32(&mut f, &mut v); APP.opt_res = v;
-            read_i32(&mut f, &mut v); APP.reduce_light = v;
-            read_i32(&mut f, &mut v); APP.reduce_anim = v;
-            read_i32(&mut f, &mut v); APP.shade_walls = v;
-            read_i32(&mut f, &mut v); APP.shade_floor = v;
-            read_i32(&mut f, &mut v); APP.largetext = v;
-            read_i32(&mut f, &mut v); APP.enable_sound = v;
+            read_i32(&mut f, &mut v);
+            APP.save_pwd = v;
+            read_i32(&mut f, &mut v);
+            APP.opt_res = v;
+            read_i32(&mut f, &mut v);
+            APP.reduce_light = v;
+            read_i32(&mut f, &mut v);
+            APP.reduce_anim = v;
+            read_i32(&mut f, &mut v);
+            APP.shade_walls = v;
+            read_i32(&mut f, &mut v);
+            APP.shade_floor = v;
+            read_i32(&mut f, &mut v);
+            APP.largetext = v;
+            read_i32(&mut f, &mut v);
+            APP.enable_sound = v;
             let _ = f.read_exact(&mut *(&raw mut APP.user_keys));
-            read_i32(&mut f, &mut v); NET.backup_server = 0;
-            read_i32(&mut f, &mut v); DD_CFG.newlight = v;
+            read_i32(&mut f, &mut v);
+            NET.backup_server = 0;
+            read_i32(&mut f, &mut v);
+            DD_CFG.newlight = v;
 
             DD_CFG.usealpha = 1;
             APP.reduce_light = 0;

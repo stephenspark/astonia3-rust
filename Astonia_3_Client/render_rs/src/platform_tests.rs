@@ -62,7 +62,8 @@ fn embedded_icon_and_cursors_decode_cleanly() {
         (include_bytes!("../../moac/res/cursor_attack.png").as_slice(), "attack"),
         (include_bytes!("../../moac/res/cursor_spell.png").as_slice(), "spell"),
     ] {
-        let (w, h, rgba) = decode_png_rgba(bytes).unwrap_or_else(|| panic!("{label} cursor failed to decode"));
+        let (w, h, rgba) =
+            decode_png_rgba(bytes).unwrap_or_else(|| panic!("{label} cursor failed to decode"));
         assert_eq!((w, h), (40, 40), "{label} cursor size");
         assert_eq!(rgba.len(), (w * h * 4) as usize);
     }

@@ -9,12 +9,7 @@ fn replacement_hd_png_preserves_rgba_when_unmodified() {
 
 #[test]
 fn replacement_hd_png_applies_freeze_and_grid_masks() {
-    let src = vec![
-        200, 100, 100, 255,
-        200, 100, 100, 255,
-        200, 100, 100, 255,
-        200, 100, 100, 255,
-    ];
+    let src = vec![200, 100, 100, 255, 200, 100, 100, 255, 200, 100, 100, 255, 200, 100, 100, 255];
     let out = apply_replacement_hd_png(&src, 2, 2, DDFX_LEFTGRID, 16, 0, 0);
     // (0,0) kept & chilled (blue rises, red drops)
     assert_eq!(out[3], 255);

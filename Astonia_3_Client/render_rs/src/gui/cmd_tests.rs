@@ -3,19 +3,19 @@ use super::*;
 #[test]
 fn atoi_bytes_handles_whitespace_signs_and_trailing_text() {
     unsafe {
-        assert_eq!(atoi_bytes(b"42\0".as_ptr()), 42);
-        assert_eq!(atoi_bytes(b"   -17abc\0".as_ptr()), -17);
-        assert_eq!(atoi_bytes(b"\t+99\0".as_ptr()), 99);
-        assert_eq!(atoi_bytes(b"xyz\0".as_ptr()), 0);
+        assert_eq!(atoi_bytes(c"42".as_ptr().cast()), 42);
+        assert_eq!(atoi_bytes(c"   -17abc".as_ptr().cast()), -17);
+        assert_eq!(atoi_bytes(c"\t+99".as_ptr().cast()), 99);
+        assert_eq!(atoi_bytes(c"xyz".as_ptr().cast()), 0);
     }
 }
 
 #[test]
 fn starts_with_matches_prefixes_accurately() {
     unsafe {
-        assert!(starts_with(b"/set key\0".as_ptr(), b"/set"));
-        assert!(!starts_with(b"/save\0".as_ptr(), b"/set"));
-        assert!(starts_with(b"abc\0".as_ptr(), b""));
+        assert!(starts_with(c"/set key".as_ptr().cast(), b"/set"));
+        assert!(!starts_with(c"/save".as_ptr().cast(), b"/set"));
+        assert!(starts_with(c"abc".as_ptr().cast(), b""));
     }
 }
 
@@ -23,7 +23,7 @@ fn starts_with_matches_prefixes_accurately() {
 fn update_user_keys_propagates_to_all_three_modifier_groups() {
     unsafe {
         let saved = APP.user_keys;
-        APP.user_keys = [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'0'];
+        APP.user_keys = *b"1234567890";
         update_user_keys();
         let kt = &*(&raw const keytab);
         for i in 0..10 {

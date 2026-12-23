@@ -2,8 +2,8 @@
 //! and `dd_init`/`dd_exit`/`dd_flip` bridge into the `wgpu` renderer.
 //! Direct ABI-compatible port of the remaining section of `Astonia_3_Client/moac/dd.c`.
 
-use crate::{hd_init_window, hd_present, hd_resize, hd_set_viewport, hd_shutdown};
 use crate::platform;
+use crate::{hd_init_window, hd_present, hd_resize, hd_set_viewport, hd_shutdown};
 use std::ffi::{c_char, c_void};
 use std::io::Write;
 use std::ptr;
@@ -11,9 +11,9 @@ use std::ptr;
 use crate::display::cache::{dd_init_cache, CACHE};
 use crate::display::text::{dd_black, dd_create_font, dd_init_text, TEXT_STATE};
 use crate::font_data::DdFont;
-use crate::sprite_loader::gfx_init;
 use crate::gui::layout::gui_update_top_layout;
 use crate::hd_spawn_popup;
+use crate::sprite_loader::gfx_init;
 
 const RGBM_R5G6B5: i32 = 0;
 const DD_VID32MB: i32 = 0xFFFD;
@@ -62,9 +62,20 @@ pub struct DdConfig {
 impl DdConfig {
     pub const fn new() -> Self {
         Self {
-            usesysmem: 0, usealpha: 1, windowed: 1, scale: 1,
-            maxtile: DD_VID32MB, gamma: 8, lighteffect: 16, newlight: 0,
-            usevidmem: 0, rgbm: -1, clipsx: 0, clipsy: 0, clipex: 0, clipey: 0,
+            usesysmem: 0,
+            usealpha: 1,
+            windowed: 1,
+            scale: 1,
+            maxtile: DD_VID32MB,
+            gamma: 8,
+            lighteffect: 16,
+            newlight: 0,
+            usevidmem: 0,
+            rgbm: -1,
+            clipsx: 0,
+            clipsy: 0,
+            clipex: 0,
+            clipey: 0,
         }
     }
 }
@@ -74,11 +85,24 @@ impl DdConfig {
 pub struct DdStats {
     pub dd_tick: i32,
     pub dderr: [u8; 256],
-    pub vc_cnt: i32, pub sc_cnt: i32, pub ap_cnt: i32, pub np_cnt: i32,
-    pub tp_cnt: i32, pub vm_cnt: i32, pub sm_cnt: i32,
-    pub vc_time: i32, pub ap_time: i32, pub tp_time: i32, pub sc_time: i32,
-    pub vm_time: i32, pub bless_time: i32, pub vi_time: i32, pub im_time: i32,
-    pub ddcs_used: i32, pub ddcs_total: i32, pub dd_vidmeminuse: i32,
+    pub vc_cnt: i32,
+    pub sc_cnt: i32,
+    pub ap_cnt: i32,
+    pub np_cnt: i32,
+    pub tp_cnt: i32,
+    pub vm_cnt: i32,
+    pub sm_cnt: i32,
+    pub vc_time: i32,
+    pub ap_time: i32,
+    pub tp_time: i32,
+    pub sc_time: i32,
+    pub vm_time: i32,
+    pub bless_time: i32,
+    pub vi_time: i32,
+    pub im_time: i32,
+    pub ddcs_used: i32,
+    pub ddcs_total: i32,
+    pub dd_vidmeminuse: i32,
 }
 
 impl DdStats {
@@ -86,11 +110,24 @@ impl DdStats {
         Self {
             dd_tick: 0,
             dderr: [0u8; 256],
-            vc_cnt: 0, sc_cnt: 0, ap_cnt: 0, np_cnt: 0,
-            tp_cnt: 0, vm_cnt: 0, sm_cnt: 0,
-            vc_time: 0, ap_time: 0, tp_time: 0, sc_time: 0,
-            vm_time: 0, bless_time: 0, vi_time: 0, im_time: 0,
-            ddcs_used: 0, ddcs_total: 0, dd_vidmeminuse: 0,
+            vc_cnt: 0,
+            sc_cnt: 0,
+            ap_cnt: 0,
+            np_cnt: 0,
+            tp_cnt: 0,
+            vm_cnt: 0,
+            sm_cnt: 0,
+            vc_time: 0,
+            ap_time: 0,
+            tp_time: 0,
+            sc_time: 0,
+            vm_time: 0,
+            bless_time: 0,
+            vi_time: 0,
+            im_time: 0,
+            ddcs_used: 0,
+            ddcs_total: 0,
+            dd_vidmeminuse: 0,
         }
     }
 }
@@ -153,12 +190,7 @@ impl WinState {
             gpu_ready: false,
             win_w: 0,
             win_h: 0,
-            dst_rect: Rect2D {
-                x: 0,
-                y: 0,
-                w: 800,
-                h: 600,
-            },
+            dst_rect: Rect2D { x: 0, y: 0, w: 800, h: 600 },
             fullscreen: false,
         }
     }
@@ -188,12 +220,11 @@ pub static mut DD_FONTS: DdFonts = DdFonts {
     fontc_framed: ptr::null_mut(),
 };
 
-
 #[inline]
 unsafe fn dd_error(txt: &str, err: i32) -> i32 {
     let dst = &mut *(&raw mut DD_STATS.dderr);
     let mut w = &mut dst[..255];
-    let _ = write!(w, "{} ({})", txt, err);
+    let _ = write!(w, "{txt} ({err})");
     let len = 255 - w.len();
     dst[len] = 0;
     let msg = std::str::from_utf8(&dst[..len]).unwrap_or("");
@@ -207,15 +238,16 @@ fn compute_dst_rect(cw: i32, ch: i32, xres: i32, yres: i32) -> Rect2D {
     let s = sx.min(sy);
     let dw = ((xres as f64 * s + 0.5) as i32).clamp(1, cw);
     let dh = ((yres as f64 * s + 0.5) as i32).clamp(1, ch);
-    Rect2D {
-        x: (cw - dw) / 2,
-        y: (ch - dh) / 2,
-        w: dw,
-        h: dh,
-    }
+    Rect2D { x: (cw - dw) / 2, y: (ch - dh) / 2, w: dw, h: dh }
 }
 
-fn compute_viewport_size(cw: i32, ch: i32, widescreen: bool, view_scale: f32, modern_hud: bool) -> (i32, i32) {
+fn compute_viewport_size(
+    cw: i32,
+    ch: i32,
+    widescreen: bool,
+    view_scale: f32,
+    modern_hud: bool,
+) -> (i32, i32) {
     if !widescreen || cw <= 0 || ch <= 0 {
         return (800, 600);
     }
@@ -420,7 +452,7 @@ pub fn dd_toggle_widescreen() {
         let yr = VIEW.YRES;
         let mut buf = [0u8; 96];
         let mut w = &mut buf[..95];
-        let _ = write!(w, "Aspect Ratio: {}x{}", xr, yr);
+        let _ = write!(w, "Aspect Ratio: {xr}x{yr}");
         let len = 95 - w.len();
         buf[len] = 0;
         hd_spawn_popup(buf.as_ptr() as *const c_char, 130, 235, 255, xr / 2 - 75, 58);
@@ -454,16 +486,8 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
         WIN.ddbs_ready = true;
 
         let (raw_w, raw_h) = platform::inner_size();
-        let cw = if raw_w > 0 {
-            raw_w
-        } else {
-            VIEW.XRES * DD_CFG.scale
-        };
-        let ch = if raw_h > 0 {
-            raw_h
-        } else {
-            VIEW.YRES * DD_CFG.scale
-        };
+        let cw = if raw_w > 0 { raw_w } else { VIEW.XRES * DD_CFG.scale };
+        let ch = if raw_h > 0 { raw_h } else { VIEW.YRES * DD_CFG.scale };
 
         if dd_init_cache() == -1 {
             return -1;
@@ -475,11 +499,7 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
         let yr = VIEW.YRES;
         crate::log_note!(
             "Rust wgpu renderer starting {} ({}x{} logical, {}x{} window)",
-            if DD_CFG.windowed != 0 {
-                "WINDOWED"
-            } else {
-                "BORDERLESS FULLSCREEN"
-            },
+            if DD_CFG.windowed != 0 { "WINDOWED" } else { "BORDERLESS FULLSCREEN" },
             xr,
             yr,
             cw,
@@ -543,7 +563,8 @@ pub fn dd_unlock_ptr() -> i32 {
 
 pub fn dd_flip() {
     unsafe {
-        if !WIN.ddbs_ready || (*(&raw const WIN.ddbs_pixels)).is_empty() || !platform::has_window() {
+        if !WIN.ddbs_ready || (*(&raw const WIN.ddbs_pixels)).is_empty() || !platform::has_window()
+        {
             return;
         }
         let (cw, ch) = platform::inner_size();
@@ -557,10 +578,8 @@ pub fn dd_flip() {
             let r = WIN.dst_rect;
             hd_set_viewport(r.x, r.y, r.w, r.h, VIEW.XRES, VIEW.YRES);
         }
-        if cw != WIN.win_w || ch != WIN.win_h {
-            if dd_resize_gpu(cw, ch) != 0 {
-                return;
-            }
+        if (cw != WIN.win_w || ch != WIN.win_h) && dd_resize_gpu(cw, ch) != 0 {
+            return;
         }
         dd_update_dst_rect(cw, ch);
         let r = WIN.dst_rect;

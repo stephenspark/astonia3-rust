@@ -46,7 +46,6 @@ pub const CL_REOPENQUEST: u8 = 41;
 
 const MAX_OUTBUF: usize = 0xFFFFF;
 
-
 pub fn client_send(buf: *const c_void, len: i32) {
     if buf.is_null() || len <= 0 {
         return;
@@ -183,7 +182,7 @@ pub fn cmd_some_spell(spell: i32, x: i32, y: i32, chr: i32) {
         }
         CL_MAGICSHIELD | CL_FLASH | CL_WARCRY | CL_FREEZE | CL_PULSE => send_op(sp),
         _ => {
-            if let Ok(msg) = CString::new(format!("WARNING: unknown spell {}\n", spell)) {
+            if let Ok(msg) = CString::new(format!("WARNING: unknown spell {spell}\n")) {
                 crate::log::addline_str(&msg.to_string_lossy());
             }
         }
@@ -296,9 +295,9 @@ pub fn decrypt(name: *const c_char, password: *mut c_char) {
     ];
     unsafe {
         let idx = ((*name.add(1) as u8) % 4) as usize;
-        for i in 0..MAXPASSWORD {
+        for (i, &secret_byte) in SECRET[idx].iter().enumerate().take(MAXPASSWORD) {
             let p = *password.add(i) as u8;
-            let k = SECRET[idx][i] ^ (*name.add(i % 3) as u8);
+            let k = secret_byte ^ (*name.add(i % 3) as u8);
             *password.add(i) = (p ^ k) as c_char;
         }
     }
@@ -314,8 +313,7 @@ pub fn is_char_ceffect(effect_type: i32) -> i32 {
 pub fn svl_ping(buf: *const u8) -> i32 {
     if !buf.is_null() {
         let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = crate::util::ticks_ms()
-            .wrapping_sub(t) as i32;
+        let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
         if let Ok(msg) = CString::new(format!("RTT1: {:.2}ms", diff as f64 / 1000.0)) {
             crate::log::addline_str(&msg.to_string_lossy());
         }
@@ -326,8 +324,7 @@ pub fn svl_ping(buf: *const u8) -> i32 {
 pub fn sv_ping(buf: *const u8) -> i32 {
     if !buf.is_null() {
         let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = crate::util::ticks_ms()
-            .wrapping_sub(t) as i32;
+        let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
         if let Ok(msg) = CString::new(format!("RTT2: {:.2}ms", diff as f64 / 1000.0)) {
             crate::log::addline_str(&msg.to_string_lossy());
         }

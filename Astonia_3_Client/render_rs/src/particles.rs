@@ -9,10 +9,10 @@ pub const MAX_GPU_PARTICLES: usize = 4096;
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
 pub struct GpuParticle {
-    pub pos_vel: [f32; 4],   // xy = world-space iso px (wx, wy), zw = velocity (vx, vy)
-    pub color: [f32; 4],     // rgb, a = base alpha
+    pub pos_vel: [f32; 4], // xy = world-space iso px (wx, wy), zw = velocity (vx, vy)
+    pub color: [f32; 4],   // rgb, a = base alpha
     pub life_size: [f32; 4], // x = age, y = life (<=0 dead), z = size px, w = emissive
-    pub flags: [f32; 4],     // x = kind (0=glow/spark, 1=rain, 2=snow, 3=ash, 4=splash), y = phase, z = bounce, w = seed
+    pub flags: [f32; 4], // x = kind (0=glow/spark, 1=rain, 2=snow, 3=ash, 4=splash), y = phase, z = bounce, w = seed
 }
 
 /// Uniforms driving the @compute particle & weather simulation + instanced render pass.
@@ -21,11 +21,11 @@ pub struct GpuParticle {
 pub struct ParticleSimUniforms {
     pub cam_dt: [f32; 4],       // cam_wx, cam_wy, dt, time_sec
     pub view_env: [f32; 4],     // log_w, log_h, is_indoor, is_night
-    pub weather_cfg: [f32; 4],  // weather_mode (0=off,1=rain,2=snow,3=ash), intensity, particles_enabled, frame_seed
-    pub grid_origin: [f32; 4],  // map_ox, map_oy, rt_grid_w, rt_grid_h
+    pub weather_cfg: [f32; 4], // weather_mode (0=off,1=rain,2=snow,3=ash), intensity, particles_enabled, frame_seed
+    pub grid_origin: [f32; 4], // map_ox, map_oy, rt_grid_w, rt_grid_h
     pub cam_iso_zoom: [f32; 4], // world_x_offset + cam_sub_x, cam_sub_y, zoom, pivot_x
-    pub vp_rect: [f32; 4],      // dst_x, dst_y, dst_w, dst_h
-    pub extra: [f32; 4],        // pivot_y, screen_w, screen_h, wind_x
+    pub vp_rect: [f32; 4],     // dst_x, dst_y, dst_w, dst_h
+    pub extra: [f32; 4],       // pivot_y, screen_w, screen_h, wind_x
 }
 
 pub struct GpuParticleSpawner {
@@ -36,11 +36,7 @@ pub struct GpuParticleSpawner {
 
 impl GpuParticleSpawner {
     pub fn new() -> Self {
-        Self {
-            rng: 0xA570_41A3_1337_CAFE,
-            burst_cursor: 0,
-            pending: Vec::with_capacity(256),
-        }
+        Self { rng: 0xA570_41A3_1337_CAFE, burst_cursor: 0, pending: Vec::with_capacity(256) }
     }
 
     #[inline]
@@ -55,16 +51,8 @@ impl GpuParticleSpawner {
     }
 
     /// Queue a world-anchored burst of sparks/embers that collide & bounce off t_rt_grid walls.
-    pub fn spawn_burst(
-        &mut self,
-        wx: f32,
-        wy: f32,
-        r: f32,
-        g: f32,
-        b: f32,
-        count: usize,
-        speed: f32,
-    ) {
+    pub fn spawn_burst(&mut self, wx: f32, wy: f32, rgb: [f32; 3], count: usize, speed: f32) {
+        let [r, g, b] = rgb;
         // Reserve slots [0..1024) for high-priority spell bursts; [1024..4096) for GPU ambient/weather
         let burst_pool = 1024usize;
         for _ in 0..count {

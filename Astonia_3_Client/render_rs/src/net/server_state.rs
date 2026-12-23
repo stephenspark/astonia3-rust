@@ -1,10 +1,10 @@
 //! Server-to-client scalar state packet handlers (`sv_*`).
 //! Direct ABI-compatible port of the scalar state handlers in `Astonia_3_Client/moac/client.c`.
 
-use crate::audio::{play_pak_sound};
-use crate::gui::popups::{POPUP_STATE};
-use crate::gui::state::{GUI_PANEL};
-use crate::net::{bzero_client, LOOK, CON, VITALS, NET, SYNC, PLAYER_STATE, WORLD};
+use crate::audio::play_pak_sound;
+use crate::gui::popups::POPUP_STATE;
+use crate::gui::state::GUI_PANEL;
+use crate::net::{bzero_client, CON, LOOK, NET, PLAYER_STATE, SYNC, VITALS, WORLD};
 use std::ffi::CString;
 
 use crate::audio::sound_set_area_music;
@@ -16,7 +16,6 @@ const V_PROFESSION: usize = 42;
 const INVENTORYSIZE: usize = 110;
 const CONTAINERSIZE: usize = 110;
 const MAXQUEST: usize = 100;
-
 
 #[inline]
 unsafe fn read_i16(buf: *const u8, off: usize) -> i32 {
@@ -30,12 +29,7 @@ unsafe fn read_u16(buf: *const u8, off: usize) -> i32 {
 
 #[inline]
 unsafe fn read_u32(buf: *const u8, off: usize) -> u32 {
-    u32::from_le_bytes([
-        *buf.add(off),
-        *buf.add(off + 1),
-        *buf.add(off + 2),
-        *buf.add(off + 3),
-    ])
+    u32::from_le_bytes([*buf.add(off), *buf.add(off + 1), *buf.add(off + 2), *buf.add(off + 3)])
 }
 
 #[inline]
@@ -72,12 +66,12 @@ pub fn sv_sethp(buf: *const u8) {
             let px = 400 + RENDER_CFG.widescreen_dx / 2;
             let py = 252 + RENDER_CFG.widescreen_dy / 2;
             if diff < 0 {
-                spawn_popup(&format!("{} HP", diff), 255, 90, 90, px, py);
+                spawn_popup(&format!("{diff} HP"), 255, 90, 90, px, py);
                 if diff <= -4 {
                     hd_trigger_shake(if diff <= -25 { 6.0 } else { 3.0 });
                 }
             } else if diff >= 5 {
-                spawn_popup(&format!("+{} HP", diff), 100, 255, 130, px, py);
+                spawn_popup(&format!("+{diff} HP"), 100, 255, 130, px, py);
             }
         }
         VITALS.hp = new_hp;
@@ -203,7 +197,7 @@ pub fn sv_container(buf: *const u8) {
     unsafe {
         let nr = *buf.add(1) as usize;
         if nr >= CONTAINERSIZE {
-            eprintln!("illegal nr {} in sv_container!", nr);
+            eprintln!("illegal nr {nr} in sv_container!");
             std::process::exit(-1);
         }
         CON.items[nr] = read_u32(buf, 2) as i32;
@@ -218,7 +212,7 @@ pub fn sv_price(buf: *const u8) {
     unsafe {
         let nr = *buf.add(1) as usize;
         if nr >= CONTAINERSIZE {
-            eprintln!("illegal nr {} in sv_price!", nr);
+            eprintln!("illegal nr {nr} in sv_price!");
             std::process::exit(-1);
         }
         CON.price[nr] = read_u32(buf, 2) as i32;
@@ -232,7 +226,7 @@ pub fn sv_itemprice(buf: *const u8) {
     unsafe {
         let nr = *buf.add(1) as usize;
         if nr >= CONTAINERSIZE {
-            eprintln!("illegal nr {} in sv_itemprice!", nr);
+            eprintln!("illegal nr {nr} in sv_itemprice!");
             std::process::exit(-1);
         }
         CON.itemprice[nr] = read_u32(buf, 2) as i32;
@@ -256,7 +250,7 @@ pub fn sv_gold(buf: *const u8) {
         if old_gold > 0 && new_gold > old_gold {
             let delta = new_gold - old_gold;
             spawn_popup(
-                &format!("+{}g", delta),
+                &format!("+{delta}g"),
                 255,
                 215,
                 70,
@@ -276,7 +270,7 @@ pub fn sv_concnt(buf: *const u8) {
     unsafe {
         let nr = *buf.add(1) as usize;
         if nr > CONTAINERSIZE {
-            eprintln!("illegal nr {} in sv_contcnt!", nr);
+            eprintln!("illegal nr {nr} in sv_contcnt!");
             std::process::exit(-1);
         }
         CON.cnt = nr as i32;
@@ -300,7 +294,7 @@ pub fn sv_exp(buf: *const u8) {
         if old_exp > 0 && new_exp > old_exp {
             let delta = new_exp - old_exp;
             spawn_popup(
-                &format!("+{} XP", delta),
+                &format!("+{delta} XP"),
                 110,
                 235,
                 255,
@@ -350,8 +344,9 @@ pub fn sv_lookinv(buf: *const u8) {
         LOOK.c1 = read_u32(buf, 5) as i32;
         LOOK.c2 = read_u32(buf, 9) as i32;
         LOOK.c3 = read_u32(buf, 13) as i32;
-        for n in 0..12 {
-            LOOK.inv[n] = read_u32(buf, 17 + n * 4) as i32;
+        let linv = &mut *(&raw mut LOOK.inv);
+        for (n, slot) in linv.iter_mut().enumerate() {
+            *slot = read_u32(buf, 17 + n * 4) as i32;
         }
         GUI_PANEL.show_look = 1;
     }
@@ -409,8 +404,9 @@ pub fn sv_text(buf: *const u8) -> i32 {
                         b'2' => copy_raw_nul(&raw mut LOOK.desc as *mut u8, 1024, payload),
                         b'3' => {
                             copy_raw_nul(&raw mut WORLD.pent_str[0] as *mut u8, 80, payload);
-                            for i in 1..7 {
-                                WORLD.pent_str[i][0] = 0;
+                            let pent = &mut *(&raw mut WORLD.pent_str);
+                            for row in pent.iter_mut().skip(1) {
+                                row[0] = 0;
                             }
                         }
                         b'4'..=b'9' => {
@@ -422,7 +418,9 @@ pub fn sv_text(buf: *const u8) -> i32 {
                 }
             } else {
                 // Pass raw Latin-1 bytes directly so 0xB0 (DDT_BYTE) color escapes are preserved.
-                if !crate::gui::tooltip::intercept_sv_text(line) && crate::display::text::dd_text_init_done() != 0 {
+                if !crate::gui::tooltip::intercept_sv_text(line)
+                    && crate::display::text::dd_text_init_done() != 0
+                {
                     crate::display::text::dd_add_text_bytes(line);
                 }
             }
@@ -485,10 +483,11 @@ pub fn sv_teleport(buf: *const u8) {
         return;
     }
     unsafe {
-        for n in 0..(64 + 32) {
+        let tele = &mut *(&raw mut WORLD.may_teleport);
+        for (n, slot) in tele.iter_mut().enumerate().take(64 + 32) {
             let byte = *buf.add(n / 8 + 1);
             let bit = 1u8 << (n & 7);
-            WORLD.may_teleport[n] = if (byte & bit) != 0 { 1 } else { 0 };
+            *slot = if (byte & bit) != 0 { 1 } else { 0 };
         }
         POPUP_STATE.teleporter = 1;
         SYNC.newmirror = SYNC.mirror;

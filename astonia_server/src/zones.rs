@@ -19,32 +19,32 @@ pub struct TeleportNode {
 
 /// Teleport Network destinations matching `Astonia_3_Server/transport.c` verbatim.
 pub const TELEPORT_NODES: [TeleportNode; 26] = [
-    TeleportNode { name: "Cameron", x: 139, y: 75, area: 1 },                        // 00
-    TeleportNode { name: "Cameron", x: 139, y: 75, area: 1 },                        // 01
-    TeleportNode { name: "Aston", x: 129, y: 201, area: 3 },                         // 02
-    TeleportNode { name: "Tribe of the Isara", x: 239, y: 249, area: 6 },            // 03
-    TeleportNode { name: "Tribe of the Cerasa", x: 92, y: 164, area: 6 },            // 04
-    TeleportNode { name: "Maze of the Cerasa", x: 49, y: 135, area: 6 },             // 05
-    TeleportNode { name: "Defense Tunnels of the Cerasa", x: 14, y: 114, area: 6 },  // 06
-    TeleportNode { name: "Zalina Entrance", x: 5, y: 4, area: 6 },                   // 07
-    TeleportNode { name: "Tribe of the Zalina", x: 172, y: 36, area: 6 },            // 08
-    TeleportNode { name: "Teufelheim", x: 225, y: 249, area: 34 },                   // 09
-    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },                           // 10
-    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },                           // 11
-    TeleportNode { name: "Ice 1", x: 93, y: 102, area: 10 },                         // 12
-    TeleportNode { name: "Ice 2", x: 11, y: 113, area: 10 },                         // 13
-    TeleportNode { name: "Ice 3", x: 241, y: 87, area: 10 },                         // 14
-    TeleportNode { name: "Ice 4", x: 213, y: 156, area: 11 },                        // 15
-    TeleportNode { name: "Ice 5", x: 189, y: 80, area: 11 },                         // 16
-    TeleportNode { name: "Nomad Plains", x: 16, y: 124, area: 19 },                  // 17
-    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },                           // 18
-    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },                           // 19
-    TeleportNode { name: "Forest", x: 181, y: 117, area: 16 },                       // 20
-    TeleportNode { name: "Exkordon", x: 65, y: 106, area: 17 },                      // 21
-    TeleportNode { name: "Brannington", x: 202, y: 226, area: 29 },                  // 22
-    TeleportNode { name: "Grimroot", x: 210, y: 246, area: 31 },                     // 23
-    TeleportNode { name: "Caligar", x: 230, y: 62, area: 36 },                       // 24
-    TeleportNode { name: "Arkhata", x: 28, y: 20, area: 37 },                        // 25
+    TeleportNode { name: "Cameron", x: 139, y: 75, area: 1 }, // 00
+    TeleportNode { name: "Cameron", x: 139, y: 75, area: 1 }, // 01
+    TeleportNode { name: "Aston", x: 129, y: 201, area: 3 },  // 02
+    TeleportNode { name: "Tribe of the Isara", x: 239, y: 249, area: 6 }, // 03
+    TeleportNode { name: "Tribe of the Cerasa", x: 92, y: 164, area: 6 }, // 04
+    TeleportNode { name: "Maze of the Cerasa", x: 49, y: 135, area: 6 }, // 05
+    TeleportNode { name: "Defense Tunnels of the Cerasa", x: 14, y: 114, area: 6 }, // 06
+    TeleportNode { name: "Zalina Entrance", x: 5, y: 4, area: 6 }, // 07
+    TeleportNode { name: "Tribe of the Zalina", x: 172, y: 36, area: 6 }, // 08
+    TeleportNode { name: "Teufelheim", x: 225, y: 249, area: 34 }, // 09
+    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },    // 10
+    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },    // 11
+    TeleportNode { name: "Ice 1", x: 93, y: 102, area: 10 },  // 12
+    TeleportNode { name: "Ice 2", x: 11, y: 113, area: 10 },  // 13
+    TeleportNode { name: "Ice 3", x: 241, y: 87, area: 10 },  // 14
+    TeleportNode { name: "Ice 4", x: 213, y: 156, area: 11 }, // 15
+    TeleportNode { name: "Ice 5", x: 189, y: 80, area: 11 },  // 16
+    TeleportNode { name: "Nomad Plains", x: 16, y: 124, area: 19 }, // 17
+    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },    // 18
+    TeleportNode { name: "*empty*", x: 0, y: 0, area: 0 },    // 19
+    TeleportNode { name: "Forest", x: 181, y: 117, area: 16 }, // 20
+    TeleportNode { name: "Exkordon", x: 65, y: 106, area: 17 }, // 21
+    TeleportNode { name: "Brannington", x: 202, y: 226, area: 29 }, // 22
+    TeleportNode { name: "Grimroot", x: 210, y: 246, area: 31 }, // 23
+    TeleportNode { name: "Caligar", x: 230, y: 62, area: 36 }, // 24
+    TeleportNode { name: "Arkhata", x: 28, y: 20, area: 37 }, // 25
 ];
 
 /// Return a 12-byte (96-bit) unlock mask with every real Teleport Network node enabled.
@@ -95,12 +95,7 @@ impl ZoneManager {
                 eprintln!("warning: generic template load error: {e}");
             }
         }
-        let mut mgr = Self {
-            zones_root,
-            primary_map,
-            generic_templates,
-            zones: HashMap::new(),
-        };
+        let mut mgr = Self { zones_root, primary_map, generic_templates, zones: HashMap::new() };
         let _ = mgr.ensure_zone(1);
         mgr
     }
@@ -110,8 +105,9 @@ impl ZoneManager {
             let map_path = if area_id == 1 && self.primary_map.is_file() {
                 self.primary_map.clone()
             } else {
-                find_zone_map(&self.zones_root, area_id)
-                    .ok_or_else(|| format!("Zone {area_id} map not found under {}", self.zones_root.display()))?
+                find_zone_map(&self.zones_root, area_id).ok_or_else(|| {
+                    format!("Zone {area_id} map not found under {}", self.zones_root.display())
+                })?
             };
             let zone_dir = map_path
                 .parent()
@@ -128,10 +124,7 @@ impl ZoneManager {
                 WorldMap::empty(256, 256)
             });
             let world = World::from_map_and_templates(map, templates);
-            let map_name = map_path
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("zone.map");
+            let map_name = map_path.file_name().and_then(|s| s.to_str()).unwrap_or("zone.map");
             println!(
                 "Loaded zone {area_id} ({map_name}): {} NPCs, {} items",
                 world.npcs.len(),

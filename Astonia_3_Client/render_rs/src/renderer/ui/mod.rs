@@ -12,16 +12,9 @@ mod login;
 mod widgets;
 
 impl WgpuRenderer {
-    pub fn draw_frosted_panel_hud(
-        &mut self,
-        sx: i32,
-        sy: i32,
-        ex: i32,
-        ey: i32,
-        title: &str,
-        x_offset: i32,
-        y_offset: i32,
-    ) {
+    pub fn draw_frosted_panel_hud(&mut self, bounds: [i32; 4], title: &str, offset: [i32; 2]) {
+        let [sx, sy, ex, ey] = bounds;
+        let [x_offset, y_offset] = offset;
         unsafe {
             self.ensure_fonts();
             self.ensure_login_assets();
@@ -34,10 +27,7 @@ impl WgpuRenderer {
                 self.draw_drawer_nine_slice(lx, ly, lw, lh, sc);
             } else {
                 self.draw_ornate_frame(
-                    lx,
-                    ly,
-                    lw,
-                    lh,
+                    [lx, ly, lw, lh],
                     [0.055, 0.048, 0.044, 0.88],
                     [0.72, 0.58, 0.34, 0.90],
                     sc,
@@ -50,7 +40,14 @@ impl WgpuRenderer {
                 let iy = ly + 13.5;
                 self.draw_hud_fill(ix, iy, iw, 20.0, [0.055, 0.048, 0.042, 0.88], sc);
                 self.draw_hud_fill(ix, iy + 20.0, iw, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
-                self.draw_overlay_text_centered(1, lx + lw * 0.5, iy + 4.5, [0.98, 0.89, 0.64, 1.0], sc, title);
+                self.draw_overlay_text_centered(
+                    1,
+                    lx + lw * 0.5,
+                    iy + 4.5,
+                    [0.98, 0.89, 0.64, 1.0],
+                    sc,
+                    title,
+                );
             }
         }
     }
@@ -72,7 +69,10 @@ impl WgpuRenderer {
         if self.hud_mouse_captured {
             return true;
         }
-        if unsafe { crate::RENDER_CFG.modern_hud } != 0 && !self.tuning.photo_mode && self.in_game_frame {
+        if unsafe { crate::RENDER_CFG.modern_hud } != 0
+            && !self.tuning.photo_mode
+            && self.in_game_frame
+        {
             let (top_strip, chat_box, action_bar, target_frame) = self.modern_hud_rects();
             if Self::point_in_rect(lx, ly, top_strip)
                 || Self::point_in_rect(lx, ly, action_bar)
@@ -81,7 +81,10 @@ impl WgpuRenderer {
             {
                 return true;
             }
-            if self.target_frame.active && self.target_frame.locked && Self::point_in_rect(lx, ly, target_frame) {
+            if self.target_frame.active
+                && self.target_frame.locked
+                && Self::point_in_rect(lx, ly, target_frame)
+            {
                 return true;
             }
             if self.companion_captures_point(lx, ly) {
@@ -102,11 +105,26 @@ impl WgpuRenderer {
             self.panel_mouse_captured = false;
         } else {
             let (ox, oy, pw, ph) = self.panel_rect();
-            let (inner_x, inner_w, tab_y, tab_h, btn_y0, btn_h, btn_gap, slider_x, slider_w, slider_y0, slider_step, act_y, act_h) =
-                self.f12_metrics(ox, oy, pw, ph);
+            let (
+                inner_x,
+                inner_w,
+                tab_y,
+                tab_h,
+                btn_y0,
+                btn_h,
+                btn_gap,
+                slider_x,
+                slider_w,
+                slider_y0,
+                slider_step,
+                act_y,
+                act_h,
+            ) = self.f12_metrics(ox, oy, pw, ph);
             let in_panel = lx >= ox && lx <= ox + pw && ly >= oy && ly <= oy + ph;
 
-            if event == 2 && (self.panel_mouse_captured || self.dragging_slider.is_some() || in_panel) {
+            if event == 2
+                && (self.panel_mouse_captured || self.dragging_slider.is_some() || in_panel)
+            {
                 self.dragging_slider = None;
                 self.panel_mouse_captured = false;
                 return true;
@@ -164,7 +182,11 @@ impl WgpuRenderer {
                 };
                 for idx in 0..slider_count {
                     let sy = slider_y0 + idx as f32 * slider_step;
-                    if ly >= sy - 2.0 && ly <= sy + 16.0 && lx >= slider_x - 6.0 && lx <= slider_x + slider_w + 6.0 {
+                    if ly >= sy - 2.0
+                        && ly <= sy + 16.0
+                        && lx >= slider_x - 6.0
+                        && lx <= slider_x + slider_w + 6.0
+                    {
                         self.dragging_slider = Some(idx);
                         let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
                         self.apply_slider(idx, t);
@@ -192,7 +214,14 @@ impl WgpuRenderer {
                             crate::RENDER_CFG.shader_mode = 2;
                         }
                         crate::audio::set_reverb_pct(45);
-                        self.spawn_popup("Settings Reset!", 255, 220, 110, self.log_w / 2 - 45, 120);
+                        self.spawn_popup(
+                            "Settings Reset!",
+                            255,
+                            220,
+                            110,
+                            self.log_w / 2 - 45,
+                            120,
+                        );
                         return true;
                     }
                 }
@@ -203,7 +232,10 @@ impl WgpuRenderer {
 
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
-        if unsafe { crate::RENDER_CFG.modern_hud } != 0 && !self.tuning.photo_mode && self.in_game_frame {
+        if unsafe { crate::RENDER_CFG.modern_hud } != 0
+            && !self.tuning.photo_mode
+            && self.in_game_frame
+        {
             if self.handle_companion_mouse(lx, ly, event) {
                 return true;
             }
@@ -213,7 +245,9 @@ impl WgpuRenderer {
             let in_bar = Self::point_in_rect(lx, ly, action_bar);
             let nav_strip = self.nav_strip_rect();
             let in_nav = Self::point_in_rect(lx, ly, nav_strip);
-            let in_tf = self.target_frame.active && self.target_frame.locked && Self::point_in_rect(lx, ly, target_frame);
+            let in_tf = self.target_frame.active
+                && self.target_frame.locked
+                && Self::point_in_rect(lx, ly, target_frame);
             let in_any = in_top || in_chat || in_bar || in_nav || in_tf;
 
             if event == 2 {
@@ -265,7 +299,7 @@ impl WgpuRenderer {
                                 if (0..4).contains(&slot) {
                                     self.hud_pending_action = 1 + slot;
                                 }
-                            } else if rx >= 158.0 && rx < 224.0 {
+                            } else if (158.0..224.0).contains(&rx) {
                                 self.hud_pending_action = 10; // Movement stance cycle
                             } else if rx >= 228.0 {
                                 self.hud_pending_action = 13; // Smart Interact [E]
@@ -339,10 +373,7 @@ impl WgpuRenderer {
         // 2. Quiet Top-Right FPS / Backend / Zoom Status Pill (F7)
         if crate::RENDER_CFG.show_fps != 0 {
             let z = crate::RENDER_CFG.zoom;
-            let pill = format!(
-                "{:.0} FPS  |  {}  |  {:.2}x",
-                self.cur_fps, self.backend_name, z
-            );
+            let pill = format!("{:.0} FPS  |  {}  |  {:.2}x", self.cur_fps, self.backend_name, z);
             let w = 166.0f32;
             let x = self.log_w as f32 - w - 12.0;
             if self.ui_top_strip.is_some() {
@@ -358,48 +389,25 @@ impl WgpuRenderer {
                     sc,
                 );
             } else {
-                self.draw_ornate_frame(x, 10.0, w, 20.0, [0.035, 0.034, 0.036, 0.78], [0.42, 0.37, 0.29, 0.58], sc);
-            }
-            self.draw_overlay_text_centered(0, x + w * 0.5, 15.0, [0.88, 0.83, 0.72, 0.96], sc, &pill);
-        }
-
-        // 3. Compact RPG Session Telemetry Pill (XP/hr & Gold/hr) styled to match the status bar
-        if self.tuning.show_rpg_stats && (self.session_exp > 0 || self.session_gold > 0) {
-            let elapsed_hr = (self.session_start.elapsed().as_secs_f64() / 3600.0).max(1.0 / 3600.0);
-            let exp_hr = (self.session_exp as f64 / elapsed_hr) as i64;
-            let gold_hr = (self.session_gold as f64 / elapsed_hr) as i64;
-            let stats = format!(
-                "XP/hr: {}k  |  Gold/hr: {}g",
-                exp_hr / 1000,
-                gold_hr
-            );
-            let w = 196.0f32;
-            let x = self.log_w as f32 - w - 12.0;
-            if self.ui_top_strip.is_some() {
-                self.push_quad_px(
-                    TexKey::UiTopStrip,
-                    BlendKind::Alpha,
+                self.draw_ornate_frame(
+                    [x, 10.0, w, 20.0],
+                    [0.035, 0.034, 0.036, 0.78],
+                    [0.42, 0.37, 0.29, 0.58],
                     sc,
-                    self.map_raw_lx(x - 8.0),
-                    self.map_raw_ly(33.0),
-                    self.map_raw_lx(x + w + 8.0),
-                    self.map_raw_ly(56.0),
-                    0.0,
-                    0.0,
-                    1.0,
-                    1.0,
-                    [0.92, 0.90, 0.84, 0.94],
-                    [0.0, 0.0, 0.0, 0.0],
                 );
-            } else {
-                self.draw_ornate_frame(x, 35.0, w, 18.0, [0.038, 0.036, 0.034, 0.86], [0.58, 0.48, 0.30, 0.78], sc);
             }
-            self.draw_overlay_text_centered(0, x + w * 0.5, 39.5, [0.94, 0.86, 0.62, 1.0], sc, &stats);
+            self.draw_overlay_text_centered(
+                0,
+                x + w * 0.5,
+                15.0,
+                [0.88, 0.83, 0.72, 0.96],
+                sc,
+                &pill,
+            );
         }
 
-        // 4. Live GPU Corner Minimap / Radar
+        // 3. Live GPU Corner Minimap / Radar
         self.render_minimap(sc);
-
 
         // 5. Interactive 3-Tab Ornate Medieval F12 Remaster & Shader Panel
         if crate::RENDER_CFG.show_overlay != 0 {

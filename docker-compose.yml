@@ -5,6 +5,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.rust
+      args:
+        BUILD_PROFILE: ${BUILD_PROFILE:-release}
     restart: unless-stopped
     volumes:
       - sqlite_data:/data

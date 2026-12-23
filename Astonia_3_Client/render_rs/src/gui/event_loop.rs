@@ -31,8 +31,8 @@ use crate::net::protocol::{cl_client_info, cl_ticker};
 use crate::net::server_dispatch::do_tick;
 use crate::net::{close_client, next_tick, poll_network, CON, NET, SYNC};
 use crate::platform::{
-    self, VK_ADD, VK_NUMPAD0, VK_OEM_4, VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE,
-    VK_SUBTRACT, VK_TAB, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9,
+    self, VK_ADD, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_NUMPAD0, VK_OEM_4,
+    VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE, VK_SUBTRACT, VK_TAB,
 };
 use crate::{
     hd_adjust_zoom, hd_invalidate_all_sprites, hd_login_active, hd_login_char, hd_login_key,
@@ -88,11 +88,7 @@ struct LoopState {
     next_render_ms: f64,
 }
 
-static mut LOOP_STATE: LoopState = LoopState {
-    nextframe: 0,
-    wheel_delta: 0,
-    next_render_ms: 0.0,
-};
+static mut LOOP_STATE: LoopState = LoopState { nextframe: 0, wheel_delta: 0, next_render_ms: 0.0 };
 
 static MONOTONIC_EPOCH: OnceLock<Instant> = OnceLock::new();
 
@@ -249,10 +245,8 @@ pub fn handle_mouse_wheel(delta: i32) {
             return;
         }
         if RENDER_CFG.show_overlay != 0
-            && hd_overlay_captures_mouse(
-                INPUT.mousex + VIEW.x_offset,
-                INPUT.mousey + VIEW.y_offset,
-            ) != 0
+            && hd_overlay_captures_mouse(INPUT.mousex + VIEW.x_offset, INPUT.mousey + VIEW.y_offset)
+                != 0
         {
             return;
         }
@@ -348,174 +342,177 @@ pub fn handle_mouse_wheel(delta: i32) {
     }
 }
 
-pub fn handle_key_down(vk: i32) {
+pub fn handle_key_down(vk: i32) -> bool {
     unsafe {
         if APP.quit != 0 {
-            return;
+            return true;
         }
         if hd_login_active() != 0 {
             if vk == VK_F9 {
                 dd_toggle_widescreen();
                 hd_login_sync_display(DD_CFG.windowed, RENDER_CFG.widescreen);
-                return;
+                return true;
             }
             if vk == VK_F11 || (vk == VK_RETURN && platform::alt_down()) {
                 dd_toggle_fullscreen();
                 hd_login_sync_display(DD_CFG.windowed, RENDER_CFG.widescreen);
-                return;
+                return true;
             }
             hd_login_key(
                 vk as u32,
                 if platform::shift_down() { 1 } else { 0 },
                 if platform::ctrl_down() { 1 } else { 0 },
             );
-            return;
+            return true;
         }
 
         if vk == VK_F5 {
             RENDER_CFG.shader_mode = (RENDER_CFG.shader_mode + 2) % 3;
-            return;
+            return true;
         }
         if vk == VK_F6 {
             RENDER_CFG.interp_enabled = if RENDER_CFG.interp_enabled != 0 { 0 } else { 1 };
             if RENDER_CFG.interp_enabled == 0 {
                 RENDER_CFG.subtick_alpha = 0.0;
             }
-            return;
+            return true;
         }
         if vk == VK_F7 {
             RENDER_CFG.show_fps = if RENDER_CFG.show_fps != 0 { 0 } else { 1 };
-            return;
+            return true;
         }
         if vk == VK_F8 {
             RENDER_CFG.fonts_enabled = if RENDER_CFG.fonts_enabled != 0 { 0 } else { 1 };
-            return;
+            return true;
         }
         if vk == VK_F9 {
             dd_toggle_widescreen();
-            return;
+            return true;
         }
         if vk == VK_F10 {
             RENDER_CFG.sprites_enabled = if RENDER_CFG.sprites_enabled != 0 { 0 } else { 1 };
             hd_invalidate_all_sprites();
-            return;
+            return true;
         }
         if vk == VK_F11 || (vk == VK_RETURN && platform::alt_down()) {
             dd_toggle_fullscreen();
-            return;
+            return true;
         }
         if vk == VK_F12 {
             RENDER_CFG.show_overlay = if RENDER_CFG.show_overlay != 0 { 0 } else { 1 };
-            return;
+            return true;
         }
         if platform::ctrl_down() {
             if vk == VK_OEM_PLUS || vk == VK_ADD {
                 sound_adjust_sfx_volume(10);
-                return;
+                return true;
             }
             if vk == VK_OEM_MINUS || vk == VK_SUBTRACT {
                 sound_adjust_sfx_volume(-10);
-                return;
+                return true;
             }
             if vk == VK_OEM_6 {
                 sound_adjust_music_volume(10);
-                return;
+                return true;
             }
             if vk == VK_OEM_4 {
                 sound_adjust_music_volume(-10);
-                return;
+                return true;
             }
             if vk == b'0' as i32 || vk == VK_NUMPAD0 {
                 hd_reset_zoom();
-                return;
+                return true;
             }
             if vk == b'R' as i32 {
                 hd_reload_shaders();
-                return;
+                return true;
             }
             if vk == b'M' as i32 {
                 hd_toggle_minimap();
-                return;
+                return true;
             }
             if vk == b'P' as i32 {
                 hd_toggle_photo_mode();
-                return;
+                return true;
             }
             if vk == b'H' as i32 {
                 RENDER_CFG.modern_hud = if RENDER_CFG.modern_hud != 0 { 0 } else { 1 };
                 RENDER_CFG.drawer_mode = 0;
                 RENDER_CFG.viewport_dirty = 1;
-                return;
+                return true;
             }
             if vk == b'I' as i32 {
                 if RENDER_CFG.modern_hud != 0 {
                     RENDER_CFG.drawer_mode = if RENDER_CFG.drawer_mode == 1 { 0 } else { 1 };
                 }
-                return;
+                return true;
             }
             if vk == b'K' as i32 {
                 if RENDER_CFG.modern_hud != 0 {
                     RENDER_CFG.drawer_mode = if RENDER_CFG.drawer_mode == 2 { 0 } else { 2 };
                 }
-                return;
+                return true;
             }
             if vk == b'E' as i32 || vk == VK_SPACE {
                 hd_smart_interact();
-                return;
+                return true;
             }
         }
         if vk == VK_TAB && CMD_STATE.cmdline[0] == 0 {
             hd_cycle_target(if platform::shift_down() { 1 } else { 0 });
-            return;
+            return true;
         }
         if RENDER_CFG.action_keys != 0 && !platform::ctrl_down() && !platform::alt_down() {
             if vk == VK_RETURN {
                 if RENDER_CFG.chat_focused == 0 {
                     RENDER_CFG.chat_focused = 1;
-                    return;
+                    return true;
                 }
             } else if RENDER_CFG.chat_focused == 0 {
                 if vk == b'E' as i32 || vk == VK_SPACE {
                     hd_smart_interact();
-                    return;
+                    return true;
                 }
                 if vk == b'I' as i32 {
                     if RENDER_CFG.modern_hud != 0 {
                         RENDER_CFG.drawer_mode = if RENDER_CFG.drawer_mode == 1 { 0 } else { 1 };
                     }
-                    return;
+                    return true;
                 }
                 if vk == b'K' as i32 {
                     if RENDER_CFG.modern_hud != 0 {
                         RENDER_CFG.drawer_mode = if RENDER_CFG.drawer_mode == 2 { 0 } else { 2 };
                     }
-                    return;
+                    return true;
                 }
                 if vk == b'1' as i32 && GUI_RT.fkeyitem[0] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 0);
-                    return;
+                    return true;
                 }
                 if vk == b'2' as i32 && GUI_RT.fkeyitem[1] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 1);
-                    return;
+                    return true;
                 }
                 if vk == b'3' as i32 && GUI_RT.fkeyitem[2] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 2);
-                    return;
+                    return true;
                 }
                 if vk == b'4' as i32 && GUI_RT.fkeyitem[3] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 3);
-                    return;
+                    return true;
                 }
             }
         }
-        gui_keyproc(vk);
+        gui_keyproc(vk)
     }
 }
 
 pub fn handle_char(ch: char) {
     let code = ch as u32;
     if code == 0 || code > 255 {
+        return;
+    }
+    if platform::alt_down() || platform::ctrl_down() {
         return;
     }
     unsafe {
@@ -600,16 +597,14 @@ pub fn main_init() -> i32 {
         set_dot(DOT_MOD, 181, 453, DOTF_H | DOTF_V);
 
         let bv = &mut *(&raw mut GUI_BUFS.but_vec);
-        *bv = vec![
-            CBut { flags: 0, id: 0, val: 0, x: 0, y: 0, dx: 0, dy: 0, sqhitrad: 0 };
-            MAX_BUT
-        ];
+        *bv =
+            vec![CBut { flags: 0, id: 0, val: 0, x: 0, y: 0, dx: 0, dy: 0, sqhitrad: 0 }; MAX_BUT];
 
         set_but(BUT_MAP, 400, 270, 0, BUTID_MAP, 0, BUTF_NOHIT);
 
         let wea = GUI_BUFS.dot_vec[DOT_WEA as usize];
         for i in 0..12 {
-            set_but(BUT_WEA_BEG + i as i32, wea.x + i as i32 * FDX, wea.y, 40, BUTID_WEA, 0, 0);
+            set_but(BUT_WEA_BEG + i, wea.x + i * FDX, wea.y, 40, BUTID_WEA, 0, 0);
         }
         let inv = GUI_BUFS.dot_vec[DOT_INV as usize];
         for x in 0..4 {
@@ -641,15 +636,7 @@ pub fn main_init() -> i32 {
         }
         let skl = GUI_BUFS.dot_vec[DOT_SKL as usize];
         for i in 0..16 {
-            set_but(
-                BUT_SKL_BEG + i,
-                skl.x,
-                skl.y + i * LINEHEIGHT,
-                40,
-                BUTID_SKL,
-                0,
-                0,
-            );
+            set_but(BUT_SKL_BEG + i, skl.x, skl.y + i * LINEHEIGHT, 40, BUTID_SKL, 0, 0);
         }
 
         let scl = GUI_BUFS.dot_vec[DOT_SCL as usize];
@@ -791,11 +778,7 @@ impl GameLoop {
                 self.ltick += 1;
 
                 if self.ltick == crate::net::current_tickrate() * 10 {
-                    let mut ci = ClientInfoRaw {
-                        skip: 0,
-                        idle: 0,
-                        rest: [0u8; 144],
-                    };
+                    let mut ci = ClientInfoRaw { skip: 0, idle: 0, rest: [0u8; 144] };
                     dd_get_client_info(&mut ci as *mut ClientInfoRaw as *mut c_void);
                     ci.idle = (100 * GUI_CFG.idle / GUI_CFG.tota) as u32;
                     ci.skip = (100 * GUI_CFG.skip / GUI_CFG.tota) as u32;
@@ -817,16 +800,13 @@ impl GameLoop {
             let mpt_f64 = 1000.0 / (tps as f64);
             let mpt = mpt_f64.round() as i32;
 
-            let mut timediff = if NET.sockstate == 4 {
-                (self.nextframe_ms - hi_res_ms()) as i32
-            } else {
-                1
-            };
+            let mut timediff =
+                if NET.sockstate == 4 { (self.nextframe_ms - hi_res_ms()) as i32 } else { 1 };
 
             if dd_islost() != 0 {
                 dd_restore();
                 self.finish_tick();
-                return ms_to_instant(self.nextframe_ms);
+                ms_to_instant(self.nextframe_ms)
             } else if timediff > -mpt / 2 {
                 set_cmd_states();
                 display();
@@ -841,11 +821,8 @@ impl GameLoop {
                 let tick_end = hi_res_ms();
                 if ticked || RENDER_CFG.interp_enabled == 0 {
                     let raw_span = self.nextframe_ms - now_ms;
-                    let span = if raw_span < 4.0 || raw_span > mpt_f64 * 2.0 {
-                        mpt_f64
-                    } else {
-                        raw_span
-                    };
+                    let span =
+                        if raw_span < 4.0 || raw_span > mpt_f64 * 2.0 { mpt_f64 } else { raw_span };
                     self.tick_start_ms = now_ms;
                     self.tick_span_ms = span;
                 } else {
@@ -897,7 +874,8 @@ impl GameLoop {
         self.nextframe_ms += tmp;
         // Clamp runaway drift if the window was minimized/dragged
         let now_ms = hi_res_ms();
-        if self.nextframe_ms < now_ms - mpt_f64 * 4.0 || self.nextframe_ms > now_ms + mpt_f64 * 4.0 {
+        if self.nextframe_ms < now_ms - mpt_f64 * 4.0 || self.nextframe_ms > now_ms + mpt_f64 * 4.0
+        {
             self.nextframe_ms = now_ms + mpt_f64;
         }
         LOOP_STATE.nextframe = LOOP_STATE.nextframe.wrapping_add(tmp.round() as u32);

@@ -4,8 +4,8 @@
 use astonia_proto::{
     dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_HEAL_SELF, AC_IDLE, AC_WALK,
     CEF_EXPLODE, CEF_HEAL, COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE,
-    COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE,
-    COMP_TYPE_WARRIOR, SV_COMPANION, TICKS,
+    COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_WARRIOR,
+    SV_COMPANION, TICKS,
 };
 
 use crate::db::CharacterRecord;
@@ -45,11 +45,7 @@ impl CompanionState {
 
         Self {
             active: true,
-            kind: if is_mage {
-                COMP_TYPE_MAGE
-            } else {
-                COMP_TYPE_WARRIOR
-            },
+            kind: if is_mage { COMP_TYPE_MAGE } else { COMP_TYPE_WARRIOR },
             stance: COMP_STANCE_AGGRESSIVE,
             cn,
             area_id: owner.area_id,
@@ -122,7 +118,7 @@ impl CompanionState {
         let mut buf = [0u8; COMPANION_PKT_LEN];
         let (state, respawn_sec) = if let Some(until) = self.rally_until_tick {
             let rem_ticks = until.saturating_sub(tick);
-            let secs = ((rem_ticks + TICKS - 1) / TICKS).min(255) as u8;
+            let secs = rem_ticks.div_ceil(TICKS).min(255) as u8;
             (COMP_STATE_RALLYING, secs)
         } else {
             (COMP_STATE_ALIVE, 0)
@@ -196,7 +192,7 @@ impl CompanionState {
         }
 
         // Passive regeneration every 2 seconds
-        if tick % (TICKS * 2) == 0 {
+        if tick.is_multiple_of(TICKS * 2) {
             self.hp = (self.hp + 1).min(self.max_hp);
             if self.max_mana > 0 {
                 self.mana = (self.mana + 2).min(self.max_mana);
@@ -226,20 +222,13 @@ impl CompanionState {
                 &[owner_cn as i32, tick as i32],
                 tick + ticks_from_legacy(24),
             );
-            msgs.push(format!(
-                "\u{00B0}c2{} heals you for +{heal} HP.",
-                self.display_name()
-            ));
+            msgs.push(format!("\u{00B0}c2{} heals you for +{heal} HP.", self.display_name()));
             return msgs;
         }
 
         // Combat scan when not Passive
         if self.stance != COMP_STANCE_PASSIVE {
-            let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE {
-                6
-            } else {
-                4
-            };
+            let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE { 6 } else { 4 };
             let target = world
                 .npcs
                 .iter()
@@ -270,14 +259,8 @@ impl CompanionState {
                         &[CEF_EXPLODE, tick as i32, 59000],
                         tick + ticks_from_legacy(18),
                     );
-                    let (dmsgs, _) = world.damage_npc_magic(
-                        idx,
-                        owner,
-                        dmg,
-                        "Companion Firebolt",
-                        rates,
-                        tick,
-                    );
+                    let (dmsgs, _) =
+                        world.damage_npc_magic(idx, owner, dmg, "Companion Firebolt", rates, tick);
                     msgs.extend(dmsgs);
                     return msgs;
                 }
@@ -289,24 +272,16 @@ impl CompanionState {
                     self.duration = d as u8;
                     self.action_end_tick = tick + d;
                     self.cooldown_until_tick = tick + ticks_from_legacy(20);
-                    let (dmsgs, _) = world.damage_npc_magic(
-                        idx,
-                        owner,
-                        dmg,
-                        self.display_name(),
-                        rates,
-                        tick,
-                    );
+                    let (dmsgs, _) =
+                        world.damage_npc_magic(idx, owner, dmg, self.display_name(), rates, tick);
                     msgs.extend(dmsgs);
                     return msgs;
                 }
 
                 if let Some((nx, ny)) =
-                    world
-                        .map
-                        .find_next_step((self.x, self.y), (tx, ty), 1, 120, |x, y| {
-                            world.npc_pos.contains_key(&(x, y))
-                        })
+                    world.map.find_next_step((self.x, self.y), (tx, ty), 1, 120, |x, y| {
+                        world.npc_pos.contains_key(&(x, y))
+                    })
                 {
                     self.dir = dir_from_delta(nx - self.x, ny - self.y);
                     self.x = nx;
@@ -324,11 +299,9 @@ impl CompanionState {
         // Follow owner if further than 2 tiles
         if dist_owner > 2 {
             if let Some((nx, ny)) =
-                world
-                    .map
-                    .find_next_step((self.x, self.y), (owner.x, owner.y), 1, 120, |x, y| {
-                        world.npc_pos.contains_key(&(x, y))
-                    })
+                world.map.find_next_step((self.x, self.y), (owner.x, owner.y), 1, 120, |x, y| {
+                    world.npc_pos.contains_key(&(x, y))
+                })
             {
                 self.dir = dir_from_delta(nx - self.x, ny - self.y);
                 self.x = nx;

@@ -115,7 +115,7 @@ fn parse_insert_line(line: &str) -> Option<(String, HashMap<String, SqlVal>)> {
         return None;
     }
     let mut map = HashMap::with_capacity(cols.len());
-    for (c, v) in cols.into_iter().zip(vals.into_iter()) {
+    for (c, v) in cols.into_iter().zip(vals) {
         map.insert(c, v);
     }
     Some((table, map))
@@ -168,7 +168,10 @@ fn parse_sql_values(src: &str) -> Option<Vec<SqlVal>> {
                 }
             }
             out.push(SqlVal::Str(s));
-        } else if bytes[i] == b'0' && i + 1 < bytes.len() && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X') {
+        } else if bytes[i] == b'0'
+            && i + 1 < bytes.len()
+            && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X')
+        {
             i += 2;
             let start = i;
             while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
@@ -236,11 +239,7 @@ pub fn decode_char_disk32(
     let dir = chr[888];
 
     // Map legacy class bitfield (CF_MAGE=1<<1, CF_WARRIOR=1<<0) cleanly
-    let class_id = if (class_bits & (1 << 1)) != 0 || sprite == 76 {
-        2
-    } else {
-        1
-    };
+    let class_id = if (class_bits & (1 << 1)) != 0 || sprite == 76 { 2 } else { 1 };
 
     // Place characters inside the Phase 1 zone (above1.map) courtyard if outside valid bounds or in another zone.
     let (x, y) = if allowed_area == 1 && (8..248).contains(&raw_x) && (8..248).contains(&raw_y) {
@@ -270,7 +269,11 @@ pub fn decode_char_disk32(
             x,
             y,
             sprite: if sprite == 0 {
-                if class_id == 2 { 76 } else { 86 }
+                if class_id == 2 {
+                    76
+                } else {
+                    86
+                }
             } else {
                 sprite
             },
@@ -295,7 +298,10 @@ pub fn decode_char_disk32(
     ))
 }
 
-pub fn import_mariadb_dump<P: AsRef<Path>>(store: &SqliteStore, dump_path: P) -> Result<ImportSummary, String> {
+pub fn import_mariadb_dump<P: AsRef<Path>>(
+    store: &SqliteStore,
+    dump_path: P,
+) -> Result<ImportSummary, String> {
     let raw = fs::read(dump_path.as_ref())
         .map_err(|e| format!("failed to read dump {}: {e}", dump_path.as_ref().display()))?;
     // Interpret bytes as Latin-1 so 0x80..0xFF bytes in legacy comments/strings never fail UTF-8.
@@ -374,12 +380,24 @@ pub fn import_mariadb_dump<P: AsRef<Path>>(store: &SqliteStore, dump_path: P) ->
             eprintln!("skipping char '{name}': missing subscriber sID={sid}");
             continue;
         };
-        let (mut ch, is_god) = decode_char_disk32(char_id, sid, name.clone(), class_bits, allowed_area, &chr_blob)?;
+        let (mut ch, is_god) =
+            decode_char_disk32(char_id, sid, name.clone(), class_bits, allowed_area, &chr_blob)?;
         // Also treat QA / owner / seeded Ishtar accounts as admins for local World Rates tuning.
-        let is_admin = is_god || matches!(name.as_str(), "Ishtar" | "iFrostMage" | "iFrostWarrior" | "QATest" | "QAMage");
+        let is_admin = is_god
+            || matches!(
+                name.as_str(),
+                "Ishtar" | "iFrostMage" | "iFrostWarrior" | "QATest" | "QAMage"
+            );
         ch.is_admin = is_admin;
 
-        let acc_id = store.upsert_imported_account(sub.id, &sub.email, &name, &sub.password, is_admin, sub.paid_till)?;
+        let acc_id = store.upsert_imported_account(
+            sub.id,
+            &sub.email,
+            &name,
+            &sub.password,
+            is_admin,
+            sub.paid_till,
+        )?;
         if seen_subs.insert(acc_id) {
             summary.accounts += 1;
         }

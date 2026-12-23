@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lsp": {
+      "command": "rust-analyzer-mcp",
+      "args": ["--config", "check.command=clippy"]
+    }
+  }
+}

@@ -1,16 +1,21 @@
 //! Top-level frame display orchestrator (`display()`).
 //! Direct ABI-compatible port of `display()` in `Astonia_3_Client/moac/gui.c`.
 
-use crate::{hd_begin_world_pass, hd_draw_frosted_panel, hd_end_world_pass, hd_hud_poll_action, hd_update_hud_state};
 use crate::display::window::{DD_STATS, VIEW};
-use crate::gui::state::{gui_is_alt_down, GUI_COLORS, INPUT, GUI_CFG, GUI_PANEL, GUI_BUFS, GUI_RT};
-use crate::net::{CON, VITALS, NET, SYNC, PLAYER_STATE, WORLD};
+use crate::gui::state::{gui_is_alt_down, GUI_BUFS, GUI_CFG, GUI_COLORS, GUI_PANEL, GUI_RT, INPUT};
+use crate::net::{CON, NET, PLAYER_STATE, SYNC, VITALS, WORLD};
+use crate::{
+    hd_begin_world_pass, hd_draw_frosted_panel, hd_end_world_pass, hd_hud_poll_action,
+    hd_update_hud_state,
+};
 use std::ffi::{c_char, CStr};
 use std::io::Write;
 
-use crate::display::cache::{CACHE_STATS};
+use crate::display::cache::CACHE_STATS;
 use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect, dd_sync_modern_chat};
+use crate::display::text::{
+    dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect, dd_sync_modern_chat,
+};
 use crate::game::display_list::{DL_STATS, TARGET_LOCK};
 use crate::game::overlays::display_game;
 use crate::gui::cmd::CMD_STATE;
@@ -96,8 +101,6 @@ impl PerfState {
 
 pub static mut PERF: PerfState = PerfState::new();
 
-
-
 pub fn display() {
     unsafe {
         let start = crate::util::ticks_ms();
@@ -107,17 +110,29 @@ pub fn display() {
             display_screen();
             display_text();
             if ((GUI_RT.now / 1000) & 1) != 0 {
-                dd_drawtext(400, 240, GUI_COLORS.red, DD_CENTER | DD_LARGE, c"not connected".as_ptr());
+                dd_drawtext(
+                    400,
+                    240,
+                    GUI_COLORS.red,
+                    DD_CENTER | DD_LARGE,
+                    c"not connected".as_ptr(),
+                );
             }
             dd_copysprite(60, 400, (600 - 240) / 2, DDFX_NLIGHT, DD_CENTER);
             dd_copysprite(1, INPUT.mousex, INPUT.mousey + 5, DDFX_BRIGHT, DD_CENTER);
             if NET.kicked_out == 0 {
                 let mut buf = [0u8; 96];
                 let mut w = &mut buf[..95];
-                let _ = write!(w, "Trying to establish connection. {} seconds...", t);
+                let _ = write!(w, "Trying to establish connection. {t} seconds...");
                 let len = 95 - w.len();
                 buf[len] = 0;
-                dd_drawtext(400, 260, GUI_COLORS.text, DD_SMALL | DD_CENTER | DD_FRAME, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    400,
+                    260,
+                    GUI_COLORS.text,
+                    DD_SMALL | DD_CENTER | DD_FRAME,
+                    buf.as_ptr() as *const c_char,
+                );
                 if t > 15 {
                     dd_drawtext(
                         400,
@@ -141,10 +156,15 @@ pub fn display() {
         dd_push_clip();
         crate::RENDER_CFG.highlight_all = gui_is_alt_down();
         if crate::RENDER_CFG.widescreen != 0 || crate::RENDER_CFG.modern_hud != 0 {
-            dd_more_clip(-VIEW.x_offset, -VIEW.y_offset, VIEW.XRES - VIEW.x_offset, VIEW.YRES - VIEW.y_offset);
+            dd_more_clip(
+                -VIEW.x_offset,
+                -VIEW.y_offset,
+                VIEW.XRES - VIEW.x_offset,
+                VIEW.YRES - VIEW.y_offset,
+            );
         } else {
-            let tl = &(&(*(&raw const GUI_BUFS.dot_vec)))[(DOT_MTL) as usize];
-            let br = &(&(*(&raw const GUI_BUFS.dot_vec)))[(DOT_MBR) as usize];
+            let tl = &(&(*(&raw const GUI_BUFS.dot_vec)))[DOT_MTL];
+            let br = &(&(*(&raw const GUI_BUFS.dot_vec)))[DOT_MBR];
             dd_more_clip(tl.x, tl.y, br.x, br.y);
         }
         hd_begin_world_pass(VIEW.x_offset, VIEW.y_offset);
@@ -165,10 +185,19 @@ pub fn display() {
                 }
             }
             10 => cmd_speed((PLAYER_STATE.pspeed + 1) % 3),
-            11 => crate::RENDER_CFG.drawer_mode = if crate::RENDER_CFG.drawer_mode == 1 { 0 } else { 1 },
-            12 => crate::RENDER_CFG.drawer_mode = if crate::RENDER_CFG.drawer_mode == 2 { 0 } else { 2 },
+            11 => {
+                crate::RENDER_CFG.drawer_mode =
+                    if crate::RENDER_CFG.drawer_mode == 1 { 0 } else { 1 }
+            }
+            12 => {
+                crate::RENDER_CFG.drawer_mode =
+                    if crate::RENDER_CFG.drawer_mode == 2 { 0 } else { 2 }
+            }
             13 => hd_smart_interact(),
-            14 => crate::RENDER_CFG.show_overlay = if crate::RENDER_CFG.show_overlay == 0 { 1 } else { 0 },
+            14 => {
+                crate::RENDER_CFG.show_overlay =
+                    if crate::RENDER_CFG.show_overlay == 0 { 1 } else { 0 }
+            }
             15 => crate::RENDER_CFG.chat_focused = 1,
             16 => {
                 TARGET_LOCK.kind = 0;
@@ -209,17 +238,14 @@ pub fn display() {
             let nlev = plv + 1;
             let estep = level2exp(nlev) - VITALS.experience;
             let etot = level2exp(nlev) - level2exp(clev);
-            let exp_pct = if etot > 0 {
-                1.0 - estep.clamp(0, etot) as f32 / etot as f32
-            } else {
-                0.0
-            };
+            let exp_pct =
+                if etot > 0 { 1.0 - estep.clamp(0, etot) as f32 / etot as f32 } else { 0.0 };
             let rnk = mil_rank(VITALS.mil_exp);
             let rname = gui_rank_name(rnk);
             let mut clk_buf = [0u8; 16];
             trans_date(SYNC.realtime, &mut hh, &mut mm);
             let mut cw = &mut clk_buf[..15];
-            let _ = write!(cw, "{:02}:{:02}", hh, mm);
+            let _ = write!(cw, "{hh:02}:{mm:02}");
             let clen = 15 - cw.len();
             clk_buf[clen] = 0;
 
@@ -256,13 +282,13 @@ pub fn display() {
             let fk = &*(&raw const GUI_RT.fkeyitem);
             hd_update_hud_state(
                 VITALS.hp,
-                (vals[0][V_HP] as i32).max(1),
+                vals[0][V_HP].max(1),
                 VITALS.mana,
-                (vals[0][V_MANA] as i32).max(1),
+                vals[0][V_MANA].max(1),
                 VITALS.lifeshield,
-                (vals[0][V_HP] as i32).max(1),
+                vals[0][V_HP].max(1),
                 VITALS.endurance,
-                (vals[0][V_ENDURANCE] as i32).max(1),
+                vals[0][V_ENDURANCE].max(1),
                 VITALS.rage,
                 plv,
                 exp_pct,
@@ -287,9 +313,18 @@ pub fn display() {
             );
             let inv = &*(&raw const WORLD.item);
             let fk_spr = |idx: i32| -> i32 {
-                if idx > 0 && (idx as usize) < inv.len() { inv[idx as usize] } else { 0 }
+                if idx > 0 && (idx as usize) < inv.len() {
+                    inv[idx as usize]
+                } else {
+                    0
+                }
             };
-            crate::hd_set_fkey_sprites([fk_spr(fk[0]), fk_spr(fk[1]), fk_spr(fk[2]), fk_spr(fk[3])]);
+            crate::hd_set_fkey_sprites([
+                fk_spr(fk[0]),
+                fk_spr(fk[1]),
+                fk_spr(fk[2]),
+                fk_spr(fk[3]),
+            ]);
             dd_sync_modern_chat();
         }
 
@@ -324,8 +359,19 @@ pub fn display() {
                 &mut sx0, &mut sy0, &mut sx1, &mut sy1,
             );
 
-            if (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0) && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0 {
-                hd_draw_frosted_panel(bx0, by0, bx1, by1, c"Equipment & Bag".as_ptr(), VIEW.x_offset, VIEW.y_offset);
+            if (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0)
+                && GUI_PANEL.display_help == 0
+                && GUI_PANEL.display_quest == 0
+            {
+                hd_draw_frosted_panel(
+                    bx0,
+                    by0,
+                    bx1,
+                    by1,
+                    c"Equipment & Bag".as_ptr(),
+                    VIEW.x_offset,
+                    VIEW.y_offset,
+                );
                 display_wear();
                 display_inventory();
                 display_gold();
@@ -348,11 +394,26 @@ pub fn display() {
                 };
                 hd_draw_frosted_panel(cx0, cy0, cx1, cy1, title, VIEW.x_offset, VIEW.y_offset);
                 display_container();
-            } else if crate::RENDER_CFG.drawer_mode == 2 && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0 {
-                hd_draw_frosted_panel(sx0, sy0, sx1, sy1, c"Character Skills".as_ptr(), VIEW.x_offset, VIEW.y_offset);
+            } else if crate::RENDER_CFG.drawer_mode == 2
+                && GUI_PANEL.display_help == 0
+                && GUI_PANEL.display_quest == 0
+            {
+                hd_draw_frosted_panel(
+                    sx0,
+                    sy0,
+                    sx1,
+                    sy1,
+                    c"Character Skills".as_ptr(),
+                    VIEW.x_offset,
+                    VIEW.y_offset,
+                );
                 display_skill();
             }
-            if (crate::RENDER_CFG.drawer_mode != 0 && !(crate::RENDER_CFG.drawer_mode == 2 && (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0))) || CON.cnt > 0 {
+            if (crate::RENDER_CFG.drawer_mode != 0
+                && !(crate::RENDER_CFG.drawer_mode == 2
+                    && (GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0)))
+                || CON.cnt > 0
+            {
                 display_scrollbars();
             }
             if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
@@ -397,29 +458,61 @@ pub fn display() {
             if GUI_CFG.display_vc != 0 {
                 let mut w = &mut buf[..63];
                 let mv = SYNC.mirror;
-                let _ = write!(w, "Mirror {}", mv);
+                let _ = write!(w, "Mirror {mv}");
                 let l = 63 - w.len();
                 buf[l] = 0;
-                dd_drawtext(650, 5 - VIEW.y_offset, 0xffff, DD_SMALL | DD_FRAME, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    650,
+                    5 - VIEW.y_offset,
+                    0xffff,
+                    DD_SMALL | DD_FRAME,
+                    buf.as_ptr() as *const c_char,
+                );
 
                 let mut w = &mut buf[..63];
-                let _ = write!(w, "GUI_CFG.skip={:3.0}%", 100.0 * GUI_CFG.skip as f64 / GUI_CFG.tota as f64);
+                let _ = write!(
+                    w,
+                    "GUI_CFG.skip={:3.0}%",
+                    100.0 * GUI_CFG.skip as f64 / GUI_CFG.tota as f64
+                );
                 let l = 63 - w.len();
                 buf[l] = 0;
-                dd_drawtext(650, 15 - VIEW.y_offset, 0xffff, DD_SMALL | DD_LEFT | DD_FRAME, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    650,
+                    15 - VIEW.y_offset,
+                    0xffff,
+                    DD_SMALL | DD_LEFT | DD_FRAME,
+                    buf.as_ptr() as *const c_char,
+                );
 
                 let mut w = &mut buf[..63];
-                let _ = write!(w, "GUI_CFG.idle={:3.0}%", 100.0 * GUI_CFG.idle as f64 / GUI_CFG.tota as f64);
+                let _ = write!(
+                    w,
+                    "GUI_CFG.idle={:3.0}%",
+                    100.0 * GUI_CFG.idle as f64 / GUI_CFG.tota as f64
+                );
                 let l = 63 - w.len();
                 buf[l] = 0;
-                dd_drawtext(650, 25 - VIEW.y_offset, 0xffff, DD_SMALL | DD_LEFT | DD_FRAME, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    650,
+                    25 - VIEW.y_offset,
+                    0xffff,
+                    DD_SMALL | DD_LEFT | DD_FRAME,
+                    buf.as_ptr() as *const c_char,
+                );
             } else {
                 let mut w = &mut buf[..63];
                 let mv = SYNC.mirror;
-                let _ = write!(w, "Mirror {}", mv);
+                let _ = write!(w, "Mirror {mv}");
                 let l = 63 - w.len();
                 buf[l] = 0;
-                dd_drawtext(650, 15 - VIEW.y_offset, 0xffff, DD_SMALL | DD_FRAME, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    650,
+                    15 - VIEW.y_offset,
+                    0xffff,
+                    DD_SMALL | DD_FRAME,
+                    buf.as_ptr() as *const c_char,
+                );
             }
         }
 
@@ -491,7 +584,9 @@ pub fn display() {
         DL_STATS.ds_time = 0;
         DD_STATS.vi_time = 0;
         DD_STATS.im_time = 0;
-        if SYNC.tick / crate::net::current_tickrate() != PERF.lastuni / crate::net::current_tickrate() {
+        if SYNC.tick / crate::net::current_tickrate()
+            != PERF.lastuni / crate::net::current_tickrate()
+        {
             PERF.unique24 = CACHE_STATS.vc_unique24;
             CACHE_STATS.vc_unique24 = 0;
             PERF.lastuni = SYNC.tick;

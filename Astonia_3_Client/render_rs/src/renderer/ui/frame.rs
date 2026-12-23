@@ -15,10 +15,7 @@ impl WgpuRenderer {
 
     pub(super) unsafe fn submit_frame(&mut self) {
         let now_inst = Instant::now();
-        let dt = now_inst
-            .duration_since(self.last_particle_time)
-            .as_secs_f32()
-            .clamp(0.0001, 0.05);
+        let dt = now_inst.duration_since(self.last_particle_time).as_secs_f32().clamp(0.0001, 0.05);
         self.last_particle_time = now_inst;
         let time_sec = self.start_time.elapsed().as_secs_f32();
         let has_world = self.world_batch_end > 0;
@@ -30,11 +27,8 @@ impl WgpuRenderer {
         } else {
             self.shake_mag = 0.0;
         }
-        let shake_px_x = if self.shake_mag > 0.01 {
-            (time_sec * 67.0).sin() * self.shake_mag
-        } else {
-            0.0
-        };
+        let shake_px_x =
+            if self.shake_mag > 0.01 { (time_sec * 67.0).sin() * self.shake_mag } else { 0.0 };
         let shake_px_y = if self.shake_mag > 0.01 {
             (time_sec * 83.0 + 1.4).cos() * self.shake_mag * 0.75
         } else {
@@ -43,34 +37,31 @@ impl WgpuRenderer {
 
         // Compute 24-hour rotating sun / moon direction, color & outdoor time-of-day grading
         let h = self.env_hour as f32;
-        let (sun_dir, sun_rgb, sun_str, tod_warmth, tod_night) = if self.is_indoor || !self.tuning.sun_shadows {
-            ([0.7, 0.7], [1.0, 0.96, 0.88], 0.0f32, 0.0f32, 0.0f32)
-        } else if (5.0..=20.0).contains(&h) {
-            let frac = ((h - 5.0) / 15.0).clamp(0.0, 1.0);
-            let ang = frac * std::f32::consts::PI;
-            let dx = -ang.cos();
-            let dy = 0.35 + 0.65 * ang.sin();
-            let len = (dx * dx + dy * dy).sqrt().max(0.001);
-            // Warm amber golden hour at dawn (5..8) and dusk (17..20)
-            let dawn = ((8.0 - h) / 3.0).clamp(0.0, 1.0);
-            let dusk = ((h - 17.0) / 3.0).clamp(0.0, 1.0);
-            let warm = dawn.max(dusk);
-            let rgb = [
-                1.0,
-                0.96 - warm * 0.22,
-                0.90 - warm * 0.42,
-            ];
-            let str_v = 0.55 + 0.30 * (1.0 - warm * 0.35);
-            ([dx / len, dy / len], rgb, str_v, warm, 0.0)
-        } else {
-            // Night moonlight rotating smoothly across the sky
-            let nh = if h > 20.0 { h - 20.0 } else { h + 4.0 }; // 0..9
-            let ang = (nh / 9.0) * std::f32::consts::PI;
-            let dx = -ang.cos();
-            let dy = 0.45 + 0.55 * ang.sin();
-            let len = (dx * dx + dy * dy).sqrt().max(0.001);
-            ([dx / len, dy / len], [0.58, 0.74, 1.0], 0.48, 0.0, 0.85)
-        };
+        let (sun_dir, sun_rgb, sun_str, tod_warmth, tod_night) =
+            if self.is_indoor || !self.tuning.sun_shadows {
+                ([0.7, 0.7], [1.0, 0.96, 0.88], 0.0f32, 0.0f32, 0.0f32)
+            } else if (5.0..=20.0).contains(&h) {
+                let frac = ((h - 5.0) / 15.0).clamp(0.0, 1.0);
+                let ang = frac * std::f32::consts::PI;
+                let dx = -ang.cos();
+                let dy = 0.35 + 0.65 * ang.sin();
+                let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                // Warm amber golden hour at dawn (5..8) and dusk (17..20)
+                let dawn = ((8.0 - h) / 3.0).clamp(0.0, 1.0);
+                let dusk = ((h - 17.0) / 3.0).clamp(0.0, 1.0);
+                let warm = dawn.max(dusk);
+                let rgb = [1.0, 0.96 - warm * 0.22, 0.90 - warm * 0.42];
+                let str_v = 0.55 + 0.30 * (1.0 - warm * 0.35);
+                ([dx / len, dy / len], rgb, str_v, warm, 0.0)
+            } else {
+                // Night moonlight rotating smoothly across the sky
+                let nh = if h > 20.0 { h - 20.0 } else { h + 4.0 }; // 0..9
+                let ang = (nh / 9.0) * std::f32::consts::PI;
+                let dx = -ang.cos();
+                let dy = 0.45 + 0.55 * ang.sin();
+                let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                ([dx / len, dy / len], [0.58, 0.74, 1.0], 0.48, 0.0, 0.85)
+            };
 
         // Upload scene uniforms (time, dynamic lights, sun/moon, moonlit tint, FX controls)
         let mut lights_arr = [PointLightGpu::zeroed(); MAX_POINT_LIGHTS];
@@ -84,12 +75,10 @@ impl WgpuRenderer {
             [1.0 - 0.22 * nt, 1.0 - 0.10 * nt, 1.0 + 0.28 * nt]
         };
 
-        let rt_active = has_world && self.tuning.rtgi_enabled && shader_mode > 0 && self.rt_origin_init;
-        let rt_gi_str = if rt_active {
-            (0.95 * self.tuning.light_strength).clamp(0.0, 2.2)
-        } else {
-            0.0
-        };
+        let rt_active =
+            has_world && self.tuning.rtgi_enabled && shader_mode > 0 && self.rt_origin_init;
+        let rt_gi_str =
+            if rt_active { (0.95 * self.tuning.light_strength).clamp(0.0, 2.2) } else { 0.0 };
         self.rt_frame_idx = self.rt_frame_idx.wrapping_add(1);
 
         // Upload 73x73 tile-space occluder & emissive grid when updated
@@ -107,11 +96,7 @@ impl WgpuRenderer {
                     bytes_per_row: Some(RT_GRID_W * 4),
                     rows_per_image: Some(RT_GRID_H),
                 },
-                wgpu::Extent3d {
-                    width: RT_GRID_W,
-                    height: RT_GRID_H,
-                    depth_or_array_layers: 1,
-                },
+                wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
             );
             self.rt_grid_dirty = false;
         }
@@ -132,30 +117,15 @@ impl WgpuRenderer {
                 rt_gi_str,
                 (self.rt_frame_idx & 0xFFFF) as f32,
             ],
-            vp_rect: [
-                self.dst_x as f32,
-                self.dst_y as f32,
-                self.dst_w as f32,
-                self.dst_h as f32,
-            ],
+            vp_rect: [self.dst_x as f32, self.dst_y as f32, self.dst_w as f32, self.dst_h as f32],
             cam_iso: [
                 self.log_w as f32,
                 self.log_h as f32,
                 self.world_x_offset as f32 + self.cam_sub_x,
                 self.world_y_offset as f32 + self.cam_sub_y,
             ],
-            cam_zoom: [
-                crate::RENDER_CFG.zoom,
-                self.zoom_pivot_x(),
-                self.zoom_pivot_y(),
-                0.0,
-            ],
-            map_origin: [
-                self.rt_map_ox,
-                self.rt_map_oy,
-                RT_GRID_W as f32,
-                RT_GRID_H as f32,
-            ],
+            cam_zoom: [crate::RENDER_CFG.zoom, self.zoom_pivot_x(), self.zoom_pivot_y(), 0.0],
+            map_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
             rt_reproj: [
                 self.rt_tile_dx,
                 self.rt_tile_dy,
@@ -178,8 +148,7 @@ impl WgpuRenderer {
             world_cam: [self.cam_world_x, self.cam_world_y, shake_px_x, shake_px_y],
             lights: lights_arr,
         };
-        self.queue
-            .write_buffer(&self.u_scene, 0, bytemuck::bytes_of(&scene_u));
+        self.queue.write_buffer(&self.u_scene, 0, bytemuck::bytes_of(&scene_u));
 
         // Update GPU Compute Particle & Weather simulation uniforms + flush newly spawned bursts
         let part_active = has_world
@@ -202,12 +171,7 @@ impl WgpuRenderer {
                     if self.tuning.particles_enabled { 1.0 } else { 0.0 },
                     (self.rt_frame_idx & 0xFFFF) as f32,
                 ],
-                grid_origin: [
-                    self.rt_map_ox,
-                    self.rt_map_oy,
-                    RT_GRID_W as f32,
-                    RT_GRID_H as f32,
-                ],
+                grid_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
                 cam_iso_zoom: [
                     self.world_x_offset as f32 + self.cam_sub_x,
                     self.world_y_offset as f32 + self.cam_sub_y,
@@ -227,13 +191,11 @@ impl WgpuRenderer {
                     wind,
                 ],
             };
-            self.queue
-                .write_buffer(&self.u_part_sim, 0, bytemuck::bytes_of(&psim));
+            self.queue.write_buffer(&self.u_part_sim, 0, bytemuck::bytes_of(&psim));
         }
 
         // Pack active expanding shockwaves & heat-haze zones into WorldPostParams
-        self.shockwaves
-            .retain(|sw| (time_sec - sw.start_sec) < sw.duration);
+        self.shockwaves.retain(|sw| (time_sec - sw.start_sec) < sw.duration);
         let mut dist_arr = [DistortionZoneGpu::zeroed(); MAX_DISTORTIONS];
         let mut dcnt = 0usize;
         if self.tuning.distortion_fx && has_world && shader_mode == 2 {
@@ -304,12 +266,7 @@ impl WgpuRenderer {
                 tod_warmth,
                 tod_night,
             ],
-            vp_rect: [
-                self.dst_x as f32,
-                self.dst_y as f32,
-                self.dst_w as f32,
-                self.dst_h as f32,
-            ],
+            vp_rect: [self.dst_x as f32, self.dst_y as f32, self.dst_w as f32, self.dst_h as f32],
             cam_iso: [
                 self.log_w as f32,
                 self.log_h as f32,
@@ -322,16 +279,10 @@ impl WgpuRenderer {
                 self.zoom_pivot_y(),
                 if self.is_indoor { 1.0 } else { 0.0 },
             ],
-            map_origin: [
-                self.rt_map_ox,
-                self.rt_map_oy,
-                RT_GRID_W as f32,
-                RT_GRID_H as f32,
-            ],
+            map_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
             distortions: dist_arr,
         };
-        self.queue
-            .write_buffer(&self.targets.u_world_post, 0, bytemuck::bytes_of(&wp_u));
+        self.queue.write_buffer(&self.targets.u_world_post, 0, bytemuck::bytes_of(&wp_u));
 
         // Append crisp world-overlay unit bars to main vertex/batch lists so Pass 5 draws them seamlessly
         let overlay_batch_start = self.batches.len();
@@ -361,8 +312,7 @@ impl WgpuRenderer {
             });
         }
         if !self.verts.is_empty() {
-            self.queue
-                .write_buffer(&self.vbuf, 0, bytemuck::cast_slice(&self.verts));
+            self.queue.write_buffer(&self.vbuf, 0, bytemuck::cast_slice(&self.verts));
         }
 
         if self.water_verts.len() > self.water_vbuf_cap {
@@ -375,8 +325,7 @@ impl WgpuRenderer {
             });
         }
         if !self.water_verts.is_empty() {
-            self.queue
-                .write_buffer(&self.water_vbuf, 0, bytemuck::cast_slice(&self.water_verts));
+            self.queue.write_buffer(&self.water_vbuf, 0, bytemuck::cast_slice(&self.water_verts));
         }
 
         let frame = match self.surface.get_current_texture() {
@@ -391,21 +340,17 @@ impl WgpuRenderer {
                 return;
             }
         };
-        let swap_view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let swap_view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         let use_bloom = shader_mode == 2 && self.tuning.bloom_intensity > 0.005;
         let cas_sharp = if shader_mode >= 1 { self.tuning.cas_sharpness } else { 0.0 };
         let bloom_int = if use_bloom { self.tuning.bloom_intensity } else { 0.0 };
         let vig = if shader_mode == 2 { 0.14 } else { 0.0 };
-        let hdr_active = if self.tuning.hdr_output && self.hdr_format_opt.is_some() { 1.0 } else { 0.0 };
+        let hdr_active =
+            if self.tuning.hdr_output && self.hdr_format_opt.is_some() { 1.0 } else { 0.0 };
 
         let p_base = PostParams {
-            texel_size: [
-                1.0 / self.targets.width as f32,
-                1.0 / self.targets.height as f32,
-            ],
+            texel_size: [1.0 / self.targets.width as f32, 1.0 / self.targets.height as f32],
             direction: [0.0, 0.0],
             bloom_intensity: bloom_int,
             cas_sharpness: cas_sharp,
@@ -413,10 +358,8 @@ impl WgpuRenderer {
             bloom_threshold: 1.18,
             extra_flags: [1.0, self.tuning.debug_view as f32, hdr_active, time_sec],
         };
-        self.queue
-            .write_buffer(&self.targets.u_extract, 0, bytemuck::bytes_of(&p_base));
-        self.queue
-            .write_buffer(&self.targets.u_composite, 0, bytemuck::bytes_of(&p_base));
+        self.queue.write_buffer(&self.targets.u_extract, 0, bytemuck::bytes_of(&p_base));
+        self.queue.write_buffer(&self.targets.u_composite, 0, bytemuck::bytes_of(&p_base));
 
         for lvl in 0..3 {
             let (sw, sh) = self.targets.mip_sizes[lvl];
@@ -425,8 +368,7 @@ impl WgpuRenderer {
                 extra_flags: [1.0, 0.0, 0.0, time_sec],
                 ..p_base
             };
-            self.queue
-                .write_buffer(&self.targets.u_down[lvl], 0, bytemuck::bytes_of(&p_d));
+            self.queue.write_buffer(&self.targets.u_down[lvl], 0, bytemuck::bytes_of(&p_d));
 
             let (uw, uh) = self.targets.mip_sizes[3 - lvl];
             let p_u = PostParams {
@@ -434,8 +376,7 @@ impl WgpuRenderer {
                 extra_flags: [1.25, 0.0, 0.0, time_sec],
                 ..p_base
             };
-            self.queue
-                .write_buffer(&self.targets.u_up[lvl], 0, bytemuck::bytes_of(&p_u));
+            self.queue.write_buffer(&self.targets.u_up[lvl], 0, bytemuck::bytes_of(&p_u));
         }
 
         let p_frost = PostParams {
@@ -446,14 +387,11 @@ impl WgpuRenderer {
             extra_flags: [1.8, 0.0, 0.0, time_sec],
             ..p_base
         };
-        self.queue
-            .write_buffer(&self.targets.u_frost, 0, bytemuck::bytes_of(&p_frost));
+        self.queue.write_buffer(&self.targets.u_frost, 0, bytemuck::bytes_of(&p_frost));
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("astonia_frame"),
-            });
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("astonia_frame"),
+        });
 
         // Pass 0a: GPU Compute Particles & Roof-Aware Weather (4,096 slots)
         if part_active {
@@ -495,18 +433,29 @@ impl WgpuRenderer {
         }
         let bg_scene_cur = if write_a { &self.bg_scene_a } else { &self.bg_scene_b };
         let bg_water_cur = if write_a { &self.bg_water_a } else { &self.bg_water_b };
-        let bg_wp_cur = if write_a { &self.targets.bg_world_post_a } else { &self.targets.bg_world_post_b };
+        let bg_wp_cur =
+            if write_a { &self.targets.bg_world_post_a } else { &self.targets.bg_world_post_b };
         let hd_linear = crate::RENDER_CFG.sprites_enabled != 0;
 
         let resolve_bg = |key: TexKey| -> Option<&wgpu::BindGroup> {
             match key {
                 TexKey::White => Some(&self.white_tex.bg_nearest),
                 TexKey::Atlas(page) => self.atlas.pages.get(page).map(|p| {
-                    if hd_linear { &p.bg_linear } else { &p.bg_nearest }
+                    if hd_linear {
+                        &p.bg_linear
+                    } else {
+                        &p.bg_nearest
+                    }
                 }),
-                TexKey::Sprite(idx) => self.sprites.get(idx).and_then(|s| s.tex.as_ref()).map(|t| {
-                    if hd_linear { &t.bg_linear } else { &t.bg_nearest }
-                }),
+                TexKey::Sprite(idx) => {
+                    self.sprites.get(idx).and_then(|s| s.tex.as_ref()).map(|t| {
+                        if hd_linear {
+                            &t.bg_linear
+                        } else {
+                            &t.bg_nearest
+                        }
+                    })
+                }
                 TexKey::BmpFont(idx) => self.bmp_fonts[idx].as_ref().map(|t| &t.bg_nearest),
                 TexKey::TtfFont(idx) => self.ttf_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginFont(idx) => self.login_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
@@ -520,6 +469,7 @@ impl WgpuRenderer {
                 TexKey::UiChatFrame => self.ui_chat_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiButtonCrimson => self.ui_button_crimson.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiButtonIron => self.ui_button_iron.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiMoveTarget => self.ui_move_target.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiBarFrame => self.ui_bar_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiDrawerPanel => self.ui_drawer_panel.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
@@ -562,10 +512,14 @@ impl WgpuRenderer {
                 rp.set_vertex_buffer(0, self.vbuf.slice(..));
                 let mut cur_blend: Option<BlendKind> = None;
                 for b in &self.batches[..world_end] {
-                    let Some(bg) = resolve_bg(b.tex_key) else { continue; };
+                    let Some(bg) = resolve_bg(b.tex_key) else {
+                        continue;
+                    };
                     if cur_blend != Some(b.blend) {
                         match b.blend {
-                            BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
+                            BlendKind::Alpha | BlendKind::Refract => {
+                                rp.set_pipeline(&self.pipes.alpha)
+                            }
                             BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
                             BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
                         }
@@ -607,8 +561,10 @@ impl WgpuRenderer {
             }
 
             // Pass 2: Planar Water Reflections + Volumetric Ground Fog + Instanced Compute Particles
-            let run_refl = self.tuning.water_reflections && !self.water_batches.is_empty() && shader_mode > 0;
-            let run_fog = self.tuning.fog_strength > 0.005 && shader_mode == 2 && self.rt_origin_init;
+            let run_refl =
+                self.tuning.water_reflections && !self.water_batches.is_empty() && shader_mode > 0;
+            let run_fog =
+                self.tuning.fog_strength > 0.005 && shader_mode == 2 && self.rt_origin_init;
             if run_refl || run_fog || part_active {
                 let vp_sc = self.full_viewport_scissor();
                 let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -632,7 +588,9 @@ impl WgpuRenderer {
                     rp.set_vertex_buffer(0, self.water_vbuf.slice(..));
                     rp.set_bind_group(1, bg_water_cur, &[]);
                     for b in &self.water_batches {
-                        let Some(bg) = resolve_bg(b.tex_key) else { continue; };
+                        let Some(bg) = resolve_bg(b.tex_key) else {
+                            continue;
+                        };
                         rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
                         rp.set_bind_group(0, bg, &[]);
                         rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
@@ -695,7 +653,9 @@ impl WgpuRenderer {
             }
 
             // Pass 4a: Frosted Glass UI Backdrop Blur (1/4-res Dual-Kawase downsample of world)
-            if self.tuning.frosted_ui && (crate::RENDER_CFG.show_overlay != 0 || self.tuning.show_minimap) {
+            if self.tuning.frosted_ui
+                && (crate::RENDER_CFG.show_overlay != 0 || self.tuning.show_minimap)
+            {
                 let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("frosted_ui_blur"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -787,10 +747,7 @@ impl WgpuRenderer {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &self.targets.hdr_view,
                     resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
@@ -801,14 +758,20 @@ impl WgpuRenderer {
 
             // Draw crisp native unit bars first (behind HUD/minimap/F12)
             for b in &self.batches[overlay_batch_start..] {
-                let Some(bg) = resolve_bg(b.tex_key) else { continue; };
+                let Some(bg) = resolve_bg(b.tex_key) else {
+                    continue;
+                };
                 if cur_blend != Some(b.blend) {
                     match b.blend {
                         BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
                         BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
                         BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
                     }
-                    rp.set_bind_group(1, if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur }, &[]);
+                    rp.set_bind_group(
+                        1,
+                        if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur },
+                        &[],
+                    );
                     cur_blend = Some(b.blend);
                 }
                 rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
@@ -818,14 +781,20 @@ impl WgpuRenderer {
 
             // Draw HUD, Minimap, Popups, and Frosted-Glass F12 panel
             for b in &self.batches[world_end..overlay_batch_start] {
-                let Some(bg) = resolve_bg(b.tex_key) else { continue; };
+                let Some(bg) = resolve_bg(b.tex_key) else {
+                    continue;
+                };
                 if cur_blend != Some(b.blend) {
                     match b.blend {
                         BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
                         BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
                         BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
                     }
-                    rp.set_bind_group(1, if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur }, &[]);
+                    rp.set_bind_group(
+                        1,
+                        if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur },
+                        &[],
+                    );
                     cur_blend = Some(b.blend);
                 }
                 rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
@@ -938,13 +907,14 @@ impl WgpuRenderer {
                 );
                 let mut rgba = Vec::with_capacity((w * h * 4) as usize);
                 for y in 0..h {
-                    let row = &data[(y * padded_bpr) as usize..(y * padded_bpr + unpadded_bpr) as usize];
+                    let row =
+                        &data[(y * padded_bpr) as usize..(y * padded_bpr + unpadded_bpr) as usize];
                     if is_bgra {
-                        for px in row.chunks_exact(4) {
+                        for px in row.as_chunks::<4>().0 {
                             rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
                         }
                     } else {
-                        for px in row.chunks_exact(4) {
+                        for px in row.as_chunks::<4>().0 {
                             rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
                         }
                     }

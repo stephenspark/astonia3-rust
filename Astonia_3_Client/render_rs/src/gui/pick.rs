@@ -1,8 +1,8 @@
 //! Hit-testing (`get_near_*`), scrollbar offset math, skill table construction, and button flags.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
-use crate::display::window::{VIEW};
-use crate::gui::state::{INPUT, GUI_PANEL, GUI_BUFS};
+use crate::display::window::VIEW;
+use crate::gui::state::{GUI_BUFS, GUI_PANEL, INPUT};
 
 use crate::net::{CON, VITALS, WORLD};
 use crate::skill::{skill, skilldesc};
@@ -62,7 +62,6 @@ struct CSkillInfo {
     cost: i32,
     start: i32,
 }
-
 
 #[inline]
 fn mapmn(x: i32, y: i32) -> i32 {
@@ -190,9 +189,14 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
             return -1;
         }
         // Exact rect hit-tests for Modern HUD Gold & Junk footer buttons
-        if crate::RENDER_CFG.modern_hud != 0 && (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0) {
-            let ([bx0, by0, _, _], _, _) =
-                crate::gui::layout::compute_modern_drawer_rects(VIEW.XRES, VIEW.YRES, VIEW.x_offset, VIEW.y_offset);
+        if crate::RENDER_CFG.modern_hud != 0 && (crate::RENDER_CFG.drawer_mode == 1 || CON.cnt > 0)
+        {
+            let ([bx0, by0, _, _], _, _) = crate::gui::layout::compute_modern_drawer_rects(
+                VIEW.XRES,
+                VIEW.YRES,
+                VIEW.x_offset,
+                VIEW.y_offset,
+            );
             let [gx0, gy0, gx1, gy1] = crate::gui::layout::modern_gold_rect(bx0, by0);
             if x >= gx0 && x <= gx1 && y >= gy0 && y <= gy1 {
                 return 67; // BUT_GLD
@@ -205,7 +209,7 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
         let mut n = -1i32;
         let mut ndist = 1_000_000i32;
         for b in 0..MAX_BUT {
-            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[(b) as usize];
+            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[b];
             if (bt.flags & BUTF_NOHIT) != 0 {
                 continue;
             }
@@ -231,9 +235,10 @@ pub fn set_invoff(bymouse: i32, ny: i32) {
             GUI_PANEL.invoff = ny;
         }
         GUI_PANEL.invoff = GUI_PANEL.invoff.clamp(0, GUI_PANEL.max_invoff.max(0));
-        let up = GUI_BUFS.but_vec[(BUT_SCR_UP) as usize].y;
-        let dw = GUI_BUFS.but_vec[(BUT_SCR_DW) as usize].y;
-        GUI_BUFS.but_vec[(BUT_SCR_TR) as usize].y = up + 10 + (dw - up - 20) * GUI_PANEL.invoff / GUI_PANEL.max_invoff.max(1);
+        let up = GUI_BUFS.but_vec[BUT_SCR_UP].y;
+        let dw = GUI_BUFS.but_vec[BUT_SCR_DW].y;
+        GUI_BUFS.but_vec[BUT_SCR_TR].y =
+            up + 10 + (dw - up - 20) * GUI_PANEL.invoff / GUI_PANEL.max_invoff.max(1);
     }
 }
 
@@ -247,9 +252,10 @@ pub fn set_skloff(bymouse: i32, ny: i32) {
         }
         GUI_PANEL.skloff = GUI_PANEL.skloff.clamp(0, GUI_PANEL.max_skloff.max(0));
         if CON.cnt == 0 {
-            let up = GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y;
-            let dw = GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y;
-            GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].y = up + 10 + (dw - up - 20) * GUI_PANEL.skloff / GUI_PANEL.max_skloff.max(1);
+            let up = GUI_BUFS.but_vec[BUT_SCL_UP].y;
+            let dw = GUI_BUFS.but_vec[BUT_SCL_DW].y;
+            GUI_BUFS.but_vec[BUT_SCL_TR].y =
+                up + 10 + (dw - up - 20) * GUI_PANEL.skloff / GUI_PANEL.max_skloff.max(1);
         }
     }
 }
@@ -264,9 +270,10 @@ pub fn set_conoff(bymouse: i32, ny: i32) {
         }
         GUI_PANEL.conoff = GUI_PANEL.conoff.clamp(0, GUI_PANEL.max_conoff.max(0));
         if CON.cnt != 0 {
-            let up = GUI_BUFS.but_vec[(BUT_SCL_UP) as usize].y;
-            let dw = GUI_BUFS.but_vec[(BUT_SCL_DW) as usize].y;
-            GUI_BUFS.but_vec[(BUT_SCL_TR) as usize].y = up + 10 + (dw - up - 20) * GUI_PANEL.conoff / GUI_PANEL.max_conoff.max(1);
+            let up = GUI_BUFS.but_vec[BUT_SCL_UP].y;
+            let dw = GUI_BUFS.but_vec[BUT_SCL_DW].y;
+            GUI_BUFS.but_vec[BUT_SCL_TR].y =
+                up + 10 + (dw - up - 20) * GUI_PANEL.conoff / GUI_PANEL.max_conoff.max(1);
         }
     }
 }
@@ -288,11 +295,9 @@ pub fn set_skltab() {
         };
 
         for &i in &ITAB {
-            if flag
-                && matches!(i, 0 | 3 | 7 | 12 | 17 | 25 | 28 | 42 | 43)
-            {
+            if flag && matches!(i, 0 | 3 | 7 | 12 | 17 | 25 | 28 | 42 | 43) {
                 ensure_cap(use_cnt);
-                let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[(use_cnt) as usize];
+                let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[use_cnt];
                 std::ptr::write_bytes(row, 0, 1);
                 row.v = STV_EMPTYLINE;
                 use_cnt += 1;
@@ -304,12 +309,13 @@ pub fn set_skltab() {
                     continue;
                 }
                 ensure_cap(use_cnt);
-                let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[(use_cnt) as usize];
+                let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[use_cnt];
                 std::ptr::write_bytes(row, 0, 1);
                 let label = b"Negative VITALS.experience";
                 row.name[..label.len()].copy_from_slice(label);
                 row.v = STV_JUSTAVALUE;
-                row.curr = (-1000.0 * exp_left as f64 / VITALS.experience_used.max(1) as f64) as i32;
+                row.curr =
+                    (-1000.0 * exp_left as f64 / VITALS.experience_used.max(1) as f64) as i32;
                 row.button = 0;
                 use_cnt += 1;
                 flag = true;
@@ -320,41 +326,39 @@ pub fn set_skltab() {
                     || matches!(idx, V_WEAPON | V_ARMOR | V_SPEED | V_LIGHT)
                 {
                     ensure_cap(use_cnt);
-                    let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[(use_cnt) as usize];
-                    row.button = if vals[1][idx] != 0
-                        && idx != V_DEMON
-                        && idx != V_COLD
-                        && idx < V_PROFBASE
-                    {
-                        1
-                    } else {
-                        0
-                    };
+                    let row = &mut (&mut (*(&raw mut GUI_BUFS.skltab_vec)))[use_cnt];
+                    row.button =
+                        if vals[1][idx] != 0 && idx != V_DEMON && idx != V_COLD && idx < V_PROFBASE
+                        {
+                            1
+                        } else {
+                            0
+                        };
                     row.v = i;
-                    let src = CStr::from_ptr(sk_info[idx].name.as_ptr() as *const c_char).to_bytes();
+                    let src =
+                        CStr::from_ptr(sk_info[idx].name.as_ptr() as *const c_char).to_bytes();
                     let n = src.len().min(row.name.len() - 1);
                     row.name[..n].copy_from_slice(&src[..n]);
                     row.name[n] = 0;
-                    row.base = vals[1][idx] as i32;
-                    row.curr = vals[0][idx] as i32;
-                    let rc = raise_cost(i, vals[1][idx] as i32);
+                    row.base = vals[1][idx];
+                    row.curr = vals[0][idx];
+                    let rc = raise_cost(i, vals[1][idx]);
                     row.raisecost = rc;
 
-                    row.barsize = if matches!(
-                        idx,
-                        V_WEAPON | V_ARMOR | V_SPEED | V_LIGHT | V_DEMON | V_COLD
-                    ) || idx >= V_PROFBASE
-                    {
-                        0
-                    } else if exp_left >= 0 && rc > 0 {
-                        if exp_left >= rc {
-                            (rc * (SKLWIDTH - 10) / exp_left).max(1)
+                    row.barsize =
+                        if matches!(idx, V_WEAPON | V_ARMOR | V_SPEED | V_LIGHT | V_DEMON | V_COLD)
+                            || idx >= V_PROFBASE
+                        {
+                            0
+                        } else if exp_left >= 0 && rc > 0 {
+                            if exp_left >= rc {
+                                (rc * (SKLWIDTH - 10) / exp_left).max(1)
+                            } else {
+                                -exp_left * (SKLWIDTH - 10) / rc
+                            }
                         } else {
-                            -exp_left * (SKLWIDTH - 10) / rc
-                        }
-                    } else {
-                        0
-                    };
+                            0
+                        };
 
                     use_cnt += 1;
                     flag = true;
@@ -371,23 +375,25 @@ pub fn set_skltab() {
 
 pub fn set_button_flags() {
     unsafe {
+        let btns = &mut *(&raw mut GUI_BUFS.but_vec);
         if CON.cnt != 0 {
-            for b in BUT_CON_BEG..=BUT_CON_END {
-                GUI_BUFS.but_vec[(b) as usize].flags &= !BUTF_NOHIT;
+            for bt in &mut btns[BUT_CON_BEG..=BUT_CON_END] {
+                bt.flags &= !BUTF_NOHIT;
             }
-            for b in BUT_SKL_BEG..=BUT_SKL_END {
-                GUI_BUFS.but_vec[(b) as usize].flags |= BUTF_NOHIT;
+            for bt in &mut btns[BUT_SKL_BEG..=BUT_SKL_END] {
+                bt.flags |= BUTF_NOHIT;
             }
         } else {
-            for b in BUT_SKL_BEG..=BUT_SKL_END {
-                let i = (GUI_PANEL.skloff as usize) + b - BUT_SKL_BEG;
+            let skltab = &*(&raw const GUI_BUFS.skltab_vec);
+            for (off, bt) in btns[BUT_SKL_BEG..=BUT_SKL_END].iter_mut().enumerate() {
+                let i = (GUI_PANEL.skloff as usize) + off;
                 if i as i32 >= GUI_PANEL.skltab_cnt
-                    || GUI_BUFS.skltab_vec[(i) as usize].button == 0
-                    || GUI_BUFS.skltab_vec[(i) as usize].barsize <= 0
+                    || skltab[i].button == 0
+                    || skltab[i].barsize <= 0
                 {
-                    GUI_BUFS.but_vec[(b) as usize].flags |= BUTF_NOHIT;
+                    bt.flags |= BUTF_NOHIT;
                 } else {
-                    GUI_BUFS.but_vec[(b) as usize].flags &= !BUTF_NOHIT;
+                    bt.flags &= !BUTF_NOHIT;
                 }
             }
         }
@@ -402,7 +408,7 @@ pub fn is_fkey_use_item(i: i32) -> i32 {
         let idx = i as usize;
         match (*(&raw const WORLD.item))[idx] {
             10290 | 10294 | 10298 | 10302 | 10000 | 50204..=50209 | 50211 | 50212 => 0,
-            _ => ((*(&raw const WORLD.item_flags))[idx] & IF_USE as i32) as i32,
+            _ => (*(&raw const WORLD.item_flags))[idx] & IF_USE as i32,
         }
     }
 }
@@ -414,10 +420,10 @@ pub fn get_skl_look(x: i32, y: i32) -> i32 {
             if i as i32 >= GUI_PANEL.skltab_cnt {
                 continue;
             }
-            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[(b) as usize];
+            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[b];
             let (dy_up, dy_dn) = if crate::RENDER_CFG.modern_hud != 0 { (5, 11) } else { (5, 5) };
             if x > bt.x - 5 && x < bt.x + 190 && y > bt.y - dy_up && y < bt.y + dy_dn {
-                return GUI_BUFS.skltab_vec[(i) as usize].v;
+                return GUI_BUFS.skltab_vec[i].v;
             }
         }
         -1
@@ -428,7 +434,9 @@ pub fn cmd_look_skill(nr: i32) {
     unsafe {
         if nr >= 0 && (nr as usize) < V_MAX {
             let idx = nr as usize;
-            let name = std::ffi::CStr::from_ptr((*(&raw const skill))[idx].name.as_ptr() as *const c_char).to_string_lossy();
+            let name =
+                std::ffi::CStr::from_ptr((*(&raw const skill))[idx].name.as_ptr() as *const c_char)
+                    .to_string_lossy();
             let desc = skilldesc[idx];
             crate::log_addline!("{}: {}", name, desc);
         } else {

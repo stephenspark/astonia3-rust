@@ -47,13 +47,13 @@ impl WgpuRenderer {
     pub fn update_rt_grid(
         &mut self,
         rgba: &[u8],
-        w: usize,
-        h: usize,
+        size: (usize, usize),
         map_ox: f32,
         map_oy: f32,
         origin_x: i32,
         origin_y: i32,
     ) {
+        let (w, h) = size;
         let expected = (RT_GRID_W * RT_GRID_H * 4) as usize;
         if w == RT_GRID_W as usize && h == RT_GRID_H as usize && rgba.len() >= expected {
             self.rt_grid_cpu[..expected].copy_from_slice(&rgba[..expected]);
@@ -81,7 +81,13 @@ impl WgpuRenderer {
         crate::audio::set_env_mood(indoor, self.is_night);
     }
 
-    pub fn set_player_status(&mut self, hp_pct: f32, _mana_pct: f32, _shield_pct: f32, frozen: bool) {
+    pub fn set_player_status(
+        &mut self,
+        hp_pct: f32,
+        _mana_pct: f32,
+        _shield_pct: f32,
+        frozen: bool,
+    ) {
         self.player_hp_pct = hp_pct.clamp(0.0, 1.0);
         self.player_frozen = frozen;
     }
@@ -122,7 +128,8 @@ impl WgpuRenderer {
             let piv_x = self.zoom_pivot_x();
             let piv_y = self.zoom_pivot_y();
             let wx = (scrx + x_offset as f32 + self.cam_sub_x) - piv_x + self.cam_world_x;
-            let wy = (scry + self.world_y_offset as f32 + self.cam_sub_y) - piv_y + self.cam_world_y;
+            let wy =
+                (scry + self.world_y_offset as f32 + self.cam_sub_y) - piv_y + self.cam_world_y;
             let now = self.start_time.elapsed().as_secs_f32();
             if self.shockwaves.len() >= MAX_DISTORTIONS {
                 self.shockwaves.remove(0);
@@ -153,7 +160,12 @@ impl WgpuRenderer {
     }
 
     pub fn add_minimap_dot(&mut self, gx: i32, gy: i32, kind: u8) {
-        if gx >= 0 && gx < RT_GRID_W as i32 && gy >= 0 && gy < RT_GRID_H as i32 && self.minimap_dots.len() < 256 {
+        if gx >= 0
+            && gx < RT_GRID_W as i32
+            && gy >= 0
+            && gy < RT_GRID_H as i32
+            && self.minimap_dots.len() < 256
+        {
             self.minimap_dots.push(MinimapDot { gx, gy, kind });
         }
     }
@@ -165,18 +177,18 @@ impl WgpuRenderer {
     pub fn toggle_photo_mode(&mut self) {
         self.tuning.photo_mode = !self.tuning.photo_mode;
         if self.tuning.photo_mode {
-            self.spawn_popup("Photo Mode ON (Ctrl+P to exit)", 140, 230, 255, self.log_w / 2 - 90, 42);
+            self.spawn_popup(
+                "Photo Mode ON (Ctrl+P to exit)",
+                140,
+                230,
+                255,
+                self.log_w / 2 - 90,
+                42,
+            );
         }
     }
 
-    pub fn record_rpg_gain(&mut self, exp_delta: i32, gold_delta: i32) {
-        if exp_delta > 0 {
-            self.session_exp += exp_delta as i64;
-        }
-        if gold_delta > 0 {
-            self.session_gold += gold_delta as i64;
-        }
-    }
+    pub fn record_rpg_gain(&mut self, _exp_delta: i32, _gold_delta: i32) {}
 
     #[allow(clippy::too_many_arguments)]
     pub fn add_point_light(
@@ -231,12 +243,19 @@ impl WgpuRenderer {
         }
     }
 
-    pub fn spawn_particles(&mut self, scrx: f32, scry: f32, x_offset: i32, r: f32, g: f32, b: f32, count: usize) {
+    pub fn spawn_particles(
+        &mut self,
+        scrx: f32,
+        scry: f32,
+        x_offset: i32,
+        rgb: [f32; 3],
+        count: usize,
+    ) {
         let piv_x = self.zoom_pivot_x();
         let piv_y = self.zoom_pivot_y();
         let wx = (scrx + x_offset as f32 + self.cam_sub_x) - piv_x + self.cam_world_x;
         let wy = (scry + self.world_y_offset as f32 + self.cam_sub_y) - piv_y + self.cam_world_y;
-        self.particles.spawn_burst(wx, wy, r, g, b, count, 62.0);
+        self.particles.spawn_burst(wx, wy, rgb, count, 62.0);
     }
 
     /// Draw an oriented HDR glowing plasma segment (mode 6) used by procedural GPU lightning
@@ -327,12 +346,13 @@ impl WgpuRenderer {
         let mut pts = [(0.0f32, 0.0f32); 8];
         pts[0] = (p0x, p0y);
         pts[segs] = (p1x, p1y);
-        for i in 1..segs {
+        for (i, pt) in pts.iter_mut().enumerate().take(segs).skip(1) {
             let frac = i as f32 / segs as f32;
             let env = (frac * std::f32::consts::PI).sin();
-            let h = ((t_quant * 17.3 + i as f32 * 31.7 + fx * 0.13 + fy * 0.19).sin() * 43758.5453).fract();
+            let h = ((t_quant * 17.3 + i as f32 * 31.7 + fx * 0.13 + fy * 0.19).sin() * 43_758.547)
+                .fract();
             let jitter = (h * 2.0 - 1.0) * (len * 0.16 * env);
-            pts[i] = (p0x + dx * frac + perp_x * jitter, p0y + dy * frac + perp_y * jitter);
+            *pt = (p0x + dx * frac + perp_x * jitter, p0y + dy * frac + perp_y * jitter);
         }
 
         let scale = (self.dst_w as f32 / self.log_w as f32) * unsafe { crate::RENDER_CFG.zoom };
@@ -354,8 +374,24 @@ impl WgpuRenderer {
                 let by = pts[i].1 + dy * 0.24 + perp_y * (sign * len * 0.18);
                 let mx = (pts[i].0 + bx) * 0.5 + perp_x * (-sign * len * 0.05);
                 let my = (pts[i].1 + by) * 0.5 + perp_y * (-sign * len * 0.05);
-                self.push_beam_segment_px(sc, pts[i].0, pts[i].1, mx, my, core_w * 0.55, [0.35, 0.72, 1.0, 0.72]);
-                self.push_beam_segment_px(sc, mx, my, bx, by, core_w * 0.42, [0.30, 0.65, 1.0, 0.55]);
+                self.push_beam_segment_px(
+                    sc,
+                    pts[i].0,
+                    pts[i].1,
+                    mx,
+                    my,
+                    core_w * 0.55,
+                    [0.35, 0.72, 1.0, 0.72],
+                );
+                self.push_beam_segment_px(
+                    sc,
+                    mx,
+                    my,
+                    bx,
+                    by,
+                    core_w * 0.42,
+                    [0.30, 0.65, 1.0, 0.55],
+                );
             }
         }
     }
@@ -402,6 +438,81 @@ impl WgpuRenderer {
             [r, g, b, alpha],
             [1.1, 7.0, 0.0, 1.0], // mode 7 = HDR magic pulse ring
         );
+    }
+
+    /// Draw the newly generated forged-gold & emerald-cyan isometric move-target waypoint sigil.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_move_target(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        x_offset: i32,
+        y_offset: i32,
+        clipsx: i32,
+        clipsy: i32,
+        clipex: i32,
+        clipey: i32,
+    ) {
+        let t = self.start_time.elapsed().as_secs_f32();
+        let pulse = 0.88 + 0.12 * (t * 4.2).sin();
+        let half_w = 22.0 * (0.95 + 0.05 * pulse);
+        let half_h = half_w * 0.52;
+        let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
+        let x = cx + x_offset as f32;
+        let y = cy + y_offset as f32;
+        let px0 = self.map_lx(x - half_w);
+        let py0 = self.map_ly(y - half_h);
+        let px1 = self.map_lx(x + half_w);
+        let py1 = self.map_ly(y + half_h);
+        if self.ui_move_target.is_some() {
+            self.push_quad_px(
+                TexKey::UiMoveTarget,
+                BlendKind::Alpha,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, 0.94 * pulse],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            // Subtle additive glow pass so the arcane core pops cleanly on dark flagstones
+            self.push_quad_px(
+                TexKey::UiMoveTarget,
+                BlendKind::Additive,
+                sc,
+                px0,
+                py0,
+                px1,
+                py1,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [0.45, 0.95, 0.82, 0.34 * pulse],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_magic_ring(
+                cx,
+                cy,
+                18.0,
+                0.95,
+                0.80,
+                0.35,
+                0.8 * pulse,
+                x_offset,
+                y_offset,
+                clipsx,
+                clipsy,
+                clipex,
+                clipey,
+            );
+        }
     }
 
     /// Queue crisp native-res bevelled world-space HP / Shield / Mana / Cast bars (drawn after WorldPost!)
@@ -472,7 +583,13 @@ impl WgpuRenderer {
             }
             let f = frac.clamp(0.0, 1.0);
             // Dark bevel frame
-            push_ov(x0 - pad, cy - pad, x0 + bar_w + pad, cy + bar_h + pad, [0.04, 0.04, 0.06, 0.86]);
+            push_ov(
+                x0 - pad,
+                cy - pad,
+                x0 + bar_w + pad,
+                cy + bar_h + pad,
+                [0.04, 0.04, 0.06, 0.86],
+            );
             // Subtle inner track
             push_ov(x0, cy, x0 + bar_w, cy + bar_h, [0.12, 0.12, 0.16, 0.82]);
             // Fill bar
@@ -508,21 +625,19 @@ impl WgpuRenderer {
 
     pub fn draw_shadow(
         &mut self,
-        scrx: f32,
-        scry: f32,
-        rx: f32,
-        ry: f32,
+        pos: [f32; 2],
+        radii: [f32; 2],
         alpha: f32,
-        x_offset: i32,
-        y_offset: i32,
-        clipsx: i32,
-        clipsy: i32,
-        clipex: i32,
-        clipey: i32,
+        offset: [i32; 2],
+        clip: [i32; 4],
     ) {
         if !self.tuning.shadows_enabled {
             return;
         }
+        let [scrx, scry] = pos;
+        let [rx, ry] = radii;
+        let [x_offset, y_offset] = offset;
+        let [clipsx, clipsy, clipex, clipey] = clip;
         let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
         let cx = scrx + x_offset as f32;
         let cy = scry + y_offset as f32;
@@ -718,13 +833,7 @@ impl WgpuRenderer {
                 return;
             }
         }
-        self.batches.push(DrawBatch {
-            tex_key,
-            blend,
-            scissor,
-            start_vert: start,
-            vert_count: 6,
-        });
+        self.batches.push(DrawBatch { tex_key, blend, scissor, start_vert: start, vert_count: 6 });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -787,10 +896,8 @@ impl WgpuRenderer {
                 &self.device,
                 &self.queue,
                 &self.tex_bgl,
-                &self.sampler_linear,
-                &self.sampler_nearest,
-                tw,
-                th,
+                [&self.sampler_linear, &self.sampler_nearest],
+                (tw, th),
                 &rgba,
             ) {
                 self.sprites[sidx].atlas = Some(region);
@@ -840,11 +947,8 @@ impl WgpuRenderer {
         };
 
         let is_world = if self.in_world_pass { 1.0 } else { 0.0 };
-        let emissive = if self.in_world_pass && crate::RENDER_CFG.shader_mode == 2 {
-            0.78
-        } else {
-            0.0
-        };
+        let emissive =
+            if self.in_world_pass && crate::RENDER_CFG.shader_mode == 2 { 0.78 } else { 0.0 };
         let env_mode = if self.in_world_pass {
             classify_env_sprite(sprite_id, crate::RENDER_CFG.underwater_flag != 0)
         } else {
@@ -869,7 +973,12 @@ impl WgpuRenderer {
         );
 
         // Mirror visible water tiles into water_batches for Pass 2a Planar Water Reflections!
-        if self.in_world_pass && env_mode == 3.0 && self.tuning.water_reflections && sc[2] > 0 && sc[3] > 0 {
+        if self.in_world_pass
+            && env_mode == 3.0
+            && self.tuning.water_reflections
+            && sc[2] > 0
+            && sc[3] > 0
+        {
             let x0 = self.px_to_ndc_x(px0);
             let y0 = self.px_to_ndc_y(py0);
             let x1 = self.px_to_ndc_x(px1);
@@ -1173,7 +1282,11 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -80.0 || lx > self.log_w as f32 + 80.0 || ly < -40.0 || ly > self.log_h as f32 + 40.0 {
+        if lx < -80.0
+            || lx > self.log_w as f32 + 80.0
+            || ly < -40.0
+            || ly > self.log_h as f32 + 40.0
+        {
             return;
         }
         plate.lx = lx;
@@ -1523,14 +1636,40 @@ impl WgpuRenderer {
                 self.draw_ttf_run(font_idx, lx, ly - 0.8, blk, sc, bytes, true);
                 self.draw_ttf_run(font_idx, lx, ly + 0.8, blk, sc, bytes, true);
             } else if (flags & DD_SHADE) != 0 {
-                self.draw_ttf_run(font_idx, lx + 0.9, ly + 0.9, [0.0, 0.0, 0.0, 0.82], sc, bytes, true);
+                self.draw_ttf_run(
+                    font_idx,
+                    lx + 0.9,
+                    ly + 0.9,
+                    [0.0, 0.0, 0.0, 0.82],
+                    sc,
+                    bytes,
+                    true,
+                );
             }
             self.draw_ttf_run(font_idx, lx, ly, col, sc, bytes, true);
         } else {
             if (flags & DD_SHADE) != 0 {
-                self.draw_bmp_run(3 + font_idx, font_idx, lx - 1.0, ly - 1.0, [0.0, 0.0, 0.0, 1.0], sc, bytes, true);
+                self.draw_bmp_run(
+                    3 + font_idx,
+                    font_idx,
+                    lx - 1.0,
+                    ly - 1.0,
+                    [0.0, 0.0, 0.0, 1.0],
+                    sc,
+                    bytes,
+                    true,
+                );
             } else if (flags & DD_FRAME) != 0 {
-                self.draw_bmp_run(6 + font_idx, font_idx, lx - 1.0, ly - 1.0, [0.0, 0.0, 0.0, 1.0], sc, bytes, true);
+                self.draw_bmp_run(
+                    6 + font_idx,
+                    font_idx,
+                    lx - 1.0,
+                    ly - 1.0,
+                    [0.0, 0.0, 0.0, 1.0],
+                    sc,
+                    bytes,
+                    true,
+                );
             }
             self.draw_bmp_run(font_idx, font_idx, lx, ly, col, sc, bytes, true);
         }
@@ -1621,5 +1760,4 @@ impl WgpuRenderer {
     // ========================================================================
     // Interactive 3-Tab Frosted-Glass F12 Remaster & Shader Panel + GPU Minimap
     // ========================================================================
-
 }

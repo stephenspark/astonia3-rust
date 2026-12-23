@@ -71,3 +71,18 @@ fn dd_add_text_bytes_stops_at_embedded_nul() {
     let rendered: String = line.iter().map(|l| l.c as u8 as char).collect();
     assert_eq!(rendered, "Hello");
 }
+
+#[test]
+fn dd_sync_window_includes_newest_line_after_scroll() {
+    ensure_text_buf();
+    for i in 1..=16 {
+        dd_add_text_bytes(format!("Line {i}").as_bytes());
+    }
+    unsafe {
+        let disp_lines = (TEXTDISPLAY_SY / TEXT_STATE.textdisplay_dy.max(1)).max(1);
+        let newest = (TEXT_STATE.textnextline + (MAXTEXTLINES as i32) - 1) % (MAXTEXTLINES as i32);
+        let start = TEXT_STATE.textdisplayline;
+        let in_window = (0..disp_lines).any(|off| (start + off) % (MAXTEXTLINES as i32) == newest);
+        assert!(in_window, "newest line {newest} not inside window {start}..+{disp_lines}");
+    }
+}

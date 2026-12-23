@@ -34,10 +34,7 @@ fn cmd_take_and_fastsell_encode_expected_bytes() {
     reset_outbuf();
     cmd_take(10, 20);
     cmd_fastsell(7);
-    assert_eq!(
-        sent_bytes(),
-        vec![CL_TAKE, 10, 0, 20, 0, CL_FASTSELL, 7]
-    );
+    assert_eq!(sent_bytes(), vec![CL_TAKE, 10, 0, 20, 0, CL_FASTSELL, 7]);
 }
 
 #[test]

@@ -43,6 +43,8 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
@@ -70,6 +72,12 @@ jobs:
             libxi-dev \
             libxcursor-dev \
             mesa-vulkan-drivers
+
+      - name: Check formatting
+        run: cargo xtask fmt --check
+
+      - name: Lint with Clippy
+        run: cargo xtask lint
 
       - name: Build client
         shell: pwsh

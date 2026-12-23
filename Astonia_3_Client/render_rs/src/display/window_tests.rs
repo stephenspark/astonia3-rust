@@ -23,11 +23,11 @@ fn compute_viewport_size_clamps_and_keeps_even_dimensions() {
     let (uw, uh) = compute_viewport_size(2752, 1152, true, 1.0, true);
     assert_eq!(uw % 2, 0);
     assert_eq!(uh % 2, 0);
-    assert!(uw <= 1360 && uw >= 800);
-    assert!(uh <= 670 && uh >= 540);
+    assert!((800..=1360).contains(&uw));
+    assert!((540..=670).contains(&uh));
 
     // Classic HUD enforces min height 600
     let (cw, ch) = compute_viewport_size(2752, 1152, true, 1.0, false);
-    assert!(cw >= 800 && cw <= 1360);
-    assert!(ch >= 600 && ch <= 670);
+    assert!((800..=1360).contains(&cw));
+    assert!((600..=670).contains(&ch));
 }

@@ -132,7 +132,11 @@ pub enum QuestState {
 }
 
 pub trait Store {
-    fn authenticate(&self, char_name: &str, password: &str) -> Result<Option<(AccountRecord, CharacterRecord)>, String>;
+    fn authenticate(
+        &self,
+        char_name: &str,
+        password: &str,
+    ) -> Result<Option<(AccountRecord, CharacterRecord)>, String>;
     fn create_character(
         &self,
         char_name: &str,
@@ -148,9 +152,21 @@ pub trait Store {
     fn load_flags(&self, char_id: i64) -> Result<HashSet<String>, String>;
     fn add_flag(&self, char_id: i64, flag: &str) -> Result<(), String>;
     fn get_quest_state(&self, char_id: i64, quest_id: &str) -> Result<QuestState, String>;
-    fn set_quest_state(&self, char_id: i64, quest_id: &str, state: QuestState) -> Result<(), String>;
-    fn get_quest_progress(&self, char_id: i64, quest_id: &str) -> Result<(QuestState, u32), String>;
-    fn set_quest_progress(&self, char_id: i64, quest_id: &str, state: QuestState, progress: u32) -> Result<(), String>;
+    fn set_quest_state(
+        &self,
+        char_id: i64,
+        quest_id: &str,
+        state: QuestState,
+    ) -> Result<(), String>;
+    fn get_quest_progress(&self, char_id: i64, quest_id: &str)
+        -> Result<(QuestState, u32), String>;
+    fn set_quest_progress(
+        &self,
+        char_id: i64,
+        quest_id: &str,
+        state: QuestState,
+        progress: u32,
+    ) -> Result<(), String>;
     fn seed_defaults(&self) -> Result<(), String>;
 }
 
@@ -159,10 +175,7 @@ pub struct SqliteStore {
 }
 
 fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 /// Lightweight deterministic salted hash for local SQLite accounts.
@@ -171,12 +184,25 @@ fn hash_password(name: &str, password: &str) -> String {
     let salt = name.to_ascii_lowercase();
     let mut h1: u64 = 0xcbf29ce484222325;
     let mut h2: u64 = 0x84222325cbf29ce4;
-    for b in salt.bytes().chain([b':']).chain(password.bytes()) {
+    for b in salt.bytes().chain(*b":").chain(password.bytes()) {
         h1 ^= b as u64;
         h1 = h1.wrapping_mul(0x100000001b3);
         h2 = h2.wrapping_add(b as u64).rotate_left(7).wrapping_mul(0x9e3779b97f4a7c15);
     }
     format!("{h1:016x}{h2:016x}")
+}
+
+struct SeedAccount<'a> {
+    name: &'a str,
+    password: &'a str,
+    email: &'a str,
+    class_id: i32,
+    level: i32,
+    hp: i32,
+    mana: i32,
+    gold: u32,
+    sprite: u32,
+    is_admin: bool,
 }
 
 impl SqliteStore {
@@ -189,7 +215,8 @@ impl SqliteStore {
 
     #[cfg(test)]
     pub fn open_in_memory() -> Result<Self, String> {
-        let conn = Connection::open_in_memory().map_err(|e| format!("sqlite mem open failed: {e}"))?;
+        let conn =
+            Connection::open_in_memory().map_err(|e| format!("sqlite mem open failed: {e}"))?;
         let store = Self { conn };
         store.init_schema()?;
         Ok(store)
@@ -591,12 +618,7 @@ impl SqliteStore {
         for m in rows {
             members.push(m.map_err(|e| e.to_string())?);
         }
-        Ok(Some(ClanInfo {
-            id,
-            name,
-            leader_id,
-            members,
-        }))
+        Ok(Some(ClanInfo { id, name, leader_id, members }))
     }
 
     pub fn send_mail(&self, from_name: &str, to_name: &str, content: &str) -> Result<(), String> {
@@ -656,19 +678,19 @@ impl SqliteStore {
         Ok(())
     }
 
-    fn seed_account(
-        &self,
-        name: &str,
-        password: &str,
-        email: &str,
-        class_id: i32,
-        level: i32,
-        hp: i32,
-        mana: i32,
-        gold: u32,
-        sprite: u32,
-        is_admin: bool,
-    ) -> Result<(), String> {
+    fn seed_account(&self, acct: SeedAccount<'_>) -> Result<(), String> {
+        let SeedAccount {
+            name,
+            password,
+            email,
+            class_id,
+            level,
+            hp,
+            mana,
+            gold,
+            sprite,
+            is_admin,
+        } = acct;
         let exists: Option<i64> = self
             .conn
             .query_row("SELECT id FROM characters WHERE name = ?1", params![name], |r| r.get(0))
@@ -702,7 +724,11 @@ impl SqliteStore {
 }
 
 impl Store for SqliteStore {
-    fn authenticate(&self, char_name: &str, password: &str) -> Result<Option<(AccountRecord, CharacterRecord)>, String> {
+    fn authenticate(
+        &self,
+        char_name: &str,
+        password: &str,
+    ) -> Result<Option<(AccountRecord, CharacterRecord)>, String> {
         let row = self
             .conn
             .query_row(
@@ -941,45 +967,30 @@ impl Store for SqliteStore {
     }
 
     fn save_character(&self, ch: &CharacterRecord) -> Result<(), String> {
-        let skills_toml = toml::to_string(&StoredSkills {
-            values: ch.base_values.to_vec(),
-        })
-        .unwrap_or_default();
+        let skills_toml =
+            toml::to_string(&StoredSkills { values: ch.base_values.to_vec() }).unwrap_or_default();
         let entries: Vec<StoredInvEntry> = ch
             .inventory
             .iter()
             .enumerate()
             .filter_map(|(slot, opt)| {
-                opt.as_ref().map(|item| StoredInvEntry {
-                    slot,
-                    item: item.clone(),
-                })
+                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
             })
             .collect();
-        let inv_toml = toml::to_string(&StoredInventory {
-            entries,
-            citem: ch.citem.clone(),
-        })
-        .unwrap_or_default();
+        let inv_toml = toml::to_string(&StoredInventory { entries, citem: ch.citem.clone() })
+            .unwrap_or_default();
         let depot_entries: Vec<StoredInvEntry> = ch
             .depot
             .iter()
             .enumerate()
             .filter_map(|(slot, opt)| {
-                opt.as_ref().map(|item| StoredInvEntry {
-                    slot,
-                    item: item.clone(),
-                })
+                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
             })
             .collect();
-        let depot_toml = toml::to_string(&StoredDepot {
-            entries: depot_entries,
-        })
-        .unwrap_or_default();
-        let prof_toml = toml::to_string(&StoredProf {
-            levels: ch.prof.to_vec(),
-        })
-        .unwrap_or_default();
+        let depot_toml =
+            toml::to_string(&StoredDepot { entries: depot_entries }).unwrap_or_default();
+        let prof_toml =
+            toml::to_string(&StoredProf { levels: ch.prof.to_vec() }).unwrap_or_default();
         let shrine_toml = toml::to_string(&StoredShrines {
             used: ch.shrine_used.to_vec(),
             continuity: ch.shrine_continuity,
@@ -1106,11 +1117,20 @@ impl Store for SqliteStore {
         Ok(self.get_quest_progress(char_id, quest_id)?.0)
     }
 
-    fn set_quest_state(&self, char_id: i64, quest_id: &str, state: QuestState) -> Result<(), String> {
+    fn set_quest_state(
+        &self,
+        char_id: i64,
+        quest_id: &str,
+        state: QuestState,
+    ) -> Result<(), String> {
         self.set_quest_progress(char_id, quest_id, state, 0)
     }
 
-    fn get_quest_progress(&self, char_id: i64, quest_id: &str) -> Result<(QuestState, u32), String> {
+    fn get_quest_progress(
+        &self,
+        char_id: i64,
+        quest_id: &str,
+    ) -> Result<(QuestState, u32), String> {
         let val: Option<(String, i64)> = self
             .conn
             .query_row(
@@ -1158,8 +1178,30 @@ impl Store for SqliteStore {
 
     fn seed_defaults(&self) -> Result<(), String> {
         // Dedicated QA accounts matching AGENTS.md
-        self.seed_account("QATest", "qatest", "qa@local", 1, 10, 42, 16, 250, 86, true)?;
-        self.seed_account("QAMage", "qamage", "qamage@local", 2, 23, 22, 32, 526, 76, true)?;
+        self.seed_account(SeedAccount {
+            name: "QATest",
+            password: "qatest",
+            email: "qa@local",
+            class_id: 1,
+            level: 10,
+            hp: 42,
+            mana: 16,
+            gold: 250,
+            sprite: 86,
+            is_admin: true,
+        })?;
+        self.seed_account(SeedAccount {
+            name: "QAMage",
+            password: "qamage",
+            email: "qamage@local",
+            class_id: 2,
+            level: 23,
+            hp: 22,
+            mana: 32,
+            gold: 526,
+            sprite: 76,
+            is_admin: true,
+        })?;
         Ok(())
     }
 }
@@ -1241,14 +1283,9 @@ mod tests {
         assert_eq!(inbox[0].content, "Meet at Aston!");
         assert_eq!(store.clear_mail("HeroOne").unwrap(), 1);
         assert!(store.list_mail("HeroOne").unwrap().is_empty());
+        assert_eq!(reloaded.depot[0].as_ref().map(|i| i.sprite), Some(10292));
         assert_eq!(
-            reloaded.depot[0].as_ref().map(|i| i.sprite),
-            Some(10292)
-        );
-        assert_eq!(
-            reloaded.inventory[astonia_proto::WN_RHAND]
-                .as_ref()
-                .map(|i| i.sprite),
+            reloaded.inventory[astonia_proto::WN_RHAND].as_ref().map(|i| i.sprite),
             Some(10200)
         );
         assert!(reloaded.has_saved_inventory);
@@ -1259,9 +1296,7 @@ mod tests {
     #[test]
     fn authenticate_bootstraps_depot_from_legacy_ppd() {
         let store = SqliteStore::open_in_memory().unwrap();
-        store
-            .create_character("LegacyHero", "pw123", "l@h.com", 1, false)
-            .unwrap();
+        store.create_character("LegacyHero", "pw123", "l@h.com", 1, false).unwrap();
         let mut payload = vec![0u8; crate::items::ITEM_DISK32_SIZE];
         payload[0..8].copy_from_slice(&astonia_proto::IF_TAKE.to_le_bytes());
         payload[8..14].copy_from_slice(b"Dagger");

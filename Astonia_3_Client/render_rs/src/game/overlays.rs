@@ -1,23 +1,23 @@
 //! Game HUD overlays, bubbles, coordinate projection, and top-level frame display.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/game.c`.
 
-use crate::{hd_draw_unit_bar};
-use crate::display::color::{dd_copysprite};
+use crate::display::color::dd_copysprite;
 use crate::display::text::{dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect};
 use crate::display::window::{DD_CFG, DD_STATS, VIEW};
-use crate::game::display_list::{dl_autogrid, dl_next_set, DL_BUF};
+use crate::game::display_list::{dl_next_set, DL_BUF};
 use crate::game::scene_build::{display_game_map, display_game_spells, display_game_spells2};
 use crate::gui::math::{mtos, MAP_SCROLL};
 use crate::gui::state::{GUI_COLORS, GUI_PANEL};
-use crate::net::{SYNC, PLAYER_STATE, WORLD};
+use crate::hd_draw_unit_bar;
+use crate::net::{PLAYER_STATE, SYNC, WORLD};
 use std::ffi::{c_char, CStr};
 use std::io::Write;
 
 use crate::game::help::do_display_help;
 use crate::game::map::{display_pents, get_sink};
+use crate::net::server_map::CMap;
 use crate::questlog::do_display_questlog;
 use crate::sprite::get_chr_height;
-use crate::net::server_map::CMap;
 
 const DIST: i32 = crate::net::server_map::DIST as i32;
 const MAPDX: usize = (DIST as usize) * 2 + 1;
@@ -26,7 +26,6 @@ const MAXBUB: usize = 100;
 const FDY: i32 = 20;
 
 const GME_LAY: i32 = 110;
-const GNDSEL_LAY: i32 = 105;
 
 const DDFX_NLIGHT: i32 = 15;
 const DD_CENTER: i32 = 1;
@@ -119,24 +118,14 @@ struct Bubble {
     state: i32,
 }
 
-const EMPTY_BUBBLE: Bubble = Bubble {
-    bub_type: 0,
-    origx: 0,
-    origy: 0,
-    cx: 0,
-    cy: 0,
-    state: 0,
-};
+const EMPTY_BUBBLE: Bubble = Bubble { bub_type: 0, origx: 0, origy: 0, cx: 0, cy: 0, state: 0 };
 
 pub struct UiState {
     bubbles: [Bubble; MAXBUB],
     pub namesize: i32,
 }
 
-pub static mut UI_STATE: UiState = UiState {
-    bubbles: [EMPTY_BUBBLE; MAXBUB],
-    namesize: DD_SMALL,
-};
+pub static mut UI_STATE: UiState = UiState { bubbles: [EMPTY_BUBBLE; MAXBUB], namesize: DD_SMALL };
 
 use crate::util::c_rand as rand;
 
@@ -216,12 +205,16 @@ pub fn trans_x(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
     unsafe {
         let mut dx = tox - frx;
         let mut dy = toy - fry;
+        if dx == 0 && dy == 0 {
+            return frx * 1024 + 512;
+        }
+        let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
         if dx.abs() > dy.abs() {
-            dy = dy * step / dx.abs();
-            dx = dx * step / dx.abs();
+            dy = dy * step_s / dx.abs();
+            dx = dx * step_s / dx.abs();
         } else {
-            dx = dx * step / dy.abs();
-            dy = dy * step / dy.abs();
+            dx = dx * step_s / dy.abs();
+            dy = dy * step_s / dy.abs();
         }
 
         let mut x = frx * 1024 + 512;
@@ -245,12 +238,16 @@ pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
     unsafe {
         let mut dx = tox - frx;
         let mut dy = toy - fry;
+        if dx == 0 && dy == 0 {
+            return fry * 1024 + 512;
+        }
+        let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
         if dx.abs() > dy.abs() {
-            dy = dy * step / dx.abs();
-            dx = dx * step / dx.abs();
+            dy = dy * step_s / dx.abs();
+            dx = dx * step_s / dx.abs();
         } else {
-            dx = dx * step / dy.abs();
-            dy = dy * step / dy.abs();
+            dx = dx * step_s / dy.abs();
+            dy = dy * step_s / dy.abs();
         }
 
         let mut x = frx * 1024 + 512;
@@ -422,9 +419,18 @@ pub fn display_game_names() {
                     1 => "-",
                     _ => "",
                 };
-                let hp_pct = if cell.health > 1 { (cell.health as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
-                let shield_pct = if cell.shield > 1 { (cell.shield as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
-                let mana_pct = if cell.mana > 1 { (cell.mana as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+                let hp_pct = if cell.health > 1 {
+                    (cell.health as f32 / 100.0).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let shield_pct = if cell.shield > 1 {
+                    (cell.shield as f32 / 100.0).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let mana_pct =
+                    if cell.mana > 1 { (cell.mana as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
                 let cast_pct = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
                     (cell.step as f32 / cell.duration as f32).clamp(0.0, 1.0)
                 } else {
@@ -443,7 +449,7 @@ pub fn display_game_names() {
                         name: name_s,
                         level: p.level as i32,
                         pk_sign: pk_sign.to_string(),
-                        clan: p.clan as u8,
+                        clan: p.clan,
                         is_self,
                         is_friendly,
                         is_companion,
@@ -504,21 +510,9 @@ pub fn display_game_names() {
 
             x -= 12;
             y -= 6;
-            let hp_p = if cell.health > 1 {
-                cell.health as f32 / 100.0
-            } else {
-                0.0
-            };
-            let sh_p = if cell.shield > 1 {
-                cell.shield as f32 / 100.0
-            } else {
-                0.0
-            };
-            let mn_p = if cell.mana > 1 {
-                cell.mana as f32 / 100.0
-            } else {
-                0.0
-            };
+            let hp_p = if cell.health > 1 { cell.health as f32 / 100.0 } else { 0.0 };
+            let sh_p = if cell.shield > 1 { cell.shield as f32 / 100.0 } else { 0.0 };
+            let mn_p = if cell.mana > 1 { cell.mana as f32 / 100.0 } else { 0.0 };
             let cst_p = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
                 cell.step as f32 / cell.duration as f32
             } else {
@@ -589,8 +583,16 @@ pub fn display_game_act() {
                 let mut scry = 0i32;
                 mtos(mapx, mapy, &mut scrx, &mut scry);
                 if acttyp == 0 {
-                    dl_next_set(GNDSEL_LAY, 5, scrx, scry, DDFX_NLIGHT);
-                    dl_autogrid();
+                    crate::hd_draw_move_target(
+                        scrx as f32,
+                        scry as f32,
+                        VIEW.x_offset,
+                        VIEW.y_offset,
+                        DD_CFG.clipsx,
+                        DD_CFG.clipsy,
+                        DD_CFG.clipex,
+                        DD_CFG.clipey,
+                    );
                 } else {
                     dd_drawtext(
                         scrx,

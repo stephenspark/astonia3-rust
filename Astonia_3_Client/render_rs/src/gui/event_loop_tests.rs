@@ -16,3 +16,18 @@ fn compute_tick_interval_tracks_dynamic_tickrates_and_corrects_drift() {
     assert!(compute_tick_interval_ms(3, 60) < mpt60);
     assert!(compute_tick_interval_ms(5, 60) < compute_tick_interval_ms(3, 60));
 }
+
+#[test]
+fn handle_char_blocks_alt_and_ctrl_digits_from_chat() {
+    unsafe {
+        crate::gui::cmd::CMD_STATE.cmdline[0] = 0;
+    }
+    platform::set_modifiers(false, false, true);
+    handle_char('1');
+    platform::set_modifiers(false, true, false);
+    handle_char('2');
+    platform::set_modifiers(false, false, false);
+    unsafe {
+        assert_eq!(crate::gui::cmd::CMD_STATE.cmdline[0], 0);
+    }
+}

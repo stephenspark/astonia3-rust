@@ -2,9 +2,9 @@
 //! Direct ABI-compatible port of `Astonia_3_Client/moac/questlog.c`.
 
 use crate::display::text::{dd_drawtext, dd_drawtext_break};
-use crate::gui::state::{GUI_COLORS};
-use crate::net::{WORLD};
+use crate::gui::state::GUI_COLORS;
 use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
+use crate::net::WORLD;
 use std::ffi::CString;
 use std::sync::Mutex;
 
@@ -55,85 +55,717 @@ struct QuestEntry {
 }
 
 static QUESTLOG: &[QuestEntry] = &[
-    QuestEntry { name: "Lydia's Potion", minlevel: 1, maxlevel: 2, giver: "James", area: "Cameron", _exp: 15, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Find the Magic Item", minlevel: 2, maxlevel: 3, giver: "Gwendylon", area: "Cameron", _exp: 75, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Second Skull", minlevel: 3, maxlevel: 5, giver: "Gwendylon", area: "Cameron", _exp: 150, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Third Skull", minlevel: 5, maxlevel: 7, giver: "Gwendylon", area: "Cameron", _exp: 300, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Kill the Foul Magician", minlevel: 6, maxlevel: 8, giver: "Gwendylon", area: "Cameron", _exp: 800, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Bear Hunt", minlevel: 6, maxlevel: 8, giver: "Yoakin", area: "Cameron", _exp: 600, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Fool's Request", minlevel: 6, maxlevel: 8, giver: "Nook", area: "Cameron", _exp: 400, flags: 0 },
-    QuestEntry { name: "Mages Gone Berserk", minlevel: 6, maxlevel: 9, giver: "Guiwynn", area: "Cameron", _exp: 800, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Recipe for Happiness", minlevel: 7, maxlevel: 10, giver: "Guiwynn", area: "Cameron", _exp: 900, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Knightly Troubles", minlevel: 7, maxlevel: 10, giver: "Logain", area: "Cameron", _exp: 1200, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Loisan's House", minlevel: 9, maxlevel: 12, giver: "Seymour", area: "Aston", _exp: 850, flags: 0 },
-    QuestEntry { name: "The Silver Skull", minlevel: 10, maxlevel: 13, giver: "Seymour", area: "Aston", _exp: 1000, flags: 0 },
-    QuestEntry { name: "Find Loisan", minlevel: 11, maxlevel: 15, giver: "Seymour", area: "Aston", _exp: 1500, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Jeepers Creepers", minlevel: 12, maxlevel: 18, giver: "Kelly", area: "Aston", _exp: 1850, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Underground Park Shrines", minlevel: 15, maxlevel: 20, giver: "Kelly", area: "Aston", _exp: 0, flags: 0 },
-    QuestEntry { name: "In Search of Clara", minlevel: 20, maxlevel: 27, giver: "Kelly", area: "Aston", _exp: 2500, flags: 0 },
-    QuestEntry { name: "The Astronomer's Notes", minlevel: 15, maxlevel: 20, giver: "Gerassimo", area: "Aston", _exp: 5000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Unwanted Tenants", minlevel: 9, maxlevel: 12, giver: "Reskin", area: "Cameron", _exp: 1250, flags: 0 },
-    QuestEntry { name: "The Toughest Monster", minlevel: 20, maxlevel: 25, giver: "Sir Jones", area: "Aston", _exp: 7500, flags: 0 },
-    QuestEntry { name: "The Toughestest Monster", minlevel: 20, maxlevel: 26, giver: "Sir Jones", area: "Aston", _exp: 12000, flags: 0 },
-    QuestEntry { name: "Wanted: Occult Staff", minlevel: 30, maxlevel: 36, giver: "Carlos", area: "Aston", _exp: 40000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Slay the Swampbeast", minlevel: 23, maxlevel: 30, giver: "Clara", area: "Swamp", _exp: 22500, flags: 0 },
-    QuestEntry { name: "Impish Bear Hunt", minlevel: 20, maxlevel: 27, giver: "William/Imp", area: "Forest", _exp: 12500, flags: 0 },
-    QuestEntry { name: "Praying Mantis Stew", minlevel: 20, maxlevel: 27, giver: "William", area: "Forest", _exp: 15000, flags: 0 },
-    QuestEntry { name: "The Spider Queen", minlevel: 25, maxlevel: 30, giver: "Hermit", area: "Forest", _exp: 25000, flags: 0 },
-    QuestEntry { name: "Earning the Lockpick", minlevel: 25, maxlevel: 30, giver: "Guildmaster", area: "Exkordon", _exp: 0, flags: QLF_XREPEAT },
-    QuestEntry { name: "Extortion", minlevel: 25, maxlevel: 30, giver: "Guildmaster", area: "Exkordon", _exp: 0, flags: QLF_XREPEAT },
-    QuestEntry { name: "Price Fix Exposed", minlevel: 25, maxlevel: 30, giver: "Guildmaster", area: "Exkordon", _exp: 15000, flags: QLF_XREPEAT },
-    QuestEntry { name: "The Golden Lockpick", minlevel: 26, maxlevel: 33, giver: "Guildmaster", area: "Exkordon", _exp: 15000, flags: QLF_XREPEAT },
-    QuestEntry { name: "Dirty Hands", minlevel: 26, maxlevel: 33, giver: "Sanwyn", area: "Exkordon", _exp: 0, flags: 0 },
-    QuestEntry { name: "The Old Governor's Cross", minlevel: 33, maxlevel: 40, giver: "Skeleton", area: "Exkordon", _exp: 30000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Spider Poison", minlevel: 30, maxlevel: 40, giver: "Cervik", area: "Exkordon", _exp: 30000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Join the Tribe", minlevel: 63, maxlevel: 80, giver: "Kalanur", area: "Nomad Plains", _exp: 10000, flags: 0 },
-    QuestEntry { name: "Searching Sarkilar", minlevel: 63, maxlevel: 80, giver: "Kir Laas", area: "Nomad Plains", _exp: 450000, flags: 0 },
-    QuestEntry { name: "A Golden Statue", minlevel: 72, maxlevel: 90, giver: "Kir Garan", area: "Nomad Plains", _exp: 280000, flags: 0 },
-    QuestEntry { name: "Smuggler Book", minlevel: 10, maxlevel: 15, giver: "Imp. Commander", area: "Below Aston 2", _exp: 1000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Contraband", minlevel: 10, maxlevel: 15, giver: "Imp. Commander", area: "Below Aston 2", _exp: 0, flags: 0 },
-    QuestEntry { name: "Smuggler Leader", minlevel: 10, maxlevel: 15, giver: "Imp. Commander", area: "Below Aston 2", _exp: 2000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Family Heirloom", minlevel: 32, maxlevel: 40, giver: "Aristocrat", area: "Bran. Forest", _exp: 40000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Bear Hunt - Again", minlevel: 32, maxlevel: 36, giver: "Yoatin", area: "Bran. Forest", _exp: 40000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "The Jewels of Brannington ", minlevel: 34, maxlevel: 40, giver: "Count B.", area: "Brannington", _exp: 0, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Grolm's Spoils", minlevel: 33, maxlevel: 42, giver: "Brenneth", area: "Brannington", _exp: 15000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Thief's Loot ", minlevel: 33, maxlevel: 42, giver: "Brenneth", area: "Brannington", _exp: 15000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Necromancer's Notes", minlevel: 33, maxlevel: 42, giver: "Brenneth", area: "Brannington", _exp: 15000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Rest Disturbed", minlevel: 36, maxlevel: 43, giver: "Spirit", area: "Brannington", _exp: 60000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "Searching a Miner's Tool", minlevel: 42, maxlevel: 48, giver: "Broklin", area: "Brannington", _exp: 60000, flags: QLF_REPEATABLE },
-    QuestEntry { name: "A Miner's Vengeance", minlevel: 44, maxlevel: 50, giver: "Broklin", area: "Brannington", _exp: 60000, flags: 0 },
-    QuestEntry { name: "A Miner's Misery", minlevel: 85, maxlevel: 95, giver: "Dwarven Chief", area: "Grimroot", _exp: 285000, flags: 0 },
-    QuestEntry { name: "A Miner's Bane", minlevel: 95, maxlevel: 105, giver: "Dwarven Chief", area: "Grimroot", _exp: 395000, flags: 0 },
-    QuestEntry { name: "A Miner's Anguish", minlevel: 105, maxlevel: 115, giver: "Dwarven Chief", area: "Grimroot", _exp: 525000, flags: 0 },
-    QuestEntry { name: "A Miner Lost", minlevel: 115, maxlevel: 125, giver: "Dwarven Chief", area: "Grimroot", _exp: 680000, flags: 0 },
-    QuestEntry { name: "Lizard's Teeth", minlevel: 95, maxlevel: 105, giver: "Dwarven Shaman", area: "Grimroot", _exp: 395000, flags: 0 },
-    QuestEntry { name: "Collecting Berries", minlevel: 100, maxlevel: 110, giver: "Dwarven Shaman", area: "Grimroot", _exp: 455000, flags: 0 },
-    QuestEntry { name: "Elitist Head", minlevel: 105, maxlevel: 115, giver: "Dwarven Shaman", area: "Grimroot", _exp: 525000, flags: 0 },
-    QuestEntry { name: "Looking for Caligar", minlevel: 55, maxlevel: 65, giver: "Kelly", area: "Aston", _exp: 80000, flags: 0 },
-    QuestEntry { name: "Fighting Styles", minlevel: 55, maxlevel: 65, giver: "Glori", area: "Caligar", _exp: 80000, flags: 0 },
-    QuestEntry { name: "Obelisk Hunt", minlevel: 55, maxlevel: 65, giver: "Glori", area: "Caligar", _exp: 80000, flags: 0 },
-    QuestEntry { name: "Find the Keyparts", minlevel: 55, maxlevel: 65, giver: "Glori", area: "Caligar", _exp: 80000, flags: 0 },
-    QuestEntry { name: "Assemble the Key", minlevel: 55, maxlevel: 65, giver: "Glori", area: "Caligar", _exp: 80000, flags: 0 },
-    QuestEntry { name: "Amazon Invaders", minlevel: 55, maxlevel: 65, giver: "Homdem", area: "Caligar", _exp: 80000, flags: 0 },
-    QuestEntry { name: "The Emperor's Plaque", minlevel: 55, maxlevel: 65, giver: "Kelly", area: "Aston", _exp: 240000, flags: 0 },
-    QuestEntry { name: "The Imperial Vault", minlevel: 26, maxlevel: 28, giver: "Carlos", area: "Aston", _exp: 20000, flags: 0 },
-    QuestEntry { name: "Tunnel Magics", minlevel: 26, maxlevel: 28, giver: "Rouven", area: "Imperial Vault", _exp: 10000, flags: 0 },
-    QuestEntry { name: "Chronicles of Seyan", minlevel: 26, maxlevel: 28, giver: "Rouven", area: "Imperial Vault", _exp: 10000, flags: 0 },
-    QuestEntry { name: "Finding Arkhata", minlevel: 47, maxlevel: 55, giver: "Guard", area: "Brannington", _exp: 60000, flags: 0 },
-    QuestEntry { name: "Rammy's Crown", minlevel: 48, maxlevel: 58, giver: "Rammy", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "Ishtar's Bracelet", minlevel: 49, maxlevel: 59, giver: "Jaz", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "Queen Fiona's Ring", minlevel: 50, maxlevel: 60, giver: "Queen Fiona", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "A Shopkeeper's Fright", minlevel: 51, maxlevel: 61, giver: "Ramin", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Monks' Request", minlevel: 52, maxlevel: 62, giver: "Johnatan", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Book Eater", minlevel: 53, maxlevel: 63, giver: "Tracy", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "Entrance Passes", minlevel: 54, maxlevel: 64, giver: "Rammy", area: "Arkhata", _exp: 90000, flags: 0 },
-    QuestEntry { name: "The Source", minlevel: 60, maxlevel: 70, giver: "Jada", area: "Arkhata", _exp: 120000, flags: 0 },
-    QuestEntry { name: "Ceremonial Pot", minlevel: 48, maxlevel: 58, giver: "Pot Maker", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Lost Secrets", minlevel: 49, maxlevel: 59, giver: "Thai Pan", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "A Kidnapped Student", minlevel: 53, maxlevel: 63, giver: "Trainer", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Traitors", minlevel: 53, maxlevel: 63, giver: "Clerk", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Blue Harpy", minlevel: 58, maxlevel: 68, giver: "Hunter", area: "Arkhata", _exp: 60000, flags: 0 },
-    QuestEntry { name: "The Mysterious Language", minlevel: 60, maxlevel: 65, giver: "Johnatan", area: "Arkhata", _exp: 60000, flags: 0 },
+    QuestEntry {
+        name: "Lydia's Potion",
+        minlevel: 1,
+        maxlevel: 2,
+        giver: "James",
+        area: "Cameron",
+        _exp: 15,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Find the Magic Item",
+        minlevel: 2,
+        maxlevel: 3,
+        giver: "Gwendylon",
+        area: "Cameron",
+        _exp: 75,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Second Skull",
+        minlevel: 3,
+        maxlevel: 5,
+        giver: "Gwendylon",
+        area: "Cameron",
+        _exp: 150,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Third Skull",
+        minlevel: 5,
+        maxlevel: 7,
+        giver: "Gwendylon",
+        area: "Cameron",
+        _exp: 300,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Kill the Foul Magician",
+        minlevel: 6,
+        maxlevel: 8,
+        giver: "Gwendylon",
+        area: "Cameron",
+        _exp: 800,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Bear Hunt",
+        minlevel: 6,
+        maxlevel: 8,
+        giver: "Yoakin",
+        area: "Cameron",
+        _exp: 600,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Fool's Request",
+        minlevel: 6,
+        maxlevel: 8,
+        giver: "Nook",
+        area: "Cameron",
+        _exp: 400,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Mages Gone Berserk",
+        minlevel: 6,
+        maxlevel: 9,
+        giver: "Guiwynn",
+        area: "Cameron",
+        _exp: 800,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Recipe for Happiness",
+        minlevel: 7,
+        maxlevel: 10,
+        giver: "Guiwynn",
+        area: "Cameron",
+        _exp: 900,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Knightly Troubles",
+        minlevel: 7,
+        maxlevel: 10,
+        giver: "Logain",
+        area: "Cameron",
+        _exp: 1200,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Loisan's House",
+        minlevel: 9,
+        maxlevel: 12,
+        giver: "Seymour",
+        area: "Aston",
+        _exp: 850,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Silver Skull",
+        minlevel: 10,
+        maxlevel: 13,
+        giver: "Seymour",
+        area: "Aston",
+        _exp: 1000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Find Loisan",
+        minlevel: 11,
+        maxlevel: 15,
+        giver: "Seymour",
+        area: "Aston",
+        _exp: 1500,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Jeepers Creepers",
+        minlevel: 12,
+        maxlevel: 18,
+        giver: "Kelly",
+        area: "Aston",
+        _exp: 1850,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Underground Park Shrines",
+        minlevel: 15,
+        maxlevel: 20,
+        giver: "Kelly",
+        area: "Aston",
+        _exp: 0,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "In Search of Clara",
+        minlevel: 20,
+        maxlevel: 27,
+        giver: "Kelly",
+        area: "Aston",
+        _exp: 2500,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Astronomer's Notes",
+        minlevel: 15,
+        maxlevel: 20,
+        giver: "Gerassimo",
+        area: "Aston",
+        _exp: 5000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Unwanted Tenants",
+        minlevel: 9,
+        maxlevel: 12,
+        giver: "Reskin",
+        area: "Cameron",
+        _exp: 1250,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Toughest Monster",
+        minlevel: 20,
+        maxlevel: 25,
+        giver: "Sir Jones",
+        area: "Aston",
+        _exp: 7500,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Toughestest Monster",
+        minlevel: 20,
+        maxlevel: 26,
+        giver: "Sir Jones",
+        area: "Aston",
+        _exp: 12000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Wanted: Occult Staff",
+        minlevel: 30,
+        maxlevel: 36,
+        giver: "Carlos",
+        area: "Aston",
+        _exp: 40000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Slay the Swampbeast",
+        minlevel: 23,
+        maxlevel: 30,
+        giver: "Clara",
+        area: "Swamp",
+        _exp: 22500,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Impish Bear Hunt",
+        minlevel: 20,
+        maxlevel: 27,
+        giver: "William/Imp",
+        area: "Forest",
+        _exp: 12500,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Praying Mantis Stew",
+        minlevel: 20,
+        maxlevel: 27,
+        giver: "William",
+        area: "Forest",
+        _exp: 15000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Spider Queen",
+        minlevel: 25,
+        maxlevel: 30,
+        giver: "Hermit",
+        area: "Forest",
+        _exp: 25000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Earning the Lockpick",
+        minlevel: 25,
+        maxlevel: 30,
+        giver: "Guildmaster",
+        area: "Exkordon",
+        _exp: 0,
+        flags: QLF_XREPEAT,
+    },
+    QuestEntry {
+        name: "Extortion",
+        minlevel: 25,
+        maxlevel: 30,
+        giver: "Guildmaster",
+        area: "Exkordon",
+        _exp: 0,
+        flags: QLF_XREPEAT,
+    },
+    QuestEntry {
+        name: "Price Fix Exposed",
+        minlevel: 25,
+        maxlevel: 30,
+        giver: "Guildmaster",
+        area: "Exkordon",
+        _exp: 15000,
+        flags: QLF_XREPEAT,
+    },
+    QuestEntry {
+        name: "The Golden Lockpick",
+        minlevel: 26,
+        maxlevel: 33,
+        giver: "Guildmaster",
+        area: "Exkordon",
+        _exp: 15000,
+        flags: QLF_XREPEAT,
+    },
+    QuestEntry {
+        name: "Dirty Hands",
+        minlevel: 26,
+        maxlevel: 33,
+        giver: "Sanwyn",
+        area: "Exkordon",
+        _exp: 0,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Old Governor's Cross",
+        minlevel: 33,
+        maxlevel: 40,
+        giver: "Skeleton",
+        area: "Exkordon",
+        _exp: 30000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Spider Poison",
+        minlevel: 30,
+        maxlevel: 40,
+        giver: "Cervik",
+        area: "Exkordon",
+        _exp: 30000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Join the Tribe",
+        minlevel: 63,
+        maxlevel: 80,
+        giver: "Kalanur",
+        area: "Nomad Plains",
+        _exp: 10000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Searching Sarkilar",
+        minlevel: 63,
+        maxlevel: 80,
+        giver: "Kir Laas",
+        area: "Nomad Plains",
+        _exp: 450000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Golden Statue",
+        minlevel: 72,
+        maxlevel: 90,
+        giver: "Kir Garan",
+        area: "Nomad Plains",
+        _exp: 280000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Smuggler Book",
+        minlevel: 10,
+        maxlevel: 15,
+        giver: "Imp. Commander",
+        area: "Below Aston 2",
+        _exp: 1000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Contraband",
+        minlevel: 10,
+        maxlevel: 15,
+        giver: "Imp. Commander",
+        area: "Below Aston 2",
+        _exp: 0,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Smuggler Leader",
+        minlevel: 10,
+        maxlevel: 15,
+        giver: "Imp. Commander",
+        area: "Below Aston 2",
+        _exp: 2000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Family Heirloom",
+        minlevel: 32,
+        maxlevel: 40,
+        giver: "Aristocrat",
+        area: "Bran. Forest",
+        _exp: 40000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Bear Hunt - Again",
+        minlevel: 32,
+        maxlevel: 36,
+        giver: "Yoatin",
+        area: "Bran. Forest",
+        _exp: 40000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "The Jewels of Brannington ",
+        minlevel: 34,
+        maxlevel: 40,
+        giver: "Count B.",
+        area: "Brannington",
+        _exp: 0,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Grolm's Spoils",
+        minlevel: 33,
+        maxlevel: 42,
+        giver: "Brenneth",
+        area: "Brannington",
+        _exp: 15000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Thief's Loot ",
+        minlevel: 33,
+        maxlevel: 42,
+        giver: "Brenneth",
+        area: "Brannington",
+        _exp: 15000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Necromancer's Notes",
+        minlevel: 33,
+        maxlevel: 42,
+        giver: "Brenneth",
+        area: "Brannington",
+        _exp: 15000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Rest Disturbed",
+        minlevel: 36,
+        maxlevel: 43,
+        giver: "Spirit",
+        area: "Brannington",
+        _exp: 60000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "Searching a Miner's Tool",
+        minlevel: 42,
+        maxlevel: 48,
+        giver: "Broklin",
+        area: "Brannington",
+        _exp: 60000,
+        flags: QLF_REPEATABLE,
+    },
+    QuestEntry {
+        name: "A Miner's Vengeance",
+        minlevel: 44,
+        maxlevel: 50,
+        giver: "Broklin",
+        area: "Brannington",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Miner's Misery",
+        minlevel: 85,
+        maxlevel: 95,
+        giver: "Dwarven Chief",
+        area: "Grimroot",
+        _exp: 285000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Miner's Bane",
+        minlevel: 95,
+        maxlevel: 105,
+        giver: "Dwarven Chief",
+        area: "Grimroot",
+        _exp: 395000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Miner's Anguish",
+        minlevel: 105,
+        maxlevel: 115,
+        giver: "Dwarven Chief",
+        area: "Grimroot",
+        _exp: 525000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Miner Lost",
+        minlevel: 115,
+        maxlevel: 125,
+        giver: "Dwarven Chief",
+        area: "Grimroot",
+        _exp: 680000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Lizard's Teeth",
+        minlevel: 95,
+        maxlevel: 105,
+        giver: "Dwarven Shaman",
+        area: "Grimroot",
+        _exp: 395000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Collecting Berries",
+        minlevel: 100,
+        maxlevel: 110,
+        giver: "Dwarven Shaman",
+        area: "Grimroot",
+        _exp: 455000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Elitist Head",
+        minlevel: 105,
+        maxlevel: 115,
+        giver: "Dwarven Shaman",
+        area: "Grimroot",
+        _exp: 525000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Looking for Caligar",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Kelly",
+        area: "Aston",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Fighting Styles",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Glori",
+        area: "Caligar",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Obelisk Hunt",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Glori",
+        area: "Caligar",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Find the Keyparts",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Glori",
+        area: "Caligar",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Assemble the Key",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Glori",
+        area: "Caligar",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Amazon Invaders",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Homdem",
+        area: "Caligar",
+        _exp: 80000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Emperor's Plaque",
+        minlevel: 55,
+        maxlevel: 65,
+        giver: "Kelly",
+        area: "Aston",
+        _exp: 240000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Imperial Vault",
+        minlevel: 26,
+        maxlevel: 28,
+        giver: "Carlos",
+        area: "Aston",
+        _exp: 20000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Tunnel Magics",
+        minlevel: 26,
+        maxlevel: 28,
+        giver: "Rouven",
+        area: "Imperial Vault",
+        _exp: 10000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Chronicles of Seyan",
+        minlevel: 26,
+        maxlevel: 28,
+        giver: "Rouven",
+        area: "Imperial Vault",
+        _exp: 10000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Finding Arkhata",
+        minlevel: 47,
+        maxlevel: 55,
+        giver: "Guard",
+        area: "Brannington",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Rammy's Crown",
+        minlevel: 48,
+        maxlevel: 58,
+        giver: "Rammy",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Ishtar's Bracelet",
+        minlevel: 49,
+        maxlevel: 59,
+        giver: "Jaz",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Queen Fiona's Ring",
+        minlevel: 50,
+        maxlevel: 60,
+        giver: "Queen Fiona",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Shopkeeper's Fright",
+        minlevel: 51,
+        maxlevel: 61,
+        giver: "Ramin",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Monks' Request",
+        minlevel: 52,
+        maxlevel: 62,
+        giver: "Johnatan",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Book Eater",
+        minlevel: 53,
+        maxlevel: 63,
+        giver: "Tracy",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Entrance Passes",
+        minlevel: 54,
+        maxlevel: 64,
+        giver: "Rammy",
+        area: "Arkhata",
+        _exp: 90000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Source",
+        minlevel: 60,
+        maxlevel: 70,
+        giver: "Jada",
+        area: "Arkhata",
+        _exp: 120000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "Ceremonial Pot",
+        minlevel: 48,
+        maxlevel: 58,
+        giver: "Pot Maker",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Lost Secrets",
+        minlevel: 49,
+        maxlevel: 59,
+        giver: "Thai Pan",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "A Kidnapped Student",
+        minlevel: 53,
+        maxlevel: 63,
+        giver: "Trainer",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Traitors",
+        minlevel: 53,
+        maxlevel: 63,
+        giver: "Clerk",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Blue Harpy",
+        minlevel: 58,
+        maxlevel: 68,
+        giver: "Hunter",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
+    QuestEntry {
+        name: "The Mysterious Language",
+        minlevel: 60,
+        maxlevel: 65,
+        giver: "Johnatan",
+        area: "Arkhata",
+        _exp: 60000,
+        flags: 0,
+    },
 ];
 
 struct QuestState {
@@ -185,7 +817,7 @@ fn draw_shrine_row(
         if (used[idx] & bit) != 0 {
             x = draw_text(x, y, gray, 0, "- ");
         } else if val < continuity {
-            let s = format!("{} ", val);
+            let s = format!("{val} ");
             x = draw_text(x, y, gray, 0, &s);
         }
     }
@@ -208,7 +840,7 @@ pub fn do_display_random() -> i32 {
     draw_text((10 + 204) / 2, y, white, DD_CENTER, "Random Dungeon");
     y += 24;
 
-    draw_text(10, y, gray, 0, &format!("Continuity: {}", continuity));
+    draw_text(10, y, gray, 0, &format!("Continuity: {continuity}"));
     y += 12;
 
     draw_shrine_row(y, "Indecisiveness: ", &INDEC, 0, &used, continuity, gray);
@@ -266,8 +898,8 @@ pub fn do_display_questlog(nr: i32) -> i32 {
         let mut st = STATE.lock().unwrap();
         if !st.questinit {
             let count = QUESTLOG.len();
-            for n in 0..count {
-                st.questlist[n] = n;
+            for (n, slot) in st.questlist.iter_mut().enumerate().take(count) {
+                *slot = n;
             }
             st.questlist[..count].sort_by(|&a, &b| {
                 QUESTLOG[b]
@@ -295,7 +927,8 @@ pub fn do_display_questlog(nr: i32) -> i32 {
 
     let off = (nr - 1) * 9;
     let mut onscreen = [-1i32; 10];
-    let (white, gray, lightblue) = unsafe { (GUI_COLORS.white, GUI_COLORS.gray, GUI_COLORS.lightblue) };
+    let (white, gray, lightblue) =
+        unsafe { (GUI_COLORS.white, GUI_COLORS.gray, GUI_COLORS.lightblue) };
 
     let mut y = 55;
     let mut cnt = 0i32;
@@ -307,8 +940,8 @@ pub fn do_display_questlog(nr: i32) -> i32 {
             let qdone = q.done();
             let entry = &QUESTLOG[n];
 
-            let show = (pass == 0 && qflags == QF_OPEN && qdone < 10)
-                || (pass == 1 && qflags == QF_DONE);
+            let show =
+                (pass == 0 && qflags == QF_OPEN && qdone < 10) || (pass == 1 && qflags == QF_DONE);
             if !show {
                 continue;
             }
@@ -323,20 +956,10 @@ pub fn do_display_questlog(nr: i32) -> i32 {
                 draw_text(10, y, white, 0, &format!("Quest: {}", entry.name));
                 y += 10;
 
-                draw_text(
-                    10,
-                    y,
-                    gray,
-                    0,
-                    &format!("From: {} in {}.", entry.giver, entry.area),
-                );
+                draw_text(10, y, gray, 0, &format!("From: {} in {}.", entry.giver, entry.area));
                 y += 10;
 
-                let status = if (qflags & QF_DONE) != 0 {
-                    "Done"
-                } else {
-                    "Open"
-                };
+                let status = if (qflags & QF_DONE) != 0 { "Done" } else { "Open" };
                 if (entry.flags & (QLF_REPEATABLE | QLF_XREPEAT)) != 0 {
                     let plural = if qdone != 1 { "s" } else { "" };
                     draw_text(
@@ -358,7 +981,7 @@ pub fn do_display_questlog(nr: i32) -> i32 {
                         y,
                         gray,
                         0,
-                        &format!("Done: {} time. (not repeatable). {}.", qdone, status),
+                        &format!("Done: {qdone} time. (not repeatable). {status}."),
                     );
                 }
                 y += 20;
@@ -396,7 +1019,6 @@ pub fn quest_select(nr: i32) {
         cmd_reopen_quest(selected);
     }
 }
-
 
 #[derive(Clone, Debug)]
 pub struct QuestCardSnapshot {
@@ -436,8 +1058,8 @@ fn ensure_quest_init_and_fetch() -> [usize; MAXQUEST] {
         let mut st = STATE.lock().unwrap();
         if !st.questinit {
             let count = QUESTLOG.len();
-            for n in 0..count {
-                st.questlist[n] = n;
+            for (n, slot) in st.questlist.iter_mut().enumerate().take(count) {
+                *slot = n;
             }
             st.questlist[..count].sort_by(|&a, &b| {
                 QUESTLOG[b]
@@ -471,14 +1093,14 @@ pub fn get_quest_page_snapshot(page: i32, per_page: usize) -> QuestPageSnapshot 
             let q = unsafe { WORLD.quest[n] };
             let qflags = q.flags();
             let qdone = q.done();
-            let show = (pass == 0 && qflags == QF_OPEN && qdone < 10)
-                || (pass == 1 && qflags == QF_DONE);
+            let show =
+                (pass == 0 && qflags == QF_OPEN && qdone < 10) || (pass == 1 && qflags == QF_DONE);
             if show {
                 all_indices.push(n);
             }
         }
     }
-    let total_pages = ((all_indices.len() + per_page - 1) / per_page).max(1) as i32;
+    let total_pages = all_indices.len().div_ceil(per_page).max(1) as i32;
     let mut onscreen = [-1i32; 10];
     let mut reopen_mask = 0u16;
     let mut cards = Vec::new();
@@ -507,11 +1129,7 @@ pub fn get_quest_page_snapshot(page: i32, per_page: usize) -> QuestPageSnapshot 
         });
     }
     STATE.lock().unwrap().questonscreen = onscreen;
-    QuestPageSnapshot {
-        total_pages,
-        reopen_mask,
-        cards,
-    }
+    QuestPageSnapshot { total_pages, reopen_mask, cards }
 }
 
 pub fn get_shrine_snapshot() -> ShrineSnapshot {

@@ -1,8 +1,8 @@
 //! Image cache, system cache, prefetch queue, light/freeze LUTs, and `dd_copysprite_fx`.
 //! Direct ABI-compatible port of the cache pipeline in `Astonia_3_Client/moac/dd.c`.
 
-use crate::{hd_draw_sprite, hd_invalidate_sc};
 use crate::display::window::{DD_CFG, DD_STATS, VIEW};
+use crate::{hd_draw_sprite, hd_invalidate_sc};
 use std::ffi::c_void;
 use std::ptr;
 
@@ -183,16 +183,27 @@ static mut CACHE_TABLES: CacheTables = CacheTables::new();
 /// Cache hit/miss and blit counters.
 #[derive(Copy, Clone)]
 pub struct CacheStats {
-    pub sc_miss: i32, pub sc_hit: i32, pub sc_maxstep: i32,
-    pub vc_miss: i32, pub vc_hit: i32, pub vc_unique: i32, pub vc_unique24: i32,
+    pub sc_miss: i32,
+    pub sc_hit: i32,
+    pub sc_maxstep: i32,
+    pub vc_miss: i32,
+    pub vc_hit: i32,
+    pub vc_unique: i32,
+    pub vc_unique24: i32,
     pub sc_blits: i32,
 }
 
 impl CacheStats {
     pub const fn new() -> Self {
         Self {
-            sc_miss: 0, sc_hit: 0, sc_maxstep: 0,
-            vc_miss: 0, vc_hit: 0, vc_unique: 0, vc_unique24: 0, sc_blits: 0,
+            sc_miss: 0,
+            sc_hit: 0,
+            sc_maxstep: 0,
+            vc_miss: 0,
+            vc_hit: 0,
+            vc_unique: 0,
+            vc_unique24: 0,
+            sc_blits: 0,
         }
     }
 }
@@ -207,7 +218,6 @@ pub fn rgb2scr_slice() -> &'static [u16] {
 pub fn rgb2scr_at(idx: usize) -> u16 {
     unsafe { (&(*(&raw const CACHE_TABLES.rgb2scr_vec)))[idx] }
 }
-
 
 pub fn dd_init_cache() -> i32 {
     unsafe {
@@ -230,7 +240,10 @@ pub fn dd_init_cache() -> i32 {
             e.hprev = -1;
         }
         (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr()).prev = IIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add((CACHE.max_imagecache - 1) as usize)).next = IIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.imagecache)))
+            .as_mut_ptr()
+            .add((CACHE.max_imagecache - 1) as usize))
+        .next = IIDX_NONE;
         CACHE.iidx_best = 0;
         CACHE.iidx_last = CACHE.max_imagecache - 1;
 
@@ -249,7 +262,8 @@ pub fn dd_init_cache() -> i32 {
         sc_apix.clear();
         sc_apix.resize_with(CACHE.max_systemcache as usize, Vec::new);
         for i in 0..CACHE.max_systemcache {
-            let e = &mut *(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(i as usize);
+            let e =
+                &mut *(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(i as usize);
             e.sprite = SPRITE_NONE;
             e.prev = i - 1;
             e.next = i + 1;
@@ -257,7 +271,10 @@ pub fn dd_init_cache() -> i32 {
             e.hprev = -1;
         }
         (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr()).prev = SIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add((CACHE.max_systemcache - 1) as usize)).next = SIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache)))
+            .as_mut_ptr()
+            .add((CACHE.max_systemcache - 1) as usize))
+        .next = SIDX_NONE;
         CACHE.sidx_best = 0;
         CACHE.sidx_last = CACHE.max_systemcache - 1;
 
@@ -284,12 +301,17 @@ pub fn dd_init_cache() -> i32 {
             };
             let key = irgb(r, g, b);
             *(&mut (*(&raw mut CACHE_TABLES.scr2rgb_vec))).as_mut_ptr().add(scr as usize) = key;
-            *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec))).as_mut_ptr().add(key as usize) = scr as u16;
+            *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec))).as_mut_ptr().add(key as usize) =
+                scr as u16;
         }
 
         CACHE.scrcolorkey = (VIEW.R_MASK | VIEW.B_MASK) as u16;
-        *(&mut (*(&raw mut CACHE_TABLES.scr2rgb_vec))).as_mut_ptr().add(CACHE.scrcolorkey as usize) = irgb(31, 31, 0);
-        *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec))).as_mut_ptr().add(CACHE.rgbcolorkey as usize) = CACHE.scrcolorkey;
+        *(&mut (*(&raw mut CACHE_TABLES.scr2rgb_vec)))
+            .as_mut_ptr()
+            .add(CACHE.scrcolorkey as usize) = irgb(31, 31, 0);
+        *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec)))
+            .as_mut_ptr()
+            .add(CACHE.rgbcolorkey as usize) = CACHE.scrcolorkey;
 
         let lrows = &mut *(&raw mut CACHE_TABLES.rgbfx_light_rows);
         let lptrs = &mut *(&raw mut CACHE_TABLES.rgbfx_light_ptrs);
@@ -309,9 +331,8 @@ pub fn dd_init_cache() -> i32 {
                 (2 * iget_b(rgb) + 4).min(31),
             );
         }
-        for i in 1..=15usize {
+        for (i, &lm) in LIGHTMULTI.iter().enumerate().skip(1) {
             let li = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(i);
-            let lm = LIGHTMULTI[i];
             let le = if DD_CFG.newlight != 0 { i as i32 } else { DD_CFG.lighteffect };
             for rgb in 0u16..32768 {
                 let r = ((lm + le) * (iget_r(rgb) * DD_CFG.gamma / 8) / (32 + le)).min(31);
@@ -320,7 +341,10 @@ pub fn dd_init_cache() -> i32 {
                 if !(0..=31).contains(&r) || !(0..=31).contains(&g) || !(0..=31).contains(&b) {
                     crate::log_paranoia!(
                         "some ill rgbfx_light here r={} g={} b={} i={}",
-                        r, g, b, i
+                        r,
+                        g,
+                        b,
+                        i
                     );
                 }
                 *li.add(rgb as usize) = irgb(r, g, b);
@@ -333,9 +357,9 @@ pub fn dd_init_cache() -> i32 {
         fptrs.clear();
         frows.resize_with(DDFX_MAX_FREEZE, Vec::new);
         fptrs.resize(DDFX_MAX_FREEZE, ptr::null_mut());
-        for i in 1..DDFX_MAX_FREEZE {
-            frows[i].resize(65536, 0);
-            let fi = frows[i].as_mut_ptr();
+        for (i, row) in frows.iter_mut().enumerate().skip(1) {
+            row.resize(65536, 0);
+            let fi = row.as_mut_ptr();
             *(&mut (*(&raw mut CACHE_TABLES.rgbfx_freeze_ptrs))).as_mut_ptr().add(i) = fi;
             let ii = i as i32;
             let denom = (3 * DDFX_MAX_FREEZE - 1) as i32;
@@ -453,8 +477,14 @@ unsafe fn ic_best(iidx: i32) {
     }
     if e.next == IIDX_NONE {
         CACHE.iidx_last = e.prev;
-        (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_last as usize)).next = IIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_best as usize)).prev = iidx;
+        (*(&mut (*(&raw mut CACHE_TABLES.imagecache)))
+            .as_mut_ptr()
+            .add(CACHE.iidx_last as usize))
+        .next = IIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.imagecache)))
+            .as_mut_ptr()
+            .add(CACHE.iidx_best as usize))
+        .prev = iidx;
         e.prev = IIDX_NONE;
         e.next = CACHE.iidx_best;
         CACHE.iidx_best = iidx;
@@ -466,7 +496,8 @@ unsafe fn ic_best(iidx: i32) {
     (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(next as usize)).prev = prev;
     e.prev = IIDX_NONE;
     e.next = CACHE.iidx_best;
-    (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_best as usize)).prev = iidx;
+    (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_best as usize))
+        .prev = iidx;
     CACHE.iidx_best = iidx;
 }
 
@@ -477,8 +508,14 @@ unsafe fn ic_last(iidx: i32) {
     }
     if e.prev == IIDX_NONE {
         CACHE.iidx_best = e.next;
-        (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_best as usize)).prev = IIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_last as usize)).next = iidx;
+        (*(&mut (*(&raw mut CACHE_TABLES.imagecache)))
+            .as_mut_ptr()
+            .add(CACHE.iidx_best as usize))
+        .prev = IIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.imagecache)))
+            .as_mut_ptr()
+            .add(CACHE.iidx_last as usize))
+        .next = iidx;
         e.prev = CACHE.iidx_last;
         e.next = IIDX_NONE;
         CACHE.iidx_last = iidx;
@@ -490,7 +527,8 @@ unsafe fn ic_last(iidx: i32) {
     (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(next as usize)).prev = prev;
     e.prev = CACHE.iidx_last;
     e.next = IIDX_NONE;
-    (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_last as usize)).next = iidx;
+    (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(CACHE.iidx_last as usize))
+        .next = iidx;
     CACHE.iidx_last = iidx;
 }
 
@@ -501,8 +539,14 @@ unsafe fn sc_best(sidx: i32) {
     }
     if e.next == SIDX_NONE {
         CACHE.sidx_last = e.prev;
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_last as usize)).next = SIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_best as usize)).prev = sidx;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache)))
+            .as_mut_ptr()
+            .add(CACHE.sidx_last as usize))
+        .next = SIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache)))
+            .as_mut_ptr()
+            .add(CACHE.sidx_best as usize))
+        .prev = sidx;
         e.prev = SIDX_NONE;
         e.next = CACHE.sidx_best;
         CACHE.sidx_best = sidx;
@@ -514,7 +558,8 @@ unsafe fn sc_best(sidx: i32) {
     (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(next as usize)).prev = prev;
     e.prev = SIDX_NONE;
     e.next = CACHE.sidx_best;
-    (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_best as usize)).prev = sidx;
+    (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_best as usize))
+        .prev = sidx;
     CACHE.sidx_best = sidx;
 }
 
@@ -525,8 +570,14 @@ unsafe fn sc_last(sidx: i32) {
     }
     if e.prev == SIDX_NONE {
         CACHE.sidx_best = e.next;
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_best as usize)).prev = SIDX_NONE;
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_last as usize)).next = sidx;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache)))
+            .as_mut_ptr()
+            .add(CACHE.sidx_best as usize))
+        .prev = SIDX_NONE;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache)))
+            .as_mut_ptr()
+            .add(CACHE.sidx_last as usize))
+        .next = sidx;
         e.prev = CACHE.sidx_last;
         e.next = SIDX_NONE;
         CACHE.sidx_last = sidx;
@@ -538,13 +589,14 @@ unsafe fn sc_last(sidx: i32) {
     (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(next as usize)).prev = prev;
     e.prev = CACHE.sidx_last;
     e.next = SIDX_NONE;
-    (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_last as usize)).next = sidx;
+    (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(CACHE.sidx_last as usize))
+        .next = sidx;
     CACHE.sidx_last = sidx;
 }
 
 unsafe fn ic_load(sprite: i32) -> i32 {
     let start = crate::util::ticks_ms();
-    if sprite > MAXSPRITE || sprite < 0 {
+    if !(0..=MAXSPRITE).contains(&sprite) {
         crate::log_note!("illegal sprite {} wanted in ic_load", sprite);
         return IIDX_NONE;
     }
@@ -560,14 +612,17 @@ unsafe fn ic_load(sprite: i32) -> i32 {
             if pidx == -1 {
                 *(&mut (*(&raw mut CACHE_TABLES.ima_hash_vec))).as_mut_ptr().add(bucket) = nidx;
             } else {
-                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(pidx as usize)).hnext = nidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(pidx as usize))
+                    .hnext = nidx;
             }
             if nidx != -1 {
-                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(nidx as usize)).hprev = pidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(nidx as usize))
+                    .hprev = pidx;
             }
             let top = *(&mut (*(&raw mut CACHE_TABLES.ima_hash_vec))).as_mut_ptr().add(bucket);
             if top != -1 {
-                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(top as usize)).hprev = iidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(top as usize))
+                    .hprev = iidx;
             }
             e.hprev = -1;
             e.hnext = top;
@@ -586,10 +641,12 @@ unsafe fn ic_load(sprite: i32) -> i32 {
         if pidx == -1 {
             *(&mut (*(&raw mut CACHE_TABLES.ima_hash_vec))).as_mut_ptr().add(old_bucket) = nidx;
         } else {
-            (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(pidx as usize)).hnext = nidx;
+            (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(pidx as usize)).hnext =
+                nidx;
         }
         if nidx != -1 {
-            (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(nidx as usize)).hprev = pidx;
+            (*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(nidx as usize)).hprev =
+                pidx;
         }
         e.sprite = SPRITE_NONE;
     }
@@ -630,14 +687,7 @@ pub fn sys_hash_key2(sprite: i32, ml: i32, cr: i32, cg: i32, cb: i32, light: i32
 pub fn sys_hash_key(sidx: i32) -> i32 {
     unsafe {
         let e = &*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(sidx as usize);
-        sys_hash_key2(
-            e.sprite,
-            e.ml as i32,
-            e.cr as i32,
-            e.cg as i32,
-            e.cb as i32,
-            e.light as i32,
-        )
+        sys_hash_key2(e.sprite, e.ml as i32, e.cr as i32, e.cg as i32, e.cb as i32, e.light as i32)
     }
 }
 
@@ -778,11 +828,21 @@ unsafe fn sc_make_slow(
                 let (mut r4, mut g4, mut b4) = (0i32, 0i32, 0i32);
                 let (mut r5, mut g5, mut b5) = (0i32, 0i32, 0i32);
 
-                let lut_l = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(ll as usize);
-                let lut_r = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(rl as usize);
-                let lut_u = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(ul as usize);
-                let lut_d = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(dl as usize);
-                let lut_m = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(ml as usize);
+                let lut_l = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(ll as usize);
+                let lut_r = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(rl as usize);
+                let lut_u = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(ul as usize);
+                let lut_d = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(dl as usize);
+                let lut_m = *(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(ml as usize);
 
                 if yi < 10 + (20 - (20 - xi).abs()) / 2 {
                     if xi / 2 < 20 - yi {
@@ -858,14 +918,20 @@ unsafe fn sc_make_slow(
                     irgb_val = pm;
                 }
             } else {
-                irgb_val = *(*(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs))).as_mut_ptr().add(ml as usize)).add(irgb_val as usize);
+                irgb_val = *(*(&mut (*(&raw mut CACHE_TABLES.rgbfx_light_ptrs)))
+                    .as_mut_ptr()
+                    .add(ml as usize))
+                .add(irgb_val as usize);
             }
 
             if sink != 0 && (sc.yres as i32 - sink as i32) < yi {
                 a = 0;
             }
             if freeze != 0 {
-                irgb_val = *(*(&mut (*(&raw mut CACHE_TABLES.rgbfx_freeze_ptrs))).as_mut_ptr().add(freeze as usize)).add(irgb_val as usize);
+                irgb_val = *(*(&mut (*(&raw mut CACHE_TABLES.rgbfx_freeze_ptrs)))
+                    .as_mut_ptr()
+                    .add(freeze as usize))
+                .add(irgb_val as usize);
             }
             if grid == DDFX_LEFTGRID && ((sc.xoff as i32 + xi + sc.yoff as i32 + yi) & 1) != 0 {
                 a = 0;
@@ -877,27 +943,20 @@ unsafe fn sc_make_slow(
 
             let sptr = sc.rgb.add(x + y * sw);
             if a == 31 {
-                *sptr = *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec))).as_mut_ptr().add(irgb_val as usize);
+                *sptr = *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec)))
+                    .as_mut_ptr()
+                    .add(irgb_val as usize);
             } else if a == 0 {
                 *sptr = sck;
             } else {
-                apix_vec.push(HdApix {
-                    x: x as u8,
-                    y: y as u8,
-                    a,
-                    rgb: irgb_val,
-                });
+                apix_vec.push(HdApix { x: x as u8, y: y as u8, a, rgb: irgb_val });
                 sc.acnt += 1;
                 *sptr = sck;
             }
         }
     }
 
-    sc.apix = if apix_vec.is_empty() {
-        ptr::null_mut()
-    } else {
-        apix_vec.as_mut_ptr()
-    };
+    sc.apix = if apix_vec.is_empty() { ptr::null_mut() } else { apix_vec.as_mut_ptr() };
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -953,11 +1012,7 @@ unsafe fn sc_make_fast(
                 pos += 1;
                 continue;
             }
-            let a = if image.a.is_null() {
-                31
-            } else {
-                *image.a.add(pos)
-            };
+            let a = if image.a.is_null() { 31 } else { *image.a.add(pos) };
             if need_colorize {
                 irgb_val = colorize_pix(irgb_val, c1v, c2v, c3v) as u16;
             }
@@ -973,16 +1028,13 @@ unsafe fn sc_make_fast(
             }
 
             if a == 31 {
-                *sc.rgb.add(pos) = *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec))).as_mut_ptr().add(irgb_val as usize);
+                *sc.rgb.add(pos) = *(&mut (*(&raw mut CACHE_TABLES.rgb2scr_vec)))
+                    .as_mut_ptr()
+                    .add(irgb_val as usize);
             } else if a == 0 {
                 *sc.rgb.add(pos) = sck;
             } else {
-                apix_vec.push(HdApix {
-                    x: x as u8,
-                    y: y as u8,
-                    a,
-                    rgb: irgb_val,
-                });
+                apix_vec.push(HdApix { x: x as u8, y: y as u8, a, rgb: irgb_val });
                 sc.acnt += 1;
                 *sc.rgb.add(pos) = sck;
             }
@@ -990,11 +1042,7 @@ unsafe fn sc_make_fast(
         }
     }
 
-    sc.apix = if apix_vec.is_empty() {
-        ptr::null_mut()
-    } else {
-        apix_vec.as_mut_ptr()
-    };
+    sc.apix = if apix_vec.is_empty() { ptr::null_mut() } else { apix_vec.as_mut_ptr() };
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1021,7 +1069,7 @@ unsafe fn sc_load(
     checkonly: bool,
     isprefetch: bool,
 ) -> i32 {
-    if sprite > MAXSPRITE || sprite < 0 {
+    if !(0..=MAXSPRITE).contains(&sprite) {
         crate::log_note!("illegal sprite {} wanted in sc_load", sprite);
         return SIDX_NONE;
     }
@@ -1063,14 +1111,17 @@ unsafe fn sc_load(
             if pidx == -1 {
                 *(&mut (*(&raw mut CACHE_TABLES.sys_hash_vec))).as_mut_ptr().add(bucket) = nidx;
             } else {
-                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(pidx as usize)).hnext = nidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(pidx as usize))
+                    .hnext = nidx;
             }
             if nidx != -1 {
-                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(nidx as usize)).hprev = pidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(nidx as usize))
+                    .hprev = pidx;
             }
             let top = *(&mut (*(&raw mut CACHE_TABLES.sys_hash_vec))).as_mut_ptr().add(bucket);
             if top != -1 {
-                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(top as usize)).hprev = sidx;
+                (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(top as usize))
+                    .hprev = sidx;
             }
             e.hprev = -1;
             e.hnext = top;
@@ -1097,10 +1148,12 @@ unsafe fn sc_load(
         if pidx == -1 {
             *(&mut (*(&raw mut CACHE_TABLES.sys_hash_vec))).as_mut_ptr().add(old_bucket) = nidx;
         } else {
-            (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(pidx as usize)).hnext = nidx;
+            (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(pidx as usize))
+                .hnext = nidx;
         }
         if nidx != -1 {
-            (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(nidx as usize)).hprev = pidx;
+            (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(nidx as usize))
+                .hprev = pidx;
         }
         e.sprite = SPRITE_NONE;
     }
@@ -1111,7 +1164,8 @@ unsafe fn sc_load(
         return SIDX_NONE;
     }
 
-    let img = &(*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(iidx as usize)).image;
+    let img =
+        &(*(&mut (*(&raw mut CACHE_TABLES.imagecache))).as_mut_ptr().add(iidx as usize)).image;
     let start = crate::util::ticks_ms();
     if scale != 100 || ll != ml || rl != ml || ul != ml || dl != ml || grid != 0 || sink != 0 {
         sc_make_slow(
@@ -1180,7 +1234,8 @@ unsafe fn sc_load(
 
     let top = *(&mut (*(&raw mut CACHE_TABLES.sys_hash_vec))).as_mut_ptr().add(bucket);
     if top != -1 {
-        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(top as usize)).hprev = sidx;
+        (*(&mut (*(&raw mut CACHE_TABLES.systemcache))).as_mut_ptr().add(top as usize)).hprev =
+            sidx;
     }
     e.hprev = -1;
     e.hnext = top;

@@ -21,10 +21,7 @@ fn decode_unique_rejects_bad_len_or_corrupt_checksum() {
 
 #[test]
 fn save_and_load_unique_file_roundtrip() {
-    let path = std::env::temp_dir().join(format!(
-        "astonia_unique_test_{}.dat",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("astonia_unique_test_{}.dat", std::process::id()));
     let _ = std::fs::remove_file(&path);
     assert_eq!(load_unique_from(&path), 0);
 

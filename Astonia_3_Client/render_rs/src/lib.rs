@@ -1,15 +1,15 @@
 //! C FFI entrypoints for Astonia 3's Rust wgpu renderer and cpal audio engine.
 #![allow(non_upper_case_globals)]
 
+mod app;
 mod atlas;
 mod audio;
 mod autotest;
 mod font;
 mod font_data;
-mod sprite_loader;
 mod log;
 mod login;
-mod app;
+mod sprite_loader;
 mod util;
 pub use app::run_client;
 mod display;
@@ -35,25 +35,31 @@ use upscale::HdApix;
 #[derive(Copy, Clone)]
 pub struct RenderConfig {
     pub sprites_enabled: i32,
-    pub fonts_enabled: i32,     // Classic bitmap font by default (F8 toggles TrueType)
-    pub widescreen: i32,        // 1=Dynamic Native, 2=21:9, 3=16:9, 0=Classic 4:3 (800x600)
+    pub fonts_enabled: i32, // Classic bitmap font by default (F8 toggles TrueType)
+    pub widescreen: i32,    // 1=Dynamic Native, 2=21:9, 3=16:9, 0=Classic 4:3 (800x600)
     pub interp_enabled: i32,
     pub show_fps: i32,
     pub show_overlay: i32,
     pub subtick_alpha: f32,
     pub widescreen_dx: i32,
     pub widescreen_dy: i32,
-    pub view_scale: f32,        // Dynamic Native UI/world scale (1.0=crisp native, up to 2.0)
+    pub view_scale: f32, // Dynamic Native UI/world scale (1.0=crisp native, up to 2.0)
     pub viewport_dirty: i32,
-    pub shader_mode: i32,       // 2=Full (Bloom+CAS+Vig+Lights), 1=CAS only, 0=Raw
+    pub shader_mode: i32, // 2=Full (Bloom+CAS+Vig+Lights), 1=CAS only, 0=Raw
     pub zoom: f32,
     pub underwater_flag: i32,
-    pub modern_hud: i32,        // Ctrl+H: frosted-glass ARPG HUD (1=Modern, 0=Classic)
-    pub action_keys: i32,       // F12: 1=Bare E/I/K/Space action keys, 0=Classic chat
-    pub highlight_all: i32,     // 1 while Alt is held
-    pub drawer_mode: i32,       // 0=Closed, 1=Inventory+Gear, 2=Skills
-    pub chat_focused: i32,      // 1 when chat typing is active in Action Keys mode
-    pub f12_tab_req: i32,       // >= 0 requests switching F12 panel to that tab once
+    pub modern_hud: i32,  // Ctrl+H: frosted-glass ARPG HUD (1=Modern, 0=Classic)
+    pub action_keys: i32, // F12: 1=Bare E/I/K/Space action keys, 0=Classic chat
+    pub highlight_all: i32, // 1 while Alt is held
+    pub drawer_mode: i32, // 0=Closed, 1=Inventory+Gear, 2=Skills
+    pub chat_focused: i32, // 1 when chat typing is active in Action Keys mode
+    pub f12_tab_req: i32, // >= 0 requests switching F12 panel to that tab once
+}
+
+impl Default for RenderConfig {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl RenderConfig {
@@ -120,8 +126,8 @@ pub fn hd_init_window(
     max_sc: i32,
 ) -> i32 {
     std::panic::set_hook(Box::new(|info| {
-        let msg = format!("RUST PANIC: {}\n", info);
-        eprintln!("{}", msg);
+        let msg = format!("RUST PANIC: {info}\n");
+        eprintln!("{msg}");
         let _ = std::fs::write("moac_crash.log", msg);
     }));
     let w = width.max(1) as u32;
@@ -140,7 +146,7 @@ pub fn hd_init_window(
             0
         }
         Err(e) => {
-            eprintln!("ERROR: Rust wgpu renderer init failed: {}", e);
+            eprintln!("ERROR: Rust wgpu renderer init failed: {e}");
             -1
         }
     }
@@ -231,7 +237,9 @@ pub fn hd_set_cam_world_pos(wx: f32, wy: f32) {
     }
 }
 
-pub fn hd_update_rt_grid(
+/// # Safety
+/// If `rgba` is non-null, it must be valid for reads of `w * h * 4` bytes.
+pub unsafe fn hd_update_rt_grid(
     rgba: *const u8,
     w: i32,
     h: i32,
@@ -247,7 +255,7 @@ pub fn hd_update_rt_grid(
     let slice = unsafe { std::slice::from_raw_parts(rgba, len) };
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.update_rt_grid(slice, w as usize, h as usize, map_ox, map_oy, origin_x, origin_y);
+            r.update_rt_grid(slice, (w as usize, h as usize), map_ox, map_oy, origin_x, origin_y);
         }
     }
 }
@@ -370,6 +378,24 @@ pub fn hd_draw_magic_ring(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn hd_draw_move_target(
+    cx: f32,
+    cy: f32,
+    x_offset: i32,
+    y_offset: i32,
+    clipsx: i32,
+    clipsy: i32,
+    clipex: i32,
+    clipey: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_move_target(cx, cy, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn hd_draw_unit_bar(
     scrx: f32,
     scry: f32,
@@ -463,7 +489,9 @@ pub fn hd_push_unit_plate(
     }
 }
 
-pub fn hd_draw_world_label(
+/// # Safety
+/// If `text` is non-null, it must point to a valid NUL-terminated C string.
+pub unsafe fn hd_draw_world_label(
     scrx: f32,
     scry: f32,
     text: *const c_char,
@@ -482,7 +510,9 @@ pub fn hd_draw_world_label(
     }
 }
 
-pub fn hd_set_target_frame(
+/// # Safety
+/// If `name` is non-null, it must point to a valid NUL-terminated C string.
+pub unsafe fn hd_set_target_frame(
     active: i32,
     name: *const c_char,
     level: i32,
@@ -494,7 +524,7 @@ pub fn hd_set_target_frame(
     let n = unsafe { read_cstr_lossy(name) };
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.set_target_frame(active != 0, n, level, hp_pct, shield_pct, kind, locked != 0);
+            r.set_target_frame(active != 0, n, level, (hp_pct, shield_pct), kind, locked != 0);
         }
     }
 }
@@ -508,7 +538,9 @@ pub fn hd_set_hotkey_bar(title: &str, slots: Vec<renderer::HotkeySlotInfo>) {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_update_hud_state(
+/// # Safety
+/// Any non-null C string pointers must point to valid NUL-terminated strings.
+pub unsafe fn hd_update_hud_state(
     hp: i32,
     max_hp: i32,
     mana: i32,
@@ -546,10 +578,32 @@ pub fn hd_update_hud_state(
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.update_hud_state(
-                hp, max_hp, mana, max_mana, shield, max_shield, endurance, max_endurance,
-                rage, level, exp_pct, rank_s, gold, mirror, clk_s, pspeed,
-                bless_pct, bless_sec, freeze_pct, freeze_sec, potion_pct, potion_sec,
-                con_cnt, con_s, cmd_s, [fk0, fk1, fk2, fk3],
+                hp,
+                max_hp,
+                mana,
+                max_mana,
+                shield,
+                max_shield,
+                endurance,
+                max_endurance,
+                rage,
+                level,
+                exp_pct,
+                rank_s,
+                gold,
+                mirror,
+                clk_s,
+                pspeed,
+                bless_pct,
+                bless_sec,
+                freeze_pct,
+                freeze_sec,
+                potion_pct,
+                potion_sec,
+                con_cnt,
+                con_s,
+                cmd_s,
+                [fk0, fk1, fk2, fk3],
             );
         }
     }
@@ -575,7 +629,10 @@ pub fn hd_hud_chat_line(line: &str, r_col: u8, g_col: u8, b_col: u8) {
     let s = line.to_string();
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.hud_chat_push(s, [r_col as f32 / 255.0, g_col as f32 / 255.0, b_col as f32 / 255.0, 1.0]);
+            r.hud_chat_push(
+                s,
+                [r_col as f32 / 255.0, g_col as f32 / 255.0, b_col as f32 / 255.0, 1.0],
+            );
         }
     }
 }
@@ -599,7 +656,9 @@ pub fn hd_set_companion_packet(buf: &[u8]) {
     }
 }
 
-pub fn hd_draw_frosted_panel(
+/// # Safety
+/// If `title` is non-null, it must point to a valid NUL-terminated C string.
+pub unsafe fn hd_draw_frosted_panel(
     sx: i32,
     sy: i32,
     ex: i32,
@@ -611,7 +670,7 @@ pub fn hd_draw_frosted_panel(
     let t = unsafe { read_cstr_lossy(title) };
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.draw_frosted_panel_hud(sx, sy, ex, ey, &t, x_offset, y_offset);
+            r.draw_frosted_panel_hud([sx, sy, ex, ey], &t, [x_offset, y_offset]);
         }
     }
 }
@@ -635,21 +694,13 @@ pub fn hd_add_light(
     }
 }
 
-pub fn hd_spawn_particles(
-    scrx: f32,
-    scry: f32,
-    x_offset: i32,
-    r: f32,
-    g: f32,
-    b: f32,
-    count: i32,
-) {
+pub fn hd_spawn_particles(scrx: f32, scry: f32, x_offset: i32, r: f32, g: f32, b: f32, count: i32) {
     if count <= 0 {
         return;
     }
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_mut() {
-            ren.spawn_particles(scrx, scry, x_offset, r, g, b, count as usize);
+            ren.spawn_particles(scrx, scry, x_offset, [r, g, b], count as usize);
         }
     }
 }
@@ -670,7 +721,13 @@ pub fn hd_draw_shadow(
 ) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_mut() {
-            ren.draw_shadow(scrx, scry, rx, ry, alpha, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
+            ren.draw_shadow(
+                [scrx, scry],
+                [rx, ry],
+                alpha,
+                [x_offset, y_offset],
+                [clipsx, clipsy, clipex, clipey],
+            );
         }
     }
 }
@@ -708,7 +765,9 @@ pub fn hd_reset_zoom() {
     }
 }
 
-pub fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut i32) {
+/// # Safety
+/// Any non-null output pointer must be valid for writes of a single `i32`.
+pub unsafe fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut i32) {
     let z = unsafe { RENDER_CFG.zoom };
     let y_off = unsafe { crate::display::window::VIEW.y_offset };
     let (ux, uy) = if (z - 1.0).abs() > 0.001 {
@@ -717,10 +776,7 @@ pub fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut i32) {
         //   map_ly pivot = 270 + 0.5 * y_offset  =>  world-space pivot = 270 - 0.5 * y_offset
         let px = 400.0f32;
         let py = 270.0f32 - y_off as f32 * 0.5;
-        (
-            (px + (mx as f32 - px) / z).round() as i32,
-            (py + (my as f32 - py) / z).round() as i32,
-        )
+        ((px + (mx as f32 - px) / z).round() as i32, (py + (my as f32 - py) / z).round() as i32)
     } else {
         (mx, my)
     };
@@ -755,7 +811,9 @@ pub fn hd_present() {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_draw_sprite(
+/// # Safety
+/// All non-null pixel, palette, and LUT pointers must remain valid for the duration of the call.
+pub unsafe fn hd_draw_sprite(
     sidx: i32,
     sprite_id: i32,
     w: i32,
@@ -829,7 +887,9 @@ pub fn hd_fill_rect(
 ) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.fill_rect(sx, sy, ex, ey, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
+            r.fill_rect(
+                sx, sy, ex, ey, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey,
+            );
         }
     }
 }
@@ -890,7 +950,9 @@ pub fn hd_draw_line(
 ) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
-            r.draw_line(fx, fy, tx, ty, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
+            r.draw_line(
+                fx, fy, tx, ty, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey,
+            );
         }
     }
 }
@@ -915,7 +977,9 @@ pub fn hd_draw_pixel(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_draw_text(
+/// # Safety
+/// If `text` is non-null, it must point to a valid NUL-terminated C string.
+pub unsafe fn hd_draw_text(
     sx: i32,
     sy: i32,
     color565: u16,
@@ -935,7 +999,10 @@ pub fn hd_draw_text(
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             return unsafe {
-                r.draw_text(sx, sy, color565, flags, bytes, x_offset, y_offset, clipsx, clipsy, clipex, clipey)
+                r.draw_text(
+                    sx, sy, color565, flags, bytes, x_offset, y_offset, clipsx, clipsy, clipex,
+                    clipey,
+                )
             };
         }
     }
@@ -959,14 +1026,19 @@ pub fn hd_draw_text_char(
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             return unsafe {
-                r.draw_text_char(sx, sy, c, color565, big_font, x_offset, y_offset, clipsx, clipsy, clipex, clipey)
+                r.draw_text_char(
+                    sx, sy, c, color565, big_font, x_offset, y_offset, clipsx, clipsy, clipex,
+                    clipey,
+                )
             };
         }
     }
     0
 }
 
-pub fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
+/// # Safety
+/// If `text` is non-null, it must point to a valid NUL-terminated C string.
+pub unsafe fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
     if text.is_null() {
         return;
     }
@@ -991,7 +1063,9 @@ pub fn hd_update_fps_sample() {
 // ============================================================================
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_launcher_load_prefs(
+/// # Safety
+/// Non-null output buffers must be writable for their given capacities; scalar pointers must be writable.
+pub unsafe fn hd_launcher_load_prefs(
     out_user: *mut c_char,
     user_cap: i32,
     out_pass: *mut c_char,
@@ -1027,7 +1101,9 @@ pub fn hd_launcher_load_prefs(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_login_open(
+/// # Safety
+/// Any non-null C string pointers must point to valid NUL-terminated strings.
+pub unsafe fn hd_login_open(
     user: *const c_char,
     pass: *const c_char,
     server: *const c_char,
@@ -1060,7 +1136,9 @@ pub fn hd_login_result() -> i32 {
     -1
 }
 
-pub fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide: *mut i32) {
+/// # Safety
+/// Any non-null output pointer must be valid for writes of a single `i32`.
+pub unsafe fn hd_login_poll_actions(out_toggle_fs: *mut i32, out_toggle_wide: *mut i32) {
     if let Ok(mut st) = login_cell().lock() {
         st.poll_pending();
         unsafe {
@@ -1129,7 +1207,9 @@ pub fn hd_login_render_frame() {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_login_get_result(
+/// # Safety
+/// Non-null output buffers must be writable for their given capacities; scalar pointers must be writable.
+pub unsafe fn hd_login_get_result(
     out_user: *mut c_char,
     user_cap: i32,
     out_pass: *mut c_char,
@@ -1166,7 +1246,6 @@ pub fn hd_login_get_result(
         }
     }
 }
-
 
 pub fn hd_draw_help_drawer(
     px0: i32,
@@ -1224,7 +1303,6 @@ pub fn hd_draw_modern_look_card(name: &str, desc: &str, x_offset: i32, y_offset:
     }
 }
 
-
 pub fn hd_draw_modern_tutor_hint(text: &str) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
@@ -1262,7 +1340,6 @@ pub fn hd_draw_modern_teleport_pins(
     }
 }
 
-
 pub fn hd_draw_ui_slot_well(
     cx: i32,
     cy: i32,
@@ -1278,12 +1355,7 @@ pub fn hd_draw_ui_slot_well(
     }
 }
 
-
-pub fn hd_draw_item_tooltip(
-    data: &gui::tooltip::ItemTooltipData,
-    anchor_x: f32,
-    anchor_y: f32,
-) {
+pub fn hd_draw_item_tooltip(data: &gui::tooltip::ItemTooltipData, anchor_x: f32, anchor_y: f32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             unsafe { r.draw_item_tooltip(data, anchor_x, anchor_y) };

@@ -1,14 +1,18 @@
 //! Equipment, look, inventory, CON.items, scrollbars, held item, skills, and hotkey bar rendering.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
-use crate::gui::state::{keytab, max_keytab, weaname, weatab, GUI_COLORS, INPUT, SEL, GUI_PANEL, GUI_BUFS, GUI_RT};
-use crate::net::{LOOK, CON, VITALS, SYNC, PLAYER_STATE, WORLD};
+use crate::gui::state::{
+    keytab, max_keytab, weaname, weatab, GUI_BUFS, GUI_COLORS, GUI_PANEL, GUI_RT, INPUT, SEL,
+};
+use crate::net::{CON, LOOK, PLAYER_STATE, SYNC, VITALS, WORLD};
 use std::ffi::c_char;
 use std::io::Write;
 
 use crate::display::cache::dd_copysprite_fx;
 use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_drawtext, dd_drawtext_break, dd_pop_clip, dd_push_clip, dd_more_clip, dd_rect};
+use crate::display::text::{
+    dd_drawtext, dd_drawtext_break, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect,
+};
 use crate::game::overlays::CDdfx;
 use crate::gui::math::{dx_copysprite_emerald, dx_drawtext_gold};
 use crate::sprite::{additional_sprite, get_player_sprite, trans_asprite, trans_charno};
@@ -88,7 +92,6 @@ const V_SPEED: i32 = 10;
 const V_COLD: i32 = 41;
 const V_PROFBASE: i32 = 43;
 
-
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct CSklTab {
@@ -125,12 +128,7 @@ struct LookPreview {
     dir: i32,
 }
 
-static mut LOOK_PREVIEW: LookPreview = LookPreview {
-    anim: 4,
-    step: 0,
-    dir: 0,
-};
-
+static mut LOOK_PREVIEW: LookPreview = LookPreview { anim: 4, step: 0, dir: 0 };
 
 #[inline]
 fn zero_fx() -> CDdfx {
@@ -166,33 +164,18 @@ fn zero_fx() -> CDdfx {
 #[inline]
 unsafe fn build_item_fx(raw_sprite: i32, ml: i8, align: i8) -> CDdfx {
     let mut fx = zero_fx();
-    let (mut scale, mut cr, mut cg, mut cb, mut light, mut sat) = (0u8, 0u8, 0u8, 0u8, 0u8, 0u8);
-    let (mut c1, mut c2, mut c3, mut shine) = (0u16, 0u16, 0u16, 0u16);
-    fx.sprite = trans_asprite(
-        0,
-        raw_sprite,
-        SYNC.tick,
-        &mut scale,
-        &mut cr,
-        &mut cg,
-        &mut cb,
-        &mut light,
-        &mut sat,
-        &mut c1,
-        &mut c2,
-        &mut c3,
-        &mut shine,
-    ) as i32;
-    fx.c1 = c1;
-    fx.c2 = c2;
-    fx.c3 = c3;
-    fx.cr = cr as i8;
-    fx.cg = cg as i8;
-    fx.cb = cb as i8;
-    fx.clight = light as i8;
-    fx.sat = sat as i8;
-    fx.shine = shine;
-    fx.scale = scale;
+    let mut aout = crate::sprite::AspriteOut::default();
+    fx.sprite = trans_asprite(0, raw_sprite, SYNC.tick, &mut aout);
+    fx.c1 = aout.c1;
+    fx.c2 = aout.c2;
+    fx.c3 = aout.c3;
+    fx.cr = aout.cr as i8;
+    fx.cg = aout.cg as i8;
+    fx.cb = aout.cb as i8;
+    fx.clight = aout.light as i8;
+    fx.sat = aout.sat as i8;
+    fx.shine = aout.shine;
+    fx.scale = aout.scale;
     fx.sink = 0;
     fx.align = align;
     fx.ml = ml;
@@ -225,13 +208,12 @@ pub fn display_wear() {
         let modern = crate::RENDER_CFG.modern_hud != 0;
 
         if modern {
-            let ([bx0, by0, bx1, by1], _, _) =
-                crate::gui::layout::compute_modern_drawer_rects(
-                    crate::display::window::VIEW.XRES,
-                    crate::display::window::VIEW.YRES,
-                    crate::display::window::VIEW.x_offset,
-                    crate::display::window::VIEW.y_offset,
-                );
+            let ([bx0, by0, bx1, by1], _, _) = crate::gui::layout::compute_modern_drawer_rects(
+                crate::display::window::VIEW.XRES,
+                crate::display::window::VIEW.YRES,
+                crate::display::window::VIEW.x_offset,
+                crate::display::window::VIEW.y_offset,
+            );
             let div_col = rgb565(92, 74, 48);
             let conn_col = rgb565(56, 46, 32);
             let hdr_col = rgb565(198, 166, 108);
@@ -297,35 +279,47 @@ pub fn display_wear() {
             let wpn_val = WORLD.value[0][V_WEAPON as usize];
             let mut arm_buf = [0u8; 24];
             let mut aw = &mut arm_buf[..23];
-            let _ = write!(aw, "{:.1}", arm_val);
+            let _ = write!(aw, "{arm_val:.1}");
             let alen = 23 - aw.len();
             arm_buf[alen] = 0;
             let mut wpn_buf = [0u8; 24];
             let mut ww = &mut wpn_buf[..23];
-            let _ = write!(ww, "{}", wpn_val);
+            let _ = write!(ww, "{wpn_val}");
             let wlen = 23 - ww.len();
             wpn_buf[wlen] = 0;
 
             dd_rect(bx0 + 18, by0 + 199, bx0 + 58, by0 + 225, div_col);
             dd_rect(bx0 + 19, by0 + 200, bx0 + 57, by0 + 224, chip_bg);
             dd_drawtext(bx0 + 38, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"ARM".as_ptr());
-            dd_drawtext(bx0 + 38, by0 + 213, GUI_COLORS.white, DD_CENTER | DD_SMALL, arm_buf.as_ptr() as *const c_char);
+            dd_drawtext(
+                bx0 + 38,
+                by0 + 213,
+                GUI_COLORS.white,
+                DD_CENTER | DD_SMALL,
+                arm_buf.as_ptr() as *const c_char,
+            );
 
             dd_rect(bx0 + 102, by0 + 199, bx0 + 142, by0 + 225, div_col);
             dd_rect(bx0 + 103, by0 + 200, bx0 + 141, by0 + 224, chip_bg);
             dd_drawtext(bx0 + 122, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"WPN".as_ptr());
-            dd_drawtext(bx0 + 122, by0 + 213, GUI_COLORS.white, DD_CENTER | DD_SMALL, wpn_buf.as_ptr() as *const c_char);
+            dd_drawtext(
+                bx0 + 122,
+                by0 + 213,
+                GUI_COLORS.white,
+                DD_CENTER | DD_SMALL,
+                wpn_buf.as_ptr() as *const c_char,
+            );
             let _ = (bx1, by1);
 
             const GHOST_LABELS: [&std::ffi::CStr; 12] = [
-                c"RING", c"MAIN", c"OFF", c"RING", c"NECK", c"HEAD",
-                c"BACK", c"BODY", c"BELT", c"ARMS", c"LEGS", c"FEET",
+                c"RING", c"MAIN", c"OFF", c"RING", c"NECK", c"HEAD", c"BACK", c"BODY", c"BELT",
+                c"ARMS", c"LEGS", c"FEET",
             ];
 
-            for b in BUT_WEA_BEG..=BUT_WEA_END {
-                let i = b - BUT_WEA_BEG;
-                let x = GUI_BUFS.but_vec[(b) as usize].x;
-                let y = GUI_BUFS.but_vec[(b) as usize].y;
+            let btns = &*(&raw const GUI_BUFS.but_vec);
+            for (i, bt) in btns[BUT_WEA_BEG..=BUT_WEA_END].iter().enumerate() {
+                let x = bt.x;
+                let y = bt.y;
                 let slot = wt[i] as usize;
                 let two_handed_locked = i == 2
                     && items[wt[1] as usize] != 0
@@ -335,23 +329,44 @@ pub fn display_wear() {
                 if two_handed_locked {
                     dd_rect(x - 16, y - 16, x + 16, y + 16, rgb565(138, 48, 44));
                     dd_rect(x - 15, y - 15, x + 15, y + 15, rgb565(42, 14, 14));
-                    dd_drawtext(x, y - 4, rgb565(224, 110, 98), DD_CENTER | DD_SMALL, c"OFF".as_ptr());
-                    dd_drawtext(x, y + 4, rgb565(224, 110, 98), DD_CENTER | DD_SMALL, c"2H".as_ptr());
+                    dd_drawtext(
+                        x,
+                        y - 4,
+                        rgb565(224, 110, 98),
+                        DD_CENTER | DD_SMALL,
+                        c"OFF".as_ptr(),
+                    );
+                    dd_drawtext(
+                        x,
+                        y + 4,
+                        rgb565(224, 110, 98),
+                        DD_CENTER | DD_SMALL,
+                        c"2H".as_ptr(),
+                    );
                 } else if items[slot] != 0 {
-                    let light = if i as i32 == SEL.weasel {
-                        FX_ITEMBRIGHT
-                    } else {
-                        FX_ITEMLIGHT
-                    };
+                    let light = if i as i32 == SEL.weasel { FX_ITEMBRIGHT } else { FX_ITEMLIGHT };
                     let mut fx = build_item_fx(items[slot], light, DD_CENTER as i8);
                     crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
                     dd_copysprite_fx(&mut fx, x, y);
                 } else {
-                    dd_drawtext(x, y - 3, ghost_col, DD_CENTER | DD_SMALL, GHOST_LABELS[i].as_ptr());
+                    dd_drawtext(
+                        x,
+                        y - 3,
+                        ghost_col,
+                        DD_CENTER | DD_SMALL,
+                        GHOST_LABELS[i].as_ptr(),
+                    );
                 }
 
-                if SEL.butsel == b as i32 && INPUT.vk_item == 0 && SEL.capbut == -1 {
-                    dd_drawtext(x, y - 20, GUI_COLORS.white, DD_CENTER | DD_SMALL | DD_FRAME, GHOST_LABELS[i].as_ptr());
+                if SEL.butsel == (BUT_WEA_BEG + i) as i32 && INPUT.vk_item == 0 && SEL.capbut == -1
+                {
+                    dd_drawtext(
+                        x,
+                        y - 20,
+                        GUI_COLORS.white,
+                        DD_CENTER | DD_SMALL | DD_FRAME,
+                        GHOST_LABELS[i].as_ptr(),
+                    );
                 }
                 if CON.cnt != 0 && CON.kind == 2 && iprice[slot] != 0 {
                     dx_drawtext_gold(x, y + 10, GUI_COLORS.text, iprice[slot]);
@@ -360,10 +375,10 @@ pub fn display_wear() {
             return;
         }
 
-        for b in BUT_WEA_BEG..=BUT_WEA_END {
-            let i = b - BUT_WEA_BEG;
-            let x = GUI_BUFS.but_vec[(b) as usize].x;
-            let y = GUI_BUFS.but_vec[(b) as usize].y;
+        let btns = &*(&raw const GUI_BUFS.but_vec);
+        for (i, bt) in btns[BUT_WEA_BEG..=BUT_WEA_END].iter().enumerate() {
+            let x = bt.x;
+            let y = bt.y;
             let yt = y + 23;
             let slot = wt[i] as usize;
 
@@ -372,11 +387,7 @@ pub fn display_wear() {
                 dd_copysprite(SPR_ITSEL, x, y, DDFX_NLIGHT, DD_CENTER);
             }
             if items[slot] != 0 {
-                let light = if i as i32 == SEL.weasel {
-                    FX_ITEMBRIGHT
-                } else {
-                    FX_ITEMLIGHT
-                };
+                let light = if i as i32 == SEL.weasel { FX_ITEMBRIGHT } else { FX_ITEMLIGHT };
                 let mut fx = build_item_fx(items[slot], light, DD_CENTER as i8);
                 dd_copysprite_fx(&mut fx, x, y);
             }
@@ -393,7 +404,9 @@ pub fn display_wear() {
             let worn_col = match i {
                 0 if (PLAYER_STATE.cflags & IF_WNRRING) != 0 => Some(GUI_COLORS.white),
                 1 if (PLAYER_STATE.cflags & IF_WNRHAND) != 0 => Some(GUI_COLORS.white),
-                2 if (PLAYER_STATE.cflags & IF_WNLHAND) != 0 && (PLAYER_STATE.cflags & IF_WNTWOHANDED) == 0 => {
+                2 if (PLAYER_STATE.cflags & IF_WNLHAND) != 0
+                    && (PLAYER_STATE.cflags & IF_WNTWOHANDED) == 0 =>
+                {
                     Some(GUI_COLORS.white)
                 }
                 2 if (PLAYER_STATE.cflags & IF_WNTWOHANDED) != 0 => Some(GUI_COLORS.red),
@@ -412,7 +425,9 @@ pub fn display_wear() {
                 dd_drawtext(x, yt, col, DD_CENTER | DD_SMALL | DD_FRAME, name_ptr);
             }
 
-            if i == 2 && items[wt[1] as usize] != 0 && (iflags[wt[1] as usize] & IF_WNTWOHANDED as i32) != 0
+            if i == 2
+                && items[wt[1] as usize] != 0
+                && (iflags[wt[1] as usize] & IF_WNTWOHANDED as i32) != 0
             {
                 dd_copysprite(5, x, y, DDFX_NLIGHT, DD_CENTER);
             }
@@ -443,14 +458,14 @@ pub fn display_look() {
         let linv = &*(&raw const LOOK.inv);
         let wt = &*(&raw const weatab);
 
-        for b in BUT_WEA_BEG..=BUT_WEA_END {
-            let i = b - BUT_WEA_BEG;
+        let btns = &*(&raw const GUI_BUFS.but_vec);
+        for (i, bt) in btns[BUT_WEA_BEG..=BUT_WEA_END].iter().enumerate() {
             let (x, y) = if modern {
                 let col = (i % 4) as i32;
                 let row = (i / 4) as i32;
                 (235 + col * 48, 266 + row * 40)
             } else {
-                (GUI_BUFS.but_vec[(b) as usize].x, GUI_BUFS.but_vec[(b) as usize].y + 50)
+                (bt.x, bt.y + 50)
             };
             if modern {
                 draw_modern_slot_well(x, y, false);
@@ -472,15 +487,15 @@ pub fn display_look() {
             dd_drawtext_break(220, 110, 440, 0xffff, DD_LEFT, desc_ptr);
         }
 
-        let (mut scale, mut cr, mut cg, mut cb, mut light, mut sat) = (0, 0, 0, 0, 0, 0);
-        let (mut c1, mut c2, mut c3, mut shine) = (0, 0, 0, 0);
-        let cs = trans_charno(
-            LOOK.sprite, &mut scale, &mut cr, &mut cg, &mut cb, &mut light, &mut sat, &mut c1,
-            &mut c2, &mut c3, &mut shine,
-        );
+        let mut cout = crate::sprite::CharSpriteOut::default();
+        let cs = trans_charno(LOOK.sprite, Some(&mut cout));
+        let (scale, cr, cg, cb, light, sat) =
+            (cout.scale, cout.cr, cout.cg, cout.cb, cout.light, cout.sat);
+        let (c1, c2, c3, shine) = (cout.c1, cout.c2, cout.c3, cout.shine);
 
         let mut fx = zero_fx();
-        fx.sprite = get_player_sprite(cs, LOOK_PREVIEW.dir, LOOK_PREVIEW.anim, LOOK_PREVIEW.step, 16);
+        fx.sprite =
+            get_player_sprite(cs, LOOK_PREVIEW.dir, LOOK_PREVIEW.anim, LOOK_PREVIEW.step, 16);
         LOOK_PREVIEW.step += 1;
         if LOOK_PREVIEW.step == 16 {
             LOOK_PREVIEW.step = 0;
@@ -532,11 +547,12 @@ pub fn display_inventory() {
         let iprice = &*(&raw const CON.itemprice);
         let fkeys = &*(&raw const GUI_RT.fkeyitem);
 
-        for b in BUT_INV_BEG..=BUT_INV_END {
-            let i = 30 + (GUI_PANEL.invoff as usize) * INVDX + b - BUT_INV_BEG;
+        let btns = &*(&raw const GUI_BUFS.but_vec);
+        for (off, bt) in btns[BUT_INV_BEG..=BUT_INV_END].iter().enumerate() {
+            let i = 30 + (GUI_PANEL.invoff as usize) * INVDX + off;
             let c = (i - 2) % 4;
-            let x = GUI_BUFS.but_vec[(b) as usize].x;
-            let y = GUI_BUFS.but_vec[(b) as usize].y;
+            let x = bt.x;
+            let y = bt.y;
             let yt = y + 12;
 
             if crate::RENDER_CFG.modern_hud != 0 {
@@ -548,11 +564,7 @@ pub fn display_inventory() {
                 }
             }
             if items[i] != 0 {
-                let light = if i as i32 == SEL.invsel {
-                    FX_ITEMBRIGHT
-                } else {
-                    FX_ITEMLIGHT
-                };
+                let light = if i as i32 == SEL.invsel { FX_ITEMBRIGHT } else { FX_ITEMLIGHT };
                 let mut fx = build_item_fx(items[i], light, DD_CENTER as i8);
                 if crate::RENDER_CFG.modern_hud != 0 {
                     crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
@@ -560,7 +572,7 @@ pub fn display_inventory() {
                 dd_copysprite_fx(&mut fx, x, y);
                 let add = additional_sprite(items[i], SYNC.tick);
                 if add != 0 {
-                    fx.sprite = add as i32;
+                    fx.sprite = add;
                     dd_copysprite_fx(&mut fx, x, y);
                 }
             }
@@ -596,8 +608,8 @@ pub fn display_inventory() {
 pub fn display_container() {
     unsafe {
         if crate::RENDER_CFG.modern_hud == 0 {
-            let dx = GUI_BUFS.dot_vec[(DOT_CON) as usize].x;
-            let dy = GUI_BUFS.dot_vec[(DOT_CON) as usize].y;
+            let dx = GUI_BUFS.dot_vec[DOT_CON].x;
+            let dy = GUI_BUFS.dot_vec[DOT_CON].y;
             dd_copysprite(SPR_TEXTF, dx - 20, dy - 55, DDFX_NLIGHT, DD_NORMAL);
             let name_ptr = (*(&raw const CON.name)).as_ptr() as *const c_char;
             if CON.kind == 1 {
@@ -619,13 +631,12 @@ pub fn display_container() {
                 );
             }
         } else {
-            let (_, [cx0, cy0, _, _], _) =
-                crate::gui::layout::compute_modern_drawer_rects(
-                    crate::display::window::VIEW.XRES,
-                    crate::display::window::VIEW.YRES,
-                    crate::display::window::VIEW.x_offset,
-                    crate::display::window::VIEW.y_offset,
-                );
+            let (_, [cx0, cy0, _, _], _) = crate::gui::layout::compute_modern_drawer_rects(
+                crate::display::window::VIEW.XRES,
+                crate::display::window::VIEW.YRES,
+                crate::display::window::VIEW.x_offset,
+                crate::display::window::VIEW.y_offset,
+            );
             let div_col = rgb565(92, 74, 48);
             dd_rect(cx0 + 16, cy0 + 203, cx0 + 182, cy0 + 204, div_col);
             let hint = if CON.kind == 2 {
@@ -633,15 +644,22 @@ pub fn display_container() {
             } else {
                 c"Click: Take | R-Click: Look"
             };
-            dd_drawtext(cx0 + 99, cy0 + 213, rgb565(172, 152, 114), DD_CENTER | DD_SMALL, hint.as_ptr());
+            dd_drawtext(
+                cx0 + 99,
+                cy0 + 213,
+                rgb565(172, 152, 114),
+                DD_CENTER | DD_SMALL,
+                hint.as_ptr(),
+            );
         }
 
         let cont = &*(&raw const CON.items);
         let pr = &*(&raw const CON.price);
-        for b in BUT_CON_BEG..=BUT_CON_END {
-            let i = (GUI_PANEL.conoff as usize) * CONDX + b - BUT_CON_BEG;
-            let x = GUI_BUFS.but_vec[(b) as usize].x;
-            let y = GUI_BUFS.but_vec[(b) as usize].y;
+        let btns = &*(&raw const GUI_BUFS.but_vec);
+        for (off, bt) in btns[BUT_CON_BEG..=BUT_CON_END].iter().enumerate() {
+            let i = (GUI_PANEL.conoff as usize) * CONDX + off;
+            let x = bt.x;
+            let y = bt.y;
             let yt = y + 12;
 
             if crate::RENDER_CFG.modern_hud != 0 {
@@ -656,11 +674,7 @@ pub fn display_container() {
                 continue;
             }
             if cont[i] != 0 {
-                let light = if i as i32 == SEL.consel {
-                    FX_ITEMBRIGHT
-                } else {
-                    FX_ITEMLIGHT
-                };
+                let light = if i as i32 == SEL.consel { FX_ITEMBRIGHT } else { FX_ITEMLIGHT };
                 let mut fx = build_item_fx(cont[i], light, DD_CENTER as i8);
                 if crate::RENDER_CFG.modern_hud != 0 {
                     crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
@@ -737,43 +751,101 @@ unsafe fn draw_modern_scrollbar(
 pub fn display_scrollbars() {
     unsafe {
         let modern = crate::RENDER_CFG.modern_hud != 0;
-        let show_left = !modern || CON.cnt > 0 || (crate::RENDER_CFG.drawer_mode == 2 && GUI_PANEL.display_help == 0 && GUI_PANEL.display_quest == 0);
+        let show_left = !modern
+            || CON.cnt > 0
+            || (crate::RENDER_CFG.drawer_mode == 2
+                && GUI_PANEL.display_help == 0
+                && GUI_PANEL.display_quest == 0);
         let show_right = !modern || CON.cnt > 0 || crate::RENDER_CFG.drawer_mode == 1;
 
         if show_left {
-            let up = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_UP) as usize];
-            let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_TR) as usize];
-            let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCL_DW) as usize];
+            let up = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCL_UP];
+            let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCL_TR];
+            let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCL_DW];
             if modern {
                 draw_modern_scrollbar(
-                    up.x, up.y, tr.y, dw.y,
+                    up.x,
+                    up.y,
+                    tr.y,
+                    dw.y,
                     SEL.butsel == BUT_SCL_UP as i32,
                     SEL.butsel == BUT_SCL_TR as i32,
                     SEL.butsel == BUT_SCL_DW as i32,
                 );
             } else {
-                dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCL_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRLT, tr.x, tr.y, if SEL.butsel == BUT_SCL_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCL_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(
+                    SPR_SCRBAR,
+                    up.x,
+                    up.y + (dw.y - up.y) / 2,
+                    DDFX_NLIGHT,
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRUP,
+                    up.x,
+                    up.y,
+                    if SEL.butsel == BUT_SCL_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRLT,
+                    tr.x,
+                    tr.y,
+                    if SEL.butsel == BUT_SCL_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRDW,
+                    dw.x,
+                    dw.y,
+                    if SEL.butsel == BUT_SCL_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
             }
         }
         if show_right {
-            let up = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_UP) as usize];
-            let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_TR) as usize];
-            let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_SCR_DW) as usize];
+            let up = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCR_UP];
+            let tr = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCR_TR];
+            let dw = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_SCR_DW];
             if modern {
                 draw_modern_scrollbar(
-                    up.x, up.y, tr.y, dw.y,
+                    up.x,
+                    up.y,
+                    tr.y,
+                    dw.y,
                     SEL.butsel == BUT_SCR_UP as i32,
                     SEL.butsel == BUT_SCR_TR as i32,
                     SEL.butsel == BUT_SCR_DW as i32,
                 );
             } else {
-                dd_copysprite(SPR_SCRBAR, up.x, up.y + (dw.y - up.y) / 2, DDFX_NLIGHT, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRUP, up.x, up.y, if SEL.butsel == BUT_SCR_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRRT, tr.x, tr.y, if SEL.butsel == BUT_SCR_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
-                dd_copysprite(SPR_SCRDW, dw.x, dw.y, if SEL.butsel == BUT_SCR_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT }, DD_OFFSET as i32);
+                dd_copysprite(
+                    SPR_SCRBAR,
+                    up.x,
+                    up.y + (dw.y - up.y) / 2,
+                    DDFX_NLIGHT,
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRUP,
+                    up.x,
+                    up.y,
+                    if SEL.butsel == BUT_SCR_UP as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRRT,
+                    tr.x,
+                    tr.y,
+                    if SEL.butsel == BUT_SCR_TR as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
+                dd_copysprite(
+                    SPR_SCRDW,
+                    dw.x,
+                    dw.y,
+                    if SEL.butsel == BUT_SCR_DW as i32 { DDFX_BRIGHT } else { DDFX_NLIGHT },
+                    DD_OFFSET as i32,
+                );
             }
         }
     }
@@ -782,16 +854,12 @@ pub fn display_scrollbars() {
 pub fn display_citem() {
     unsafe {
         if crate::RENDER_CFG.modern_hud == 0 && INPUT.vk_item != 0 {
-            let j = &(&(*(&raw const GUI_BUFS.but_vec)))[(BUT_JNK) as usize];
+            let j = &(&(*(&raw const GUI_BUFS.but_vec)))[BUT_JNK];
             dd_copysprite(
                 25,
                 j.x,
                 j.y,
-                if SEL.lcmd == CMD_JUNK_ITEM {
-                    DDFX_BRIGHT
-                } else {
-                    DDFX_NLIGHT
-                },
+                if SEL.lcmd == CMD_JUNK_ITEM { DDFX_BRIGHT } else { DDFX_NLIGHT },
                 DD_CENTER,
             );
         }
@@ -809,7 +877,7 @@ pub fn display_citem() {
         dd_copysprite_fx(&mut fx, x, y);
         let add = additional_sprite(PLAYER_STATE.csprite as i32, SYNC.tick);
         if add != 0 {
-            fx.sprite = add as i32;
+            fx.sprite = add;
             dd_copysprite_fx(&mut fx, x, y);
         }
         if CON.cprice != 0 {
@@ -928,14 +996,14 @@ pub fn display_skill() {
             if i as i32 >= GUI_PANEL.skltab_cnt {
                 continue;
             }
-            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[(b) as usize];
-            let sk = &(&(*(&raw const GUI_BUFS.skltab_vec)))[(i) as usize];
+            let bt = &(&(*(&raw const GUI_BUFS.but_vec)))[b];
+            let sk = &(&(*(&raw const GUI_BUFS.skltab_vec)))[i];
             let x = bt.x;
             let y = bt.y;
             let yt = if modern { y - 5 } else { y - 4 };
             let bsx = x + 10;
             let bex = x + SKLWIDTH;
-            let bsy = if modern { y + 4 } else { y + 4 };
+            let bsy = y + 4;
 
             if modern {
                 if (bt.flags & BUTF_NOHIT) == 0 {
@@ -957,12 +1025,24 @@ pub fn display_skill() {
                 continue;
             }
             if sk.v == STV_JUSTAVALUE {
-                dd_drawtext(bsx, yt, GUI_COLORS.text, DD_LARGE | DD_LEFT, sk.name.as_ptr() as *const c_char);
+                dd_drawtext(
+                    bsx,
+                    yt,
+                    GUI_COLORS.text,
+                    DD_LARGE | DD_LEFT,
+                    sk.name.as_ptr() as *const c_char,
+                );
                 let mut w = &mut buf[..255];
                 let _ = write!(w, "{}", sk.curr);
                 let written = 255 - w.len();
                 buf[written] = 0;
-                dd_drawtext(bex, yt, GUI_COLORS.text, DD_LARGE | DD_RIGHT, buf.as_ptr() as *const c_char);
+                dd_drawtext(
+                    bex,
+                    yt,
+                    GUI_COLORS.text,
+                    DD_LARGE | DD_RIGHT,
+                    buf.as_ptr() as *const c_char,
+                );
                 continue;
             }
 
@@ -1017,8 +1097,20 @@ pub fn display_skill() {
             let written = 255 - w.len();
             buf[written] = 0;
 
-            dd_drawtext(bsx, yt, GUI_COLORS.text, DD_LARGE | DD_LEFT, sk.name.as_ptr() as *const c_char);
-            dd_drawtext(bex, yt, GUI_COLORS.text, DD_LARGE | DD_RIGHT, buf.as_ptr() as *const c_char);
+            dd_drawtext(
+                bsx,
+                yt,
+                GUI_COLORS.text,
+                DD_LARGE | DD_LEFT,
+                sk.name.as_ptr() as *const c_char,
+            );
+            dd_drawtext(
+                bex,
+                yt,
+                GUI_COLORS.text,
+                DD_LARGE | DD_RIGHT,
+                buf.as_ptr() as *const c_char,
+            );
         }
     }
 }
@@ -1043,8 +1135,7 @@ pub fn display_keys() {
                 "HOTKEYS"
             };
             let mut slots = Vec::new();
-            for i in 0..(max_keytab as usize) {
-                let k = &kt[i];
+            for k in kt.iter().take(max_keytab as usize) {
                 if (k.vk_item != 0) != (INPUT.vk_item != 0)
                     || (k.vk_char != 0) != (INPUT.vk_char != 0)
                     || (k.vk_spell != 0) != (INPUT.vk_spell != 0)
@@ -1059,7 +1150,8 @@ pub fn display_keys() {
                 } else {
                     format!("{}", k.keycode as u8 as char)
                 };
-                let name_bytes = std::ffi::CStr::from_ptr(k.name.as_ptr() as *const c_char).to_bytes();
+                let name_bytes =
+                    std::ffi::CStr::from_ptr(k.name.as_ptr() as *const c_char).to_bytes();
                 let name = String::from_utf8_lossy(name_bytes).into_owned();
                 let active = k.usetime > GUI_RT.now.wrapping_sub(300);
                 slots.push(crate::renderer::HotkeySlotInfo { key_label, name, active });
@@ -1071,8 +1163,7 @@ pub fn display_keys() {
         let mut buf = [0u8; 256];
         let mut u = 0i32;
 
-        for i in 0..(max_keytab as usize) {
-            let k = &kt[i];
+        for k in kt.iter().take(max_keytab as usize) {
             if (k.vk_item != 0) != (INPUT.vk_item != 0) {
                 continue;
             }
@@ -1106,13 +1197,7 @@ pub fn display_keys() {
             let written = 255 - w.len();
             buf[written] = 0;
 
-            dd_drawtext(
-                x,
-                427,
-                col,
-                DD_LEFT | DD_SMALL | DD_FRAME,
-                buf.as_ptr() as *const c_char,
-            );
+            dd_drawtext(x, 427, col, DD_LEFT | DD_SMALL | DD_FRAME, buf.as_ptr() as *const c_char);
         }
     }
 }

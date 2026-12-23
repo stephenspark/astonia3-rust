@@ -143,7 +143,12 @@ impl LoginLayout {
             btn_quit: Rect { x: ix + inner_w - 100.0, y: cy + 358.0, w: 100.0, h: 40.0 },
             util_div_y: cy + 408.0,
             btn_open_create: Rect { x: ix, y: cy + 414.0, w: util_half, h: 22.0 },
-            btn_open_delete: Rect { x: ix + util_half + 14.0, y: cy + 414.0, w: util_half, h: 22.0 },
+            btn_open_delete: Rect {
+                x: ix + util_half + 14.0,
+                y: cy + 414.0,
+                w: util_half,
+                h: 22.0,
+            },
         }
     }
 
@@ -446,11 +451,7 @@ pub fn load_launcher_ini() -> Option<LauncherConfig> {
     }
 
     if !last_char.is_empty() {
-        if let Some(p) = cfg
-            .profiles
-            .iter()
-            .find(|p| p.name.eq_ignore_ascii_case(&last_char))
-        {
+        if let Some(p) = cfg.profiles.iter().find(|p| p.name.eq_ignore_ascii_case(&last_char)) {
             cfg.username = p.name.clone();
             if cfg.save_pwd {
                 cfg.password = p.password.clone();
@@ -590,21 +591,12 @@ impl LoginState {
         let ini = load_launcher_ini();
         if let Some(cfg) = ini {
             self.profiles = cfg.profiles;
-            self.username = if !init_user.is_empty() {
-                init_user.to_string()
-            } else {
-                cfg.username
-            };
-            self.password = if !init_pass.is_empty() {
-                init_pass.to_string()
-            } else {
-                cfg.password
-            };
-            self.server = if !init_server.is_empty() {
-                init_server.to_string()
-            } else {
-                cfg.server
-            };
+            self.username =
+                if !init_user.is_empty() { init_user.to_string() } else { cfg.username };
+            self.password =
+                if !init_pass.is_empty() { init_pass.to_string() } else { cfg.password };
+            self.server =
+                if !init_server.is_empty() { init_server.to_string() } else { cfg.server };
         } else {
             self.profiles.clear();
             self.username = init_user.to_string();
@@ -739,7 +731,7 @@ impl LoginState {
                     self.delete_confirm.clear();
                     self.delete_error.clear();
                     self.error_msg.clear();
-                    self.notice_msg = format!("Character '{}' deleted.", target);
+                    self.notice_msg = format!("Character '{target}' deleted.");
                     self.mode = LoginMode::Login;
                 } else {
                     self.delete_error = if msg.is_empty() {
@@ -838,7 +830,8 @@ impl LoginState {
         self.create_error.clear();
         self.create_error_field = None;
         let (host, port) = self.split_server();
-        let pkt = encode_create_packet(&name, &pass, &email, self.create_class, self.create_gender).to_vec();
+        let pkt = encode_create_packet(&name, &pass, &email, self.create_class, self.create_gender)
+            .to_vec();
         let (tx, rx) = mpsc::channel();
         self.pending = PendingAction::Creating;
         self.pending_rx = Some(rx);
@@ -1107,7 +1100,11 @@ impl LoginState {
                 VK_BACK => {
                     self.error_msg.clear();
                     let (s, _) = self.active_login_field_mut();
-                    if ctrl { s.clear(); } else { s.pop(); }
+                    if ctrl {
+                        s.clear();
+                    } else {
+                        s.pop();
+                    }
                 }
                 VK_DELETE => {
                     self.error_msg.clear();
@@ -1119,8 +1116,12 @@ impl LoginState {
                         self.error_msg.clear();
                         let (s, cap) = self.active_login_field_mut();
                         for ch in clip.chars() {
-                            if s.len() >= cap { break; }
-                            if ch.is_ascii_graphic() { s.push(ch); }
+                            if s.len() >= cap {
+                                break;
+                            }
+                            if ch.is_ascii_graphic() {
+                                s.push(ch);
+                            }
                         }
                     }
                 }
@@ -1162,7 +1163,11 @@ impl LoginState {
                     self.create_error.clear();
                     self.create_error_field = None;
                     let (s, _, _) = self.active_create_field_mut();
-                    if ctrl { s.clear(); } else { s.pop(); }
+                    if ctrl {
+                        s.clear();
+                    } else {
+                        s.pop();
+                    }
                 }
                 VK_DELETE => {
                     self.create_error.clear();
@@ -1176,13 +1181,17 @@ impl LoginState {
                         self.create_error_field = None;
                         let (s, cap, letters_only) = self.active_create_field_mut();
                         for ch in clip.chars() {
-                            if s.len() >= cap { break; }
+                            if s.len() >= cap {
+                                break;
+                            }
                             let ok = if letters_only {
                                 ch.is_ascii_alphabetic()
                             } else {
                                 ch.is_ascii_graphic()
                             };
-                            if ok { s.push(ch); }
+                            if ok {
+                                s.push(ch);
+                            }
                         }
                     }
                 }
@@ -1213,7 +1222,11 @@ impl LoginState {
                 VK_BACK => {
                     self.delete_error.clear();
                     let (s, _, _) = self.active_delete_field_mut();
-                    if ctrl { s.clear(); } else { s.pop(); }
+                    if ctrl {
+                        s.clear();
+                    } else {
+                        s.pop();
+                    }
                 }
                 VK_DELETE => {
                     self.delete_error.clear();
@@ -1225,13 +1238,17 @@ impl LoginState {
                         self.delete_error.clear();
                         let (s, cap, letters_only) = self.active_delete_field_mut();
                         for ch in clip.chars() {
-                            if s.len() >= cap { break; }
+                            if s.len() >= cap {
+                                break;
+                            }
                             let ok = if letters_only {
                                 ch.is_ascii_alphabetic()
                             } else {
                                 ch.is_ascii_graphic()
                             };
-                            if ok { s.push(ch); }
+                            if ok {
+                                s.push(ch);
+                            }
                         }
                     }
                 }
@@ -1314,11 +1331,7 @@ impl LoginState {
                 }
             }
         }
-        let host = if trimmed.is_empty() {
-            "127.0.0.1".to_string()
-        } else {
-            trimmed.to_string()
-        };
+        let host = if trimmed.is_empty() { "127.0.0.1".to_string() } else { trimmed.to_string() };
         (host, 5556)
     }
 }

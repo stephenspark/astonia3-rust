@@ -1,23 +1,21 @@
 //! Server-to-client packet stream dispatchers (`process` and `prefetch`).
 //! Direct ABI-compatible port of the dispatch loops in `Astonia_3_Client/moac/client.c`.
 
-
-use crate::net::{sv_unique, SYNC, WORLD};
 use crate::net::protocol::{sv_ping, svl_conname, svl_exit, svl_name, svl_ping, svl_text};
-use crate::questlog::CShrinePpd;
 use crate::net::server_effects::{sv_ceffect, sv_name, sv_ueffect, svl_ceffect};
 use crate::net::server_map::{
     auto_tick, sv_map01, sv_map10, sv_map11, sv_scroll_down, sv_scroll_left, sv_scroll_leftdown,
     sv_scroll_leftup, sv_scroll_right, sv_scroll_rightdown, sv_scroll_rightup, sv_scroll_up, CMap,
 };
 use crate::net::server_state::{
-    sv_act, sv_concnt, sv_conname, sv_container, sv_contype, sv_cprice, sv_cycles, sv_endurance,
-    sv_exit, sv_exp, sv_exp_used, sv_fightmode, sv_gold, sv_itemprice, sv_lifeshield, sv_logindone,
-    sv_lookinv, sv_mil_exp, sv_mirror, sv_price, sv_prof, sv_questlog, sv_realtime, sv_server,
-    sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin, sv_setrage, sv_settick, sv_setval,
-    sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate, sv_companion,
+    sv_act, sv_companion, sv_concnt, sv_conname, sv_container, sv_contype, sv_cprice, sv_cycles,
+    sv_endurance, sv_exit, sv_exp, sv_exp_used, sv_fightmode, sv_gold, sv_itemprice, sv_lifeshield,
+    sv_logindone, sv_lookinv, sv_mil_exp, sv_mirror, sv_price, sv_prof, sv_questlog, sv_realtime,
+    sv_server, sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin, sv_setrage, sv_settick,
+    sv_setval, sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate,
 };
-
+use crate::net::{sv_unique, SYNC, WORLD};
+use crate::questlog::CShrinePpd;
 
 const SV_SCROLL_UP: u8 = 1;
 const SV_SCROLL_DOWN: u8 = 2;
@@ -80,7 +78,6 @@ const QUESTLOG_LEN: usize = 101 + std::mem::size_of::<CShrinePpd>();
 const COMPANION_LEN: usize = 20;
 const Q_SIZE: usize = 16;
 
-
 #[repr(C)]
 pub struct CQueueSlot {
     pub buf: [u8; 131_072],
@@ -88,7 +85,6 @@ pub struct CQueueSlot {
 }
 
 const _: () = assert!(std::mem::size_of::<CQueueSlot>() == 131_076);
-
 
 pub fn process(mut buf: *const u8, mut size: i32) {
     if buf.is_null() {
@@ -110,65 +106,203 @@ pub fn process(mut buf: *const u8, mut size: i32) {
                 sv_map11(buf, &mut last, target_map)
             } else {
                 match op {
-                    SV_SCROLL_UP => { sv_scroll_up(target_map); 1 }
-                    SV_SCROLL_DOWN => { sv_scroll_down(target_map); 1 }
-                    SV_SCROLL_LEFT => { sv_scroll_left(target_map); 1 }
-                    SV_SCROLL_RIGHT => { sv_scroll_right(target_map); 1 }
-                    SV_SCROLL_LEFTUP => { sv_scroll_leftup(target_map); 1 }
-                    SV_SCROLL_LEFTDOWN => { sv_scroll_leftdown(target_map); 1 }
-                    SV_SCROLL_RIGHTUP => { sv_scroll_rightup(target_map); 1 }
-                    SV_SCROLL_RIGHTDOWN => { sv_scroll_rightdown(target_map); 1 }
+                    SV_SCROLL_UP => {
+                        sv_scroll_up(target_map);
+                        1
+                    }
+                    SV_SCROLL_DOWN => {
+                        sv_scroll_down(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFT => {
+                        sv_scroll_left(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHT => {
+                        sv_scroll_right(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFTUP => {
+                        sv_scroll_leftup(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFTDOWN => {
+                        sv_scroll_leftdown(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHTUP => {
+                        sv_scroll_rightup(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHTDOWN => {
+                        sv_scroll_rightdown(target_map);
+                        1
+                    }
 
-                    SV_SETVAL0 => { sv_setval(buf, 0); 4 }
-                    SV_SETVAL1 => { sv_setval(buf, 1); 4 }
+                    SV_SETVAL0 => {
+                        sv_setval(buf, 0);
+                        4
+                    }
+                    SV_SETVAL1 => {
+                        sv_setval(buf, 1);
+                        4
+                    }
 
-                    SV_SETHP => { sv_sethp(buf); 3 }
-                    SV_SETMANA => { sv_setmana(buf); 3 }
-                    SV_SETRAGE => { sv_setrage(buf); 3 }
-                    SV_ENDURANCE => { sv_endurance(buf); 3 }
-                    SV_LIFESHIELD => { sv_lifeshield(buf); 3 }
+                    SV_SETHP => {
+                        sv_sethp(buf);
+                        3
+                    }
+                    SV_SETMANA => {
+                        sv_setmana(buf);
+                        3
+                    }
+                    SV_SETRAGE => {
+                        sv_setrage(buf);
+                        3
+                    }
+                    SV_ENDURANCE => {
+                        sv_endurance(buf);
+                        3
+                    }
+                    SV_LIFESHIELD => {
+                        sv_lifeshield(buf);
+                        3
+                    }
 
-                    SV_SETITEM => { sv_setitem(buf); 10 }
-                    SV_SETORIGIN => { sv_setorigin(buf); 5 }
-                    SV_SETTICK => { sv_settick(buf); 5 }
-                    SV_SETCITEM => { sv_setcitem(buf); 9 }
+                    SV_SETITEM => {
+                        sv_setitem(buf);
+                        10
+                    }
+                    SV_SETORIGIN => {
+                        sv_setorigin(buf);
+                        5
+                    }
+                    SV_SETTICK => {
+                        sv_settick(buf);
+                        5
+                    }
+                    SV_SETCITEM => {
+                        sv_setcitem(buf);
+                        9
+                    }
 
-                    SV_ACT => { sv_act(buf); 7 }
+                    SV_ACT => {
+                        sv_act(buf);
+                        7
+                    }
                     SV_EXIT => sv_exit(buf),
                     SV_TEXT => sv_text(buf),
                     SV_NAME => sv_name(buf),
 
-                    SV_CONTAINER => { sv_container(buf); 6 }
-                    SV_PRICE => { sv_price(buf); 6 }
-                    SV_CPRICE => { sv_cprice(buf); 5 }
-                    SV_CONCNT => { sv_concnt(buf); 2 }
-                    SV_ITEMPRICE => { sv_itemprice(buf); 6 }
-                    SV_CONTYPE => { sv_contype(buf); 2 }
+                    SV_CONTAINER => {
+                        sv_container(buf);
+                        6
+                    }
+                    SV_PRICE => {
+                        sv_price(buf);
+                        6
+                    }
+                    SV_CPRICE => {
+                        sv_cprice(buf);
+                        5
+                    }
+                    SV_CONCNT => {
+                        sv_concnt(buf);
+                        2
+                    }
+                    SV_ITEMPRICE => {
+                        sv_itemprice(buf);
+                        6
+                    }
+                    SV_CONTYPE => {
+                        sv_contype(buf);
+                        2
+                    }
                     SV_CONNAME => sv_conname(buf),
 
-                    SV_GOLD => { sv_gold(buf); 5 }
-                    SV_EXP => { sv_exp(buf); 5 }
-                    SV_EXP_USED => { sv_exp_used(buf); 5 }
-                    SV_MIL_EXP => { sv_mil_exp(buf); 5 }
-                    SV_LOOKINV => { sv_lookinv(buf); 17 + 12 * 4 }
-                    SV_CYCLES => { sv_cycles(buf); 5 }
+                    SV_GOLD => {
+                        sv_gold(buf);
+                        5
+                    }
+                    SV_EXP => {
+                        sv_exp(buf);
+                        5
+                    }
+                    SV_EXP_USED => {
+                        sv_exp_used(buf);
+                        5
+                    }
+                    SV_MIL_EXP => {
+                        sv_mil_exp(buf);
+                        5
+                    }
+                    SV_LOOKINV => {
+                        sv_lookinv(buf);
+                        17 + 12 * 4
+                    }
+                    SV_CYCLES => {
+                        sv_cycles(buf);
+                        5
+                    }
                     SV_CEFFECT => sv_ceffect(buf),
-                    SV_UEFFECT => { sv_ueffect(buf); 9 }
+                    SV_UEFFECT => {
+                        sv_ueffect(buf);
+                        9
+                    }
 
-                    SV_SERVER => { sv_server(buf); 7 }
-                    SV_REALTIME => { sv_realtime(buf); 5 }
-                    SV_SPEEDMODE => { sv_speedmode(buf); 2 }
-                    SV_FIGHTMODE => { sv_fightmode(buf); 2 }
-                    SV_LOGINDONE => { sv_logindone(); 1 }
-                    SV_SPECIAL => { sv_special(buf); 13 }
-                    SV_TELEPORT => { sv_teleport(buf); 13 }
-                    SV_MIRROR => { sv_mirror(buf); 5 }
-                    SV_PROF => { sv_prof(buf); 21 }
+                    SV_SERVER => {
+                        sv_server(buf);
+                        7
+                    }
+                    SV_REALTIME => {
+                        sv_realtime(buf);
+                        5
+                    }
+                    SV_SPEEDMODE => {
+                        sv_speedmode(buf);
+                        2
+                    }
+                    SV_FIGHTMODE => {
+                        sv_fightmode(buf);
+                        2
+                    }
+                    SV_LOGINDONE => {
+                        sv_logindone();
+                        1
+                    }
+                    SV_SPECIAL => {
+                        sv_special(buf);
+                        13
+                    }
+                    SV_TELEPORT => {
+                        sv_teleport(buf);
+                        13
+                    }
+                    SV_MIRROR => {
+                        sv_mirror(buf);
+                        5
+                    }
+                    SV_PROF => {
+                        sv_prof(buf);
+                        21
+                    }
                     SV_PING => sv_ping(buf),
-                    SV_UNIQUE => { sv_unique(buf); 5 }
-                    SV_QUESTLOG => { sv_questlog(buf); QUESTLOG_LEN as i32 }
-                    SV_COMPANION => { sv_companion(buf); COMPANION_LEN as i32 }
-                    SV_TICKRATE => { sv_tickrate(buf); 2 }
+                    SV_UNIQUE => {
+                        sv_unique(buf);
+                        5
+                    }
+                    SV_QUESTLOG => {
+                        sv_questlog(buf);
+                        QUESTLOG_LEN as i32
+                    }
+                    SV_COMPANION => {
+                        sv_companion(buf);
+                        COMPANION_LEN as i32
+                    }
+                    SV_TICKRATE => {
+                        sv_tickrate(buf);
+                        2
+                    }
 
                     _ => return,
                 }
@@ -178,7 +312,7 @@ pub fn process(mut buf: *const u8, mut size: i32) {
         }
 
         if size != 0 {
-            eprintln!("PANIC! size={}", size);
+            eprintln!("PANIC! size={size}");
             std::process::exit(1);
         }
     }
@@ -204,14 +338,38 @@ pub fn prefetch(mut buf: *const u8, mut size: i32) {
                 sv_map11(buf, &mut last, target_map)
             } else {
                 match op {
-                    SV_SCROLL_UP => { sv_scroll_up(target_map); 1 }
-                    SV_SCROLL_DOWN => { sv_scroll_down(target_map); 1 }
-                    SV_SCROLL_LEFT => { sv_scroll_left(target_map); 1 }
-                    SV_SCROLL_RIGHT => { sv_scroll_right(target_map); 1 }
-                    SV_SCROLL_LEFTUP => { sv_scroll_leftup(target_map); 1 }
-                    SV_SCROLL_LEFTDOWN => { sv_scroll_leftdown(target_map); 1 }
-                    SV_SCROLL_RIGHTUP => { sv_scroll_rightup(target_map); 1 }
-                    SV_SCROLL_RIGHTDOWN => { sv_scroll_rightdown(target_map); 1 }
+                    SV_SCROLL_UP => {
+                        sv_scroll_up(target_map);
+                        1
+                    }
+                    SV_SCROLL_DOWN => {
+                        sv_scroll_down(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFT => {
+                        sv_scroll_left(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHT => {
+                        sv_scroll_right(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFTUP => {
+                        sv_scroll_leftup(target_map);
+                        1
+                    }
+                    SV_SCROLL_LEFTDOWN => {
+                        sv_scroll_leftdown(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHTUP => {
+                        sv_scroll_rightup(target_map);
+                        1
+                    }
+                    SV_SCROLL_RIGHTDOWN => {
+                        sv_scroll_rightdown(target_map);
+                        1
+                    }
 
                     SV_SETVAL0 | SV_SETVAL1 => 4,
                     SV_SETHP | SV_SETMANA | SV_SETRAGE | SV_ENDURANCE | SV_LIFESHIELD => 3,
@@ -252,7 +410,7 @@ pub fn prefetch(mut buf: *const u8, mut size: i32) {
         }
 
         if size != 0 {
-            eprintln!("2 PANIC! size={}", size);
+            eprintln!("2 PANIC! size={size}");
             std::process::exit(1);
         }
     }

@@ -5,7 +5,7 @@
 //!   - Automatic HD WAV SFX overrides (../sfx_hd/%03d.wav) with sound.pak fallback
 //!   - Looping per-area ambient music (../music/area_<id>.wav -> default.wav) with smooth crossfade
 
-use crate::app::{APP};
+use crate::app::APP;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -15,8 +15,6 @@ use cpal::{SampleFormat, Stream, StreamConfig};
 
 const MAX_CACHED_SOUNDS: usize = 256;
 const MAX_VOICES: usize = 32;
-
-
 
 // ============================================================================
 // Pure-Rust Schroeder Stereo Reverb DSP (zero allocations in audio callback)
@@ -64,11 +62,7 @@ struct AllPassFilter {
 
 impl AllPassFilter {
     fn new(len: usize) -> Self {
-        Self {
-            buf: vec![0.0; len.max(1)],
-            idx: 0,
-            feedback: 0.5,
-        }
+        Self { buf: vec![0.0; len.max(1)], idx: 0, feedback: 0.5 }
     }
 
     #[inline]
@@ -157,12 +151,7 @@ struct CachedSound {
 
 impl Default for CachedSound {
     fn default() -> Self {
-        Self {
-            loaded: false,
-            failed: false,
-            freq: 22050,
-            samples: Arc::new(Vec::new()),
-        }
+        Self { loaded: false, failed: false, freq: 22050, samples: Arc::new(Vec::new()) }
     }
 }
 
@@ -204,11 +193,7 @@ struct AcousticGrid {
 
 impl Default for AcousticGrid {
     fn default() -> Self {
-        Self {
-            occ: vec![0u8; ACOUSTIC_GRID_DIM * ACOUSTIC_GRID_DIM],
-            ready: false,
-            enabled: true,
-        }
+        Self { occ: vec![0u8; ACOUSTIC_GRID_DIM * ACOUSTIC_GRID_DIM], ready: false, enabled: true }
     }
 }
 
@@ -253,10 +238,7 @@ fn trace_acoustic_occlusion(vol: i32, pan: i32) -> (f32, f32) {
     let dir_y_iso = (1.0 - pan_x * pan_x).max(0.0).sqrt();
 
     let center = crate::net::server_map::DIST as f32 + 0.5;
-    let dirs = [
-        (pan_x + dir_y_iso, -pan_x + dir_y_iso),
-        (pan_x - dir_y_iso, -pan_x - dir_y_iso),
-    ];
+    let dirs = [(pan_x + dir_y_iso, -pan_x + dir_y_iso), (pan_x - dir_y_iso, -pan_x - dir_y_iso)];
 
     let mut min_walls = 100u32;
     for (raw_dx, raw_dy) in dirs {
@@ -268,10 +250,13 @@ fn trace_acoustic_occlusion(vol: i32, pan: i32) -> (f32, f32) {
         for s in 1..steps {
             let x = (center + dx * s as f32) as i32;
             let y = (center + dy * s as f32) as i32;
-            if x >= 0 && x < ACOUSTIC_GRID_DIM as i32 && y >= 0 && y < ACOUSTIC_GRID_DIM as i32 {
-                if g.occ[y as usize * ACOUSTIC_GRID_DIM + x as usize] > 128 {
-                    wall_hits += 1;
-                }
+            if x >= 0
+                && x < ACOUSTIC_GRID_DIM as i32
+                && y >= 0
+                && y < ACOUSTIC_GRID_DIM as i32
+                && g.occ[y as usize * ACOUSTIC_GRID_DIM + x as usize] > 128
+            {
+                wall_hits += 1;
             }
         }
         if wall_hits < min_walls {
@@ -373,7 +358,7 @@ impl PadBank {
         const WEIGHTS: [f32; 4] = [0.42, 0.28, 0.19, 0.13];
         let mut l = 0.0f32;
         let mut r = 0.0f32;
-        for i in 0..4 {
+        for (i, &w) in WEIGHTS.iter().enumerate() {
             let f = self.freqs[i];
             // Detuned 3-voice ensemble (-3.5 cents, 0, +3.5 cents) for rich chorus shimmer
             self.phase_a[i] = (self.phase_a[i] + tau * f * 0.99798 / sr) % tau;
@@ -385,11 +370,16 @@ impl PadBank {
             let pc = self.phase_c[i];
 
             // Soft chamber-string harmonic spectrum (richer than bare sines, never harsh)
-            let sa = (pa.sin() + 0.30 * (pa * 2.0).sin() + 0.12 * (pa * 3.0).sin() + 0.04 * (pa * 4.0).sin()) as f32;
+            let sa = (pa.sin()
+                + 0.30 * (pa * 2.0).sin()
+                + 0.12 * (pa * 3.0).sin()
+                + 0.04 * (pa * 4.0).sin()) as f32;
             let sb = (pb.sin() + 0.28 * (pb * 2.0).sin() + 0.10 * (pb * 3.0).sin()) as f32;
-            let sc = (pc.sin() + 0.30 * (pc * 2.0).sin() + 0.12 * (pc * 3.0).sin() + 0.04 * (pc * 4.0).sin()) as f32;
+            let sc = (pc.sin()
+                + 0.30 * (pc * 2.0).sin()
+                + 0.12 * (pc * 3.0).sin()
+                + 0.04 * (pc * 4.0).sin()) as f32;
 
-            let w = WEIGHTS[i];
             l += (sa * 0.58 + sb * 0.32 + sc * 0.10) * w;
             r += (sc * 0.58 + sb * 0.32 + sa * 0.10) * w;
         }
@@ -445,7 +435,7 @@ impl HarpVoice {
 
         // Warm plucked excitation: soft shaped noise mixed with one smooth sine half-cycle
         let mut lp = 0.0f32;
-        for i in 0..plen {
+        for (i, slot) in self.buf.iter_mut().enumerate().take(plen) {
             let mut x = *rng;
             x ^= x << 13;
             x ^= x >> 17;
@@ -456,7 +446,7 @@ impl HarpVoice {
             let t = i as f32 / plen as f32;
             let body = (t * std::f32::consts::TAU).sin() * 0.55;
             let env = (1.0 - t * 0.35).clamp(0.0, 1.0);
-            self.buf[i] = (lp * 0.72 + body) * env;
+            *slot = (lp * 0.72 + body) * env;
         }
         self.active = true;
     }
@@ -680,7 +670,7 @@ impl AmbientScore {
         }
         let voice = pattern[step_idx];
         let oct = if self.mood == ScoreMood::Dungeon {
-            if voice == 0 { 2.0 } else { 2.0 }
+            2.0
         } else if step_idx >= 3 && voice >= 2 {
             4.0
         } else {
@@ -826,9 +816,9 @@ struct MixerState {
     channels: usize,
     sfx_vol_pct: i32,
     music_vol_pct: i32,
-    reverb_pct: i32,   // 0..100 user reverb scaling
-    is_indoor: bool,   // automatic indoor/dungeon acoustic sensing
-    is_night: bool,    // automatic day/night soundtrack mood sensing
+    reverb_pct: i32, // 0..100 user reverb scaling
+    is_indoor: bool, // automatic indoor/dungeon acoustic sensing
+    is_night: bool,  // automatic day/night soundtrack mood sensing
     voices: Vec<ActiveVoice>,
     music: MusicTrack,
     music_prev: MusicTrack, // fading-out previous track for smooth crossfading
@@ -865,11 +855,7 @@ impl MixerState {
         let mus_master = self.music_vol_pct as f32 / 100.0;
         let fade_step = 1.0 / (self.mix_freq.max(1) as f32 * 1.8);
         let base_reverb = self.reverb_pct as f32 / 100.0;
-        let target_wet = if self.is_indoor {
-            base_reverb * 0.72
-        } else {
-            base_reverb * 0.14
-        };
+        let target_wet = if self.is_indoor { base_reverb * 0.72 } else { base_reverb * 0.14 };
 
         for f in 0..frames {
             let mut sfx_l = 0.0f32;
@@ -887,11 +873,7 @@ impl MixerState {
                         continue;
                     }
                     let s0 = v.samples[idx];
-                    let s1 = if idx + 1 < v.samples.len() {
-                        v.samples[idx + 1]
-                    } else {
-                        0.0
-                    };
+                    let s1 = if idx + 1 < v.samples.len() { v.samples[idx + 1] } else { 0.0 };
                     let frac = (v.pos - idx as f64) as f32;
                     let mut s = s0 + (s1 - s0) * frac;
                     if v.lpf_alpha < 0.99 {
@@ -979,21 +961,15 @@ fn load_wav_f32(path: &str, want_stereo: bool) -> Option<(u32, Vec<f32>)> {
 
     let raw_f32: Vec<f32> = match (spec.sample_format, spec.bits_per_sample) {
         (hound::SampleFormat::Float, _) => reader.samples::<f32>().filter_map(Result::ok).collect(),
-        (hound::SampleFormat::Int, 8) => reader
-            .samples::<i8>()
-            .filter_map(Result::ok)
-            .map(|s| s as f32 / 128.0)
-            .collect(),
-        (hound::SampleFormat::Int, 16) => reader
-            .samples::<i16>()
-            .filter_map(Result::ok)
-            .map(|s| s as f32 / 32768.0)
-            .collect(),
-        (hound::SampleFormat::Int, 24) => reader
-            .samples::<i32>()
-            .filter_map(Result::ok)
-            .map(|s| s as f32 / 8_388_608.0)
-            .collect(),
+        (hound::SampleFormat::Int, 8) => {
+            reader.samples::<i8>().filter_map(Result::ok).map(|s| s as f32 / 128.0).collect()
+        }
+        (hound::SampleFormat::Int, 16) => {
+            reader.samples::<i16>().filter_map(Result::ok).map(|s| s as f32 / 32768.0).collect()
+        }
+        (hound::SampleFormat::Int, 24) => {
+            reader.samples::<i32>().filter_map(Result::ok).map(|s| s as f32 / 8_388_608.0).collect()
+        }
         (hound::SampleFormat::Int, 32) => reader
             .samples::<i32>()
             .filter_map(Result::ok)
@@ -1065,7 +1041,7 @@ fn get_or_load_sound(cache: &mut [CachedSound], nr: usize) -> Option<(u32, Arc<V
         return None;
     }
 
-    let hd_path = format!("../sfx_hd/{:03}.wav", nr);
+    let hd_path = format!("../sfx_hd/{nr:03}.wav");
     if let Some((freq, samples)) = load_wav_f32(&hd_path, false) {
         let arc = Arc::new(samples);
         cache[nr].freq = freq;
@@ -1180,7 +1156,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
 
     let mixer = Arc::new(Mutex::new(MixerState::new(mix_freq, channels)));
     let mixer_cb = Arc::clone(&mixer);
-    let err_fn = |err| eprintln!("Rust audio stream error: {}", err);
+    let err_fn = |err| eprintln!("Rust audio stream error: {err}");
 
     let stream = match sample_format {
         SampleFormat::F32 => device.build_output_stream(
@@ -1236,8 +1212,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     let _ = stream.play();
 
     println!(
-        "NOTE: Rust cpal/WASAPI audio initialized: {} Hz, {} ch (Schroeder reverb + sfx_hd + crossfade music)",
-        mix_freq, channels
+        "NOTE: Rust cpal/WASAPI audio initialized: {mix_freq} Hz, {channels} ch (Schroeder reverb + sfx_hd + crossfade music)"
     );
 
     let mut cache = Vec::with_capacity(MAX_CACHED_SOUNDS);
@@ -1246,12 +1221,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     }
 
     if let Ok(mut guard) = audio_cell().lock() {
-        *guard = Some(AudioEngine {
-            _stream: Some(stream),
-            mixer,
-            cache,
-            mix_freq,
-        });
+        *guard = Some(AudioEngine { _stream: Some(stream), mixer, cache, mix_freq });
     }
     0
 }
@@ -1279,11 +1249,7 @@ pub fn play_pak_sound(nr: i32, vol: i32, p: i32) {
         return;
     };
 
-    let base_gain = if vol <= -9999 {
-        0.0f32
-    } else {
-        10.0f32.powf(vol as f32 / 2000.0)
-    };
+    let base_gain = if vol <= -9999 { 0.0f32 } else { 10.0f32.powf(vol as f32 / 2000.0) };
     let mut gain_l = base_gain;
     let mut gain_r = base_gain;
     if p < 0 {
@@ -1332,8 +1298,9 @@ pub fn sound_set_area_music(area_id: i32) {
         }
     }
 
-    let area_path = format!("../music/area_{}.wav", area_id);
-    let loaded = load_wav_f32(&area_path, true).or_else(|| load_wav_f32("../music/default.wav", true));
+    let area_path = format!("../music/area_{area_id}.wav");
+    let loaded =
+        load_wav_f32(&area_path, true).or_else(|| load_wav_f32("../music/default.wav", true));
     let Some((freq, samples)) = loaded else {
         return;
     };

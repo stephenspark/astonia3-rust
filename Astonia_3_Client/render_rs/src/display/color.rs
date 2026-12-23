@@ -32,7 +32,6 @@ const fn irgb(r: i32, g: i32, b: i32) -> u16 {
     (((r) << 10) | ((g) << 5) | (b)) as u16
 }
 
-
 pub fn shine_pix(mut irgb_val: u16, shine: u16) -> u16 {
     unsafe {
         if irgb_val == CACHE.rgbcolorkey {
@@ -141,14 +140,7 @@ pub fn colorize_pix(irgb_val: u16, c1v: u16, c2v: u16, c3v: u16) -> i32 {
     }
 }
 
-pub fn colorbalance(
-    irgb_val: u16,
-    mut cr: i8,
-    mut cg: i8,
-    cb: i8,
-    light: i8,
-    sat: i8,
-) -> u16 {
+pub fn colorbalance(irgb_val: u16, mut cr: i8, mut cg: i8, cb: i8, light: i8, sat: i8) -> u16 {
     unsafe {
         if irgb_val == CACHE.rgbcolorkey {
             return irgb_val;

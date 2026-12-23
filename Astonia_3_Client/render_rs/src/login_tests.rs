@@ -50,10 +50,7 @@ fn parse_account_response_skips_leading_realtime_bytes() {
     let msg = b"Character created.";
     raw.extend_from_slice(&[0xA3, 0xAC, 0, msg.len() as u8]);
     raw.extend_from_slice(msg);
-    assert_eq!(
-        parse_account_response(&raw),
-        Some((0, "Character created.".to_string()))
-    );
+    assert_eq!(parse_account_response(&raw), Some((0, "Character created.".to_string())));
 
     // Incomplete trailer returns None
     assert_eq!(parse_account_response(&raw[..raw.len() - 3]), None);
@@ -65,9 +62,11 @@ fn parse_account_response_skips_leading_realtime_bytes() {
 
 #[test]
 fn delete_arms_only_on_exact_name_and_password() {
-    let mut st = LoginState::default();
-    st.delete_name = "Aldric".to_string();
-    st.delete_password = "pw".to_string();
+    let mut st = LoginState {
+        delete_name: "Aldric".to_string(),
+        delete_password: "pw".to_string(),
+        ..Default::default()
+    };
     assert!(!st.is_delete_armed());
 
     st.delete_confirm = "aldric".to_string(); // wrong case
@@ -89,7 +88,10 @@ fn layouts_fit_within_safe_bounds_across_aspect_ratios() {
 
         for c in [ll.card, cl.card, dl.card] {
             assert!(c.x >= 42.0 && c.y >= 48.0, "card too close to edge at {w}x{h}: {c:?}");
-            assert!(c.x + c.w <= w - 42.0 && c.y + c.h <= h - 48.0, "card overflows at {w}x{h}: {c:?}");
+            assert!(
+                c.x + c.w <= w - 42.0 && c.y + c.h <= h - 48.0,
+                "card overflows at {w}x{h}: {c:?}"
+            );
         }
         assert!(cl.btn_create.x + cl.btn_create.w < cl.btn_back.x);
         assert!(dl.btn_cancel.x + dl.btn_cancel.w < dl.btn_confirm_delete.x);

@@ -4,10 +4,10 @@ use super::*;
 fn ambient_score_generates_bounded_stereo_audio_across_all_moods() {
     let mut score = AmbientScore::new(48000);
     for (indoor, night, area_id) in [
-        (false, false, 1),  // DayTown
-        (false, true, 1),   // NightWilds
-        (true, false, 3),   // Dungeon
-        (true, true, 15),   // DeepRealm
+        (false, false, 1), // DayTown
+        (false, true, 1),  // NightWilds
+        (true, false, 3),  // Dungeon
+        (true, true, 15),  // DeepRealm
     ] {
         score.set_mood(indoor, night, area_id);
         let mut energy = 0.0f64;

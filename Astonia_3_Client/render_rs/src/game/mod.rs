@@ -3,5 +3,5 @@
 pub mod display_list;
 pub mod help;
 pub mod map;
-pub mod scene_build;
 pub mod overlays;
+pub mod scene_build;

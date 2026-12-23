@@ -12,82 +12,21 @@ fn manifest_path(root: &Path) -> PathBuf {
     root.join("Astonia_3_Client").join("render_rs").join("Cargo.toml")
 }
 
-#[cfg(windows)]
-fn find_vcvars64() -> Option<PathBuf> {
-    let pf86 = env::var_os("ProgramFiles(x86)")?;
-    let vswhere = PathBuf::from(pf86)
-        .join("Microsoft Visual Studio")
-        .join("Installer")
-        .join("vswhere.exe");
-    if !vswhere.is_file() {
-        return None;
-    }
-    let out = Command::new(vswhere)
-        .args([
-            "-latest",
-            "-products",
-            "*",
-            "-requires",
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-            "-property",
-            "installationPath",
-        ])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let install = String::from_utf8_lossy(&out.stdout).lines().next()?.trim().to_string();
-    if install.is_empty() {
-        return None;
-    }
-    let vcvars = PathBuf::from(install)
-        .join("VC")
-        .join("Auxiliary")
-        .join("Build")
-        .join("vcvars64.bat");
-    vcvars.is_file().then_some(vcvars)
-}
-
-#[cfg(windows)]
-fn run_cargo(args: &[String]) -> bool {
-    // If rc.exe is already on PATH (e.g. inside a VS Developer shell), run cargo directly.
-    let has_rc = Command::new("where.exe").arg("rc.exe").output().map(|o| o.status.success()).unwrap_or(false);
-    if has_rc {
-        return Command::new("cargo").args(args).status().map(|s| s.success()).unwrap_or(false);
-    }
-    let Some(vcvars) = find_vcvars64() else {
-        eprintln!("error: Visual Studio Build Tools with C++ workload not found (needed for rc.exe).");
-        return false;
-    };
-    use std::os::windows::process::CommandExt;
-    let mut line = format!("\"call \"{}\" >nul && cargo", vcvars.display());
-    for a in args {
-        if a.contains(' ') {
-            line.push_str(&format!(" \"{a}\""));
-        } else {
-            line.push(' ');
-            line.push_str(a);
-        }
-    }
-    line.push('"');
-    Command::new("cmd").args(["/C"]).raw_arg(&line).status().map(|s| s.success()).unwrap_or(false)
-}
-
-#[cfg(not(windows))]
 fn run_cargo(args: &[String]) -> bool {
     Command::new("cargo").args(args).status().map(|s| s.success()).unwrap_or(false)
 }
 
-fn cmd_build(root: &Path) -> bool {
+fn cmd_build(root: &Path, extra: &[String]) -> bool {
+    let dev = extra.iter().any(|a| a == "--dev");
     let manifest = manifest_path(root);
-    let args = vec![
-        "build".to_string(),
-        "--release".to_string(),
-        "--manifest-path".to_string(),
-        manifest.display().to_string(),
-    ];
-    println!("Building pure Rust Astonia 3 client...");
+    let mut args = vec!["build".to_string()];
+    if !dev {
+        args.push("--release".to_string());
+    }
+    args.push("--manifest-path".to_string());
+    args.push(manifest.display().to_string());
+    let profile = if dev { "debug" } else { "release" };
+    println!("Building pure Rust Astonia 3 client ({profile})...");
     if !run_cargo(&args) {
         return false;
     }
@@ -96,7 +35,7 @@ fn cmd_build(root: &Path) -> bool {
         .join("Astonia_3_Client")
         .join("render_rs")
         .join("target")
-        .join("release")
+        .join(profile)
         .join(format!("moac{ext}"));
     let dst_moac = root.join("Astonia_3_Client").join("moac").join(format!("moac{ext}"));
     let dst_root = root.join(format!("Astonia3{ext}"));
@@ -108,24 +47,161 @@ fn cmd_build(root: &Path) -> bool {
         eprintln!("error: failed to copy to {}: {e}", dst_root.display());
         return false;
     }
-    println!("\nBuild complete: {}", dst_root.display());
+    println!("\nBuild complete ({profile}): {}", dst_root.display());
     println!("           and: {}", dst_moac.display());
     true
 }
 
-fn cmd_test(root: &Path) -> bool {
+fn cmd_test(root: &Path, extra: &[String]) -> bool {
+    let release = extra.iter().any(|a| a == "--release");
+    let filters: Vec<&String> = extra.iter().filter(|a| *a != "--release").collect();
     let manifest = manifest_path(root);
-    let args = vec![
-        "test".to_string(),
-        "--release".to_string(),
-        "--manifest-path".to_string(),
-        manifest.display().to_string(),
-        "--lib".to_string(),
-        "--".to_string(),
-        "--test-threads=1".to_string(),
-    ];
-    println!("Running Astonia 3 Rust client unit tests...");
+    let mut args = vec!["test".to_string()];
+    if release {
+        args.push("--release".to_string());
+    }
+    args.push("--manifest-path".to_string());
+    args.push(manifest.display().to_string());
+    args.push("--lib".to_string());
+    args.push("--".to_string());
+    args.push("--test-threads=1".to_string());
+    for f in filters {
+        args.push(f.clone());
+    }
+    let profile = if release { "release" } else { "dev" };
+    println!("Running Astonia 3 Rust client unit tests ({profile})...");
     run_cargo(&args)
+}
+
+fn all_crates(root: &Path) -> [(&'static str, PathBuf); 4] {
+    [
+        ("astonia_proto", root.join("astonia_proto").join("Cargo.toml")),
+        ("astonia_server", root.join("astonia_server").join("Cargo.toml")),
+        ("astonia_render", manifest_path(root)),
+        ("xtask", root.join("xtask").join("Cargo.toml")),
+    ]
+}
+
+fn has_tool(name: &str, arg: &str) -> bool {
+    Command::new(name)
+        .arg(arg)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn cmd_check(root: &Path) -> bool {
+    for (name, manifest) in all_crates(root) {
+        println!("Checking {name}...");
+        let args = vec![
+            "check".to_string(),
+            "--all-targets".to_string(),
+            "--manifest-path".to_string(),
+            manifest.display().to_string(),
+        ];
+        if !run_cargo(&args) {
+            return false;
+        }
+    }
+    true
+}
+
+fn cmd_fmt(root: &Path, extra: &[String]) -> bool {
+    let check_only = extra.iter().any(|a| a == "--check");
+    for (name, manifest) in all_crates(root) {
+        println!("{} {name}...", if check_only { "Checking formatting of" } else { "Formatting" });
+        let mut args =
+            vec!["fmt".to_string(), "--manifest-path".to_string(), manifest.display().to_string()];
+        if check_only {
+            args.push("--".to_string());
+            args.push("--check".to_string());
+        }
+        if !run_cargo(&args) {
+            return false;
+        }
+    }
+    if has_tool("taplo", "--version") {
+        let mut cmd = Command::new("taplo");
+        cmd.current_dir(root).arg("fmt");
+        if check_only {
+            cmd.arg("--check");
+        }
+        println!("{} TOML files with taplo...", if check_only { "Checking" } else { "Formatting" });
+        if !cmd.status().map(|s| s.success()).unwrap_or(false) {
+            return false;
+        }
+    } else {
+        println!("note: `taplo` not found on PATH — skipping TOML formatting (install via `cargo install taplo-cli --locked`)");
+    }
+    true
+}
+
+fn cmd_lint(root: &Path) -> bool {
+    for (name, manifest) in all_crates(root) {
+        println!("Linting {name} (clippy -D warnings)...");
+        let args = vec![
+            "clippy".to_string(),
+            "--manifest-path".to_string(),
+            manifest.display().to_string(),
+            "--all-targets".to_string(),
+            "--".to_string(),
+            "-D".to_string(),
+            "warnings".to_string(),
+        ];
+        if !run_cargo(&args) {
+            return false;
+        }
+    }
+    if has_tool("taplo", "--version") {
+        println!("Validating TOML files with taplo...");
+        if !Command::new("taplo")
+            .current_dir(root)
+            .arg("check")
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            return false;
+        }
+    } else {
+        println!("note: `taplo` not found on PATH — skipping TOML validation (install via `cargo install taplo-cli --locked`)");
+    }
+    true
+}
+
+fn cmd_deny(root: &Path) -> bool {
+    if !has_tool("cargo-deny", "--version") {
+        eprintln!(
+            "error: `cargo-deny` not found — install via `cargo install cargo-deny --locked`."
+        );
+        return false;
+    }
+    let deny_cfg = root.join("deny.toml").display().to_string();
+    for (name, manifest) in all_crates(root) {
+        println!("Auditing {name} with cargo-deny...");
+        let args = vec![
+            "deny".to_string(),
+            "--manifest-path".to_string(),
+            manifest.display().to_string(),
+            "--config".to_string(),
+            deny_cfg.clone(),
+            "check".to_string(),
+            "--hide-inclusion-graph".to_string(),
+        ];
+        if !run_cargo(&args) {
+            return false;
+        }
+    }
+    true
+}
+
+fn cmd_verify(root: &Path, extra: &[String]) -> bool {
+    cmd_fmt(root, &["--check".to_string()])
+        && cmd_lint(root)
+        && cmd_test_server(root)
+        && cmd_test(root, extra)
 }
 
 fn cmd_play(root: &Path, extra: &[String]) -> bool {
@@ -145,18 +221,68 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
         eprintln!("error: {} not found — run `cargo xtask build` first.", exe.display());
         return false;
     }
-    let script = if let Some(shot) = extra.first() {
-        format!("wait 2000; shot {shot}; stats; quit")
+    let mut mage = false;
+    let mut server: Option<&str> = None;
+    let mut wait_ms: &str = "2000";
+    let mut custom_script: Option<&str> = None;
+    let mut shot: Option<&str> = None;
+
+    let mut i = 0;
+    while i < extra.len() {
+        match extra[i].as_str() {
+            "--mage" => mage = true,
+            "--server" => {
+                let Some(val) = extra.get(i + 1) else {
+                    eprintln!("error: --server requires an address (e.g. 127.0.0.1:5557)");
+                    return false;
+                };
+                server = Some(val.as_str());
+                i += 1;
+            }
+            "--wait" => {
+                let Some(val) = extra.get(i + 1) else {
+                    eprintln!("error: --wait requires milliseconds");
+                    return false;
+                };
+                wait_ms = val.as_str();
+                i += 1;
+            }
+            "--script" => {
+                let Some(val) = extra.get(i + 1) else {
+                    eprintln!("error: --script requires an autotest script string");
+                    return false;
+                };
+                custom_script = Some(val.as_str());
+                i += 1;
+            }
+            arg if shot.is_none() => shot = Some(arg),
+            other => {
+                eprintln!("error: unexpected qa argument '{other}'");
+                return false;
+            }
+        }
+        i += 1;
+    }
+
+    let script = if let Some(s) = custom_script {
+        s.to_string()
+    } else if let Some(path) = shot {
+        format!("wait {wait_ms}; shot {path}; stats; quit")
     } else {
-        "wait 2000; stats; quit".to_string()
+        format!("wait {wait_ms}; stats; quit")
     };
-    let ok = Command::new(exe)
-        .env("MOAC_HIDDEN", "1")
-        .env("MOAC_AUTOTEST", script)
-        .args(["-u", "QATest", "-p", "qatest"])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
+
+    let mut cmd = Command::new(exe);
+    cmd.env("MOAC_HIDDEN", "1").env("MOAC_AUTOTEST", script);
+    if mage {
+        cmd.args(["-u", "QAMage", "-p", "qamage"]);
+    } else {
+        cmd.args(["-u", "QATest", "-p", "qatest"]);
+    }
+    if let Some(addr) = server {
+        cmd.args(["-server", addr]);
+    }
+    let ok = cmd.status().map(|s| s.success()).unwrap_or(false);
     let log_path = root.join("Astonia_3_Client").join("moac").join("autotest.log");
     if let Ok(log) = fs::read_to_string(&log_path) {
         print!("{log}");
@@ -165,31 +291,30 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
     ok
 }
 
-fn run_cargo_plain(args: &[String]) -> bool {
-    Command::new("cargo").args(args).status().map(|s| s.success()).unwrap_or(false)
-}
-
 fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
+    let dev = extra.iter().any(|a| a == "--dev");
+    let srv_args: Vec<&String> = extra.iter().filter(|a| *a != "--dev").collect();
     let manifest = root.join("astonia_server").join("Cargo.toml");
-    let build_args = vec![
-        "build".to_string(),
-        "--release".to_string(),
-        "--manifest-path".to_string(),
-        manifest.display().to_string(),
-    ];
-    println!("Building pure Rust Astonia 3 server (SQLite)...");
-    if !run_cargo_plain(&build_args) {
+    let mut build_args = vec!["build".to_string()];
+    if !dev {
+        build_args.push("--release".to_string());
+    }
+    build_args.push("--manifest-path".to_string());
+    build_args.push(manifest.display().to_string());
+    let profile = if dev { "debug" } else { "release" };
+    println!("Building pure Rust Astonia 3 server ({profile}, SQLite)...");
+    if !run_cargo(&build_args) {
         return false;
     }
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let exe = root
         .join("astonia_server")
         .join("target")
-        .join("release")
+        .join(profile)
         .join(format!("astonia_server{ext}"));
     Command::new(exe)
         .current_dir(root)
-        .args(extra)
+        .args(srv_args)
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -199,12 +324,13 @@ fn cmd_test_server(root: &Path) -> bool {
     let proto_manifest = root.join("astonia_proto").join("Cargo.toml");
     let srv_manifest = root.join("astonia_server").join("Cargo.toml");
     println!("Running astonia_proto unit tests...");
-    let ok1 = run_cargo_plain(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
+    let ok1 =
+        run_cargo(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
     if !ok1 {
         return false;
     }
     println!("Running astonia_server unit tests...");
-    run_cargo_plain(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
+    run_cargo(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
 }
 
 fn cmd_server(root: &Path, extra: &[String]) -> bool {
@@ -228,13 +354,22 @@ fn print_help() {
     println!("Usage: cargo xtask <command>");
     println!();
     println!("Commands:");
-    println!("  build              Build release client (Astonia3 + moac)");
-    println!("  test               Run client unit tests (--release --lib --test-threads=1)");
-    println!("  play [args...]     Launch Astonia3");
-    println!("  qa [shot.png]      Run silent headless QA check as QATest");
-    println!("  server [--legacy]  Start pure-Rust Docker server (or legacy C + MariaDB stack)");
-    println!("  server-rs [args]   Build and run pure-Rust server (SQLite, no Docker)");
-    println!("  test-server        Run astonia_proto and astonia_server unit tests");
+    println!(
+        "  build [--dev]              Build client (release by default; --dev for fast iteration)"
+    );
+    println!("  check                      Run cargo check --all-targets across all 4 crates");
+    println!("  fmt [--check]              Format (or check) Rust crates and TOML files");
+    println!("  lint                       Run clippy --all-targets -- -D warnings + taplo check");
+    println!("  deny                       Run cargo-deny audit across all 4 crates");
+    println!("  test [--release] [filter]  Run client unit tests (dev profile, --test-threads=1)");
+    println!("  test-server                Run astonia_proto and astonia_server unit tests");
+    println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
+    println!("  play [args...]             Launch Astonia3");
+    println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
+    println!(
+        "  server [--legacy]          Start pure-Rust Docker server (or legacy C + MariaDB stack)"
+    );
+    println!("  server-rs [--dev] [args]   Build and run pure-Rust server (SQLite, no Docker)");
 }
 
 fn main() -> ExitCode {
@@ -246,8 +381,13 @@ fn main() -> ExitCode {
     };
     let rest = &args[1..];
     let ok = match cmd {
-        "build" => cmd_build(&root),
-        "test" => cmd_test(&root),
+        "build" => cmd_build(&root, rest),
+        "check" => cmd_check(&root),
+        "fmt" => cmd_fmt(&root, rest),
+        "lint" => cmd_lint(&root),
+        "deny" => cmd_deny(&root),
+        "test" => cmd_test(&root, rest),
+        "verify" => cmd_verify(&root, rest),
         "play" => cmd_play(&root, rest),
         "qa" => cmd_qa(&root, rest),
         "server" => cmd_server(&root, rest),
@@ -263,5 +403,9 @@ fn main() -> ExitCode {
             false
         }
     };
-    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

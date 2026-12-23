@@ -1,13 +1,16 @@
 //! Remaining GUI globals, cursor management, input state, clipboard paste, and keyboard dispatch.
 //! Direct ABI-compatible port of lines 49-1009 of `Astonia_3_Client/moac/gui.c`.
 
-use crate::{hd_overlay_captures_mouse, hd_set_cam_subpixel, hd_set_cam_world_pos, hd_unproject_world, RENDER_CFG};
-use crate::game::display_list::{TARGET_LOCK};
-use crate::game::map::{set_map_values};
-use crate::app::{APP};
+use crate::app::APP;
+use crate::game::display_list::TARGET_LOCK;
+use crate::game::map::set_map_values;
 use crate::net::protocol::{cmd_speed, cmd_stop};
 use crate::platform;
 use crate::sprite::PLR_GFX_OFF;
+use crate::{
+    hd_overlay_captures_mouse, hd_set_cam_subpixel, hd_set_cam_world_pos, hd_unproject_world,
+    RENDER_CFG,
+};
 use std::io::Write;
 use winit::window::CursorIcon;
 
@@ -19,11 +22,11 @@ use crate::gui::layout::{gui_get_modern_drawer_rects, CBut, CDot};
 use crate::gui::math::set_mapadd;
 use crate::gui::panels::{CKeyTab, CSklTab};
 use crate::gui::pick::{
-    get_near_button, get_near_char, get_near_ground, get_near_item, get_skl_look,
-    is_fkey_use_item, set_button_flags, set_conoff, set_skloff, set_skltab,
+    get_near_button, get_near_char, get_near_ground, get_near_item, get_skl_look, is_fkey_use_item,
+    set_button_flags, set_conoff, set_skloff, set_skltab,
 };
 use crate::gui::popups::{get_color, get_teleport, POPUP_STATE};
-use crate::net::{CON, VITALS, NET, SYNC, PLAYER_STATE, WORLD};
+use crate::net::{CON, NET, PLAYER_STATE, SYNC, VITALS, WORLD};
 
 // Constants matching `gui.c` / `gui.h` / `client.h` / `sprite.h`
 pub const MAXHELP: i32 = 24;
@@ -238,14 +241,13 @@ const fn name32(s: &[u8]) -> [u8; 32] {
 
 const fn make_keytab(
     keycode: i32,
-    vki: i32,
-    vkc: i32,
-    vks: i32,
+    vk: [i32; 3],
     name: &[u8],
     tgt: i32,
     cl_spell: i32,
     skill: i32,
 ) -> CKeyTab {
+    let [vki, vkc, vks] = vk;
     CKeyTab {
         keycode,
         userdef: 0,
@@ -259,8 +261,6 @@ const fn make_keytab(
         usetime: 0,
     }
 }
-
-
 
 /// Display, frame-pacing, and rendering flags previously owned by `gui.c`.
 #[derive(Copy, Clone)]
@@ -342,25 +342,55 @@ pub static mut GUI_PANEL: GuiPanels = GuiPanels::new();
 /// Palette colors initialized from `rgb2scr` in `main_init`.
 #[derive(Copy, Clone)]
 pub struct GuiColors {
-    pub health: u16, pub mana: u16, pub endurance: u16, pub shield: u16,
-    pub white: u16, pub lightgray: u16, pub gray: u16, pub darkgray: u16, pub black: u16,
-    pub lightred: u16, pub red: u16, pub darkred: u16,
-    pub lightgreen: u16, pub green: u16, pub darkgreen: u16,
-    pub lightblue: u16, pub blue: u16, pub darkblue: u16,
+    pub health: u16,
+    pub mana: u16,
+    pub endurance: u16,
+    pub shield: u16,
+    pub white: u16,
+    pub lightgray: u16,
+    pub gray: u16,
+    pub darkgray: u16,
+    pub black: u16,
+    pub lightred: u16,
+    pub red: u16,
+    pub darkred: u16,
+    pub lightgreen: u16,
+    pub green: u16,
+    pub darkgreen: u16,
+    pub lightblue: u16,
+    pub blue: u16,
+    pub darkblue: u16,
     pub text: u16,
-    pub lightorange: u16, pub orange: u16, pub darkorange: u16,
+    pub lightorange: u16,
+    pub orange: u16,
+    pub darkorange: u16,
 }
 
 impl GuiColors {
     pub const fn new() -> Self {
         Self {
-            health: 0, mana: 0, endurance: 0, shield: 0,
-            white: 0, lightgray: 0, gray: 0, darkgray: 0, black: 0,
-            lightred: 0, red: 0, darkred: 0,
-            lightgreen: 0, green: 0, darkgreen: 0,
-            lightblue: 0, blue: 0, darkblue: 0,
+            health: 0,
+            mana: 0,
+            endurance: 0,
+            shield: 0,
+            white: 0,
+            lightgray: 0,
+            gray: 0,
+            darkgray: 0,
+            black: 0,
+            lightred: 0,
+            red: 0,
+            darkred: 0,
+            lightgreen: 0,
+            green: 0,
+            darkgreen: 0,
+            lightblue: 0,
+            blue: 0,
+            darkblue: 0,
             text: 0,
-            lightorange: 0, orange: 0, darkorange: 0,
+            lightorange: 0,
+            orange: 0,
+            darkorange: 0,
         }
     }
 }
@@ -378,13 +408,7 @@ pub struct GuiRuntime {
 
 impl GuiRuntime {
     pub const fn new() -> Self {
-        Self {
-            now: 0,
-            fkeyitem: [0; 4],
-            hitsel: [0u8; 256],
-            oldconcnt: 0,
-            title_cache: [0u8; 256],
-        }
+        Self { now: 0, fkeyitem: [0; 4], hitsel: [0u8; 256], oldconcnt: 0, title_cache: [0u8; 256] }
     }
 }
 
@@ -397,11 +421,7 @@ pub struct GuiBuffers {
 
 impl GuiBuffers {
     pub const fn new() -> Self {
-        Self {
-            dot_vec: Vec::new(),
-            but_vec: Vec::new(),
-            skltab_vec: Vec::new(),
-        }
+        Self { dot_vec: Vec::new(), but_vec: Vec::new(), skltab_vec: Vec::new() }
     }
 }
 
@@ -411,19 +431,35 @@ pub static mut GUI_BUFS: GuiBuffers = GuiBuffers::new();
 /// Mouse and modifier input state.
 #[derive(Copy, Clone)]
 pub struct InputState {
-    pub mousex: i32, pub mousey: i32,
-    pub vk_shift: i32, pub vk_control: i32, pub vk_alt: i32,
-    pub vk_rbut: i32, pub vk_lbut: i32,
-    pub mousedx: i32, pub mousedy: i32,
-    pub vk_item: i32, pub vk_char: i32, pub vk_spell: i32,
+    pub mousex: i32,
+    pub mousey: i32,
+    pub vk_shift: i32,
+    pub vk_control: i32,
+    pub vk_alt: i32,
+    pub vk_rbut: i32,
+    pub vk_lbut: i32,
+    pub mousedx: i32,
+    pub mousedy: i32,
+    pub vk_item: i32,
+    pub vk_char: i32,
+    pub vk_spell: i32,
 }
 
 impl InputState {
     pub const fn new() -> Self {
         Self {
-            mousex: 0, mousey: 0, vk_shift: 0, vk_control: 0, vk_alt: 0,
-            vk_rbut: 0, vk_lbut: 0,
-            mousedx: 0, mousedy: 0, vk_item: 0, vk_char: 0, vk_spell: 0,
+            mousex: 0,
+            mousey: 0,
+            vk_shift: 0,
+            vk_control: 0,
+            vk_alt: 0,
+            vk_rbut: 0,
+            vk_lbut: 0,
+            mousedx: 0,
+            mousedy: 0,
+            vk_item: 0,
+            vk_char: 0,
+            vk_spell: 0,
         }
     }
 }
@@ -432,22 +468,48 @@ impl InputState {
 #[derive(Copy, Clone)]
 pub struct SelectionState {
     pub plrmn: i32,
-    pub mapsel: i32, pub itmsel: i32, pub chrsel: i32,
-    pub invsel: i32, pub weasel: i32, pub consel: i32,
-    pub splsel: i32, pub sklsel: i32, pub butsel: i32,
-    pub telsel: i32, pub helpsel: i32, pub questsel: i32,
-    pub colsel: i32, pub skl_look_sel: i32,
-    pub capbut: i32, pub takegold: i32,
-    pub lcmd: i32, pub rcmd: i32,
+    pub mapsel: i32,
+    pub itmsel: i32,
+    pub chrsel: i32,
+    pub invsel: i32,
+    pub weasel: i32,
+    pub consel: i32,
+    pub splsel: i32,
+    pub sklsel: i32,
+    pub butsel: i32,
+    pub telsel: i32,
+    pub helpsel: i32,
+    pub questsel: i32,
+    pub colsel: i32,
+    pub skl_look_sel: i32,
+    pub capbut: i32,
+    pub takegold: i32,
+    pub lcmd: i32,
+    pub rcmd: i32,
 }
 
 impl SelectionState {
     pub const fn new() -> Self {
         Self {
             plrmn: 0,
-            mapsel: 0, itmsel: 0, chrsel: 0, invsel: 0, weasel: 0, consel: 0,
-            splsel: 0, sklsel: 0, butsel: 0, telsel: 0, helpsel: 0, questsel: 0,
-            colsel: 0, skl_look_sel: 0, capbut: -1, takegold: 0, lcmd: 0, rcmd: 0,
+            mapsel: 0,
+            itmsel: 0,
+            chrsel: 0,
+            invsel: 0,
+            weasel: 0,
+            consel: 0,
+            splsel: 0,
+            sklsel: 0,
+            butsel: 0,
+            telsel: 0,
+            helpsel: 0,
+            questsel: 0,
+            colsel: 0,
+            skl_look_sel: 0,
+            capbut: -1,
+            takegold: 0,
+            lcmd: 0,
+            rcmd: 0,
         }
     }
 }
@@ -456,8 +518,6 @@ pub static mut INPUT: InputState = InputState::new();
 pub static mut SEL: SelectionState = SelectionState::new();
 
 #[allow(non_upper_case_globals)]
-#[allow(non_upper_case_globals)]
-
 pub static weatab: [i32; 12] = [9, 6, 8, 11, 0, 1, 2, 4, 5, 3, 7, 10];
 pub static weaname: [[u8; 32]; 12] = [
     name32(b"RING"),
@@ -475,46 +535,40 @@ pub static weaname: [[u8; 32]; 12] = [
 ];
 
 pub static mut keytab: [CKeyTab; 30] = [
-    make_keytab(b'1' as i32, 0, 1, 0, b"FIREBALL", TGT_CHR, CL_FIREBALL, V_FIREBALL),
-    make_keytab(b'2' as i32, 0, 1, 0, b"LIGHTNINGBALL", TGT_CHR, CL_BALL, V_FLASH),
-    make_keytab(b'3' as i32, 0, 1, 0, b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
-    make_keytab(b'4' as i32, 0, 1, 0, b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
-    make_keytab(b'5' as i32, 0, 1, 0, b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
-    make_keytab(b'6' as i32, 0, 1, 0, b"BLESS", TGT_CHR, CL_BLESS, V_BLESS),
-    make_keytab(b'7' as i32, 0, 1, 0, b"HEAL", TGT_CHR, CL_HEAL, V_HEAL),
-    make_keytab(b'8' as i32, 0, 1, 0, b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
-    make_keytab(b'9' as i32, 0, 1, 0, b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
-    make_keytab(b'0' as i32, 0, 1, 0, b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
-    make_keytab(b'1' as i32, 0, 1, 1, b"FIREBALL", TGT_CHR, CL_FIREBALL, V_FIREBALL),
-    make_keytab(b'2' as i32, 0, 1, 1, b"LIGHTNINGBALL", TGT_CHR, CL_BALL, V_FLASH),
-    make_keytab(b'3' as i32, 0, 1, 1, b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
-    make_keytab(b'4' as i32, 0, 1, 1, b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
-    make_keytab(b'5' as i32, 0, 1, 1, b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
-    make_keytab(b'6' as i32, 0, 1, 1, b"BLESS", TGT_CHR, CL_BLESS, V_BLESS),
-    make_keytab(b'7' as i32, 0, 1, 1, b"HEAL", TGT_CHR, CL_HEAL, V_HEAL),
-    make_keytab(b'8' as i32, 0, 1, 1, b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
-    make_keytab(b'9' as i32, 0, 1, 1, b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
-    make_keytab(b'0' as i32, 0, 1, 1, b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
-    make_keytab(b'1' as i32, 0, 0, 1, b"FIREBALL", TGT_MAP, CL_FIREBALL, V_FIREBALL),
-    make_keytab(b'2' as i32, 0, 0, 1, b"LIGHTNINGBALL", TGT_MAP, CL_BALL, V_FLASH),
-    make_keytab(b'3' as i32, 0, 0, 1, b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
-    make_keytab(b'4' as i32, 0, 0, 1, b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
-    make_keytab(b'5' as i32, 0, 0, 1, b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
-    make_keytab(b'6' as i32, 0, 0, 1, b"BLESS SELF", TGT_SLF, CL_BLESS, V_BLESS),
-    make_keytab(b'7' as i32, 0, 0, 1, b"HEAL SELF", TGT_SLF, CL_HEAL, V_HEAL),
-    make_keytab(b'8' as i32, 0, 0, 1, b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
-    make_keytab(b'9' as i32, 0, 0, 1, b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
-    make_keytab(b'0' as i32, 0, 0, 1, b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'1' as i32, [0, 1, 0], b"FIREBALL", TGT_CHR, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'2' as i32, [0, 1, 0], b"LIGHTNINGBALL", TGT_CHR, CL_BALL, V_FLASH),
+    make_keytab(b'3' as i32, [0, 1, 0], b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
+    make_keytab(b'4' as i32, [0, 1, 0], b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
+    make_keytab(b'5' as i32, [0, 1, 0], b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
+    make_keytab(b'6' as i32, [0, 1, 0], b"BLESS", TGT_CHR, CL_BLESS, V_BLESS),
+    make_keytab(b'7' as i32, [0, 1, 0], b"HEAL", TGT_CHR, CL_HEAL, V_HEAL),
+    make_keytab(b'8' as i32, [0, 1, 0], b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
+    make_keytab(b'9' as i32, [0, 1, 0], b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
+    make_keytab(b'0' as i32, [0, 1, 0], b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'1' as i32, [0, 1, 1], b"FIREBALL", TGT_CHR, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'2' as i32, [0, 1, 1], b"LIGHTNINGBALL", TGT_CHR, CL_BALL, V_FLASH),
+    make_keytab(b'3' as i32, [0, 1, 1], b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
+    make_keytab(b'4' as i32, [0, 1, 1], b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
+    make_keytab(b'5' as i32, [0, 1, 1], b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
+    make_keytab(b'6' as i32, [0, 1, 1], b"BLESS", TGT_CHR, CL_BLESS, V_BLESS),
+    make_keytab(b'7' as i32, [0, 1, 1], b"HEAL", TGT_CHR, CL_HEAL, V_HEAL),
+    make_keytab(b'8' as i32, [0, 1, 1], b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
+    make_keytab(b'9' as i32, [0, 1, 1], b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
+    make_keytab(b'0' as i32, [0, 1, 1], b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'1' as i32, [0, 0, 1], b"FIREBALL", TGT_MAP, CL_FIREBALL, V_FIREBALL),
+    make_keytab(b'2' as i32, [0, 0, 1], b"LIGHTNINGBALL", TGT_MAP, CL_BALL, V_FLASH),
+    make_keytab(b'3' as i32, [0, 0, 1], b"FLASH", TGT_SLF, CL_FLASH, V_FLASH),
+    make_keytab(b'4' as i32, [0, 0, 1], b"FREEZE", TGT_SLF, CL_FREEZE, V_FREEZE),
+    make_keytab(b'5' as i32, [0, 0, 1], b"SHIELD", TGT_SLF, CL_MAGICSHIELD, V_MAGICSHIELD),
+    make_keytab(b'6' as i32, [0, 0, 1], b"BLESS SELF", TGT_SLF, CL_BLESS, V_BLESS),
+    make_keytab(b'7' as i32, [0, 0, 1], b"HEAL SELF", TGT_SLF, CL_HEAL, V_HEAL),
+    make_keytab(b'8' as i32, [0, 0, 1], b"WARCRY", TGT_SLF, CL_WARCRY, V_WARCRY),
+    make_keytab(b'9' as i32, [0, 0, 1], b"PULSE", TGT_SLF, CL_PULSE, V_PULSE),
+    make_keytab(b'0' as i32, [0, 0, 1], b"FIRERING", TGT_SLF, CL_FIREBALL, V_FIREBALL),
 ];
 pub static max_keytab: i32 = 30;
 
-
-
-
-
 #[allow(non_upper_case_globals)]
-
-
 #[inline]
 fn mapmn(x: usize, y: usize) -> usize {
     x + y * MAPDX
@@ -549,8 +603,9 @@ pub unsafe fn set_cmd_cursor(cmd: i32) {
         CMD_CON_BUY | CMD_CON_FASTBUY | CMD_CON_SELL | CMD_CON_FASTSELL => {
             GameCursor::System(CursorIcon::Pointer)
         }
-        CMD_MAP_LOOK | CMD_ITM_LOOK | CMD_CHR_LOOK | CMD_INV_LOOK | CMD_WEA_LOOK
-        | CMD_CON_LOOK => GameCursor::System(CursorIcon::Help),
+        CMD_MAP_LOOK | CMD_ITM_LOOK | CMD_CHR_LOOK | CMD_INV_LOOK | CMD_WEA_LOOK | CMD_CON_LOOK => {
+            GameCursor::System(CursorIcon::Help)
+        }
         CMD_MAP_CAST_L | CMD_ITM_CAST_L | CMD_CHR_CAST_L | CMD_MAP_CAST_R | CMD_ITM_CAST_R
         | CMD_CHR_CAST_R => GameCursor::Spell,
         CMD_SPL_SET_L | CMD_SPL_SET_R | CMD_SPEED0 | CMD_SPEED1 | CMD_SPEED2 | CMD_COMBAT0
@@ -574,8 +629,10 @@ pub unsafe fn set_cmd_cursor(cmd: i32) {
 pub fn set_cmd_key_states() {
     unsafe {
         INPUT.vk_shift = if platform::shift_down() { 0x8000 } else { 0 };
-        INPUT.vk_control = if platform::ctrl_down() || crate::autotest::force_ctrl() { 0x8000 } else { 0 };
-        INPUT.vk_alt = if platform::alt_down() || crate::autotest::force_alt() { 0x8000 } else { 0 };
+        INPUT.vk_control =
+            if platform::ctrl_down() || crate::autotest::force_ctrl() { 0x8000 } else { 0 };
+        INPUT.vk_alt =
+            if platform::alt_down() || crate::autotest::force_alt() { 0x8000 } else { 0 };
 
         INPUT.vk_char = INPUT.vk_control;
         INPUT.vk_item = INPUT.vk_shift;
@@ -601,7 +658,14 @@ pub unsafe fn set_cmd_states() {
     let cam_wx = (PLAYER_STATE.originx - PLAYER_STATE.originy) as f32 * 20.0 + PLR_GFX_OFF.fx;
     let cam_wy = (PLAYER_STATE.originx + PLAYER_STATE.originy) as f32 * 10.0 + PLR_GFX_OFF.fy;
     hd_set_cam_world_pos(cam_wx, cam_wy);
-    crate::autotest::record_cam_sample(cam_wx, cam_wy, crate::RENDER_CFG.subtick_alpha, SYNC.tick, WORLD.map[cmn].step, WORLD.map[cmn].duration, PLAYER_STATE.originx, PLAYER_STATE.originy);
+    crate::autotest::record_cam_sample(
+        (cam_wx, cam_wy),
+        crate::RENDER_CFG.subtick_alpha,
+        SYNC.tick,
+        WORLD.map[cmn].step,
+        WORLD.map[cmn].duration,
+        (PLAYER_STATE.originx, PLAYER_STATE.originy),
+    );
 
     if GUI_PANEL.update_skltab != 0 {
         set_skltab();
@@ -714,7 +778,8 @@ pub unsafe fn set_cmd_states() {
         let sx = INPUT.mousex + VIEW.x_offset;
         let sy = INPUT.mousey + VIEW.y_offset;
         let target_active = crate::game::display_list::TARGET_LOCK.kind == 1;
-        let rect = crate::gui::layout::compute_modern_tutor_rect(VIEW.XRES, VIEW.YRES, target_active, 3);
+        let rect =
+            crate::gui::layout::compute_modern_tutor_rect(VIEW.XRES, VIEW.YRES, target_active, 3);
         let hit = crate::gui::layout::hit_test_modern_tutor(sx, sy, rect);
         if hit == 1 {
             SEL.butsel = BUT_HELP_MISC;
@@ -735,20 +800,19 @@ pub unsafe fn set_cmd_states() {
             );
             let lx = INPUT.mousex - px0;
             let ly = INPUT.mousey - py0;
-            let (reopen_mask, total_pages) = if GUI_PANEL.display_quest != 0 && GUI_PANEL.display_quest != 10 {
-                let snap = crate::questlog::get_quest_page_snapshot(
-                    GUI_PANEL.display_quest,
-                    crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
-                );
-                (snap.reopen_mask, snap.total_pages)
-            } else {
-                (0, 1)
-            };
+            let (reopen_mask, total_pages) =
+                if GUI_PANEL.display_quest != 0 && GUI_PANEL.display_quest != 10 {
+                    let snap = crate::questlog::get_quest_page_snapshot(
+                        GUI_PANEL.display_quest,
+                        crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
+                    );
+                    (snap.reopen_mask, snap.total_pages)
+                } else {
+                    (0, 1)
+                };
             match crate::gui::layout::hit_test_modern_help_quest(
-                lx,
-                ly,
-                px1 - px0,
-                py1 - py0,
+                (lx, ly),
+                (px1 - px0, py1 - py0),
                 GUI_PANEL.display_help,
                 GUI_PANEL.display_quest,
                 reopen_mask,
@@ -785,14 +849,12 @@ pub unsafe fn set_cmd_states() {
         } else {
             let (hx, hy, close_x, close_y, nav_y, prev_x, next_x) =
                 (INPUT.mousex, INPUT.mousey, 208, 46, 421, 186, 209);
-            if hx >= 0 && hx <= 222 && hy >= 40 && hy <= 434 {
+            if (0..=222).contains(&hx) && (40..=434).contains(&hy) {
                 SEL.butsel = BUT_HELP_MISC;
 
                 if GUI_PANEL.display_help == 1
-                    && hx >= 7
-                    && hx <= 136
-                    && hy >= 234
-                    && hy <= 234 + MAXHELP * 10
+                    && (7..=136).contains(&hx)
+                    && (234..=234 + MAXHELP * 10).contains(&hy)
                 {
                     SEL.helpsel = (hy - 234) / 10 + 2;
                     if hx > 110 {
@@ -803,7 +865,7 @@ pub unsafe fn set_cmd_states() {
                     }
                 }
 
-                if GUI_PANEL.display_quest != 0 && hx >= 165 && hx <= 199 {
+                if GUI_PANEL.display_quest != 0 && (165..=199).contains(&hx) {
                     let tmp = (hy - 55) / 40;
                     let y = tmp * 40 + 55;
                     if (0..=8).contains(&tmp) && hy >= y && hy <= y + 10 {
@@ -852,7 +914,12 @@ pub unsafe fn set_cmd_states() {
             {
                 in_modern_drawer = true;
             }
-            if CON.cnt > 0 && INPUT.mousex >= cx0 && INPUT.mousex <= cx1 && INPUT.mousey >= cy0 && INPUT.mousey <= cy1 {
+            if CON.cnt > 0
+                && INPUT.mousex >= cx0
+                && INPUT.mousex <= cx1
+                && INPUT.mousey >= cy0
+                && INPUT.mousey <= cy1
+            {
                 in_modern_drawer = true;
             }
             if CON.cnt == 0
@@ -868,8 +935,12 @@ pub unsafe fn set_cmd_states() {
         let mx = INPUT.mousex;
         let my = INPUT.mousey;
         if GUI_PANEL.show_look != 0
-            && ((RENDER_CFG.modern_hud != 0 && (432..=456).contains(&mx) && (58..=82).contains(&my))
-                || (RENDER_CFG.modern_hud == 0 && (643..=650).contains(&mx) && (53..=60).contains(&my)))
+            && ((RENDER_CFG.modern_hud != 0
+                && (432..=456).contains(&mx)
+                && (58..=82).contains(&my))
+                || (RENDER_CFG.modern_hud == 0
+                    && (643..=650).contains(&mx)
+                    && (53..=60).contains(&my)))
         {
             SEL.butsel = BUT_NOLOOK;
         }
@@ -882,10 +953,10 @@ pub unsafe fn set_cmd_states() {
                 && INPUT.mousey < VIEW.YRES - VIEW.y_offset
         } else if RENDER_CFG.widescreen == 0 {
             !(*(&raw const GUI_BUFS.dot_vec)).is_empty()
-                && INPUT.mousex >= GUI_BUFS.dot_vec[(DOT_MTL) as usize].x
-                && INPUT.mousey >= GUI_BUFS.dot_vec[(DOT_MTL) as usize].y
-                && INPUT.mousex < GUI_BUFS.dot_vec[(DOT_MBR) as usize].x
-                && INPUT.mousey < GUI_BUFS.dot_vec[(DOT_MBR) as usize].y
+                && INPUT.mousex >= GUI_BUFS.dot_vec[DOT_MTL].x
+                && INPUT.mousey >= GUI_BUFS.dot_vec[DOT_MTL].y
+                && INPUT.mousex < GUI_BUFS.dot_vec[DOT_MBR].x
+                && INPUT.mousey < GUI_BUFS.dot_vec[DOT_MBR].y
         } else {
             let mx = INPUT.mousex;
             INPUT.mousex >= -VIEW.x_offset
@@ -903,9 +974,14 @@ pub unsafe fn set_cmd_states() {
                 SEL.chrsel = get_near_char(wmx, wmy);
             }
             if SEL.chrsel == -1 && INPUT.vk_item != 0 {
-                SEL.itmsel = get_near_item(wmx, wmy, CMF_USE | CMF_TAKE, PLAYER_STATE.csprite as i32);
+                SEL.itmsel =
+                    get_near_item(wmx, wmy, CMF_USE | CMF_TAKE, PLAYER_STATE.csprite as i32);
             }
-            if SEL.chrsel == -1 && SEL.itmsel == -1 && INPUT.vk_char == 0 && (INPUT.vk_item == 0 || PLAYER_STATE.csprite != 0) {
+            if SEL.chrsel == -1
+                && SEL.itmsel == -1
+                && INPUT.vk_char == 0
+                && (INPUT.vk_item == 0 || PLAYER_STATE.csprite != 0)
+            {
                 SEL.mapsel = get_near_ground(wmx, wmy);
             }
             if SEL.mapsel != -1 || SEL.itmsel != -1 || SEL.chrsel != -1 {
@@ -914,13 +990,16 @@ pub unsafe fn set_cmd_states() {
         }
     }
 
-    if GUI_RT.hitsel[0] == 0 && SEL.butsel == -1 && (RENDER_CFG.modern_hud == 0 || RENDER_CFG.drawer_mode != 0 || CON.cnt > 0)
+    if GUI_RT.hitsel[0] == 0
+        && SEL.butsel == -1
+        && (RENDER_CFG.modern_hud == 0 || RENDER_CFG.drawer_mode != 0 || CON.cnt > 0)
     {
         SEL.butsel = get_near_button(INPUT.mousex, INPUT.mousey);
         let bs = SEL.butsel;
         if RENDER_CFG.modern_hud != 0 && bs != -1 {
             let mut allow = false;
-            if (RENDER_CFG.drawer_mode == 1 || CON.cnt > 0) && (BUT_WEA_BEG..=BUT_WEA_END).contains(&bs)
+            if (RENDER_CFG.drawer_mode == 1 || CON.cnt > 0)
+                && (BUT_WEA_BEG..=BUT_WEA_END).contains(&bs)
             {
                 allow = true;
             }
@@ -977,13 +1056,28 @@ pub unsafe fn set_cmd_states() {
         SEL.lcmd = CMD_MAP_DROP;
     }
 
-    if SEL.itmsel != -1 && INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && (WORLD.map[SEL.itmsel as usize].flags & CMF_USE) != 0 {
+    if SEL.itmsel != -1
+        && INPUT.vk_item != 0
+        && INPUT.vk_char == 0
+        && PLAYER_STATE.csprite == 0
+        && (WORLD.map[SEL.itmsel as usize].flags & CMF_USE) != 0
+    {
         SEL.lcmd = CMD_ITM_USE;
     }
-    if SEL.itmsel != -1 && INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && (WORLD.map[SEL.itmsel as usize].flags & CMF_TAKE) != 0 {
+    if SEL.itmsel != -1
+        && INPUT.vk_item != 0
+        && INPUT.vk_char == 0
+        && PLAYER_STATE.csprite == 0
+        && (WORLD.map[SEL.itmsel as usize].flags & CMF_TAKE) != 0
+    {
         SEL.lcmd = CMD_ITM_TAKE;
     }
-    if SEL.itmsel != -1 && INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite != 0 && (WORLD.map[SEL.itmsel as usize].flags & CMF_USE) != 0 {
+    if SEL.itmsel != -1
+        && INPUT.vk_item != 0
+        && INPUT.vk_char == 0
+        && PLAYER_STATE.csprite != 0
+        && (WORLD.map[SEL.itmsel as usize].flags & CMF_USE) != 0
+    {
         SEL.lcmd = CMD_ITM_USE_WITH;
     }
 
@@ -995,11 +1089,22 @@ pub unsafe fn set_cmd_states() {
     }
 
     if SEL.invsel != -1 {
-        let has_item = SEL.invsel >= 0 && (SEL.invsel as usize) < INVENTORYSIZE && WORLD.item[SEL.invsel as usize] != 0;
-        if INPUT.vk_item == 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && (CON.kind == 0 || CON.cnt == 0) {
+        let has_item = SEL.invsel >= 0
+            && (SEL.invsel as usize) < INVENTORYSIZE
+            && WORLD.item[SEL.invsel as usize] != 0;
+        if INPUT.vk_item == 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite == 0
+            && (CON.kind == 0 || CON.cnt == 0)
+        {
             SEL.lcmd = CMD_INV_USE;
         }
-        if INPUT.vk_item == 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite != 0 && has_item && (CON.kind == 0 || CON.cnt == 0) {
+        if INPUT.vk_item == 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite != 0
+            && has_item
+            && (CON.kind == 0 || CON.cnt == 0)
+        {
             SEL.lcmd = CMD_INV_USE_WITH;
         }
         if INPUT.vk_item == 0 && INPUT.vk_char == 0 && CON.kind == 2 && CON.cnt != 0 {
@@ -1042,26 +1147,65 @@ pub unsafe fn set_cmd_states() {
     }
 
     if SEL.consel != -1 {
-        let has_con = SEL.consel >= 0 && (SEL.consel as usize) < INVENTORYSIZE && CON.items[SEL.consel as usize] != 0;
-        if INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && CON.kind == 1 && CON.cnt != 0 {
+        let has_con = SEL.consel >= 0
+            && (SEL.consel as usize) < INVENTORYSIZE
+            && CON.items[SEL.consel as usize] != 0;
+        if INPUT.vk_item != 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite == 0
+            && CON.kind == 1
+            && CON.cnt != 0
+        {
             SEL.lcmd = CMD_CON_TAKE;
         }
-        if INPUT.vk_item == 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && CON.kind == 1 && CON.cnt != 0 {
+        if INPUT.vk_item == 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite == 0
+            && CON.kind == 1
+            && CON.cnt != 0
+        {
             SEL.lcmd = CMD_CON_FASTTAKE;
         }
-        if INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && CON.kind == 2 && CON.cnt != 0 {
+        if INPUT.vk_item != 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite == 0
+            && CON.kind == 2
+            && CON.cnt != 0
+        {
             SEL.lcmd = CMD_CON_BUY;
         }
-        if INPUT.vk_item == 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite == 0 && CON.kind == 2 && CON.cnt != 0 {
+        if INPUT.vk_item == 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite == 0
+            && CON.kind == 2
+            && CON.cnt != 0
+        {
             SEL.lcmd = CMD_CON_FASTBUY;
         }
-        if INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite != 0 && CON.kind == 1 && CON.cnt != 0 && has_con {
+        if INPUT.vk_item != 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite != 0
+            && CON.kind == 1
+            && CON.cnt != 0
+            && has_con
+        {
             SEL.lcmd = CMD_CON_SWAP;
         }
-        if INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite != 0 && CON.kind == 1 && CON.cnt != 0 && !has_con {
+        if INPUT.vk_item != 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite != 0
+            && CON.kind == 1
+            && CON.cnt != 0
+            && !has_con
+        {
             SEL.lcmd = CMD_CON_DROP;
         }
-        if INPUT.vk_item != 0 && INPUT.vk_char == 0 && PLAYER_STATE.csprite != 0 && CON.kind == 2 && CON.cnt != 0 {
+        if INPUT.vk_item != 0
+            && INPUT.vk_char == 0
+            && PLAYER_STATE.csprite != 0
+            && CON.kind == 2
+            && CON.cnt != 0
+        {
             SEL.lcmd = CMD_CON_SELL;
         }
     }
@@ -1069,10 +1213,8 @@ pub unsafe fn set_cmd_states() {
     if SEL.splsel != -1 && INPUT.vk_item == 0 && INPUT.vk_char == 0 {
         SEL.lcmd = CMD_SPL_SET_L;
     }
-    if SEL.telsel != -1 {
-        if SEL.telsel != 1098 {
-            SEL.lcmd = CMD_TELEPORT;
-        }
+    if SEL.telsel != -1 && SEL.telsel != 1098 {
+        SEL.lcmd = CMD_TELEPORT;
     }
     if SEL.colsel != -1 {
         SEL.lcmd = CMD_COLOR;
@@ -1232,31 +1374,31 @@ pub fn insert_text() {
     }
 }
 
-pub fn gui_keyproc(mut wparam: i32) {
+pub fn gui_keyproc(mut wparam: i32) -> bool {
     unsafe {
         match wparam {
             VK_ESCAPE => {
                 if RENDER_CFG.modern_hud != 0 {
                     if POPUP_STATE.show_color != 0 {
                         POPUP_STATE.show_color = 0;
-                        return;
+                        return true;
                     }
                     if POPUP_STATE.teleporter != 0 {
                         POPUP_STATE.teleporter = 0;
-                        return;
+                        return true;
                     }
                     if POPUP_STATE.show_tutor != 0 {
                         POPUP_STATE.show_tutor = 0;
-                        return;
+                        return true;
                     }
                     if GUI_PANEL.show_look != 0 {
                         GUI_PANEL.show_look = 0;
-                        return;
+                        return true;
                     }
                     if GUI_PANEL.display_help != 0 || GUI_PANEL.display_quest != 0 {
                         GUI_PANEL.display_help = 0;
                         GUI_PANEL.display_quest = 0;
-                        return;
+                        return true;
                     }
                 }
                 cmd_stop();
@@ -1271,31 +1413,48 @@ pub fn gui_keyproc(mut wparam: i32) {
                 TARGET_LOCK.cn = 0;
                 RENDER_CFG.drawer_mode = 0;
                 RENDER_CFG.chat_focused = 0;
+                true
             }
             VK_F1 => {
                 if GUI_RT.fkeyitem[0] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 0);
                 }
+                true
             }
             VK_F2 => {
                 if GUI_RT.fkeyitem[1] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 1);
                 }
+                true
             }
             VK_F3 => {
                 if GUI_RT.fkeyitem[2] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 2);
                 }
+                true
             }
             VK_F4 => {
                 if GUI_RT.fkeyitem[3] != 0 {
                     exec_cmd(CMD_USE_FKEYITEM, 3);
                 }
+                true
             }
-            VK_F5 => cmd_speed(1),
-            VK_F6 => cmd_speed(0),
-            VK_F7 => cmd_speed(2),
-            VK_F8 => GUI_CFG.nocut ^= 1,
+            VK_F5 => {
+                cmd_speed(1);
+                true
+            }
+            VK_F6 => {
+                cmd_speed(0);
+                true
+            }
+            VK_F7 => {
+                cmd_speed(2);
+                true
+            }
+            VK_F8 => {
+                GUI_CFG.nocut ^= 1;
+                true
+            }
             VK_F9 => {
                 if GUI_PANEL.display_quest != 0 {
                     GUI_PANEL.display_quest = 0;
@@ -1303,8 +1462,12 @@ pub fn gui_keyproc(mut wparam: i32) {
                     GUI_PANEL.display_help = 0;
                     GUI_PANEL.display_quest = 1;
                 }
+                true
             }
-            VK_F10 => GUI_CFG.display_vc ^= 1,
+            VK_F10 => {
+                GUI_CFG.display_vc ^= 1;
+                true
+            }
             VK_F11 => {
                 if GUI_PANEL.display_help != 0 {
                     GUI_PANEL.display_help = 0;
@@ -1312,8 +1475,12 @@ pub fn gui_keyproc(mut wparam: i32) {
                     GUI_PANEL.display_quest = 0;
                     GUI_PANEL.display_help = 1;
                 }
+                true
             }
-            VK_F12 => APP.quit = 1,
+            VK_F12 => {
+                APP.quit = 1;
+                true
+            }
             VK_RETURN => {
                 if RENDER_CFG.modern_hud != 0
                     && POPUP_STATE.show_color != 0
@@ -1321,21 +1488,55 @@ pub fn gui_keyproc(mut wparam: i32) {
                     && crate::gui::cmd::CMD_STATE.cmdline[0] == 0
                 {
                     crate::gui::popups::cmd_color(8);
-                    return;
+                    return true;
                 }
                 cmd_proc(CMD_RETURN);
+                true
             }
-            VK_DELETE => cmd_proc(CMD_DELETE),
-            VK_BACK => cmd_proc(CMD_BACK),
-            VK_LEFT => cmd_proc(CMD_LEFT),
-            VK_RIGHT => cmd_proc(CMD_RIGHT),
-            VK_HOME => cmd_proc(CMD_HOME),
-            VK_END => cmd_proc(CMD_END),
-            VK_UP => cmd_proc(CMD_UP),
-            VK_DOWN => cmd_proc(CMD_DOWN),
-            VK_INSERT => insert_text(),
-            VK_PRIOR => dd_text_pageup(),
-            VK_NEXT => dd_text_pagedown(),
+            VK_DELETE => {
+                cmd_proc(CMD_DELETE);
+                true
+            }
+            VK_BACK => {
+                cmd_proc(CMD_BACK);
+                true
+            }
+            VK_LEFT => {
+                cmd_proc(CMD_LEFT);
+                true
+            }
+            VK_RIGHT => {
+                cmd_proc(CMD_RIGHT);
+                true
+            }
+            VK_HOME => {
+                cmd_proc(CMD_HOME);
+                true
+            }
+            VK_END => {
+                cmd_proc(CMD_END);
+                true
+            }
+            VK_UP => {
+                cmd_proc(CMD_UP);
+                true
+            }
+            VK_DOWN => {
+                cmd_proc(CMD_DOWN);
+                true
+            }
+            VK_INSERT => {
+                insert_text();
+                true
+            }
+            VK_PRIOR => {
+                dd_text_pageup();
+                true
+            }
+            VK_NEXT => {
+                dd_text_pagedown();
+                true
+            }
             _ => {
                 if (VK_NUMPAD0..=VK_NUMPAD9).contains(&wparam) {
                     wparam = wparam - 96 + b'0' as i32;
@@ -1343,14 +1544,14 @@ pub fn gui_keyproc(mut wparam: i32) {
                 if !((b'0' as i32..=b'9' as i32).contains(&wparam)
                     || (b'A' as i32..=b'Z' as i32).contains(&wparam))
                 {
-                    return;
+                    return false;
                 }
                 if INPUT.vk_item == 0 && INPUT.vk_char == 0 && INPUT.vk_spell == 0 {
-                    return;
+                    return false;
                 }
                 let n = (max_keytab as usize).min(30);
-                for i in 0..n {
-                    let kt = &mut keytab[i];
+                let kts = &mut *(&raw mut keytab);
+                for kt in kts.iter_mut().take(n) {
                     if kt.keycode != wparam && kt.userdef != wparam {
                         continue;
                     }
@@ -1368,12 +1569,13 @@ pub fn gui_keyproc(mut wparam: i32) {
                             TGT_MAP => exec_cmd(CMD_MAP_CAST_K, kt.cl_spell),
                             TGT_CHR => exec_cmd(CMD_CHR_CAST_K, kt.cl_spell),
                             TGT_SLF => exec_cmd(CMD_SLF_CAST_K, kt.cl_spell),
-                            _ => return,
+                            _ => return true,
                         }
                         kt.usetime = GUI_RT.now;
                     }
-                    return;
+                    return true;
                 }
+                false
             }
         }
     }

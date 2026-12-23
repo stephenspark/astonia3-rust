@@ -2,8 +2,8 @@
 //! Direct ABI-compatible replacement for `Astonia_3_Client/moac/gfx.c` using pure-Rust
 //! `std::fs::File`, `flate2::Decompress`, and `png::Decoder`.
 
-use crate::display::cache::{CACHE};
-use crate::display::window::{DD_CFG};
+use crate::display::cache::CACHE;
+use crate::display::window::DD_CFG;
 use std::ffi::CString;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -50,13 +50,7 @@ struct PakCacheEntry {
 
 impl PakCacheEntry {
     const fn empty() -> Self {
-        Self {
-            use_time: 0,
-            file: None,
-            savetime: -1,
-            dat: Vec::new(),
-            pal: Vec::new(),
-        }
+        Self { use_time: 0, file: None, savetime: -1, dat: Vec::new(), pal: Vec::new() }
     }
 }
 
@@ -72,11 +66,7 @@ impl GfxState {
         for _ in 0..MAX_PAKCACHE {
             cache.push(PakCacheEntry::empty());
         }
-        Self {
-            cache,
-            num_open: 0,
-            num_read: 0,
-        }
+        Self { cache, num_open: 0, num_read: 0 }
     }
 }
 
@@ -85,13 +75,9 @@ pub struct GfxConfig {
     pub force_dh: i32,
 }
 
-pub static mut GFX_CFG: GfxConfig = GfxConfig {
-    force_png: 0,
-    force_dh: 0,
-};
+pub static mut GFX_CFG: GfxConfig = GfxConfig { force_png: 0, force_dh: 0 };
 
 static GFX: Mutex<Option<GfxState>> = Mutex::new(None);
-
 
 #[inline]
 fn irgb(r: u16, g: u16, b: u16) -> u16 {
@@ -246,11 +232,7 @@ unsafe fn load_gfx_2(
             let p = src[pos] as usize;
             pos += 1;
             if p >= pal.len() {
-                return log_fail(&format!(
-                    "index({}) out of palette({}) [type 2]!",
-                    p,
-                    pal.len()
-                ));
+                return log_fail(&format!("index({}) out of palette({}) [type 2]!", p, pal.len()));
             }
             rgb = pal[p];
         }
@@ -306,17 +288,10 @@ unsafe fn load_gfx_3(
             let mut a: i32;
             if byte != 0 {
                 let raw_a = byte & amask;
-                a = if raw_a == amask {
-                    31
-                } else {
-                    (raw_a >> 3) as i32
-                };
+                a = if raw_a == amask { 31 } else { (raw_a >> 3) as i32 };
                 let p = (byte & !amask) as usize;
                 if p >= pal_cnt {
-                    return log_fail(&format!(
-                        "index({}) out of palette({}) [type 3]!",
-                        p, pal_cnt
-                    ));
+                    return log_fail(&format!("index({p}) out of palette({pal_cnt}) [type 3]!"));
                 }
                 rgb = pal[p];
             } else {
@@ -353,10 +328,7 @@ unsafe fn load_gfx_3(
                 let p = src[pos] as usize;
                 pos += 1;
                 if p >= pal_cnt {
-                    return log_fail(&format!(
-                        "index({}) out of palette({}) [type 3]!",
-                        p, pal_cnt
-                    ));
+                    return log_fail(&format!("index({p}) out of palette({pal_cnt}) [type 3]!"));
                 }
                 rgb = pal[p];
             }
@@ -387,7 +359,7 @@ unsafe fn load_gfx_3(
 fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     let pidx = (sprite / 1000) as usize;
     if pidx >= state.cache.len() {
-        return Err(format!("gfx_load_pak: increase max_pak to {}/1000", sprite));
+        return Err(format!("gfx_load_pak: increase max_pak to {sprite}/1000"));
     }
     let now = crate::util::ticks_ms();
 
@@ -428,7 +400,7 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     }
 
     let filename = pak_filename(sprite);
-    let mut file = File::open(&filename).map_err(|_| format!("failed to open {}", filename))?;
+    let mut file = File::open(&filename).map_err(|_| format!("failed to open {filename}"))?;
     state.num_open += 1;
 
     if state.cache[pidx].savetime != -1 {
@@ -441,20 +413,20 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     let mut hdr = [0u8; 8];
     if file.read_exact(&mut hdr).is_err() {
         state.num_open -= 1;
-        return Err(format!("failed to read header of {}", filename));
+        return Err(format!("failed to read header of {filename}"));
     }
     let savetime = read_i32_le(&hdr, 0);
     let dat_cnt = read_i32_le(&hdr, 4).max(0) as usize;
     if dat_cnt == 0 {
         state.num_open -= 1;
-        return Err(format!("empty pak {}", filename));
+        return Err(format!("empty pak {filename}"));
     }
 
     // Read directory table (16 bytes per `struct pakdat`)
     let mut dir_bytes = vec![0u8; dat_cnt * 16];
     if file.read_exact(&mut dir_bytes).is_err() {
         state.num_open -= 1;
-        return Err(format!("failed to read directory of {}", filename));
+        return Err(format!("failed to read directory of {filename}"));
     }
     let mut dat = Vec::with_capacity(dat_cnt);
     for i in 0..dat_cnt {
@@ -472,18 +444,18 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     let pal_off = (last.offset as u64) + (last.totsize as u64);
     if file.seek(SeekFrom::Start(pal_off)).is_err() {
         state.num_open -= 1;
-        return Err(format!("failed to seek palette in {}", filename));
+        return Err(format!("failed to seek palette in {filename}"));
     }
     let mut pal_cnt_buf = [0u8; 4];
     if file.read_exact(&mut pal_cnt_buf).is_err() {
         state.num_open -= 1;
-        return Err(format!("failed to read palette count in {}", filename));
+        return Err(format!("failed to read palette count in {filename}"));
     }
     let pal_cnt = (read_u32_le(&pal_cnt_buf, 0) & !0xFF00_0000) as usize;
     let mut pal_bytes = vec![0u8; pal_cnt * 2];
     if file.read_exact(&mut pal_bytes).is_err() {
         state.num_open -= 1;
-        return Err(format!("failed to read palette in {}", filename));
+        return Err(format!("failed to read palette in {filename}"));
     }
     let mut pal = Vec::with_capacity(pal_cnt);
     for i in 0..pal_cnt {
@@ -544,11 +516,7 @@ unsafe fn load_image_png_fallback(
         let r = (bytes[base] >> 3) as u16;
         let g = (bytes[base + 1] >> 3) as u16;
         let b = (bytes[base + 2] >> 3) as u16;
-        let mut a = if bpp == 4 {
-            (bytes[base + 3] >> 3) as i32
-        } else {
-            31
-        };
+        let mut a = if bpp == 4 { (bytes[base + 3] >> 3) as i32 } else { 31 };
         if a <= usealpha / 2 {
             a = 0;
         } else if a >= 31 - usealpha / 2 {
@@ -592,32 +560,32 @@ pub fn gfx_load_image_pak_vecs(
         };
         let entry = &mut state.cache[pidx];
         let Some(rec) = entry.dat.iter().find(|d| d.dat_id == sprite).copied() else {
-            return log_fail(&format!("sprite {} isn't in pack {}", sprite, pidx));
+            return log_fail(&format!("sprite {sprite} isn't in pack {pidx}"));
         };
         let Some(file) = entry.file.as_mut() else {
             return -1;
         };
         if file.seek(SeekFrom::Start(rec.offset as u64)).is_err() {
-            return log_fail(&format!("seek failed for sprite {}", sprite));
+            return log_fail(&format!("seek failed for sprite {sprite}"));
         }
         let mut dat = vec![0u8; rec.totsize as usize];
         if file.read_exact(&mut dat).is_err() {
-            return log_fail(&format!("read failed for sprite {}", sprite));
+            return log_fail(&format!("read failed for sprite {sprite}"));
         }
         (dat, rec.dat_type, entry.pal.clone())
     };
 
     if raw_bytes.len() < 8 {
-        return log_fail(&format!("truncated sprite {} header", sprite));
+        return log_fail(&format!("truncated sprite {sprite} header"));
     }
     let compsize = read_u32_le(&raw_bytes, 0) as usize;
     let realsize = read_u32_le(&raw_bytes, 4) as usize;
     if raw_bytes.len() < 8 + compsize + 8 {
-        return log_fail(&format!("truncated sprite {} body", sprite));
+        return log_fail(&format!("truncated sprite {sprite} body"));
     }
 
     let Some(uncompressed) = zlib_uncompress(&raw_bytes[8..8 + compsize], realsize) else {
-        return log_fail(&format!("uncompressing sprite {} failed", sprite));
+        return log_fail(&format!("uncompressing sprite {sprite} failed"));
     };
 
     let meta = 8 + compsize;
@@ -633,10 +601,10 @@ pub fn gfx_load_image_pak_vecs(
             DATATYPE_GFX_1 => load_gfx_1(img, rgb_buf, a_buf, &uncompressed, ua),
             DATATYPE_GFX_2 => load_gfx_2(img, rgb_buf, a_buf, &uncompressed, &pal, ua),
             DATATYPE_GFX_3 => load_gfx_3(img, rgb_buf, a_buf, &uncompressed, &pal, ua),
-            _ => return log_fail(&format!("oops in gfx_load_image_pak({})", sprite)),
+            _ => return log_fail(&format!("oops in gfx_load_image_pak({sprite})")),
         };
         if ret != 0 {
-            return log_fail(&format!("failed to convert {}", sprite));
+            return log_fail(&format!("failed to convert {sprite}"));
         }
     }
     0
@@ -649,7 +617,7 @@ pub fn gfx_load_image_vecs(
     sprite: i32,
 ) -> i32 {
     if !(0..=MAXSPRITE).contains(&sprite) {
-        log_note(&format!("illegal sprite {} wanted", sprite));
+        log_note(&format!("illegal sprite {sprite} wanted"));
         return -1;
     }
 
@@ -659,7 +627,7 @@ pub fn gfx_load_image_vecs(
             if load_image_png_fallback(image, rgb_buf, a_buf, &png_path, DD_CFG.usealpha) == 0 {
                 return 0;
             }
-            log_note(&format!("{} not found", png_path));
+            log_note(&format!("{png_path} not found"));
         }
     }
 
@@ -673,13 +641,13 @@ pub fn gfx_load_image_vecs(
         }
     }
 
-    log_note(&format!("missing sprite {}!", sprite));
+    log_note(&format!("missing sprite {sprite}!"));
     if gfx_load_image_pak_vecs(image, rgb_buf, a_buf, 2) == 0 {
         return 0;
     }
     log_note("update your .pak files (missing sprite image is missing)!!!");
 
-    let fallback = format!("{}00000000/00000002.png", GFXPATH);
+    let fallback = format!("{GFXPATH}00000000/00000002.png");
     unsafe {
         if load_image_png_fallback(image, rgb_buf, a_buf, &fallback, DD_CFG.usealpha) == 0 {
             return 0;
@@ -687,4 +655,3 @@ pub fn gfx_load_image_vecs(
         crate::log_paranoia!("can't even find the missing image as png file - i'll quit");
     }
 }
-

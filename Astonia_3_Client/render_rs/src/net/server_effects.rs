@@ -2,9 +2,8 @@
 //! `svl_ceffect`, `find_ceffect`, `find_cn_ceffect`).
 //! Direct ABI-compatible port of the player-name and effect section in `Astonia_3_Client/moac/client.c`.
 
-
-use crate::net::{WORLD};
 use crate::net::protocol::is_char_ceffect;
+use crate::net::WORLD;
 
 const MAXCHARS: usize = 2048;
 const MAXEF: usize = 64;
@@ -33,7 +32,6 @@ pub struct CCeffectSlot {
 const _: () = assert!(std::mem::size_of::<CPlayer>() == 96);
 const _: () = assert!(std::mem::size_of::<CCeffectSlot>() == 32);
 
-
 #[inline]
 unsafe fn read_u16(buf: *const u8, off: usize) -> u16 {
     u16::from_le_bytes([*buf.add(off), *buf.add(off + 1)])
@@ -41,12 +39,7 @@ unsafe fn read_u16(buf: *const u8, off: usize) -> u16 {
 
 #[inline]
 unsafe fn read_i32(buf: *const u8, off: usize) -> i32 {
-    i32::from_le_bytes([
-        *buf.add(off),
-        *buf.add(off + 1),
-        *buf.add(off + 2),
-        *buf.add(off + 3),
-    ])
+    i32::from_le_bytes([*buf.add(off), *buf.add(off + 1), *buf.add(off + 2), *buf.add(off + 3)])
 }
 
 #[inline]
@@ -87,7 +80,7 @@ pub fn sv_name(buf: *const u8) -> i32 {
     unsafe {
         let len = *buf.add(12) as usize;
         let cn = read_u16(buf, 1) as usize;
-        if cn < 1 || cn >= MAXCHARS {
+        if !(1..MAXCHARS).contains(&cn) {
             crate::log_addline!("illegal cn {} in sv_name", cn as i32);
         } else {
             let p = &mut (*(&raw mut WORLD.player))[cn];
@@ -150,7 +143,7 @@ pub fn sv_ceffect(buf: *const u8) -> i32 {
             }
         };
         if nr >= MAXEF {
-            eprintln!("sv_ceffect: invalid nr {}", nr);
+            eprintln!("sv_ceffect: invalid nr {nr}");
             std::process::exit(-1);
         }
         let dst = (&raw mut WORLD.ceffect as *mut CCeffectSlot).add(nr) as *mut u8;
@@ -165,10 +158,10 @@ pub fn sv_ueffect(buf: *const u8) {
     }
     unsafe {
         let u = &mut *(&raw mut WORLD.ueffect);
-        for n in 0..MAXEF {
+        for (n, slot) in u.iter_mut().enumerate() {
             let byte = *buf.add(n / 8 + 1);
             let bit = 1u8 << (n & 7);
-            u[n] = if (byte & bit) != 0 { 1 } else { 0 };
+            *slot = if (byte & bit) != 0 { 1 } else { 0 };
         }
     }
 }
@@ -188,7 +181,7 @@ pub fn svl_ceffect(buf: *const u8) -> i32 {
             }
         };
         if nr >= MAXEF {
-            eprintln!("svl_ceffect: invalid nr {}", nr);
+            eprintln!("svl_ceffect: invalid nr {nr}");
             std::process::exit(-1);
         }
         len as i32 + 2

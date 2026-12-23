@@ -1,13 +1,19 @@
 //! Drawlist management, sorting, RT/minimap grid builder, prefetching, and quick-grid builder.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/game.c`.
 
-use crate::{hd_add_distortion, hd_add_light, hd_draw_shadow, hd_minimap_clear, hd_minimap_dot, hd_set_sprite_highlight, hd_update_rt_grid};
-use crate::audio::{sound_mood};
+use crate::app::APP;
+use crate::audio::sound_mood;
 use crate::display::cache::dd_copysprite_fx;
-use crate::display::text::{dd_display_pulseback, dd_display_strike, dd_draw_bless, dd_draw_curve, dd_draw_potion, dd_draw_rain, dd_drawtext, dd_pixel};
+use crate::display::text::{
+    dd_display_pulseback, dd_display_strike, dd_draw_bless, dd_draw_curve, dd_draw_potion,
+    dd_draw_rain, dd_drawtext, dd_pixel,
+};
 use crate::display::window::{DD_CFG, VIEW};
 use crate::gui::math::{mtos, set_mapadd, set_mapoff, MAP_SCROLL};
-use crate::app::APP;
+use crate::{
+    hd_add_distortion, hd_add_light, hd_draw_shadow, hd_minimap_clear, hd_minimap_dot,
+    hd_set_sprite_highlight, hd_update_rt_grid,
+};
 
 use crate::net::{PLAYER_STATE, WORLD};
 use std::ffi::{c_char, c_void};
@@ -23,7 +29,6 @@ const MAPDY: usize = crate::net::server_map::MAPDY;
 const MAP_CELLS: usize = crate::net::server_map::MAP_CELLS;
 
 const MAXSPRITE: i32 = 250000;
-
 
 const CMF_LIGHT: u32 = 1 + 2 + 4 + 8;
 const CMF_VISIBLE: u32 = 16;
@@ -53,19 +58,33 @@ const DLC_SHADOW: i8 = 10;
 /// Per-frame drawlist sprite counts and timing accumulators.
 #[derive(Copy, Clone)]
 pub struct DlStats {
-    pub fsprite_cnt: i32, pub f2sprite_cnt: i32,
-    pub gsprite_cnt: i32, pub g2sprite_cnt: i32,
-    pub isprite_cnt: i32, pub csprite_cnt: i32,
-    pub qs_time: i32, pub dg_time: i32, pub ds_time: i32,
-    pub stat_dlsortcalls: i32, pub stat_dlused: i32,
+    pub fsprite_cnt: i32,
+    pub f2sprite_cnt: i32,
+    pub gsprite_cnt: i32,
+    pub g2sprite_cnt: i32,
+    pub isprite_cnt: i32,
+    pub csprite_cnt: i32,
+    pub qs_time: i32,
+    pub dg_time: i32,
+    pub ds_time: i32,
+    pub stat_dlsortcalls: i32,
+    pub stat_dlused: i32,
 }
 
 impl DlStats {
     pub const fn new() -> Self {
         Self {
-            fsprite_cnt: 0, f2sprite_cnt: 0, gsprite_cnt: 0, g2sprite_cnt: 0,
-            isprite_cnt: 0, csprite_cnt: 0, qs_time: 0, dg_time: 0, ds_time: 0,
-            stat_dlsortcalls: 0, stat_dlused: 0,
+            fsprite_cnt: 0,
+            f2sprite_cnt: 0,
+            gsprite_cnt: 0,
+            g2sprite_cnt: 0,
+            isprite_cnt: 0,
+            csprite_cnt: 0,
+            qs_time: 0,
+            dg_time: 0,
+            ds_time: 0,
+            stat_dlsortcalls: 0,
+            stat_dlused: 0,
         }
     }
 }
@@ -116,7 +135,6 @@ impl DlBuffers {
 
 pub static mut DL_BUF: DlBuffers = DlBuffers::new();
 
-
 pub fn dl_next() -> *mut CDl {
     unsafe {
         if DL_BUF.dlused == DL_BUF.dlmax {
@@ -160,15 +178,9 @@ pub fn dl_next() -> *mut CDl {
     }
 }
 
-pub fn dl_next_set(
-    layer: i32,
-    sprite: i32,
-    scrx: i32,
-    scry: i32,
-    light: i32,
-) -> *mut CDl {
+pub fn dl_next_set(layer: i32, sprite: i32, scrx: i32, scry: i32, light: i32) -> *mut CDl {
     unsafe {
-        if sprite > MAXSPRITE || sprite < 0 {
+        if !(0..=MAXSPRITE).contains(&sprite) {
             crate::log_note!("trying to add illegal sprite {} in dl_next_set", sprite);
             return ptr::null_mut();
         }
@@ -200,14 +212,7 @@ pub fn dl_next_set(
     }
 }
 
-pub fn dl_call_shadow(
-    layer: i32,
-    x: i32,
-    y: i32,
-    rx: i32,
-    ry: i32,
-    alpha100: i32,
-) -> *mut CDl {
+pub fn dl_call_shadow(layer: i32, x: i32, y: i32, rx: i32, ry: i32, alpha100: i32) -> *mut CDl {
     unsafe {
         let dl = dl_next();
         (*dl).call = DLC_SHADOW;
@@ -302,14 +307,7 @@ pub fn dl_call_bless(
     }
 }
 
-pub fn dl_call_pulse(
-    layer: i32,
-    x: i32,
-    y: i32,
-    nr: i32,
-    size: i32,
-    color: i32,
-) -> *mut CDl {
+pub fn dl_call_pulse(layer: i32, x: i32, y: i32, nr: i32, size: i32, color: i32) -> *mut CDl {
     unsafe {
         let dl = dl_next();
         (*dl).call = DLC_PULSE;
@@ -442,11 +440,7 @@ pub fn dl_play() {
                     let ris = cell.ri.sprite as i32;
 
                     if cell.csprite != 0 && !(gx == MAPDX / 2 && gy == MAPDY / 2) {
-                        let dot_kind = if cell.action >= 4 && cell.action <= 15 {
-                            2
-                        } else {
-                            1
-                        };
+                        let dot_kind = if cell.action >= 4 && cell.action <= 15 { 2 } else { 1 };
                         hd_minimap_dot(gx as i32, gy as i32, dot_kind);
                     } else if cell.isprite != 0 && (cell.flags & CMF_TAKE) != 0 {
                         hd_minimap_dot(gx as i32, gy as i32, 3);
@@ -470,12 +464,7 @@ pub fn dl_play() {
                         er = 255;
                         eg = 100;
                         eb = 22;
-                    } else if rl >= 11
-                        && gx > 1
-                        && gx < MAPDX - 2
-                        && gy > 1
-                        && gy < MAPDY - 2
-                    {
+                    } else if rl >= 11 && gx > 1 && gx < MAPDX - 2 && gy > 1 && gy < MAPDY - 2 {
                         let n1 = map_cells[mn - 1].rlight as i32;
                         let n2 = map_cells[mn + 1].rlight as i32;
                         let n3 = map_cells[mn - MAPDX].rlight as i32;
@@ -623,14 +612,12 @@ pub fn dl_play() {
             }
             sound_mood();
 
-            let item = (&mut (*(&raw mut DL_BUF.dllist_vec))).as_mut_ptr().add((&(*(&raw const DL_BUF.dlsort_vec)))[d as usize]);
+            let item = (&mut (*(&raw mut DL_BUF.dllist_vec)))
+                .as_mut_ptr()
+                .add((&(*(&raw const DL_BUF.dlsort_vec)))[d as usize]);
             if (*item).call == 0 {
                 crate::RENDER_CFG.underwater_flag =
-                    if (*item).ddfx.cb >= 80 && (*item).ddfx.sat >= 10 {
-                        1
-                    } else {
-                        0
-                    };
+                    if (*item).ddfx.cb >= 80 && (*item).ddfx.sat >= 10 { 1 } else { 0 };
                 hd_set_sprite_highlight((*item).highlight as i32);
                 crate::hd_set_next_sprite_subpixel((*item).sub_x, (*item).sub_y);
                 dd_copysprite_fx(&mut (*item).ddfx, (*item).x, (*item).y - (*item).h);
@@ -743,11 +730,7 @@ pub fn make_quick(game: i32) {
 
         let mut i = 0usize;
         for y in 0..=(dist * 2) {
-            let (xs, xe) = if y < dist {
-                (dist - y, dist + y)
-            } else {
-                (y - dist, dist * 3 - y)
-            };
+            let (xs, xe) = if y < dist { (dist - y, dist + y) } else { (y - dist, dist * 3 - y) };
             i += (xe - xs + 1) as usize;
         }
         DL_BUF.maxquick = i as i32;
@@ -758,11 +741,7 @@ pub fn make_quick(game: i32) {
 
         let mut idx = 0usize;
         for y in 0..=(dist * 2) {
-            let (xs, xe) = if y < dist {
-                (dist - y, dist + y)
-            } else {
-                (y - dist, dist * 3 - y)
-            };
+            let (xs, xe) = if y < dist { (dist - y, dist + y) } else { (y - dist, dist * 3 - y) };
             for x in xs..=xe {
                 let item = &mut qslice[idx];
                 item.mn[4] = x + y * (dist * 2 + 1);

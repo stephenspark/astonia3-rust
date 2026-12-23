@@ -107,7 +107,11 @@ impl CompanionSnapshot {
 
     #[inline]
     pub fn short_name(&self) -> &'static str {
-        if self.is_mage() { "Mage" } else { "Knight" }
+        if self.is_mage() {
+            "Mage"
+        } else {
+            "Knight"
+        }
     }
 }
 
@@ -205,7 +209,12 @@ impl CompanionUiState {
             portrait: [x + 7.0, if is_mage { y + 9.0 } else { y + 7.0 }, 40.0, 40.0],
             swap_toggle: [x + 156.0, if is_mage { y + 5.0 } else { y + 6.0 }, 16.0, 15.0],
             collapse_toggle: [x + 175.0, if is_mage { y + 5.0 } else { y + 6.0 }, 16.0, 15.0],
-            hp_bar: [x + 56.0, if is_mage { y + 22.0 } else { y + 26.0 }, 132.0, if is_mage { 13.0 } else { 14.0 }],
+            hp_bar: [
+                x + 56.0,
+                if is_mage { y + 22.0 } else { y + 26.0 },
+                132.0,
+                if is_mage { 13.0 } else { 14.0 },
+            ],
             mp_bar: if is_mage { Some([x + 56.0, y + 38.0, 132.0, 12.0]) } else { None },
             stance_btns: [
                 [x + 7.0, sy, 59.0, 19.0],
@@ -278,7 +287,8 @@ impl WgpuRenderer {
                     self.companion.popover = CompanionPopover::None;
                 }
             } else if in_frame {
-                self.companion.popover = if self.companion.popover == CompanionPopover::SummonPicker {
+                self.companion.popover = if self.companion.popover == CompanionPopover::SummonPicker
+                {
                     CompanionPopover::None
                 } else {
                     CompanionPopover::SummonPicker
@@ -296,11 +306,8 @@ impl WgpuRenderer {
 
         if in_pop {
             if Self::point_in_rect(lx, ly, r.swap_other) {
-                self.hud_pending_action = if self.companion.data.is_mage() {
-                    ACT_COMP_WARRIOR
-                } else {
-                    ACT_COMP_MAGE
-                };
+                self.hud_pending_action =
+                    if self.companion.data.is_mage() { ACT_COMP_WARRIOR } else { ACT_COMP_MAGE };
                 self.companion.popover = CompanionPopover::None;
             } else if Self::point_in_rect(lx, ly, r.dismiss_btn) {
                 self.hud_pending_action = ACT_COMP_DISMISS;
@@ -373,7 +380,8 @@ impl WgpuRenderer {
     }
 
     pub(super) unsafe fn render_companion_frame(&mut self, sc: [u32; 4]) {
-        if crate::RENDER_CFG.modern_hud == 0 || self.tuning.photo_mode || self.world_batch_end == 0 {
+        if crate::RENDER_CFG.modern_hud == 0 || self.tuning.photo_mode || self.world_batch_end == 0
+        {
             self.companion.popover = CompanionPopover::None;
             return;
         }
@@ -397,19 +405,13 @@ impl WgpuRenderer {
                 [0.54, 0.45, 0.31, 0.74]
             };
             self.draw_ornate_frame(
-                r.frame[0],
-                r.frame[1],
-                r.frame[2],
-                r.frame[3],
+                [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
                 [0.032, 0.029, 0.032, 0.88],
                 bdr,
                 sc,
             );
             self.draw_ui_box(
-                r.frame[0] + 6.0,
-                r.frame[1] + 6.0,
-                14.0,
-                14.0,
+                [r.frame[0] + 6.0, r.frame[1] + 6.0, 14.0, 14.0],
                 [0.08, 0.068, 0.058, 0.96],
                 [0.74, 0.58, 0.32, 0.88],
                 sc,
@@ -445,10 +447,7 @@ impl WgpuRenderer {
 
             if let Some(pop) = r.popover {
                 self.draw_ornate_frame(
-                    pop[0],
-                    pop[1],
-                    pop[2],
-                    pop[3],
+                    [pop[0], pop[1], pop[2], pop[3]],
                     [0.030, 0.027, 0.030, 0.94],
                     [0.64, 0.53, 0.35, 0.84],
                     sc,
@@ -476,10 +475,7 @@ impl WgpuRenderer {
                 ] {
                     let chov = Self::point_in_rect(hx, hy, cr);
                     self.draw_ui_box(
-                        cr[0],
-                        cr[1],
-                        cr[2],
-                        cr[3],
+                        [cr[0], cr[1], cr[2], cr[3]],
                         if chov { [0.13, 0.11, 0.09, 0.96] } else { [0.06, 0.055, 0.058, 0.92] },
                         if chov { [0.88, 0.70, 0.36, 0.94] } else { [0.42, 0.36, 0.28, 0.72] },
                         sc,
@@ -525,10 +521,7 @@ impl WgpuRenderer {
             let rallying = data.state == COMP_STATE_RALLYING;
             let hov = Self::point_in_rect(hx, hy, r.frame);
             self.draw_ornate_frame(
-                r.frame[0],
-                r.frame[1],
-                r.frame[2],
-                r.frame[3],
+                [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
                 [0.032, 0.029, 0.032, 0.88],
                 if hov { [0.82, 0.68, 0.36, 0.90] } else { [0.54, 0.45, 0.31, 0.74] },
                 sc,
@@ -558,20 +551,33 @@ impl WgpuRenderer {
             } else {
                 (data.hp as f32 / data.max_hp.max(1) as f32).clamp(0.0, 1.0)
             };
-            let bar_col = if rallying {
-                [0.92, 0.62, 0.18, 0.94]
-            } else {
-                [0.82, 0.15, 0.18, 0.96]
-            };
-            self.draw_hud_fill(r.frame[0] + 29.0, r.frame[1] + 20.0, 138.0, 2.0, [0.10, 0.06, 0.06, 0.90], sc);
-            self.draw_hud_fill(r.frame[0] + 29.0, r.frame[1] + 20.0, 138.0 * bar_frac, 2.0, bar_col, sc);
+            let bar_col =
+                if rallying { [0.92, 0.62, 0.18, 0.94] } else { [0.82, 0.15, 0.18, 0.96] };
+            self.draw_hud_fill(
+                r.frame[0] + 29.0,
+                r.frame[1] + 20.0,
+                138.0,
+                2.0,
+                [0.10, 0.06, 0.06, 0.90],
+                sc,
+            );
+            self.draw_hud_fill(
+                r.frame[0] + 29.0,
+                r.frame[1] + 20.0,
+                138.0 * bar_frac,
+                2.0,
+                bar_col,
+                sc,
+            );
 
             let ehov = Self::point_in_rect(hx, hy, r.collapse_toggle);
             self.draw_ui_box(
-                r.collapse_toggle[0],
-                r.collapse_toggle[1],
-                r.collapse_toggle[2],
-                r.collapse_toggle[3],
+                [
+                    r.collapse_toggle[0],
+                    r.collapse_toggle[1],
+                    r.collapse_toggle[2],
+                    r.collapse_toggle[3],
+                ],
                 if ehov { [0.18, 0.15, 0.12, 0.96] } else { [0.07, 0.062, 0.060, 0.90] },
                 if ehov { [0.84, 0.68, 0.36, 0.92] } else { [0.44, 0.37, 0.28, 0.72] },
                 sc,
@@ -595,10 +601,7 @@ impl WgpuRenderer {
             let f = r.frame;
 
             self.draw_ornate_frame(
-                f[0],
-                f[1],
-                f[2],
-                f[3],
+                [f[0], f[1], f[2], f[3]],
                 [0.032, 0.029, 0.032, 0.88],
                 [0.54, 0.45, 0.31, 0.74],
                 sc,
@@ -648,10 +651,7 @@ impl WgpuRenderer {
             );
             if phov {
                 self.draw_ui_box(
-                    pr[0] + pr[2] - 12.0,
-                    pr[1] + pr[3] - 12.0,
-                    12.0,
-                    12.0,
+                    [pr[0] + pr[2] - 12.0, pr[1] + pr[3] - 12.0, 12.0, 12.0],
                     [0.04, 0.035, 0.03, 0.90],
                     [0.86, 0.70, 0.36, 0.88],
                     sc,
@@ -673,17 +673,28 @@ impl WgpuRenderer {
 
             // Header row: Name + Lv + Swap/Collapse tiny buttons
             let name_y = if is_mage { f[1] + 6.5 } else { f[1] + 8.0 };
-            self.draw_overlay_text(0, f[0] + 54.0, name_y, [0.96, 0.91, 0.80, 1.0], sc, data.short_name());
+            self.draw_overlay_text(
+                0,
+                f[0] + 54.0,
+                name_y,
+                [0.96, 0.91, 0.80, 1.0],
+                sc,
+                data.short_name(),
+            );
             let name_w = self.measure_ttf_text(0, data.short_name());
             let lv_s = format!("Lv.{}", data.level);
-            self.draw_overlay_text(0, f[0] + 54.0 + name_w + 6.0, name_y, [0.90, 0.78, 0.48, 0.96], sc, &lv_s);
+            self.draw_overlay_text(
+                0,
+                f[0] + 54.0 + name_w + 6.0,
+                name_y,
+                [0.90, 0.78, 0.48, 0.96],
+                sc,
+                &lv_s,
+            );
 
             let sw_hov = Self::point_in_rect(hx, hy, r.swap_toggle);
             self.draw_ui_box(
-                r.swap_toggle[0],
-                r.swap_toggle[1],
-                r.swap_toggle[2],
-                r.swap_toggle[3],
+                [r.swap_toggle[0], r.swap_toggle[1], r.swap_toggle[2], r.swap_toggle[3]],
                 if sw_hov || pop_kind == CompanionPopover::SwapMenu {
                     [0.18, 0.14, 0.10, 0.96]
                 } else {
@@ -699,7 +710,11 @@ impl WgpuRenderer {
             let scx = r.swap_toggle[0] + 8.0;
             let scy = r.swap_toggle[1] + 7.5;
             let scol = [0.92, 0.84, 0.66, 1.0];
-            let (sy0, sy1, sy2) = if pop_kind == CompanionPopover::SwapMenu { (1.5, 0.0, -1.5) } else { (-2.0, -0.5, 1.0) };
+            let (sy0, sy1, sy2) = if pop_kind == CompanionPopover::SwapMenu {
+                (1.5, 0.0, -1.5)
+            } else {
+                (-2.0, -0.5, 1.0)
+            };
             self.draw_hud_fill(scx - 3.0, scy + sy0, 6.0, 1.2, scol, sc);
             self.draw_hud_fill(scx - 2.0, scy + sy1, 4.0, 1.2, scol, sc);
             self.draw_hud_fill(scx - 1.0, scy + sy2, 2.0, 1.2, scol, sc);
@@ -713,10 +728,12 @@ impl WgpuRenderer {
 
             let col_hov = Self::point_in_rect(hx, hy, r.collapse_toggle);
             self.draw_ui_box(
-                r.collapse_toggle[0],
-                r.collapse_toggle[1],
-                r.collapse_toggle[2],
-                r.collapse_toggle[3],
+                [
+                    r.collapse_toggle[0],
+                    r.collapse_toggle[1],
+                    r.collapse_toggle[2],
+                    r.collapse_toggle[3],
+                ],
                 if col_hov { [0.18, 0.14, 0.10, 0.96] } else { [0.07, 0.062, 0.060, 0.90] },
                 if col_hov { [0.88, 0.72, 0.36, 0.94] } else { [0.44, 0.37, 0.28, 0.72] },
                 sc,
@@ -832,7 +849,11 @@ impl WgpuRenderer {
             self.draw_hud_fill(f[0] + 7.0, div_y, 186.0, 1.0, [0.64, 0.54, 0.36, 0.28], sc);
 
             let stances: [(&str, [f32; 4], &str); 3] = [
-                ("ATK", [0.90, 0.30, 0.26, 0.96], "Aggressive - Attacks nearby monsters (10 tiles)"),
+                (
+                    "ATK",
+                    [0.90, 0.30, 0.26, 0.96],
+                    "Aggressive - Attacks nearby monsters (10 tiles)",
+                ),
                 ("DEF", [0.92, 0.74, 0.28, 0.96], "Defensive - Defends & assists you"),
                 ("PAS", [0.42, 0.78, 0.94, 0.96], "Passive - Follows & supports only"),
             ];
@@ -858,10 +879,7 @@ impl WgpuRenderer {
             // Swap / Dismiss Popover
             if let Some(pop) = r.popover {
                 self.draw_ornate_frame(
-                    pop[0],
-                    pop[1],
-                    pop[2],
-                    pop[3],
+                    [pop[0], pop[1], pop[2], pop[3]],
                     [0.030, 0.027, 0.030, 0.94],
                     [0.64, 0.53, 0.35, 0.84],
                     sc,
@@ -870,10 +888,7 @@ impl WgpuRenderer {
                 let sw = r.swap_other;
                 let swh = Self::point_in_rect(hx, hy, sw);
                 self.draw_ui_box(
-                    sw[0],
-                    sw[1],
-                    sw[2],
-                    sw[3],
+                    [sw[0], sw[1], sw[2], sw[3]],
                     if swh { [0.14, 0.12, 0.095, 0.96] } else { [0.065, 0.058, 0.058, 0.92] },
                     if swh { [0.88, 0.70, 0.36, 0.94] } else { [0.44, 0.38, 0.30, 0.74] },
                     sc,
@@ -885,7 +900,14 @@ impl WgpuRenderer {
                     sc,
                 );
                 let sw_lbl = if is_mage { "Swap to Knight" } else { "Swap to Mage" };
-                self.draw_overlay_text(0, sw[0] + 30.0, sw[1] + 8.0, [0.95, 0.90, 0.78, 1.0], sc, sw_lbl);
+                self.draw_overlay_text(
+                    0,
+                    sw[0] + 30.0,
+                    sw[1] + 8.0,
+                    [0.95, 0.90, 0.78, 1.0],
+                    sc,
+                    sw_lbl,
+                );
 
                 let db = r.dismiss_btn;
                 let dbh = Self::point_in_rect(hx, hy, db);
@@ -907,10 +929,7 @@ impl WgpuRenderer {
                     );
                 } else {
                     self.draw_ui_box(
-                        db[0],
-                        db[1],
-                        db[2],
-                        db[3],
+                        [db[0], db[1], db[2], db[3]],
                         if dbh { [0.46, 0.11, 0.12, 0.96] } else { [0.085, 0.035, 0.038, 0.92] },
                         if dbh { [0.92, 0.36, 0.34, 0.95] } else { [0.62, 0.24, 0.24, 0.72] },
                         sc,
@@ -936,13 +955,24 @@ impl WgpuRenderer {
 
         if let Some((txt, anchor_cx, anchor_y)) = tip {
             let tw = self.measure_ttf_text(0, &txt) + 20.0;
-            let tx = (anchor_cx - tw * 0.5)
-                .clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0))
-                .floor();
+            let tx =
+                (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
             let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
             self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(tx, ty, tw, 18.0, [0.032, 0.028, 0.030, 0.94], [0.66, 0.54, 0.34, 0.84], sc);
-            self.draw_overlay_text_centered(0, tx + tw * 0.5, ty + 4.0, [0.97, 0.91, 0.76, 1.0], sc, &txt);
+            self.draw_ui_box(
+                [tx, ty, tw, 18.0],
+                [0.032, 0.028, 0.030, 0.94],
+                [0.66, 0.54, 0.34, 0.84],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                0,
+                tx + tw * 0.5,
+                ty + 4.0,
+                [0.97, 0.91, 0.76, 1.0],
+                sc,
+                &txt,
+            );
         }
     }
 }

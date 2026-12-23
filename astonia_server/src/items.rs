@@ -3,11 +3,12 @@
 
 use astonia_proto::{
     worn_slot_flag, IF_BEYONDMAXMOD, IF_LABITEM, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED,
-    INVENTORYSIZE, MAXDEPOT, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS,
-    V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL,
-    V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE,
-    V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
-    V_TWOHAND, V_WARCRY, V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LHAND, WN_LEGS, WN_RHAND,
+    INVENTORYSIZE, MAXDEPOT, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER,
+    V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE,
+    V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY,
+    V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND,
+    V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND,
+    WN_RHAND,
 };
 use serde::{Deserialize, Serialize};
 
@@ -94,8 +95,8 @@ pub fn decode_legacy_skills(chr_blob: &[u8]) -> Option<[i16; V_MAX]> {
     let mut base = [0i16; V_MAX];
     // `struct character`: offset 224 = value[0][0..43] (86 bytes),
     // offset 310 = value[1][0..43] (86 bytes).
-    for i in 0..V_MAX {
-        base[i] = read_i16_le(chr_blob, 310 + i * 2);
+    for (i, slot) in base.iter_mut().enumerate() {
+        *slot = read_i16_le(chr_blob, 310 + i * 2);
     }
     if base[V_HP] <= 0 {
         return None;
@@ -119,10 +120,10 @@ pub fn unpack_item_disk32(b: &[u8]) -> Option<ItemInstance> {
     let max_level = b[133];
     let needs_class = b[134];
     let mut mods = [(0i16, 0i16); MAXMOD];
-    for i in 0..MAXMOD {
+    for (i, slot) in mods.iter_mut().enumerate() {
         let mi = read_i16_le(b, 140 + i * 2);
         let mv = read_i16_le(b, 150 + i * 2);
-        mods[i] = (mi, mv);
+        *slot = (mi, mv);
     }
     let driver = read_u16_le(b, 170);
     let drdata = b[172..212].to_vec();
@@ -157,7 +158,7 @@ pub fn decode_legacy_inventory(
     }
     let mut off = 0usize;
     // In `struct character` (`disk32.h`): citem is at 432, item[0..110] is at 436..876.
-    for slot in 0..INVENTORYSIZE {
+    for (slot, dst) in slots.iter_mut().enumerate() {
         let present = read_u32_le(chr_blob, 436 + slot * 4);
         if present == 0 {
             continue;
@@ -172,7 +173,7 @@ pub fn decode_legacy_inventory(
             continue;
         }
         if let Some(inst) = unpack_item_disk32(chunk) {
-            slots[slot] = Some(inst);
+            *dst = Some(inst);
         }
     }
     let citem_present = read_u32_le(chr_blob, 432);
@@ -205,9 +206,9 @@ pub fn decode_legacy_depot(ppd_blob: &[u8]) -> Option<Vec<Option<ItemInstance>>>
             let payload = &ppd_blob[off..end];
             let mut depot: Vec<Option<ItemInstance>> = vec![None; MAXDEPOT];
             let max_slots = (payload.len() / ITEM_DISK32_SIZE).min(MAXDEPOT);
-            for slot in 0..max_slots {
+            for (slot, dst) in depot.iter_mut().enumerate().take(max_slots) {
                 let start = slot * ITEM_DISK32_SIZE;
-                depot[slot] = unpack_item_disk32(&payload[start..start + ITEM_DISK32_SIZE]);
+                *dst = unpack_item_disk32(&payload[start..start + ITEM_DISK32_SIZE]);
             }
             return Some(depot);
         }
@@ -309,10 +310,11 @@ pub fn can_equip(
     if need_flag == 0 || (item.flags & need_flag) == 0 {
         return Err("You cannot wear that item there.".into());
     }
-    if slot == WN_RHAND && (item.flags & IF_WNTWOHANDED) != 0 {
-        if inv.get(WN_LHAND).and_then(|o| o.as_ref()).is_some() {
-            return Err("Remove your off-hand item before equipping a two-handed weapon.".into());
-        }
+    if slot == WN_RHAND
+        && (item.flags & IF_WNTWOHANDED) != 0
+        && inv.get(WN_LHAND).and_then(|o| o.as_ref()).is_some()
+    {
+        return Err("Remove your off-hand item before equipping a two-handed weapon.".into());
     }
     if slot == WN_LHAND {
         if let Some(rh) = inv.get(WN_RHAND).and_then(|o| o.as_ref()) {
@@ -349,7 +351,11 @@ pub fn can_equip(
 
 /// Format an item look response matching `Astonia_3_Server/tool.c:look_item` so
 /// the client's silent FIFO hover tooltip parser (`gui/tooltip.rs`) parses it cleanly.
-pub fn format_item_look(item: &ItemInstance, base_values: &[i16; V_MAX], is_admin: bool) -> Vec<String> {
+pub fn format_item_look(
+    item: &ItemInstance,
+    base_values: &[i16; V_MAX],
+    is_admin: bool,
+) -> Vec<String> {
     if item.name.is_empty() {
         return Vec::new();
     }
@@ -370,7 +376,8 @@ pub fn format_item_look(item: &ItemInstance, base_values: &[i16; V_MAX], is_admi
             let name = SKILL_TABLE[s].name;
             if s == V_ARMOR {
                 if is_admin {
-                    lines.push(format!("{name} {:+.2} \u{00B0}c1({n}: {s}+{mv})", mv as f32 / 20.0));
+                    lines
+                        .push(format!("{name} {:+.2} \u{00B0}c1({n}: {s}+{mv})", mv as f32 / 20.0));
                 } else {
                     lines.push(format!("{name} {:+.2}", mv as f32 / 20.0));
                 }
@@ -414,7 +421,10 @@ pub fn format_item_look(item: &ItemInstance, base_values: &[i16; V_MAX], is_admi
         lines.push("This is a quest item. You cannot drop it or give it away.".into());
     }
     if (item.flags & IF_NOENHANCE) != 0 {
-        lines.push("This item resists magic, so you cannot enhance it using orbs, metals or shrines.".into());
+        lines.push(
+            "This item resists magic, so you cannot enhance it using orbs, metals or shrines."
+                .into(),
+        );
     }
     if (item.flags & IF_BEYONDMAXMOD) != 0 {
         lines.push("This item goes beyond maximum modifier limits.".into());
@@ -460,14 +470,11 @@ mod tests {
             name: "Staff".into(),
             sprite: 10230,
             flags: IF_TAKE | IF_WNRHAND | IF_WNTWOHANDED,
-            mods: [( -(astonia_proto::V_STAFF as i16), 10), (0, 0), (0, 0), (0, 0), (0, 0)],
+            mods: [(-(astonia_proto::V_STAFF as i16), 10), (0, 0), (0, 0), (0, 0), (0, 0)],
             ..ItemInstance::default()
         };
         assert!(can_equip(&staff, WN_BODY, &inv, &base, 1, 1).is_err());
-        inv[WN_LHAND] = Some(ItemInstance {
-            name: "Torch".into(),
-            ..ItemInstance::default()
-        });
+        inv[WN_LHAND] = Some(ItemInstance { name: "Torch".into(), ..ItemInstance::default() });
         assert!(can_equip(&staff, WN_RHAND, &inv, &base, 1, 1).is_err());
         inv[WN_LHAND] = None;
         assert!(can_equip(&staff, WN_RHAND, &inv, &base, 1, 1).is_err()); // requires staff 10

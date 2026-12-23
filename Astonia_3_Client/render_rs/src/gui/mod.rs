@@ -2,10 +2,10 @@
 
 pub mod actions;
 pub mod cmd;
+pub mod event_loop;
 pub mod frame;
 pub mod hud;
 pub mod layout;
-pub mod event_loop;
 pub mod math;
 pub mod panels;
 pub mod pick;

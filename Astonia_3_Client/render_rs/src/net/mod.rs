@@ -8,9 +8,8 @@ pub mod server_effects;
 pub mod server_map;
 pub mod server_state;
 
-
-use crate::gui::state::{GUI_PANEL};
-use crate::app::{APP};
+use crate::app::APP;
+use crate::gui::state::GUI_PANEL;
 use std::ffi::c_char;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
@@ -20,11 +19,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use flate2::{Decompress, FlushDecompress, Status};
 
 use crate::net::protocol::decrypt;
-use crate::questlog::{CQuest, CShrinePpd};
-use crate::skill::V_MAX;
 use crate::net::server_dispatch::{prefetch, CQueueSlot};
 use crate::net::server_effects::{CCeffectSlot, CPlayer};
 use crate::net::server_map::{auto_tick, CMap};
+use crate::questlog::{CQuest, CShrinePpd};
+use crate::skill::V_MAX;
 
 const DIST: usize = crate::net::server_map::DIST;
 const MAPDX: usize = DIST * 2 + 1;
@@ -42,19 +41,20 @@ const MAX_OUTBUF: usize = 0xFFFFF;
 
 const LOCALHOST_U32: i32 = ((127u32 << 24) | 1u32) as i32;
 
-const ZERO_COMPLEX: crate::net::server_map::CComplexSprite = crate::net::server_map::CComplexSprite {
-    sprite: 0,
-    c1: 0,
-    c2: 0,
-    c3: 0,
-    shine: 0,
-    cr: 0,
-    cg: 0,
-    cb: 0,
-    light: 0,
-    sat: 0,
-    scale: 0,
-};
+const ZERO_COMPLEX: crate::net::server_map::CComplexSprite =
+    crate::net::server_map::CComplexSprite {
+        sprite: 0,
+        c1: 0,
+        c2: 0,
+        c3: 0,
+        shine: 0,
+        cr: 0,
+        cg: 0,
+        cb: 0,
+        light: 0,
+        sat: 0,
+        scale: 0,
+    };
 
 const ZERO_MAP: CMap = CMap {
     gsprite: 0,
@@ -97,16 +97,8 @@ const ZERO_MAP: CMap = CMap {
     sec_line: 0,
 };
 
-const ZERO_PLAYER: CPlayer = CPlayer {
-    name: [0; 80],
-    csprite: 0,
-    level: 0,
-    c1: 0,
-    c2: 0,
-    c3: 0,
-    clan: 0,
-    pk_status: 0,
-};
+const ZERO_PLAYER: CPlayer =
+    CPlayer { name: [0; 80], csprite: 0, level: 0, c1: 0, c2: 0, c3: 0, clan: 0, pk_status: 0 };
 
 // -------------------------------------------------------------------------
 // Exported client globals (ABI-identical to original `client.c`)
@@ -250,12 +242,7 @@ impl TickSync {
             lasttick: 0,
             lastticksize: 0,
             realtime: 0,
-            queue: [const {
-                CQueueSlot {
-                    buf: [0; 131_072],
-                    size: 0,
-                }
-            }; Q_SIZE],
+            queue: [const { CQueueSlot { buf: [0; 131_072], size: 0 } }; Q_SIZE],
             q_in: 0,
             q_out: 0,
             q_size: 0,
@@ -273,8 +260,6 @@ pub fn current_tickrate() -> i32 {
 
 pub static mut NET: NetConn = NetConn::new();
 pub static mut SYNC: TickSync = TickSync::new();
-
-
 
 /// World tile grids, character/effect tables, inventory, skills, and quests.
 pub struct WorldState {
@@ -306,10 +291,7 @@ impl WorldState {
             pent_str: [[0; 80]; 7],
             may_teleport: [0; 64 + 32],
             quest: [CQuest { bits: 0 }; MAXQUEST],
-            shrine: CShrinePpd {
-                used: [0; MAXSHRINE / 32],
-                continuity: 0,
-            },
+            shrine: CShrinePpd { used: [0; MAXSHRINE / 32], continuity: 0 },
         }
     }
 }
@@ -319,15 +301,29 @@ pub static mut WORLD: WorldState = WorldState::new();
 /// Local player vitals, experience, and gold.
 #[derive(Copy, Clone)]
 pub struct PlayerVitals {
-    pub hp: i32, pub mana: i32, pub rage: i32, pub endurance: i32, pub lifeshield: i32,
-    pub experience: i32, pub experience_used: i32, pub mil_exp: i32, pub gold: i32,
+    pub hp: i32,
+    pub mana: i32,
+    pub rage: i32,
+    pub endurance: i32,
+    pub lifeshield: i32,
+    pub experience: i32,
+    pub experience_used: i32,
+    pub mil_exp: i32,
+    pub gold: i32,
 }
 
 impl PlayerVitals {
     pub const fn new() -> Self {
         Self {
-            hp: 0, mana: 0, rage: 0, endurance: 0, lifeshield: 0,
-            experience: 0, experience_used: 0, mil_exp: 0, gold: 0,
+            hp: 0,
+            mana: 0,
+            rage: 0,
+            endurance: 0,
+            lifeshield: 0,
+            experience: 0,
+            experience_used: 0,
+            mil_exp: 0,
+            gold: 0,
         }
     }
 }
@@ -347,8 +343,12 @@ pub struct ContainerState {
 impl ContainerState {
     pub const fn new() -> Self {
         Self {
-            kind: 0, name: [0; 80], cnt: 0,
-            items: [0; CONTAINERSIZE], price: [0; CONTAINERSIZE], itemprice: [0; CONTAINERSIZE],
+            kind: 0,
+            name: [0; 80],
+            cnt: 0,
+            items: [0; CONTAINERSIZE],
+            price: [0; CONTAINERSIZE],
+            itemprice: [0; CONTAINERSIZE],
             cprice: 0,
         }
     }
@@ -368,23 +368,13 @@ pub struct LookState {
 
 impl LookState {
     pub const fn new() -> Self {
-        Self {
-            inv: [0; 12], sprite: 0, c1: 0, c2: 0, c3: 0,
-            name: [0; 80], desc: [0; 1024],
-        }
+        Self { inv: [0; 12], sprite: 0, c1: 0, c2: 0, c3: 0, name: [0; 80], desc: [0; 1024] }
     }
 }
 
 pub static mut VITALS: PlayerVitals = PlayerVitals::new();
 pub static mut CON: ContainerState = ContainerState::new();
 pub static mut LOOK: LookState = LookState::new();
-
-
-
-
-
-
-
 
 // -------------------------------------------------------------------------
 // Internal Rust TCP & zlib state
@@ -396,18 +386,12 @@ struct NetState {
     sock_msg: [u8; 8],
 }
 
-static NET_LOCK: Mutex<NetState> = Mutex::new(NetState {
-    stream: None,
-    decompress: None,
-    sock_msg: [0; 8],
-});
+static NET_LOCK: Mutex<NetState> =
+    Mutex::new(NetState { stream: None, decompress: None, sock_msg: [0; 8] });
 
 #[inline]
 fn unix_now() -> i32 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i32)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i32).unwrap_or(0)
 }
 
 #[inline]
@@ -467,10 +451,7 @@ pub(crate) fn save_unique_to(path: &std::path::Path, unique: u32) -> std::io::Re
 }
 
 pub(crate) fn load_unique_from(path: &std::path::Path) -> u32 {
-    std::fs::read(path)
-        .ok()
-        .and_then(|buf| decode_unique(&buf))
-        .unwrap_or(0)
+    std::fs::read(path).ok().and_then(|buf| decode_unique(&buf)).unwrap_or(0)
 }
 
 fn save_unique() {
@@ -516,7 +497,10 @@ pub fn bzero_client(part: i32) {
             SYNC.lasttick = 0;
             SYNC.lastticksize = 0;
 
-            for s in (&mut (*(&raw mut SYNC.queue))).iter_mut() { s.buf.fill(0); s.size = 0; }
+            for s in (&mut (*(&raw mut SYNC.queue))).iter_mut() {
+                s.buf.fill(0);
+                s.size = 0;
+            }
             SYNC.q_in = 0;
             SYNC.q_out = 0;
             SYNC.q_size = 0;
@@ -579,8 +563,9 @@ pub fn bzero_client(part: i32) {
 
             PLAYER_STATE.pspeed = 0;
             PLAYER_STATE.pcombat = 0;
-            for i in 0..7 {
-                WORLD.pent_str[i][0] = 0;
+            let pent = &mut *(&raw mut WORLD.pent_str);
+            for row in pent.iter_mut() {
+                row[0] = 0;
             }
             (&mut (*(&raw mut WORLD.may_teleport))).fill(0);
         }
@@ -668,7 +653,7 @@ pub fn poll_network() -> i32 {
                 SocketAddr::V4(SocketAddrV4::new(ip, sp))
             } else {
                 let ip = u32_to_ipv4(target_ip);
-                let msg = format!("trying {}\0", ip);
+                let msg = format!("trying {ip}\0");
                 crate::log::note_str(&msg);
                 SocketAddr::V4(SocketAddrV4::new(ip, port))
             };
@@ -684,7 +669,7 @@ pub fn poll_network() -> i32 {
                     NET.sockstate = 2;
                 }
                 Err(e) => {
-                    let msg = format!("connect failed ({})\0", e);
+                    let msg = format!("connect failed ({e})\0");
                     crate::log::note_str(&msg);
                     NET.sockstate = 0;
                     NET.socktime = crate::util::ticks_ms().wrapping_add(5000);
@@ -754,7 +739,7 @@ pub fn poll_network() -> i32 {
                     }
                     Err(e) if e.kind() == ErrorKind::WouldBlock => return 0,
                     Err(e) => {
-                        let msg = format!("connection lost during read ({})\n\0", e);
+                        let msg = format!("connection lost during read ({e})\n\0");
                         crate::log::addline_str(&msg);
                         NET.sockstate = 0;
                         NET.socktimeout = unix_now();
@@ -807,7 +792,7 @@ pub fn poll_network() -> i32 {
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {}
                 Err(e) => {
-                    let msg = format!("connection lost during write ({})\n\0", e);
+                    let msg = format!("connection lost during write ({e})\n\0");
                     crate::log::addline_str(&msg);
                     NET.sockstate = 0;
                     NET.socktimeout = unix_now();
@@ -820,7 +805,8 @@ pub fn poll_network() -> i32 {
         let used = NET.inused.max(0) as usize;
         let avail = MAX_INBUF.saturating_sub(used);
         if avail > 0 {
-            let dst = std::slice::from_raw_parts_mut((&raw mut NET.inbuf as *mut u8).add(used), avail);
+            let dst =
+                std::slice::from_raw_parts_mut((&raw mut NET.inbuf as *mut u8).add(used), avail);
             match stream.read(dst) {
                 Ok(0) => {
                     crate::log_addline!("connection lost during read (EOF)\n");
@@ -834,7 +820,7 @@ pub fn poll_network() -> i32 {
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => return 0,
                 Err(e) => {
-                    let msg = format!("connection lost during read ({})\n\0", e);
+                    let msg = format!("connection lost during read ({e})\n\0");
                     crate::log::addline_str(&msg);
                     NET.sockstate = 0;
                     NET.socktimeout = unix_now();
@@ -850,7 +836,7 @@ pub fn poll_network() -> i32 {
         let in_ptr = &raw const NET.inbuf as *const u8;
         loop {
             let cur = SYNC.lastticksize as usize;
-            if total >= cur + 1 && (*in_ptr.add(cur) & 0x40) != 0 {
+            if total > cur && (*in_ptr.add(cur) & 0x40) != 0 {
                 SYNC.lastticksize += 1 + (*in_ptr.add(cur) & 0x3F) as i32;
             } else if total >= cur + 2 {
                 let hdr = u16::from_be_bytes([*in_ptr.add(cur), *in_ptr.add(cur + 1)]);
@@ -918,7 +904,7 @@ pub fn next_tick() -> i32 {
                     produced
                 }
                 Err(e) => {
-                    eprintln!("Compression error: {}", e);
+                    eprintln!("Compression error: {e}");
                     APP.quit = 1;
                     return 0;
                 }
@@ -950,7 +936,6 @@ pub fn next_tick() -> i32 {
         1
     }
 }
-
 
 #[cfg(test)]
 #[path = "unique_tests.rs"]
