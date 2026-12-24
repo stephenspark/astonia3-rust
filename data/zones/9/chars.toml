@@ -1,0 +1,527 @@
+[chars.pent_boss1]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 71, V_ARMORSKILL = 91, V_ATTACK = 91, V_BLESS = 91, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 91, V_FREEZE = 91, V_HAND = 91, V_HP = 70, V_IMMUNITY = 91, V_INT = 72, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 91, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 72, V_SURROUND = 46, V_TACTICS = 91, V_WIS = 72 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss10]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 98, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 99, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 99, V_IMMUNITY = 99, V_INT = 99, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 99, V_REGENERATE = 1, V_SPEEDSKILL = 99, V_STR = 98, V_SURROUND = 99, V_TACTICS = 99, V_WIS = 98 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss11]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 103, V_BLESS = 103, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 103, V_FREEZE = 103, V_HAND = 103, V_HP = 99, V_IMMUNITY = 103, V_INT = 100, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 103, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss12]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 107, V_BLESS = 107, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 107, V_FREEZE = 107, V_HAND = 107, V_HP = 100, V_IMMUNITY = 107, V_INT = 100, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 107, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss13]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 103, V_ARMORSKILL = 100, V_ATTACK = 112, V_BLESS = 112, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 112, V_FREEZE = 112, V_HAND = 112, V_HP = 100, V_IMMUNITY = 112, V_INT = 104, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 112, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 103, V_SURROUND = 100, V_TACTICS = 102, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss14]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 106, V_ARMORSKILL = 100, V_ATTACK = 116, V_BLESS = 116, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 116, V_FREEZE = 116, V_HAND = 116, V_HP = 100, V_IMMUNITY = 116, V_INT = 107, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 116, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 107, V_SURROUND = 100, V_TACTICS = 106, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss15]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 110, V_ARMORSKILL = 100, V_ATTACK = 120, V_BLESS = 120, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 120, V_FREEZE = 120, V_HAND = 120, V_HP = 100, V_IMMUNITY = 120, V_INT = 110, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 120, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 110, V_SURROUND = 100, V_TACTICS = 110, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss16]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 113, V_ARMORSKILL = 100, V_ATTACK = 124, V_BLESS = 124, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 124, V_FREEZE = 124, V_HAND = 124, V_HP = 100, V_IMMUNITY = 124, V_INT = 114, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 124, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 113, V_SURROUND = 100, V_TACTICS = 114, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss2]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 75, V_ARMORSKILL = 93, V_ATTACK = 93, V_BLESS = 93, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 93, V_FREEZE = 93, V_HAND = 93, V_HP = 70, V_IMMUNITY = 93, V_INT = 75, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 93, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 75, V_SURROUND = 46, V_TACTICS = 93, V_WIS = 75 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss3]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 78, V_ARMORSKILL = 96, V_ATTACK = 96, V_BLESS = 96, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 96, V_FREEZE = 96, V_HAND = 96, V_HP = 70, V_IMMUNITY = 96, V_INT = 77, V_MANA = 60, V_MEDITATE = 1, V_PARRY = 96, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 77, V_SURROUND = 46, V_TACTICS = 96, V_WIS = 77 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss4]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 80, V_ARMORSKILL = 98, V_ATTACK = 98, V_BLESS = 98, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 98, V_FREEZE = 98, V_HAND = 98, V_HP = 75, V_IMMUNITY = 98, V_INT = 80, V_MANA = 60, V_MEDITATE = 1, V_PARRY = 98, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 80, V_SURROUND = 46, V_TACTICS = 98, V_WIS = 80 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss5]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 83, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 60, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 75, V_IMMUNITY = 99, V_INT = 84, V_MANA = 70, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 60, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STR = 83, V_SURROUND = 60, V_TACTICS = 99, V_WIS = 83 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss6]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 86, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 70, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 80, V_IMMUNITY = 99, V_INT = 87, V_MANA = 75, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 70, V_REGENERATE = 1, V_SPEEDSKILL = 70, V_STR = 87, V_SURROUND = 70, V_TACTICS = 99, V_WIS = 87 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss7]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 90, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 80, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 85, V_IMMUNITY = 99, V_INT = 90, V_MANA = 80, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 80, V_REGENERATE = 1, V_SPEEDSKILL = 80, V_STR = 90, V_SURROUND = 80, V_TACTICS = 99, V_WIS = 90 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss8]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 91, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 90, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 90, V_IMMUNITY = 99, V_INT = 92, V_MANA = 80, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 90, V_REGENERATE = 1, V_SPEEDSKILL = 90, V_STR = 92, V_SURROUND = 90, V_TACTICS = 99, V_WIS = 92 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.pent_boss9]
+name = "Demon Lord"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 95, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 95, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HP = 90, V_IMMUNITY = 99, V_INT = 95, V_MANA = 85, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 95, V_REGENERATE = 1, V_SPEEDSKILL = 95, V_STR = 95, V_SURROUND = 95, V_TACTICS = 99, V_WIS = 95 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter66]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 71, V_ARMORSKILL = 90, V_ATTACK = 90, V_BLESS = 88, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 88, V_FREEZE = 88, V_HAND = 90, V_HEAL = 1, V_HP = 65, V_IMMUNITY = 90, V_INT = 72, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 90, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 72, V_SURROUND = 46, V_TACTICS = 90, V_WIS = 72 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter67]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 71, V_ARMORSKILL = 91, V_ATTACK = 91, V_BLESS = 91, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 91, V_FREEZE = 91, V_HAND = 91, V_HEAL = 1, V_HP = 70, V_IMMUNITY = 91, V_INT = 72, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 91, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 72, V_SURROUND = 46, V_TACTICS = 91, V_WIS = 72 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter68]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 73, V_ARMORSKILL = 92, V_ATTACK = 92, V_BLESS = 92, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 92, V_FREEZE = 92, V_HAND = 92, V_HEAL = 1, V_HP = 70, V_IMMUNITY = 92, V_INT = 74, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 92, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 73, V_SURROUND = 46, V_TACTICS = 92, V_WIS = 73 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter69]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 75, V_ARMORSKILL = 93, V_ATTACK = 93, V_BLESS = 93, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 93, V_FREEZE = 93, V_HAND = 93, V_HEAL = 1, V_HP = 70, V_IMMUNITY = 93, V_INT = 75, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 93, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 75, V_SURROUND = 46, V_TACTICS = 93, V_WIS = 75 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter70]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 75, V_ARMORSKILL = 95, V_ATTACK = 95, V_BLESS = 95, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 95, V_FREEZE = 95, V_HAND = 95, V_HEAL = 1, V_HP = 70, V_IMMUNITY = 95, V_INT = 75, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 1, V_PARRY = 95, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 75, V_SURROUND = 46, V_TACTICS = 95, V_WIS = 75 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter71]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 78, V_ARMORSKILL = 96, V_ATTACK = 96, V_BLESS = 96, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 96, V_FREEZE = 96, V_HAND = 96, V_HEAL = 1, V_HP = 70, V_IMMUNITY = 96, V_INT = 77, V_MAGICSHIELD = 50, V_MANA = 60, V_MEDITATE = 1, V_PARRY = 96, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 77, V_SURROUND = 46, V_TACTICS = 96, V_WIS = 77 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter72]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 78, V_ARMORSKILL = 97, V_ATTACK = 97, V_BLESS = 97, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 97, V_FREEZE = 97, V_HAND = 97, V_HEAL = 1, V_HP = 75, V_IMMUNITY = 97, V_INT = 79, V_MAGICSHIELD = 50, V_MANA = 60, V_MEDITATE = 1, V_PARRY = 97, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 78, V_SURROUND = 46, V_TACTICS = 97, V_WIS = 78 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter73]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 80, V_ARMORSKILL = 98, V_ATTACK = 98, V_BLESS = 98, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 98, V_FREEZE = 98, V_HAND = 98, V_HEAL = 1, V_HP = 75, V_IMMUNITY = 98, V_INT = 80, V_MAGICSHIELD = 50, V_MANA = 60, V_MEDITATE = 1, V_PARRY = 98, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 80, V_SURROUND = 46, V_TACTICS = 98, V_WIS = 80 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter74]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 81, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 46, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 73, V_IMMUNITY = 99, V_INT = 82, V_MAGICSHIELD = 50, V_MANA = 65, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 46, V_REGENERATE = 1, V_SPEEDSKILL = 46, V_STR = 82, V_SURROUND = 46, V_TACTICS = 99, V_WIS = 82 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter75]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 83, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 60, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 75, V_IMMUNITY = 99, V_INT = 84, V_MAGICSHIELD = 50, V_MANA = 70, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 60, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STR = 83, V_SURROUND = 60, V_TACTICS = 99, V_WIS = 83 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter76]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 85, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 98, V_BODYCONTROL = 60, V_ENDURANCE = 10, V_FLASH = 98, V_FREEZE = 98, V_HAND = 99, V_HEAL = 1, V_HP = 80, V_IMMUNITY = 99, V_INT = 85, V_MAGICSHIELD = 50, V_MANA = 75, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 70, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STR = 85, V_SURROUND = 70, V_TACTICS = 99, V_WIS = 85 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter77]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 86, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 70, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 80, V_IMMUNITY = 99, V_INT = 87, V_MAGICSHIELD = 50, V_MANA = 75, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 70, V_REGENERATE = 1, V_SPEEDSKILL = 70, V_STR = 87, V_SURROUND = 70, V_TACTICS = 99, V_WIS = 87 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter78]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 88, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 75, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 85, V_IMMUNITY = 99, V_INT = 89, V_MAGICSHIELD = 50, V_MANA = 75, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 75, V_REGENERATE = 1, V_SPEEDSKILL = 75, V_STR = 88, V_SURROUND = 75, V_TACTICS = 99, V_WIS = 88 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter79]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 90, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 80, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 85, V_IMMUNITY = 99, V_INT = 90, V_MAGICSHIELD = 50, V_MANA = 80, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 80, V_REGENERATE = 1, V_SPEEDSKILL = 80, V_STR = 90, V_SURROUND = 80, V_TACTICS = 99, V_WIS = 90 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter80]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 91, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 85, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 85, V_IMMUNITY = 99, V_INT = 92, V_MAGICSHIELD = 50, V_MANA = 80, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 85, V_REGENERATE = 1, V_SPEEDSKILL = 85, V_STR = 92, V_SURROUND = 85, V_TACTICS = 99, V_WIS = 92 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter81]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 91, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 90, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 90, V_IMMUNITY = 99, V_INT = 92, V_MAGICSHIELD = 50, V_MANA = 80, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 90, V_REGENERATE = 1, V_SPEEDSKILL = 90, V_STR = 92, V_SURROUND = 90, V_TACTICS = 99, V_WIS = 92 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter82]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 93, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 93, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 90, V_IMMUNITY = 99, V_INT = 94, V_MAGICSHIELD = 50, V_MANA = 85, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 93, V_REGENERATE = 1, V_SPEEDSKILL = 93, V_STR = 93, V_SURROUND = 93, V_TACTICS = 99, V_WIS = 93 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter83]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 95, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 95, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 90, V_IMMUNITY = 99, V_INT = 95, V_MAGICSHIELD = 50, V_MANA = 85, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 95, V_REGENERATE = 1, V_SPEEDSKILL = 95, V_STR = 95, V_SURROUND = 95, V_TACTICS = 99, V_WIS = 95 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter84]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 96, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 97, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 92, V_IMMUNITY = 99, V_INT = 97, V_MAGICSHIELD = 50, V_MANA = 85, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 97, V_REGENERATE = 1, V_SPEEDSKILL = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 99, V_WIS = 97 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter85]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 98, V_ARMORSKILL = 99, V_ATTACK = 99, V_BLESS = 99, V_BODYCONTROL = 99, V_ENDURANCE = 10, V_FLASH = 99, V_FREEZE = 99, V_HAND = 99, V_HEAL = 1, V_HP = 98, V_IMMUNITY = 99, V_INT = 99, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 99, V_PERCEPT = 99, V_REGENERATE = 1, V_SPEEDSKILL = 99, V_STR = 98, V_SURROUND = 99, V_TACTICS = 99, V_WIS = 98 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter86]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 100, V_BLESS = 100, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 100, V_FREEZE = 100, V_HAND = 100, V_HEAL = 1, V_HP = 99, V_IMMUNITY = 100, V_INT = 100, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 100, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter87]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 103, V_BLESS = 103, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 103, V_FREEZE = 103, V_HAND = 103, V_HEAL = 1, V_HP = 99, V_IMMUNITY = 103, V_INT = 100, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 103, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter88]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 105, V_BLESS = 105, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 105, V_FREEZE = 105, V_HAND = 105, V_HEAL = 1, V_HP = 99, V_IMMUNITY = 105, V_INT = 100, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 105, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter89]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 107, V_BLESS = 107, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 107, V_FREEZE = 107, V_HAND = 107, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 107, V_INT = 100, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 107, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 100, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter90]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 101, V_ARMORSKILL = 100, V_ATTACK = 110, V_BLESS = 110, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 110, V_FREEZE = 110, V_HAND = 110, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 110, V_INT = 102, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 110, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 102, V_SURROUND = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter91]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 103, V_ARMORSKILL = 100, V_ATTACK = 112, V_BLESS = 112, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 112, V_FREEZE = 112, V_HAND = 112, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 112, V_INT = 104, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 112, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 103, V_SURROUND = 100, V_TACTICS = 102, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter92]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 105, V_ARMORSKILL = 100, V_ATTACK = 114, V_BLESS = 114, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 114, V_FREEZE = 114, V_HAND = 114, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 114, V_INT = 105, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 114, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 105, V_SURROUND = 100, V_TACTICS = 104, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter93]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 106, V_ARMORSKILL = 100, V_ATTACK = 116, V_BLESS = 116, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 116, V_FREEZE = 116, V_HAND = 116, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 116, V_INT = 107, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 116, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 107, V_SURROUND = 100, V_TACTICS = 106, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter94]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 108, V_ARMORSKILL = 100, V_ATTACK = 118, V_BLESS = 118, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 118, V_FREEZE = 118, V_HAND = 118, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 118, V_INT = 109, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 118, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 108, V_SURROUND = 100, V_TACTICS = 108, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter95]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 110, V_ARMORSKILL = 100, V_ATTACK = 120, V_BLESS = 120, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 120, V_FREEZE = 120, V_HAND = 120, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 120, V_INT = 110, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 120, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 110, V_SURROUND = 100, V_TACTICS = 110, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter96]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 111, V_ARMORSKILL = 100, V_ATTACK = 122, V_BLESS = 122, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 122, V_FREEZE = 122, V_HAND = 122, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 122, V_INT = 112, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 122, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 112, V_SURROUND = 100, V_TACTICS = 112, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]
+
+[chars.penter97]
+name = "Ice Demon"
+description = "Eeek! A Demon!"
+sprite = 39
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 113, V_ARMORSKILL = 100, V_ATTACK = 124, V_BLESS = 124, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FLASH = 124, V_FREEZE = 124, V_HAND = 124, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 124, V_INT = 114, V_MAGICSHIELD = 50, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 124, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 113, V_SURROUND = 100, V_TACTICS = 114, V_WIS = 100 }
+spells = ["weapon_spell_103", "armor_spell_103"]

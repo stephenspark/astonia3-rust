@@ -1,0 +1,1020 @@
+[items.demon_book1]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "0d"
+
+[items.demon_book2]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "0e"
+
+[items.demon_book3]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "0f"
+
+[items.demon_book4]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "10"
+
+[items.demon_book5]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "11"
+
+[items.demonshrine]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 14205
+flags = ["IF_USE"]
+min_level = 15
+driver = 35
+
+[items.demonshrine2]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 14207
+flags = ["IF_USE"]
+min_level = 15
+driver = 35
+
+[items.demonshrine3]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59000
+flags = ["IF_USE"]
+min_level = 18
+driver = 35
+
+[items.demonshrine4]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59001
+flags = ["IF_USE"]
+min_level = 18
+driver = 35
+
+[items.edemon_block_chest]
+name = ""
+sprite = 14230
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 42
+
+[items.edemon_book1]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "14"
+
+[items.edemon_book2]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "15"
+
+[items.edemon_book3]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "16"
+
+[items.edemon_book4]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "17"
+
+[items.edemon_cannon]
+name = ""
+sprite = 14159
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "00000a"
+
+[items.edemon_cannon2]
+name = ""
+sprite = 14159
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "01000a"
+
+[items.edemon_cannon3a]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "02011e"
+
+[items.edemon_cannon3b]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "03011e"
+
+[items.edemon_cannon3c]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "04011e"
+
+[items.edemon_cannon3d]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "05011e"
+
+[items.edemon_cannon3e]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "06011e"
+
+[items.edemon_cannon3f]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "07011e"
+
+[items.edemon_cannon3g]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "08011e"
+
+[items.edemon_cannon3h]
+name = ""
+sprite = 14161
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "09011e"
+
+[items.edemon_cannon4]
+name = ""
+sprite = 14162
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "0a021e"
+
+[items.edemon_cannon5]
+name = ""
+sprite = 14163
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "0a031e"
+
+[items.edemon_cannon6]
+name = ""
+sprite = 14164
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 255 }]
+driver = 36
+arg = "0a041e"
+
+[items.edemon_crystal]
+name = "Green Crystal"
+description = "A green crystal made by the ancients."
+value = 25
+sprite = 50318
+flags = ["IF_TAKE"]
+arg = "ff"
+id = "0x01000048"
+
+[items.edemon_door1]
+name = ""
+sprite = 50307
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004400000100"
+
+[items.edemon_door_circle]
+name = ""
+sprite = 50309
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004500000100"
+
+[items.edemon_door_normal]
+name = ""
+sprite = 50307
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.edemon_door_rect]
+name = ""
+sprite = 50311
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004600000100"
+
+[items.edemon_door_strike]
+name = ""
+sprite = 50313
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004700000100"
+
+[items.edemon_key1]
+name = "Edemon-Key-1"
+description = "A key."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000044"
+
+[items.edemon_key_circle]
+name = "Edemon-Key-Circle"
+description = "A key."
+value = 25
+sprite = 50315
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000045"
+
+[items.edemon_key_rect]
+name = "Edemon-Key-Rect"
+description = "A key."
+value = 25
+sprite = 50316
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000046"
+
+[items.edemon_key_strike]
+name = "Edemon-Key-Strike"
+description = "A key."
+value = 25
+sprite = 50317
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000047"
+
+[items.edemon_orange_crystal]
+name = "Orange Crystal"
+description = "An orange crystal made by the ancients."
+value = 25
+sprite = 14256
+flags = ["IF_TAKE"]
+arg = "ff"
+id = "0x01000049"
+
+[items.edemon_orange_loadera]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0000"
+
+[items.edemon_orange_loaderb]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0100"
+
+[items.edemon_orange_loaderc]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0200"
+
+[items.edemon_orange_loaderd]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0300"
+
+[items.edemon_orange_loadere]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0400"
+
+[items.edemon_orange_loaderf]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0500"
+
+[items.edemon_orange_loaderg]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0600"
+
+[items.edemon_orange_loaderh]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 39
+arg = "0700"
+
+[items.edemon_sign1a]
+name = "Sign"
+description = "Use to read."
+sprite = 50263
+flags = ["IF_USE"]
+driver = 16
+arg = "12"
+
+[items.edemon_sign1b]
+name = "Sign"
+description = "Use to read."
+sprite = 50283
+flags = ["IF_USE"]
+driver = 16
+arg = "12"
+
+[items.edemon_sign2a]
+name = "Sign"
+description = "Use to read."
+sprite = 50263
+flags = ["IF_USE"]
+driver = 16
+arg = "13"
+
+[items.edemon_sign2b]
+name = "Sign"
+description = "Use to read."
+sprite = 50283
+flags = ["IF_USE"]
+driver = 16
+arg = "13"
+
+[items.edemon_switch]
+name = "Lever"
+description = "A strange looking lever."
+sprite = 14224
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 64 }]
+driver = 37
+
+[items.edemon_tube_2a]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "00"
+
+[items.edemon_tube_2b]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "01"
+
+[items.edemon_tube_2c]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "02"
+
+[items.edemon_tube_2d]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "03"
+
+[items.edemon_tube_2e]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "04"
+
+[items.edemon_tube_2f]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "05"
+
+[items.edemon_tube_2g]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "06"
+
+[items.edemon_tube_2h]
+name = ""
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 43
+arg = "07"
+
+[items.edemongate2]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14275
+flags = ["IF_MOVEBLOCK"]
+driver = 38
+arg = "00"
+
+[items.edemongate2e]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14276
+flags = ["IF_MOVEBLOCK"]
+driver = 38
+arg = "01"
+
+[items.edemonlight]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14190
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.edemonlight2a]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "00"
+
+[items.edemonlight2b]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "01"
+
+[items.edemonlight2c]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "02"
+
+[items.edemonlight2d]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "03"
+
+[items.edemonlight2e]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "04"
+
+[items.edemonlight2f]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "05"
+
+[items.edemonlight2g]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "06"
+
+[items.edemonlight2h]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14191
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 40
+arg = "07"
+
+[items.edemonlight3]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14192
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.edemonlight4]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14193
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.edemonlight5]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14194
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.exit_to_fdemon]
+name = "Transport"
+description = "A strange glowing column."
+sprite = 20284
+flags = ["IF_USE"]
+driver = 10
+arg = "e000f700080001"
+
+[items.hidden_edemon_door]
+name = ""
+sprite = 50189
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.link_to_fdemon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "eb00f800080001"
+
+[items.lmdoora0]
+name = ""
+sprite = 16030
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora1]
+name = ""
+sprite = 16032
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora2]
+name = ""
+sprite = 16034
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora3]
+name = ""
+sprite = 16036
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora4]
+name = ""
+sprite = 16038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora5]
+name = ""
+sprite = 16040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora6]
+name = ""
+sprite = 16042
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoora7]
+name = ""
+sprite = 16044
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb0]
+name = ""
+sprite = 16046
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb1]
+name = ""
+sprite = 16048
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb2]
+name = ""
+sprite = 16050
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb3]
+name = ""
+sprite = 16052
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb4]
+name = ""
+sprite = 16054
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb5]
+name = ""
+sprite = 16056
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb6]
+name = ""
+sprite = 16058
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorb7]
+name = ""
+sprite = 16060
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc0]
+name = ""
+sprite = 16062
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc1]
+name = ""
+sprite = 16064
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc2]
+name = ""
+sprite = 16066
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc3]
+name = ""
+sprite = 16068
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc4]
+name = ""
+sprite = 16070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc5]
+name = ""
+sprite = 16072
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc6]
+name = ""
+sprite = 16074
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorc7]
+name = ""
+sprite = 16076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord0]
+name = ""
+sprite = 16078
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord1]
+name = ""
+sprite = 16080
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord2]
+name = ""
+sprite = 16082
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord3]
+name = ""
+sprite = 16084
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord4]
+name = ""
+sprite = 16086
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord5]
+name = ""
+sprite = 16088
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord6]
+name = ""
+sprite = 16090
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoord7]
+name = ""
+sprite = 16092
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore0]
+name = ""
+sprite = 16094
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore1]
+name = ""
+sprite = 16096
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore2]
+name = ""
+sprite = 16098
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore3]
+name = ""
+sprite = 16100
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore4]
+name = ""
+sprite = 16102
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore5]
+name = ""
+sprite = 16104
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore6]
+name = ""
+sprite = 16106
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoore7]
+name = ""
+sprite = 16108
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf0]
+name = ""
+sprite = 16110
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf1]
+name = ""
+sprite = 16112
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf2]
+name = ""
+sprite = 16114
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf3]
+name = ""
+sprite = 16116
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf4]
+name = ""
+sprite = 16118
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf5]
+name = ""
+sprite = 16120
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf6]
+name = ""
+sprite = 16122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lmdoorf7]
+name = ""
+sprite = 16124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.pent_exit_aston]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.standard_edemon_door1]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.standard_edemon_door1a]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000000"
+
+[items.standard_edemon_door1b]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000001"
+
+[items.standard_edemon_door1c]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000002"
+
+[items.standard_edemon_door1d]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000003"
+
+[items.standard_edemon_door1e]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000004"
+
+[items.standard_edemon_door1f]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000005"
+
+[items.standard_edemon_door1g]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000006"
+
+[items.standard_edemon_door1h]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000007"
+
+[items.standard_edemon_door2]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.standard_edemon_door2a]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000000"
+
+[items.standard_edemon_door2b]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000001"
+
+[items.standard_edemon_door2c]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000002"
+
+[items.standard_edemon_door2d]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000003"
+
+[items.standard_edemon_door2e]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000004"
+
+[items.standard_edemon_door2f]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000005"
+
+[items.standard_edemon_door2g]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000006"
+
+[items.standard_edemon_door2h]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 41
+arg = "00000000000007"

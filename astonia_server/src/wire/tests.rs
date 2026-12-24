@@ -1,0 +1,111 @@
+use super::*;
+use flate2::{Decompress, FlushDecompress};
+
+#[test]
+fn zlib_roundtrip_matches_client_window_bits() {
+    let mut enc = FrameEncoder::new();
+    let mut dec = Decompress::new(true);
+    let payload = vec![SV_LOGINDONE; 200];
+    let mut out = vec![0u8; 512];
+    let before = enc.zlib.total_out();
+    enc.zlib.compress(&payload, &mut out, FlushCompress::Sync).unwrap();
+    let comp_len = (enc.zlib.total_out() - before) as usize;
+
+    let mut decoded = vec![0u8; 512];
+    let db = dec.total_out();
+    dec.decompress(&out[..comp_len], &mut decoded, FlushDecompress::Sync).unwrap();
+    let dlen = (dec.total_out() - db) as usize;
+    assert_eq!(&decoded[..dlen], payload.as_slice());
+}
+
+#[test]
+fn sv_ping_is_5_bytes() {
+    let mut enc = FrameEncoder::new();
+    enc.push_ping(0x1234_5678);
+    assert_eq!(enc.pending_bytes(), &[SV_PING, 0x78, 0x56, 0x34, 0x12]);
+}
+
+#[test]
+fn viewport_scroll_shifts_cells_and_emits_clear() {
+    let mut vp = ClientViewport::new();
+    let mut enc = FrameEncoder::new();
+    vp.sync_origin_and_scroll(&mut enc, 100, 100);
+    let center = DIST + DIST * MAPDX;
+    vp.cells[center].cn = 42;
+    vp.sync_origin_and_scroll(&mut enc, 101, 100);
+    assert_eq!(vp.cells[center - 1].cn, 42);
+    assert_eq!(enc.pending_bytes()[0], SV_SETORIGIN);
+    assert!(enc.pending_bytes().contains(&SV_SCROLL_RIGHT));
+
+    let mut enc2 = FrameEncoder::new();
+    enc2.push_tile_char_clear(center - 1);
+    assert_eq!(enc2.pending_bytes()[0], SV_MAP10 | SV_MAPPOS | 8);
+    assert_eq!(enc2.pending_bytes().len(), 3);
+}
+
+#[test]
+fn phase3_packet_lengths_match_client() {
+    let mut enc = FrameEncoder::new();
+    enc.push_teleport(&[0x05; 12]);
+    assert_eq!(enc.pending_bytes().len(), 13);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_questlog(&[0u8; MAXQUEST], &[0u32; 8], 0);
+    assert_eq!(enc.pending_bytes().len(), 137);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_companion(&[0u8; COMPANION_PKT_LEN]);
+    assert_eq!(enc.pending_bytes().len(), 20);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_ueffect(0b101);
+    assert_eq!(enc.pending_bytes().len(), 9);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_ceffect(0, &[1, 10, 100, 50]);
+    assert_eq!(enc.pending_bytes().len(), 2 + 16);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_tile_ef0(1234, 7);
+    assert_eq!(enc.pending_bytes().len(), 7);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_prof(&[0u8; P_MAX]);
+    assert_eq!(enc.pending_bytes().len(), 21);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_lookinv(76, &[0u32; 12]);
+    assert_eq!(enc.pending_bytes().len(), 65);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_tickrate(astonia_proto::TICKS as u8);
+    assert_eq!(enc.pending_bytes(), &[SV_TICKRATE, 60]);
+}
+
+#[test]
+fn flush_tick_emits_empty_heartbeat_and_single_frame() {
+    use std::io::Read;
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let mut client = TcpStream::connect(addr).unwrap();
+    client.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    let (mut server, _) = listener.accept().unwrap();
+
+    let mut enc = FrameEncoder::new();
+    enc.flush_tick(&mut server).unwrap();
+    let mut b = [0u8; 1];
+    client.read_exact(&mut b).unwrap();
+    assert_eq!(b[0], 0x40);
+
+    enc.push_origin(10, 20);
+    enc.flush_tick(&mut server).unwrap();
+    let mut hdr = [0u8; 1];
+    client.read_exact(&mut hdr).unwrap();
+    assert_eq!(hdr[0] & 0xC0, 0x40);
+    let len = (hdr[0] & 0x3F) as usize;
+    let mut body = vec![0u8; len];
+    client.read_exact(&mut body).unwrap();
+    assert_eq!(body[0], SV_SETORIGIN);
+}

@@ -1,0 +1,533 @@
+[chars.banker]
+name = "Doin"
+description = "A stern dwarf wearing heavy armor."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 22
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.dward_misc_merchant]
+name = "Kronin"
+description = "Kronin tells you to better bring torches if you go mining."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["empty_potion1", "empty_potion2", "empty_potion3", "healing_potion1", "healing_potion2", "healing_potion3", "mana_potion1", "mana_potion2", "mana_potion3", "combo_potion1", "combo_potion2", "combo_potion3", "recall_scroll1", "recall_scroll2", "recall_scroll3", "recall_scroll4", "recall_scroll5", "recall_scroll6", "recall_scroll7", "recall_scroll8", "recall_scroll9", "recall_scroll10", "recall_scroll11", "recall_scroll12", "recall_scroll13", "recall_scroll14", "recall_scroll15", "recall_scroll16", "recall_scroll17", "recall_scroll18", "recall_scroll19", "recall_scroll20", "recall_scroll21", "recall_scroll22", "recall_scroll23", "recall_scroll24", "recall_scroll25", "recall_scroll26", "recall_scroll27", "recall_scroll28", "brown_hat", "green_hat", "brown_cape", "blue_cape", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves", "ad_bracelet1", "ad_bracelet2", "ad_ring1", "ad_ring2", "ad_ring3", "ad_ring4", "ad_ring5", "ad_necklace1", "ad_necklace2", "torch"]
+
+[chars.dwarf_armor_helmet_merchant]
+name = "Grunk"
+description = "Grunk polishes his best armor as he looks at you."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["armor1q1", "armor1q2", "armor1q3", "armor2q1", "armor2q2", "armor2q3", "armor3q1", "armor3q2", "armor3q3", "armor4q1", "armor4q2", "armor4q3", "armor5q1", "armor5q2", "armor5q3", "armor6q1", "armor6q2", "armor6q3", "armor7q1", "armor7q2", "armor7q3", "armor8q1", "armor8q2", "armor8q3", "armor9q1", "armor9q2", "armor9q3", "armor10q1", "armor10q2", "armor10q3", "helmet1q1", "helmet1q2", "helmet1q3", "helmet2q1", "helmet2q2", "helmet2q3", "helmet3q1", "helmet3q2", "helmet3q3", "helmet4q1", "helmet4q2", "helmet4q3", "helmet5q1", "helmet5q2", "helmet5q3", "helmet6q1", "helmet6q2", "helmet6q3", "helmet7q1", "helmet7q2", "helmet7q3", "helmet8q1", "helmet8q2", "helmet8q3", "helmet9q1", "helmet9q2", "helmet9q3", "helmet10q1", "helmet10q2", "helmet10q3"]
+
+[chars.dwarf_banker]
+name = "Gelder"
+description = "Gelder boasts how most of the gold and silver coins are made from the units mined here."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 22
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.dwarf_mage_merchant]
+name = "Brom"
+description = "You feel Brom would rather mine than sell mage items."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["staff1q1", "staff1q2", "staff1q3", "staff2q1", "staff2q2", "staff2q3", "staff3q1", "staff3q2", "staff3q3", "staff4q1", "staff4q2", "staff4q3", "staff5q1", "staff5q2", "staff5q3", "staff6q1", "staff6q2", "staff6q3", "staff7q1", "staff7q2", "staff7q3", "staff8q1", "staff8q2", "staff8q3", "staff9q1", "staff9q2", "staff9q3", "staff10q1", "staff10q2", "staff10q3", "dagger1q1", "dagger1q2", "dagger1q3", "dagger2q1", "dagger2q2", "dagger2q3", "dagger3q1", "dagger3q2", "dagger3q3", "dagger4q1", "dagger4q2", "dagger4q3", "dagger5q1", "dagger5q2", "dagger5q3", "dagger6q1", "dagger6q2", "dagger6q3", "dagger7q1", "dagger7q2", "dagger7q3", "dagger8q1", "dagger8q2", "dagger8q3", "dagger9q1", "dagger9q2", "dagger9q3", "dagger10q1", "dagger10q2", "dagger10q3"]
+
+[chars.dwarf_sleeves_leggings_merchant]
+name = "Mondrach"
+description = "Mondrach counts his earnings of the day as you check his merchandise."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sleeves1q1", "sleeves1q2", "sleeves1q3", "sleeves2q1", "sleeves2q2", "sleeves2q3", "sleeves3q1", "sleeves3q2", "sleeves3q3", "sleeves4q1", "sleeves4q2", "sleeves4q3", "sleeves5q1", "sleeves5q2", "sleeves5q3", "sleeves6q1", "sleeves6q2", "sleeves6q3", "sleeves7q1", "sleeves7q2", "sleeves7q3", "sleeves8q1", "sleeves8q2", "sleeves8q3", "sleeves9q1", "sleeves9q2", "sleeves9q3", "sleeves10q1", "sleeves10q2", "sleeves10q3", "leggings1q1", "leggings1q2", "leggings1q3", "leggings2q1", "leggings2q2", "leggings2q3", "leggings3q1", "leggings3q2", "leggings3q3", "leggings4q1", "leggings4q2", "leggings4q3", "leggings5q1", "leggings5q2", "leggings5q3", "leggings6q1", "leggings6q2", "leggings6q3", "leggings7q1", "leggings7q2", "leggings7q3", "leggings8q1", "leggings8q2", "leggings8q3", "leggings9q1", "leggings9q2", "leggings9q3", "leggings10q1", "leggings10q2", "leggings10q3"]
+
+[chars.dwarf_warrior_merchant]
+name = "Broch"
+description = "Broch is proud of his weapons, created by the dwarfen blacksmith."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sword1q1", "sword1q2", "sword1q3", "sword2q1", "sword2q2", "sword2q3", "sword3q1", "sword3q2", "sword3q3", "sword4q1", "sword4q2", "sword4q3", "sword5q1", "sword5q2", "sword5q3", "sword6q1", "sword6q2", "sword6q3", "sword7q1", "sword7q2", "sword7q3", "sword8q1", "sword8q2", "sword8q3", "sword9q1", "sword9q2", "sword9q3", "sword10q1", "sword10q2", "sword10q3", "twohanded1q1", "twohanded1q2", "twohanded1q3", "twohanded2q1", "twohanded2q2", "twohanded2q3", "twohanded3q1", "twohanded3q2", "twohanded3q3", "twohanded4q1", "twohanded4q2", "twohanded4q3", "twohanded5q1", "twohanded5q2", "twohanded5q3", "twohanded6q1", "twohanded6q2", "twohanded6q3", "twohanded7q1", "twohanded7q2", "twohanded7q3", "twohanded8q1", "twohanded8q2", "twohanded8q3", "twohanded9q1", "twohanded9q2", "twohanded9q3", "twohanded10q1", "twohanded10q2", "twohanded10q3"]
+
+[chars.dwarven_blacksmith]
+name = "Dwarven Blacksmith"
+description = "A dwarf skilled in the art of blacksmithing."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 110
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_chief]
+name = "Dwarven Chief"
+description = "The dwarven chief looks like someone you don't want to pick a fight with."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 103
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_miner100]
+name = "Dwarven Miner"
+description = "Don't step on his toes, or his pick-axe might swing in the wrong direction."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 108
+arg = "2"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_miner110]
+name = "Dwarven Miner"
+description = "Don't step on his toes, or his pick-axe might swing in the wrong direction."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 108
+arg = "3"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_miner120]
+name = "Dwarven Miner"
+description = "Don't step on his toes, or his pick-axe might swing in the wrong direction."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 108
+arg = "4"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_miner90]
+name = "Dwarven Miner"
+description = "Don't step on his toes, or his pick-axe might swing in the wrong direction."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 108
+arg = "1"
+group = 1
+stats = { V_AGI = 97, V_ARMORSKILL = 97, V_ATTACK = 97, V_BARTER = 97, V_BODYCONTROL = 97, V_ENDURANCE = 97, V_HAND = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_PARRY = 97, V_PERCEPT = 97, V_REGENERATE = 97, V_SPEEDSKILL = 97, V_STEALTH = 97, V_STR = 97, V_SURROUND = 97, V_TACTICS = 97, V_WIS = 97 }
+
+[chars.dwarven_shaman]
+name = "Dwarven Shaman"
+description = "There are enough ingredients in his beard to make tons of potions."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 109
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 97, V_BARTER = 97, V_BLESS = 97, V_FIREBALL = 97, V_FLASH = 97, V_FREEZE = 97, V_HEAL = 97, V_HP = 97, V_IMMUNITY = 97, V_INT = 97, V_MAGICSHIELD = 97, V_MANA = 97, V_MEDITATE = 97, V_PERCEPT = 97, V_STAFF = 97, V_STEALTH = 97, V_STR = 97, V_WIS = 97 }
+
+[chars.lizard_elite]
+name = "Elite Lizard"
+description = "You can sense an unnatural aura of magic surrounding this lizard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 135, V_ARMORSKILL = 135, V_ATTACK = 135, V_BODYCONTROL = 135, V_ENDURANCE = 10, V_HAND = 135, V_HP = 135, V_IMMUNITY = 135, V_INT = 135, V_PARRY = 135, V_PERCEPT = 135, V_REGENERATE = 1, V_SPEEDSKILL = 135, V_STR = 135, V_TACTICS = 135, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_elite_head"]
+spells = ["weapon_spell_163", "armor_spell_163", "bless_spell_74"]
+
+[chars.lizard_gatherer]
+name = "Lizard Gatherer"
+description = "Too weak to be a warrior, this lizard gathers berries to feed the others."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 115, V_ARMORSKILL = 115, V_ATTACK = 115, V_BODYCONTROL = 115, V_ENDURANCE = 10, V_HAND = 115, V_HP = 115, V_IMMUNITY = 115, V_INT = 115, V_PARRY = 115, V_PERCEPT = 115, V_REGENERATE = 1, V_SPEEDSKILL = 115, V_STR = 115, V_TACTICS = 115, V_WIS = 10 }
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_56"]
+
+[chars.lizard_guard]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_guard_chest_key1]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_chest_key1"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_guard_chest_key2]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_chest_key2"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_guard_chest_key3]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_chest_key3"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_guard_chest_key4]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_chest_key4"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_guard_chest_key5]
+name = "Lizard Guard"
+description = "A very strong lizard. You wonder what it could guard."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 125, V_ARMORSKILL = 125, V_ATTACK = 125, V_BODYCONTROL = 125, V_ENDURANCE = 10, V_HAND = 125, V_HP = 125, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 125, V_REGENERATE = 1, V_SPEEDSKILL = 125, V_STR = 125, V_TACTICS = 125, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_chest_key5"]
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_62"]
+
+[chars.lizard_strong]
+name = "Strong Lizard"
+description = "This lizard seems to be the strongest of all lizards."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 130, V_ARMORSKILL = 130, V_ATTACK = 130, V_BODYCONTROL = 130, V_ENDURANCE = 10, V_HAND = 130, V_HP = 130, V_IMMUNITY = 130, V_INT = 130, V_PARRY = 130, V_PERCEPT = 130, V_REGENERATE = 1, V_SPEEDSKILL = 130, V_STR = 130, V_TACTICS = 130, V_WIS = 10 }
+items = ["lizard_big_tooth"]
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_68"]
+
+[chars.lizard_strong_mold1]
+name = "Strong Lizard"
+description = "This lizard seems to be holding something!"
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 130, V_ARMORSKILL = 130, V_ATTACK = 130, V_BODYCONTROL = 130, V_ENDURANCE = 10, V_HAND = 130, V_HP = 130, V_IMMUNITY = 130, V_INT = 130, V_PARRY = 130, V_PERCEPT = 130, V_REGENERATE = 1, V_SPEEDSKILL = 130, V_STR = 130, V_TACTICS = 130, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_mold1"]
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_68"]
+
+[chars.lizard_strong_mold2]
+name = "Strong Lizard"
+description = "This lizard seems to be holding something!"
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 130, V_ARMORSKILL = 130, V_ATTACK = 130, V_BODYCONTROL = 130, V_ENDURANCE = 10, V_HAND = 130, V_HP = 130, V_IMMUNITY = 130, V_INT = 130, V_PARRY = 130, V_PERCEPT = 130, V_REGENERATE = 1, V_SPEEDSKILL = 130, V_STR = 130, V_TACTICS = 130, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_mold2"]
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_68"]
+
+[chars.lizard_strong_mold3]
+name = "Strong Lizard"
+description = "This lizard seems to be holding something!"
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 130, V_ARMORSKILL = 130, V_ATTACK = 130, V_BODYCONTROL = 130, V_ENDURANCE = 10, V_HAND = 130, V_HP = 130, V_IMMUNITY = 130, V_INT = 130, V_PARRY = 130, V_PERCEPT = 130, V_REGENERATE = 1, V_SPEEDSKILL = 130, V_STR = 130, V_TACTICS = 130, V_WIS = 10 }
+items = ["lizard_big_tooth", "lizard_mold3"]
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_68"]
+
+[chars.lizard_warrior]
+name = "Lizard Warrior"
+description = "A lizard trained to be a strong warrior. Its teeth look sharp."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 120, V_BODYCONTROL = 120, V_ENDURANCE = 10, V_HAND = 120, V_HP = 120, V_IMMUNITY = 120, V_INT = 120, V_PARRY = 120, V_PERCEPT = 120, V_REGENERATE = 1, V_SPEEDSKILL = 120, V_STR = 120, V_TACTICS = 120, V_WIS = 10 }
+items = ["lizard_big_tooth"]
+spells = ["weapon_spell_143", "armor_spell_143", "bless_spell_62"]
+
+[chars.lizard_youth]
+name = "Lizard Youth"
+description = "A young lizard, but still quite strong."
+sprite = 300
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 30
+stats = { V_AGI = 110, V_ARMORSKILL = 110, V_ATTACK = 110, V_BODYCONTROL = 110, V_ENDURANCE = 10, V_HAND = 110, V_HP = 110, V_IMMUNITY = 110, V_INT = 110, V_PARRY = 110, V_PERCEPT = 110, V_REGENERATE = 1, V_SPEEDSKILL = 110, V_STR = 110, V_TACTICS = 110, V_WIS = 10 }
+spells = ["weapon_spell_123", "armor_spell_123", "bless_spell_56"]
+
+[chars.merchant]
+name = "Lori"
+description = "A stern dwarf wearing heavy armor."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 6
+arg = "dir=1;special=1;pricemulti=2500;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["torch"]
+
+[chars.miner17]
+name = "Silver Golem"
+description = "An ancient golem made of stone and silver."
+sprite = 250
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 108, V_ARMORSKILL = 108, V_ATTACK = 113, V_BODYCONTROL = 108, V_ENDURANCE = 10, V_HAND = 113, V_HP = 95, V_IMMUNITY = 113, V_INT = 109, V_PARRY = 113, V_PERCEPT = 108, V_REGENERATE = 1, V_SPEEDSKILL = 108, V_STR = 108, V_TACTICS = 108, V_WIS = 10 }
+spells = ["weapon_spell_113", "armor_spell_113", "bless_spell_46"]
+
+[chars.miner18]
+name = "Silver Golem"
+description = "An ancient golem made of stone and silver."
+sprite = 250
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 125, V_BODYCONTROL = 120, V_ENDURANCE = 10, V_HAND = 125, V_HP = 105, V_IMMUNITY = 125, V_INT = 120, V_PARRY = 125, V_PERCEPT = 120, V_REGENERATE = 1, V_SPEEDSKILL = 120, V_STR = 120, V_TACTICS = 120, V_WIS = 10 }
+spells = ["weapon_spell_123", "armor_spell_123", "bless_spell_52"]
+
+[chars.miner19]
+name = "Silver Golem"
+description = "An ancient golem made of stone and silver."
+sprite = 250
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 133, V_ARMORSKILL = 133, V_ATTACK = 138, V_BODYCONTROL = 133, V_ENDURANCE = 10, V_HAND = 138, V_HP = 115, V_IMMUNITY = 138, V_INT = 134, V_PARRY = 138, V_PERCEPT = 133, V_REGENERATE = 1, V_SPEEDSKILL = 133, V_STR = 133, V_TACTICS = 133, V_WIS = 10 }
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_58"]
+
+[chars.miner20]
+name = "Silver Golem"
+description = "An ancient golem made of stone and silver."
+sprite = 250
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 145, V_ARMORSKILL = 145, V_ATTACK = 150, V_BODYCONTROL = 145, V_ENDURANCE = 10, V_HAND = 150, V_HP = 130, V_IMMUNITY = 150, V_INT = 145, V_PARRY = 150, V_PERCEPT = 145, V_REGENERATE = 1, V_SPEEDSKILL = 145, V_STR = 145, V_TACTICS = 145, V_WIS = 10 }
+spells = ["weapon_spell_143", "armor_spell_143", "bless_spell_64"]
+
+[chars.miner21]
+name = "Gold Golem"
+description = "An ancient golem made of stone and gold."
+sprite = 258
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 108, V_ARMORSKILL = 108, V_ATTACK = 113, V_BODYCONTROL = 108, V_ENDURANCE = 10, V_HAND = 113, V_HP = 95, V_IMMUNITY = 113, V_INT = 109, V_PARRY = 113, V_PERCEPT = 108, V_REGENERATE = 1, V_SPEEDSKILL = 108, V_STR = 108, V_TACTICS = 108, V_WIS = 10 }
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_40"]
+
+[chars.miner22]
+name = "Gold Golem"
+description = "An ancient golem made of stone and gold."
+sprite = 258
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 125, V_BODYCONTROL = 120, V_ENDURANCE = 10, V_HAND = 125, V_HP = 105, V_IMMUNITY = 125, V_INT = 120, V_PARRY = 125, V_PERCEPT = 120, V_REGENERATE = 1, V_SPEEDSKILL = 120, V_STR = 120, V_TACTICS = 120, V_WIS = 10 }
+spells = ["weapon_spell_143", "armor_spell_143", "bless_spell_40"]
+
+[chars.miner23]
+name = "Gold Golem"
+description = "An ancient golem made of stone and gold."
+sprite = 258
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 133, V_ARMORSKILL = 133, V_ATTACK = 138, V_BODYCONTROL = 133, V_ENDURANCE = 10, V_HAND = 138, V_HP = 115, V_IMMUNITY = 138, V_INT = 134, V_PARRY = 138, V_PERCEPT = 133, V_REGENERATE = 1, V_SPEEDSKILL = 133, V_STR = 133, V_TACTICS = 133, V_WIS = 10 }
+spells = ["weapon_spell_153", "armor_spell_153", "bless_spell_40"]
+
+[chars.miner24]
+name = "Gold Golem"
+description = "An ancient golem made of stone and gold."
+sprite = 258
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 145, V_ARMORSKILL = 145, V_ATTACK = 150, V_BODYCONTROL = 145, V_ENDURANCE = 10, V_HAND = 150, V_HP = 130, V_IMMUNITY = 150, V_INT = 145, V_PARRY = 150, V_PERCEPT = 145, V_REGENERATE = 1, V_SPEEDSKILL = 145, V_STR = 145, V_TACTICS = 145, V_WIS = 10 }
+spells = ["weapon_spell_163", "armor_spell_163", "bless_spell_40"]
+
+[chars.trader]
+name = "Trader"
+description = "A man who can be trusted."
+sprite = 28
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 72
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.zombie10]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 125, V_BODYCONTROL = 120, V_ENDURANCE = 10, V_HAND = 125, V_HP = 105, V_IMMUNITY = 125, V_INT = 120, V_PARRY = 125, V_PERCEPT = 120, V_REGENERATE = 1, V_SPEEDSKILL = 120, V_STR = 120, V_TACTICS = 120, V_WIS = 10 }
+spells = ["weapon_spell_123", "armor_spell_123", "bless_spell_52"]
+
+[chars.zombie10key]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 125, V_BODYCONTROL = 120, V_ENDURANCE = 10, V_HAND = 125, V_HP = 105, V_IMMUNITY = 125, V_INT = 120, V_PARRY = 125, V_PERCEPT = 120, V_REGENERATE = 1, V_SPEEDSKILL = 120, V_STR = 120, V_TACTICS = 120, V_WIS = 10 }
+items = ["mine_key10"]
+spells = ["weapon_spell_123", "armor_spell_123", "bless_spell_52"]
+
+[chars.zombie11]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 133, V_ARMORSKILL = 133, V_ATTACK = 138, V_BODYCONTROL = 133, V_ENDURANCE = 10, V_HAND = 138, V_HP = 115, V_IMMUNITY = 138, V_INT = 134, V_PARRY = 138, V_PERCEPT = 133, V_REGENERATE = 1, V_SPEEDSKILL = 133, V_STR = 133, V_TACTICS = 133, V_WIS = 10 }
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_58"]
+
+[chars.zombie11key]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 133, V_ARMORSKILL = 133, V_ATTACK = 138, V_BODYCONTROL = 133, V_ENDURANCE = 10, V_HAND = 138, V_HP = 115, V_IMMUNITY = 138, V_INT = 134, V_PARRY = 138, V_PERCEPT = 133, V_REGENERATE = 1, V_SPEEDSKILL = 133, V_STR = 133, V_TACTICS = 133, V_WIS = 10 }
+items = ["mine_key11"]
+spells = ["weapon_spell_133", "armor_spell_133", "bless_spell_58"]
+
+[chars.zombie12]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 145, V_ARMORSKILL = 145, V_ATTACK = 150, V_BODYCONTROL = 145, V_ENDURANCE = 10, V_HAND = 150, V_HP = 130, V_IMMUNITY = 150, V_INT = 145, V_PARRY = 150, V_PERCEPT = 145, V_REGENERATE = 1, V_SPEEDSKILL = 145, V_STR = 145, V_TACTICS = 145, V_WIS = 10 }
+spells = ["weapon_spell_143", "armor_spell_143", "bless_spell_64"]
+
+[chars.zombie12key]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 145, V_ARMORSKILL = 145, V_ATTACK = 150, V_BODYCONTROL = 145, V_ENDURANCE = 10, V_HAND = 150, V_HP = 130, V_IMMUNITY = 150, V_INT = 145, V_PARRY = 150, V_PERCEPT = 145, V_REGENERATE = 1, V_SPEEDSKILL = 145, V_STR = 145, V_TACTICS = 145, V_WIS = 10 }
+items = ["mine_key12"]
+spells = ["weapon_spell_143", "armor_spell_143", "bless_spell_64"]
+
+[chars.zombie9]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 108, V_ARMORSKILL = 108, V_ATTACK = 113, V_BODYCONTROL = 108, V_ENDURANCE = 10, V_HAND = 113, V_HP = 95, V_IMMUNITY = 113, V_INT = 109, V_PARRY = 113, V_PERCEPT = 108, V_REGENERATE = 1, V_SPEEDSKILL = 108, V_STR = 108, V_TACTICS = 108, V_WIS = 10 }
+spells = ["weapon_spell_113", "armor_spell_113", "bless_spell_46"]
+
+[chars.zombie9key]
+name = "Zombie"
+description = "A half rotten corpse, animated by magic."
+sprite = 219
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 108, V_ARMORSKILL = 108, V_ATTACK = 113, V_BODYCONTROL = 108, V_ENDURANCE = 10, V_HAND = 113, V_HP = 95, V_IMMUNITY = 113, V_INT = 109, V_PARRY = 113, V_PERCEPT = 108, V_REGENERATE = 1, V_SPEEDSKILL = 108, V_STR = 108, V_TACTICS = 108, V_WIS = 10 }
+items = ["mine_key9"]
+spells = ["weapon_spell_113", "armor_spell_113", "bless_spell_46"]

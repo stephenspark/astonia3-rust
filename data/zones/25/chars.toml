@@ -1,0 +1,328 @@
+[chars.master]
+name = "Apprentice"
+description = "Rodney's Apprentice."
+sprite = 13
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_ALIVE", "CF_INFRARED"]
+driver = 84
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 20, V_BODYCONTROL = 1, V_DAGGER = 20, V_ENDURANCE = 20, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 20, V_IMMUNITY = 20, V_INT = 20, V_MAGICSHIELD = 20, V_MANA = 20, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 20, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 20 }
+
+[chars.penter100]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 113, V_ARMORSKILL = 100, V_ATTACK = 123, V_BLESS = 123, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 123, V_FLASH = 123, V_FREEZE = 123, V_HAND = 123, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 123, V_INT = 113, V_MAGICSHIELD = 113, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 123, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 113, V_SURROUND = 100, V_TACTICS = 113, V_WIS = 101 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter101]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 115, V_ARMORSKILL = 100, V_ATTACK = 125, V_BLESS = 125, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 125, V_FLASH = 125, V_FREEZE = 125, V_HAND = 125, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 125, V_INT = 115, V_MAGICSHIELD = 115, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 125, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 115, V_SURROUND = 100, V_TACTICS = 115, V_WIS = 105 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter102]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 116, V_ARMORSKILL = 100, V_ATTACK = 126, V_BLESS = 126, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 126, V_FLASH = 126, V_FREEZE = 126, V_HAND = 126, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 126, V_INT = 116, V_MAGICSHIELD = 116, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 126, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 116, V_SURROUND = 100, V_TACTICS = 116, V_WIS = 106 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter103]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 118, V_ARMORSKILL = 100, V_ATTACK = 128, V_BLESS = 128, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 128, V_FLASH = 128, V_FREEZE = 128, V_HAND = 128, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 128, V_INT = 118, V_MAGICSHIELD = 118, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 128, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 118, V_SURROUND = 100, V_TACTICS = 118, V_WIS = 108 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter104]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 119, V_ARMORSKILL = 100, V_ATTACK = 129, V_BLESS = 129, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 129, V_FLASH = 129, V_FREEZE = 129, V_HAND = 129, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 129, V_INT = 119, V_MAGICSHIELD = 119, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 129, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 119, V_SURROUND = 100, V_TACTICS = 119, V_WIS = 109 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter105]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 100, V_ATTACK = 131, V_BLESS = 131, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 131, V_FLASH = 131, V_FREEZE = 131, V_HAND = 131, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 131, V_INT = 120, V_MAGICSHIELD = 131, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 131, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 120, V_SURROUND = 100, V_TACTICS = 121, V_WIS = 110 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter106]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 122, V_ARMORSKILL = 100, V_ATTACK = 132, V_BLESS = 132, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 132, V_FLASH = 132, V_FREEZE = 132, V_HAND = 132, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 132, V_INT = 122, V_MAGICSHIELD = 132, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 132, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 122, V_SURROUND = 100, V_TACTICS = 122, V_WIS = 112 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter107]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 123, V_ARMORSKILL = 100, V_ATTACK = 133, V_BLESS = 133, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 133, V_FLASH = 133, V_FREEZE = 133, V_HAND = 133, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 133, V_INT = 123, V_MAGICSHIELD = 133, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 133, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 123, V_SURROUND = 100, V_TACTICS = 123, V_WIS = 113 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter108]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 124, V_ARMORSKILL = 100, V_ATTACK = 134, V_BLESS = 134, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 134, V_FLASH = 134, V_FREEZE = 134, V_HAND = 134, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 134, V_INT = 124, V_MAGICSHIELD = 134, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 134, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 124, V_SURROUND = 100, V_TACTICS = 124, V_WIS = 114 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter109]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 126, V_ARMORSKILL = 100, V_ATTACK = 136, V_BLESS = 136, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 136, V_FLASH = 136, V_FREEZE = 136, V_HAND = 136, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 136, V_INT = 126, V_MAGICSHIELD = 136, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 136, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 126, V_SURROUND = 100, V_TACTICS = 126, V_WIS = 116 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter110]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 127, V_ARMORSKILL = 100, V_ATTACK = 137, V_BLESS = 137, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 137, V_FLASH = 137, V_FREEZE = 137, V_HAND = 137, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 137, V_INT = 127, V_MAGICSHIELD = 137, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 137, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 127, V_SURROUND = 100, V_TACTICS = 127, V_WIS = 117 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter111]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 128, V_ARMORSKILL = 100, V_ATTACK = 139, V_BLESS = 139, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 139, V_FLASH = 139, V_FREEZE = 139, V_HAND = 139, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 139, V_INT = 128, V_MAGICSHIELD = 139, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 139, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 128, V_SURROUND = 100, V_TACTICS = 129, V_WIS = 118 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter112]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 130, V_ARMORSKILL = 100, V_ATTACK = 140, V_BLESS = 140, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 140, V_FLASH = 140, V_FREEZE = 140, V_HAND = 140, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 140, V_INT = 130, V_MAGICSHIELD = 140, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 140, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 130, V_SURROUND = 100, V_TACTICS = 130, V_WIS = 120 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter113]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 131, V_ARMORSKILL = 100, V_ATTACK = 142, V_BLESS = 142, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 142, V_FLASH = 142, V_FREEZE = 142, V_HAND = 142, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 142, V_INT = 131, V_MAGICSHIELD = 142, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 142, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 131, V_SURROUND = 100, V_TACTICS = 132, V_WIS = 121 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter98]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 111, V_ARMORSKILL = 100, V_ATTACK = 121, V_BLESS = 121, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 121, V_FLASH = 121, V_FREEZE = 121, V_HAND = 121, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 121, V_INT = 111, V_MAGICSHIELD = 111, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 121, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 111, V_SURROUND = 100, V_TACTICS = 111, V_WIS = 100 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter99]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 112, V_ARMORSKILL = 100, V_ATTACK = 122, V_BLESS = 122, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 122, V_FLASH = 122, V_FREEZE = 122, V_HAND = 122, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 122, V_INT = 113, V_MAGICSHIELD = 112, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 122, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 112, V_SURROUND = 100, V_TACTICS = 112, V_WIS = 100 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss101]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 115, V_ARMORSKILL = 100, V_ATTACK = 125, V_BLESS = 125, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 125, V_FLASH = 125, V_FREEZE = 125, V_HAND = 125, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 125, V_INT = 115, V_MAGICSHIELD = 115, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 125, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 115, V_SURROUND = 100, V_TACTICS = 115, V_WIS = 105 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss103]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 118, V_ARMORSKILL = 100, V_ATTACK = 128, V_BLESS = 128, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 128, V_FLASH = 128, V_FREEZE = 128, V_HAND = 128, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 128, V_INT = 118, V_MAGICSHIELD = 118, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 128, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 118, V_SURROUND = 100, V_TACTICS = 118, V_WIS = 108 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss105]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 120, V_ARMORSKILL = 100, V_ATTACK = 131, V_BLESS = 131, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 131, V_FLASH = 131, V_FREEZE = 131, V_HAND = 131, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 131, V_INT = 120, V_MAGICSHIELD = 131, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 131, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 120, V_SURROUND = 100, V_TACTICS = 121, V_WIS = 110 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss107]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 123, V_ARMORSKILL = 100, V_ATTACK = 133, V_BLESS = 133, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 133, V_FLASH = 133, V_FREEZE = 133, V_HAND = 133, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 133, V_INT = 123, V_MAGICSHIELD = 133, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 133, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 123, V_SURROUND = 100, V_TACTICS = 123, V_WIS = 113 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss109]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 126, V_ARMORSKILL = 100, V_ATTACK = 136, V_BLESS = 136, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 136, V_FLASH = 136, V_FREEZE = 136, V_HAND = 136, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 136, V_INT = 126, V_MAGICSHIELD = 136, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 136, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 126, V_SURROUND = 100, V_TACTICS = 126, V_WIS = 116 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss111]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 128, V_ARMORSKILL = 100, V_ATTACK = 139, V_BLESS = 139, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 139, V_FLASH = 139, V_FREEZE = 139, V_HAND = 139, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 139, V_INT = 128, V_MAGICSHIELD = 139, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 139, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 128, V_SURROUND = 100, V_TACTICS = 129, V_WIS = 118 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss113]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 131, V_ARMORSKILL = 100, V_ATTACK = 142, V_BLESS = 142, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 142, V_FLASH = 142, V_FREEZE = 142, V_HAND = 142, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 142, V_INT = 131, V_MAGICSHIELD = 142, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 142, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 131, V_SURROUND = 100, V_TACTICS = 132, V_WIS = 121 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.penter_boss99]
+name = "Hell Demon"
+description = "Eeek! A Demon!"
+sprite = 361
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON", "CF_RESPAWN"]
+driver = 64
+arg = "aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 112, V_ARMORSKILL = 100, V_ATTACK = 122, V_BLESS = 122, V_BODYCONTROL = 100, V_ENDURANCE = 10, V_FIREBALL = 122, V_FLASH = 122, V_FREEZE = 122, V_HAND = 122, V_HEAL = 1, V_HP = 100, V_IMMUNITY = 122, V_INT = 113, V_MAGICSHIELD = 112, V_MANA = 90, V_MEDITATE = 1, V_PARRY = 122, V_PERCEPT = 100, V_REGENERATE = 1, V_SPEEDSKILL = 100, V_STR = 112, V_SURROUND = 100, V_TACTICS = 112, V_WIS = 100 }
+spells = ["weapon_spell_113", "armor_spell_113"]
+
+[chars.warped_fighter]
+name = "Hrus-tak-lan"
+description = "A weird looking creature."
+sprite = 36
+flags = ["CF_ALIVE", "CF_INFRARED"]
+driver = 83
+group = 2
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_PARRY = 1, V_PERCEPT = 1, V_PROFESSION = 1, V_RAGE = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STR = 10, V_TACTICS = 1, V_WARCRY = 1, V_WIS = 10 }
+
+[chars.warped_normal70]
+name = "Kin-tak-lan"
+description = "A weird looking creature."
+sprite = 36
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 2
+respawn = 75
+stats = { V_AGI = 77, V_ARMORSKILL = 80, V_ATTACK = 85, V_BODYCONTROL = 65, V_ENDURANCE = 64, V_HAND = 85, V_HP = 64, V_IMMUNITY = 85, V_INT = 77, V_PARRY = 85, V_PERCEPT = 75, V_PROFESSION = 60, V_RAGE = 75, V_REGENERATE = 55, V_SPEEDSKILL = 65, V_STR = 77, V_TACTICS = 80, V_WARCRY = 85, V_WIS = 68 }
+spells = ["warrior_hand30", "base_spell30", "warped_spell30", "weapon_spell_93", "armor_spell_93"]
+
+[chars.warped_normal70noagr]
+name = "Kin-tak-lan"
+description = "A weird looking creature."
+sprite = 36
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=0;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 2
+respawn = 75
+stats = { V_AGI = 77, V_ARMORSKILL = 80, V_ATTACK = 85, V_BODYCONTROL = 65, V_ENDURANCE = 64, V_HAND = 85, V_HP = 64, V_IMMUNITY = 85, V_INT = 77, V_PARRY = 85, V_PERCEPT = 75, V_PROFESSION = 60, V_RAGE = 75, V_REGENERATE = 55, V_SPEEDSKILL = 65, V_STR = 77, V_TACTICS = 80, V_WARCRY = 85, V_WIS = 68 }
+spells = ["warrior_hand30", "base_spell30", "warped_spell30", "weapon_spell_93", "armor_spell_93"]
+
+[chars.warped_normal97]
+name = "Kin-tak-lan"
+description = "A weird looking creature."
+sprite = 36
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 2
+respawn = 75
+stats = { V_AGI = 108, V_ARMORSKILL = 110, V_ATTACK = 120, V_BODYCONTROL = 90, V_ENDURANCE = 90, V_HAND = 120, V_HP = 90, V_IMMUNITY = 120, V_INT = 108, V_PARRY = 120, V_PERCEPT = 105, V_PROFESSION = 60, V_RAGE = 105, V_REGENERATE = 100, V_SPEEDSKILL = 90, V_STR = 108, V_TACTICS = 115, V_WARCRY = 120, V_WIS = 96 }
+spells = ["warrior_hand45", "base_spell45", "warped_spell45", "weapon_spell_123", "armor_spell_123"]
+
+[chars.warped_normal97noagr]
+name = "Kin-tak-lan"
+description = "A weird looking creature."
+sprite = 36
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=0;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 2
+respawn = 75
+stats = { V_AGI = 108, V_ARMORSKILL = 110, V_ATTACK = 120, V_BODYCONTROL = 90, V_ENDURANCE = 90, V_HAND = 120, V_HP = 90, V_IMMUNITY = 120, V_INT = 108, V_PARRY = 120, V_PERCEPT = 105, V_PROFESSION = 60, V_RAGE = 105, V_REGENERATE = 100, V_SPEEDSKILL = 90, V_STR = 108, V_TACTICS = 115, V_WARCRY = 120, V_WIS = 96 }
+spells = ["warrior_hand45", "base_spell45", "warped_spell45", "weapon_spell_123", "armor_spell_123"]

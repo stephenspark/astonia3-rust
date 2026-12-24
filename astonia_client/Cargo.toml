@@ -10,7 +10,7 @@ name = "astonia_client"
 crate-type = ["rlib"]
 
 [[bin]]
-name = "moac"
+name = "Astonia3"
 path = "src/main.rs"
 
 [dependencies]

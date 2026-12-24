@@ -1,4 +1,4 @@
-//! HD Sprite pipeline: RGB565/APIX unpacking, ../gfx_hd/ PNG LRU cache,
+//! HD Sprite pipeline: RGB565/APIX unpacking, assets/gfx_hd/ PNG LRU cache,
 //! dynamic lighting/dye transfer, and real-time 2x edge-aware RGBA upscaler.
 
 use std::fs::File;
@@ -73,7 +73,7 @@ impl PngDiskCache {
 
     pub fn lookup(&mut self, sprite_id: i32) -> Option<(u32, u32, &[u8])> {
         if !self.checked_dir {
-            self.gfx_hd_exists = Path::new("../gfx_hd").is_dir();
+            self.gfx_hd_exists = Path::new("assets/gfx_hd").is_dir();
             self.checked_dir = true;
         }
         if !self.gfx_hd_exists || sprite_id < 0 {
@@ -103,7 +103,7 @@ impl PngDiskCache {
         }
 
         let bucket = (sprite_id / 1000) * 1000;
-        let path = format!("../gfx_hd/{bucket:08}/{sprite_id:08}.png");
+        let path = format!("assets/gfx_hd/{bucket:08}/{sprite_id:08}.png");
         let e = &mut self.entries[victim];
         e.sprite_id = sprite_id;
         e.last_use = self.tick;

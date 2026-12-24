@@ -1,0 +1,442 @@
+//! Melee combat, NPC kills/respawns, loot, and hostile AI ticks.
+
+use super::*;
+impl World {
+    pub fn kill_npc(
+        &mut self,
+        idx: usize,
+        ch: &mut CharacterRecord,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> (Vec<String>, String, String) {
+        let mut msgs = Vec::new();
+        let (x, y, name, tpl_key, lvl, respawn, loot_key) = {
+            let npc = &mut self.npcs[idx];
+            npc.hp = 0;
+            npc.dead_until_tick = Some(tick + npc.respawn_ticks);
+            npc.target_player_cn = None;
+            npc.action = AC_IDLE;
+            let lk = npc.loot_templates.first().cloned();
+            (
+                npc.x,
+                npc.y,
+                npc.name.clone(),
+                npc.template_key.clone(),
+                npc.level,
+                npc.respawn_ticks,
+                lk,
+            )
+        };
+        self.npc_pos.remove(&(x, y));
+        let _ = respawn;
+
+        let base_exp = (lvl as u32).max(1) * 35;
+        let exp_gain = base_exp.saturating_mul(rates.exp_multiplier);
+        let base_gold = (lvl as u32).max(1) * 6;
+        let gold_gain = base_gold.saturating_mul(rates.gold_multiplier);
+
+        let old_lvl = ch.level;
+        ch.exp = ch.exp.saturating_add(exp_gain);
+        ch.gold = ch.gold.saturating_add(gold_gain);
+        Self::recalc_char_stats(ch, rates, 0);
+
+        msgs.push(format!("\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."));
+        if ch.level > old_lvl {
+            msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
+        }
+
+        if !self.items.contains_key(&(x, y)) {
+            let mut drop_key = loot_key;
+            if drop_key.is_none() && (self.next_rand() % 100) < 35 {
+                let pool: &[&str] = if lvl <= 5 {
+                    &["healing_potion1", "mana_potion1", "combo_potion1", "silver"]
+                } else if lvl <= 15 {
+                    &[
+                        "healing_potion2",
+                        "mana_potion2",
+                        "silver100",
+                        "sword2q2",
+                        "armor2q2",
+                        "hitpoint_orb5",
+                        "attack_orb5",
+                    ]
+                } else {
+                    &[
+                        "healing_potion3",
+                        "mana_potion3",
+                        "gold100",
+                        "bless_orb5",
+                        "parry_orb5",
+                        "tactics_orb5",
+                    ]
+                };
+                let pick = (self.next_rand() as usize) % pool.len();
+                drop_key = Some(pool[pick].to_string());
+            }
+            if let Some(lk) = drop_key {
+                if let Some(tpl) = self.templates.items.get(&lk) {
+                    let inst = ItemInstance::from_template(tpl);
+                    if (inst.flags & IF_TAKE) != 0 {
+                        msgs.push(format!("{} dropped {}.", name, inst.name));
+                        self.items.insert(
+                            (x, y),
+                            WorldItem {
+                                closed_sprite: inst.sprite,
+                                item: inst,
+                                is_door_open: false,
+                                decay_at_tick: Some(tick + 5 * 60 * TICKS),
+                                chest_nr: None,
+                                auto_close_at_tick: None,
+                                respawn_at_tick: None,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        (msgs, name, tpl_key)
+    }
+
+    /// Compute effective weapon skill bonus from equipped weapon flags.
+    pub fn weapon_skill_value(ch: &CharacterRecord) -> i32 {
+        let flags =
+            ch.inventory.get(WN_RHAND).and_then(|o| o.as_ref()).map(|i| i.flags).unwrap_or(0);
+        if (flags & IF_DAGGER) != 0 {
+            ch.eff_values[V_DAGGER] as i32
+        } else if (flags & IF_STAFF) != 0 {
+            ch.eff_values[V_STAFF] as i32
+        } else if (flags & (IF_SWORD | IF_AXE)) != 0 {
+            ch.eff_values[V_SWORD] as i32
+        } else if (flags & IF_TWOHAND) != 0 {
+            ch.eff_values[V_TWOHAND] as i32
+        } else {
+            ch.eff_values[V_HAND] as i32
+        }
+    }
+
+    /// Melee attack from player `ch` against NPC with `target_cn`.
+    /// Integrates weapon-type skill, `V_TACTICS`, `V_BODYCONTROL`, `V_SURROUND` cleave,
+    /// `V_RAGE` bonus, and `P_ASSASSIN` backstab bonus.
+    pub fn player_melee_attack(
+        &mut self,
+        ch: &mut CharacterRecord,
+        target_cn: u16,
+        rage: &mut i32,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> (Vec<String>, u8, Vec<(String, String)>) {
+        let Some(idx) = self.npc_idx_by_cn(target_cn) else {
+            return (vec![], AC_IDLE, vec![]);
+        };
+        if !self.npcs[idx].is_alive() || self.npcs[idx].is_friendly() {
+            return (vec!["You cannot attack that.".into()], AC_IDLE, vec![]);
+        }
+        let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
+        ch.dir = dir_from_delta(nx - ch.x, ny - ch.y);
+        let attack_anim = if (tick & 1) == 0 { AC_ATTACK1 } else { AC_ATTACK2 };
+
+        let atk_bonus = match ch.fight_mode {
+            1 => 4,  // aggressive
+            2 => -3, // defensive
+            _ => 0,
+        };
+        let wep_skill = Self::weapon_skill_value(ch);
+        let tactics = ch.eff_values[V_TACTICS] as i32 / 3;
+        let rage_bonus = if ch.eff_values[V_RAGE] > 0 { (*rage / 10).min(20) } else { 0 };
+        let assassin_bonus = ch.prof[P_ASSASSIN] as i32 * 2;
+        let atk = ch.eff_values[V_ATTACK] as i32
+            + wep_skill / 2
+            + tactics
+            + rage_bonus
+            + assassin_bonus
+            + atk_bonus;
+        let def = self.npcs[idx].parry_skill;
+        let roll = (self.next_rand() % 100) as i32;
+        let hit_chance = (60 + (atk - def) * 3).clamp(15, 95);
+        let mut msgs = Vec::new();
+        let mut kills = Vec::new();
+
+        if roll < hit_chance {
+            let body_bonus = ch.eff_values[V_BODYCONTROL] as i32 / 4;
+            let dmg_raw = 3
+                + ch.eff_values[V_WEAPON] as i32 / 2
+                + ch.eff_values[V_STR] as i32 / 5
+                + body_bonus
+                + rage_bonus / 2;
+            let mitigated = dmg_raw - self.npcs[idx].armor / 25;
+            let dmg = mitigated.max(1);
+            self.npcs[idx].hp = (self.npcs[idx].hp - dmg).max(0);
+            self.npcs[idx].target_player_cn = Some(ch.id as u16);
+
+            // Helper aggro: alert nearby friendly allies of the victim.
+            if self.npcs[idx].is_helper {
+                for other in &mut self.npcs {
+                    if other.is_alive()
+                        && other.is_hostile
+                        && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
+                    {
+                        other.target_player_cn = Some(ch.id as u16);
+                    }
+                }
+            }
+
+            let npc_name = self.npcs[idx].name.clone();
+            msgs.push(format!("You hit {npc_name} for {dmg} damage."));
+            if self.npcs[idx].hp <= 0 {
+                let (kmsgs, kname, ktpl) = self.kill_npc(idx, ch, rates, tick);
+                msgs.extend(kmsgs);
+                kills.push((kname, ktpl));
+            }
+
+            // Build Rage in combat when the player knows `V_RAGE`.
+            if ch.eff_values[V_RAGE] > 0 {
+                *rage = (*rage + 8).min(ch.eff_values[V_RAGE] as i32 * 4).min(120);
+            }
+        }
+
+        // Surround Hit cleave against adjacent hostile enemies to the sides.
+        let surround_skill = ch.eff_values[V_SURROUND] as i32;
+        if surround_skill > 0 {
+            let cleave_dmg = (2 + surround_skill / 4 + ch.eff_values[V_WEAPON] as i32 / 4).max(1);
+            let adj_hostiles: Vec<usize> = self
+                .npcs
+                .iter()
+                .enumerate()
+                .filter(|(i, n)| {
+                    *i != idx
+                        && n.is_alive()
+                        && n.is_hostile
+                        && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 1
+                })
+                .take(2)
+                .map(|(i, _)| i)
+                .collect();
+            for sidx in adj_hostiles {
+                let (smsgs, sk) =
+                    self.damage_npc_magic(sidx, ch, cleave_dmg, "Surround Hit", rates, tick);
+                msgs.extend(smsgs);
+                if let Some(k) = sk {
+                    kills.push(k);
+                }
+            }
+        }
+
+        (msgs, attack_anim, kills)
+    }
+
+    pub fn damage_npc_magic(
+        &mut self,
+        idx: usize,
+        ch: &mut CharacterRecord,
+        dmg: i32,
+        spell_name: &str,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> (Vec<String>, Option<(String, String)>) {
+        let name = self.npcs[idx].name.clone();
+        let d = dmg.max(1);
+        self.npcs[idx].hp = (self.npcs[idx].hp - d).max(0);
+        let mut msgs = vec![format!("\u{00B0}c5Your {spell_name} hits {name} for {d} damage.")];
+        if self.npcs[idx].hp <= 0 {
+            let (kmsgs, kname, ktpl) = self.kill_npc(idx, ch, rates, tick);
+            msgs.extend(kmsgs);
+            (msgs, Some((kname, ktpl)))
+        } else {
+            (msgs, None)
+        }
+    }
+
+    /// Tick all NPCs: respawn, action expiry, hostile aggro/movement/melee.
+    /// Returns melee hits against online players as `NpcAttackEvent`.
+    pub fn tick_npcs(
+        &mut self,
+        tick: u32,
+        players: &[(u16, i32, i32)], // (session_cn, x, y)
+    ) -> Vec<NpcAttackEvent> {
+        let mut attacks = Vec::new();
+        let player_positions: std::collections::HashSet<(i32, i32)> =
+            players.iter().map(|&(_, px, py)| (px, py)).collect();
+
+        for idx in 0..self.npcs.len() {
+            // Respawn dead NPCs
+            if let Some(dead_until) = self.npcs[idx].dead_until_tick {
+                if tick >= dead_until {
+                    let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
+                    if !self.npc_pos.contains_key(&(hx, hy))
+                        && !player_positions.contains(&(hx, hy))
+                    {
+                        self.npcs[idx].dead_until_tick = None;
+                        self.npcs[idx].x = hx;
+                        self.npcs[idx].y = hy;
+                        self.npcs[idx].hp = self.npcs[idx].max_hp;
+                        self.npcs[idx].mana = self.npcs[idx].max_mana;
+                        self.npcs[idx].action = AC_IDLE;
+                        self.npcs[idx].target_player_cn = None;
+                        self.npc_pos.insert((hx, hy), idx);
+                    }
+                }
+                continue;
+            }
+
+            if self.npcs[idx].action != AC_IDLE && tick >= self.npcs[idx].action_end_tick {
+                self.npcs[idx].action = AC_IDLE;
+                self.npcs[idx].duration = 1;
+            }
+
+            if !self.npcs[idx].is_hostile {
+                continue;
+            }
+            if tick < self.npcs[idx].frozen_until_tick || tick < self.npcs[idx].stunned_until_tick {
+                continue;
+            }
+            if tick < self.npcs[idx].cooldown_until_tick {
+                continue;
+            }
+
+            let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
+            let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
+            let aggro = self.npcs[idx].aggro_dist;
+            let stop_d = self.npcs[idx].stop_dist;
+
+            // Find closest player within aggro range (and within leash range from home).
+            let target = players
+                .iter()
+                .filter_map(|&(pcn, px, py)| {
+                    let dist = (px - nx).abs().max((py - ny).abs());
+                    let leash = (px - hx).abs().max((py - hy).abs());
+                    if dist <= aggro && leash <= stop_d {
+                        Some((dist, pcn, px, py))
+                    } else {
+                        None
+                    }
+                })
+                .min_by_key(|t| t.0);
+
+            if let Some((dist, pcn, px, py)) = target {
+                self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);
+                // Caster monster AI: heal when wounded, or cast Fireball/Lightning at range.
+                if self.npcs[idx].heal_skill > 0
+                    && self.npcs[idx].mana >= 3
+                    && self.npcs[idx].hp * 100 < self.npcs[idx].max_hp * 45
+                {
+                    let heal = (4 + self.npcs[idx].heal_skill / 2)
+                        .min(self.npcs[idx].max_hp - self.npcs[idx].hp);
+                    self.npcs[idx].hp += heal;
+                    self.npcs[idx].mana -= 3;
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_HEAL_SELF;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(36);
+                    let ncn = self.npcs[idx].cn as i32;
+                    self.spawn_char_effect(
+                        CEF_HEAL,
+                        &[ncn, tick as i32],
+                        tick + ticks_from_legacy(24),
+                    );
+                    continue;
+                }
+                if (self.npcs[idx].fireball_skill > 0 || self.npcs[idx].flash_skill > 0)
+                    && self.npcs[idx].mana >= 3
+                    && (2..=5).contains(&dist)
+                {
+                    let use_fire = self.npcs[idx].fireball_skill >= self.npcs[idx].flash_skill;
+                    let skill_val = if use_fire {
+                        self.npcs[idx].fireball_skill
+                    } else {
+                        self.npcs[idx].flash_skill
+                    };
+                    let dmg = (3 + skill_val / 3).max(2);
+                    self.npcs[idx].mana -= 3;
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = if use_fire { AC_ATTACK1 } else { AC_FLASH };
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(34);
+                    let ncn = self.npcs[idx].cn as i32;
+                    if use_fire {
+                        self.spawn_tile_effect(
+                            px,
+                            py,
+                            &[CEF_EXPLODE, tick as i32, 59000],
+                            tick + ticks_from_legacy(18),
+                        );
+                    } else {
+                        self.spawn_char_effect(
+                            CEF_STRIKE,
+                            &[ncn, px, py],
+                            tick + ticks_from_legacy(14),
+                        );
+                    }
+                    attacks.push(NpcAttackEvent {
+                        player_cn: pcn,
+                        npc_name: self.npcs[idx].name.clone(),
+                        dmg,
+                    });
+                    continue;
+                }
+                if dist <= 1 {
+                    let dmg = (2 + self.npcs[idx].weapon_dmg / 3 + self.npcs[idx].level / 3).max(1);
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_ATTACK1;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(24);
+                    attacks.push(NpcAttackEvent {
+                        player_cn: pcn,
+                        npc_name: self.npcs[idx].name.clone(),
+                        dmg,
+                    });
+                } else {
+                    let dx = (px - nx).signum();
+                    let dy = (py - ny).signum();
+                    let tx = nx + dx;
+                    let ty = ny + dy;
+                    if !self.map.is_blocked(tx, ty)
+                        && !self.npc_pos.contains_key(&(tx, ty))
+                        && !player_positions.contains(&(tx, ty))
+                    {
+                        self.npc_pos.remove(&(nx, ny));
+                        self.npcs[idx].x = tx;
+                        self.npcs[idx].y = ty;
+                        let d = ticks_from_legacy(10);
+                        self.npcs[idx].action = AC_WALK;
+                        self.npcs[idx].duration = d as u8;
+                        self.npcs[idx].action_end_tick = tick + d;
+                        self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(14);
+                        self.npc_pos.insert((tx, ty), idx);
+                    }
+                }
+            } else if (nx, ny) != (hx, hy) {
+                // Walk gently back home.
+                let dx = (hx - nx).signum();
+                let dy = (hy - ny).signum();
+                let tx = nx + dx;
+                let ty = ny + dy;
+                if !self.map.is_blocked(tx, ty)
+                    && !self.npc_pos.contains_key(&(tx, ty))
+                    && !player_positions.contains(&(tx, ty))
+                {
+                    self.npc_pos.remove(&(nx, ny));
+                    self.npcs[idx].x = tx;
+                    self.npcs[idx].y = ty;
+                    self.npcs[idx].dir = dir_from_delta(dx, dy);
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_WALK;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(16);
+                    self.npc_pos.insert((tx, ty), idx);
+                }
+            }
+        }
+
+        // Decay dropped player items
+        self.items.retain(|_, wi| match wi.decay_at_tick {
+            Some(at) => tick < at,
+            None => true,
+        });
+
+        attacks
+    }
+}

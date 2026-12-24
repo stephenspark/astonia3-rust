@@ -1,0 +1,162 @@
+[items.link_aston]
+name = "Door"
+description = "A strangely placed door leading... somewhere far far away."
+sprite = 20461
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "d800c600030001"
+
+[items.lq_apple]
+name = "Apple"
+description = "A beautiful, juicy, appetizing apple."
+value = 5
+sprite = 50024
+flags = ["IF_TAKE"]
+
+[items.lq_berry]
+name = "Berry"
+description = "A berry."
+value = 45
+sprite = 50218
+flags = ["IF_TAKE"]
+
+[items.lq_bracelet]
+name = "Bracelet"
+description = "A golden bracelet from the Life Quest Area."
+value = 2500
+sprite = 10332
+flags = ["IF_TAKE", "IF_WNARMS"]
+
+[items.lq_flower]
+name = "Flower"
+description = "A flower."
+value = 45
+sprite = 50193
+flags = ["IF_TAKE"]
+
+[items.lq_key]
+name = "Key"
+description = "A key from the Life Quest Area."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE"]
+
+[items.lq_mushroom]
+name = "Mushroom"
+description = "A mushroom."
+value = 150
+flags = ["IF_TAKE"]
+
+[items.lq_necklace]
+name = "Necklace"
+description = "A small pearl necklace from the Life Quest Area."
+value = 2500
+sprite = 10361
+flags = ["IF_TAKE", "IF_WNNECK"]
+
+[items.lq_note]
+name = "A Note"
+description = "Nothing is written on it."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE"]
+
+[items.lq_potion]
+name = "A potion"
+description = "A potion from the Life Quest Area."
+value = 250
+sprite = 10301
+flags = ["IF_TAKE"]
+
+[items.lq_ring]
+name = "Ring"
+description = "A silver ring from the Life Quest Area."
+value = 1500
+sprite = 10337
+flags = ["IF_TAKE", "IF_WNLRING", "IF_WNRRING"]
+
+[items.lq_torch]
+name = "Torch"
+description = "A torch from the Life Quest Area."
+value = 10
+sprite = 50023
+flags = ["IF_TAKE", "IF_WNLHAND", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 1 }]
+driver = 12
+arg = "00007878"
+
+[items.lqx_door1]
+name = "East Gate"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door2]
+name = "West Gate"
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door3]
+name = "Palace, Backroom"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door4]
+name = "Palace, Throneroom"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door5]
+name = "Palace, Entrance"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door6]
+name = "Dungeon, Entrance"
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door7]
+name = "GK Hall, Entrance"
+sprite = 17050
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_entrance]
+name = "entrance"
+sprite = 21143
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 104
+
+[items.lqx_ladder1]
+name = ""
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e900ba00000001"
+
+[items.lqx_ladder2]
+name = ""
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "e300b700000001"
+
+[items.lqx_spell]
+name = "LQX Spell"
+
+[items.lqx_ticker]
+name = "ticker"
+driver = 103

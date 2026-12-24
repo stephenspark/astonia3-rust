@@ -1,0 +1,1057 @@
+[items.astro_note]
+name = "Astronomer's Notes"
+description = "You decide not to read the long winded discussions."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000038"
+
+[items.carlos_door]
+name = "Door"
+description = "'Locked by Lieutenant Carlos'"
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "009300000100"
+
+[items.creeper_chest34]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "2200000000d002"
+
+[items.creeper_head]
+name = "Creeper Head"
+description = "The head of a huge creeper."
+value = 105
+sprite = 50140
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000036"
+
+[items.dagger_chest40]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "28000000000000"
+
+[items.dagger_chest41]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "29000000000000"
+
+[items.dagger_chest42]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2a000000000000"
+
+[items.dagger_chest43]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2b000000000000"
+
+[items.dagger_chest44]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2c000000000000"
+
+[items.dagger_chest45]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2d000000000000"
+
+[items.dagger_chest46]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2e000000000000"
+
+[items.dagger_chest47]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "2f000000000000"
+
+[items.dagger_chest48]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "30000000000000"
+
+[items.dagger_chest49]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "31000000000000"
+
+[items.dagger_chest50]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "32000000000000"
+
+[items.dagger_chest51]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "33000000000000"
+
+[items.dagger_chest52]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "34000000000000"
+
+[items.dagger_chest53]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "35000000000000"
+
+[items.dead_small_spider]
+name = "Small Spider"
+description = "The dead body of a small spider."
+sprite = 50162
+flags = ["IF_TAKE"]
+id = "0x01000037"
+
+[items.exit_to_astonoutside]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "de00d600030001"
+
+[items.exit_to_astonpark]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "c3007800030001"
+
+[items.exit_to_astrogarden]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "d000a800030001"
+
+[items.exit_to_graveyard]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "5200b400030001"
+
+[items.exit_to_level1]
+name = "Ladder"
+description = "A ladder leading up... somewhere."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "05000400000001"
+
+[items.exit_to_level2]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "05006700000001"
+
+[items.exit_to_loisan]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "c200fa00030001"
+
+[items.fireball1]
+name = "Fireball Trap"
+description = "A strange magical artifact"
+sprite = 50000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 15
+arg = "70804000"
+
+[items.fireball2]
+name = "Fireball Trap"
+description = "A strange magical artifact"
+sprite = 50041
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 15
+arg = "80704078"
+
+[items.flame_throw1_5s]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20703
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "01030005"
+
+[items.flame_throw1_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20703
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "0103"
+
+[items.flame_throw2_5s]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20712
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "01010005"
+
+[items.flame_throw2_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20712
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "0101"
+
+[items.flame_throw3_5s]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20721
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "01070005"
+
+[items.flame_throw3_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20721
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "0107"
+
+[items.flame_throw4_5s]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20730
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "01050005"
+
+[items.flame_throw4_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20730
+flags = ["IF_MOVEBLOCK"]
+driver = 24
+arg = "0105"
+
+[items.generic_exit]
+name = "Ladder"
+description = "A ladder leading up... somewhere far, far away."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "77006d00010001"
+
+[items.grave_hint1]
+name = "Grave"
+description = "Here rests Fredegar"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.grave_hint2]
+name = "Grave"
+description = "Here rests Adalbert"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.grave_hint3]
+name = "Grave"
+description = "Here rests Leon"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.grave_hint4]
+name = "Grave"
+description = "Here rests Caligula"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.grave_hint5]
+name = "Grave"
+description = "Here rests Onragin"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.grave_hint6]
+name = "Grave"
+description = "Here rests Napoleon"
+sprite = 20768
+flags = ["IF_USE"]
+
+[items.link_dragron_breath]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "0e0011001a0001"
+
+[items.loisan_book1]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "00"
+
+[items.loisan_chest5]
+name = "Body"
+description = "Loisan's dead body."
+sprite = 50119
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "18000000000000"
+
+[items.moonie_spear]
+name = "Two-Handed Spear"
+description = "A heavily used Two-Handed Spear."
+value = 60
+sprite = 20575
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 31 }]
+reqs = [{ key = "V_TWOHAND", value = 20 }]
+
+[items.moony_chest35]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20539
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "2439000001d002"
+
+[items.moony_chest36]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20539
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "2339000001d002"
+
+[items.moony_key1]
+name = "Moony-Key-1"
+description = "A key from a moony."
+value = 5
+sprite = 20538
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000039"
+
+[items.park_shrine1]
+name = "Shrine"
+description = "A neat looking shrine."
+sprite = 50040
+flags = ["IF_USE"]
+driver = 23
+arg = "01"
+
+[items.park_shrine2]
+name = "Shrine"
+description = "A neat looking shrine."
+sprite = 50040
+flags = ["IF_USE"]
+driver = 23
+arg = "02"
+
+[items.park_shrine3]
+name = "Shrine"
+description = "A neat looking shrine."
+sprite = 50040
+flags = ["IF_USE"]
+driver = 23
+arg = "03"
+
+[items.pond1]
+name = "Pond"
+sprite = 20793
+flags = ["IF_USE"]
+driver = 28
+
+[items.pond2]
+name = "Pond"
+sprite = 20794
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 28
+
+[items.pond3]
+name = "Pond"
+sprite = 20795
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 28
+
+[items.pond4]
+name = "Pond"
+sprite = 20796
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 28
+
+[items.shrine1]
+name = ""
+sprite = 50045
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 14
+arg = "00"
+
+[items.shrine2]
+name = ""
+sprite = 50046
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 14
+arg = "00"
+
+[items.shrine3]
+name = ""
+sprite = 50039
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 14
+arg = "01"
+
+[items.shrine4]
+name = ""
+sprite = 50040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 14
+arg = "01"
+
+[items.shrine5]
+name = ""
+sprite = 50044
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 14
+arg = "02"
+
+[items.shrine6]
+name = ""
+sprite = 50043
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 14
+arg = "02"
+
+[items.spawn_normal_vampire]
+name = "Grave"
+sprite = 20748
+flags = ["IF_USE"]
+driver = 27
+arg = "00"
+
+[items.spiketrap1]
+name = ""
+sprite = 20739
+flags = ["IF_STEPACTION"]
+driver = 26
+arg = "0014"
+
+[items.spiketrap2]
+name = ""
+sprite = 20741
+flags = ["IF_STEPACTION"]
+driver = 26
+arg = "0014"
+
+[items.spiketrap3]
+name = ""
+sprite = 20743
+flags = ["IF_STEPACTION"]
+driver = 26
+arg = "0040"
+
+[items.steptrap]
+name = ""
+flags = ["IF_STEPACTION"]
+driver = 25
+arg = "0000"
+
+[items.steptrap1]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 6
+arg = "1d08"
+
+[items.sun1_chest37]
+name = "Grave"
+sprite = 20748
+flags = ["IF_USE"]
+driver = 5
+arg = "25000000000000"
+
+[items.sun2_chest38]
+name = "Grave"
+sprite = 20751
+flags = ["IF_USE"]
+driver = 5
+arg = "26000000000000"
+
+[items.sun3_chest39]
+name = "Grave"
+sprite = 20679
+flags = ["IF_USE"]
+driver = 5
+arg = "27000000000000"
+
+[items.superior_book1]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "02"
+
+[items.superior_book2]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "03"
+
+[items.superior_book3]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "04"
+
+[items.superior_book4]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "05"
+
+[items.superior_book5]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "06"
+
+[items.superior_book6]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "07"
+
+[items.treasure_24]
+name = "Note"
+description = "A note - use to read."
+value = 5
+sprite = 50011
+flags = ["IF_USE", "IF_QUEST", "IF_TAKE"]
+driver = 16
+arg = "01"
+id = "0x01000028"
+
+[items.treasure_26]
+name = "Ring of Minor Offense"
+description = "A ring of minor offense."
+value = 225
+sprite = 50025
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_ATTACK", value = 3 }]
+reqs = [{ key = "V_ATTACK", value = 1 }]
+
+[items.treasure_27]
+name = "Ring of Minor Fire"
+description = "A ring of minor fire."
+value = 225
+sprite = 50026
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_FIREBALL", value = 3 }]
+reqs = [{ key = "V_FIREBALL", value = 1 }]
+
+[items.treasure_28]
+name = "Ring of Minor Sword Fighting"
+description = "A ring of minor sword fighting."
+value = 225
+sprite = 50026
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_SWORD", value = 3 }]
+reqs = [{ key = "V_SWORD", value = 1 }]
+
+[items.treasure_29]
+name = "Ring of Minor Lightning"
+description = "A ring of minor lightning."
+value = 225
+sprite = 50026
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_FLASH", value = 3 }]
+reqs = [{ key = "V_FLASH", value = 1 }]
+
+[items.treasure_30]
+name = "Cape"
+description = "A brown cape."
+value = 5
+sprite = 50124
+flags = ["IF_TAKE", "IF_WNCLOAK"]
+mods = [{ key = "V_MAGICSHIELD", value = 1 }, { key = "V_FLASH", value = 1 }, { key = "V_FIREBALL", value = 1 }]
+reqs = [{ key = "V_FLASH", value = 10 }]
+
+[items.treasure_31]
+name = "Cape"
+description = "A blue cape."
+value = 5
+sprite = 50125
+flags = ["IF_TAKE", "IF_WNCLOAK"]
+mods = [{ key = "V_TWOHAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }]
+reqs = [{ key = "V_ATTACK", value = 10 }]
+
+[items.treasure_32]
+name = "Scroll"
+description = "Scroll of Hitpoints"
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 19
+arg = "0001"
+
+[items.treasure_33]
+name = "Scroll"
+description = "Scroll of Mana"
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 19
+arg = "0201"
+
+[items.treasure_34]
+name = "Belt"
+description = "A belt of Fairly Weak Immunity."
+value = 1000
+sprite = 50126
+flags = ["IF_TAKE", "IF_WNBELT", "IF_QUEST"]
+min_level = 10
+mods = [{ key = "V_IMMUNITY", value = 4 }]
+
+[items.treasure_35]
+name = "Dagger"
+description = "Dagger of the Moon."
+value = 2500
+sprite = 10193
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER"]
+mods = [{ key = "V_WEAPON", value = 41 }, { key = "V_DAGGER", value = 2 }, { key = "V_INT", value = 1 }]
+reqs = [{ key = "V_DAGGER", value = 30 }]
+
+[items.treasure_36]
+name = "Sword"
+description = "Sword of the Moon."
+value = 3500
+sprite = 10223
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_SWORD"]
+mods = [{ key = "V_WEAPON", value = 44 }, { key = "V_SWORD", value = 2 }, { key = "V_INT", value = 1 }]
+reqs = [{ key = "V_SWORD", value = 30 }]
+
+[items.treasure_37]
+name = "Part of Sun Amulet"
+description = "One part of a sun amulet"
+value = 250
+sprite = 20686
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0100003a"
+
+[items.treasure_38]
+name = "Part of Sun Amulet"
+description = "One part of a sun amulet"
+value = 250
+sprite = 20688
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0100003b"
+
+[items.treasure_39]
+name = "Part of Sun Amulet"
+description = "One part of a sun amulet"
+value = 250
+sprite = 20685
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0100003c"
+
+[items.treasure_40]
+name = "Dagger of the Bear"
+description = "Dagger of the Bear"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_41]
+name = "Dagger of the Beaver"
+description = "Dagger of the Beaver"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_42]
+name = "Dagger of the Ox"
+description = "Dagger of the Ox"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_43]
+name = "Dagger of the Weasel"
+description = "Dagger of the Weasel"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_44]
+name = "Dagger of the Raven"
+description = "Dagger of the Raven"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_45]
+name = "Dagger of the Dog"
+description = "Dagger of the Dog"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_46]
+name = "Dagger of the Cat"
+description = "Dagger of the Cat"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_47]
+name = "Dagger of the Owl"
+description = "Dagger of the Owl"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_48]
+name = "Dagger of the Fox"
+description = "Dagger of the Fox"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_49]
+name = "Dagger of the Wolf"
+description = "Dagger of the Wolf"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_50]
+name = "Dagger of the Tiger"
+description = "Dagger of the Tiger"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_51]
+name = "Dagger of the Lion"
+description = "Dagger of the Lion"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_52]
+name = "Dagger of the Hawk"
+description = "Dagger of the Hawk"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000041"
+
+[items.treasure_53]
+name = "Dagger of the Falcon"
+description = "Dagger of the Falcon"
+value = 50
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x01000042"
+
+[items.vampire_book1]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 20792
+flags = ["IF_USE"]
+driver = 16
+arg = "08"
+
+[items.vampire_book2]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 20790
+flags = ["IF_USE"]
+driver = 16
+arg = "09"
+
+[items.vampire_book3]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 20790
+flags = ["IF_USE"]
+driver = 16
+arg = "0a"
+
+[items.vampire_book4]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "0b"
+
+[items.vampire_book5]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 20790
+flags = ["IF_USE"]
+driver = 16
+arg = "0c"
+
+[items.wall_door]
+name = ""
+sprite = 50116
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000000000000"
+
+[items.zombie_chest26]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1a2d000001a800"
+
+[items.zombie_chest27]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1b2d000001a800"
+
+[items.zombie_chest28]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1c2d000001a800"
+
+[items.zombie_chest29]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1d2d000001a800"
+
+[items.zombie_chest30]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1e30000001a800"
+
+[items.zombie_chest31]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1f31000001a800"
+
+[items.zombie_chest32]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "2032000001d002"
+
+[items.zombie_chest33]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "2133000001d002"
+
+[items.zombie_door2]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "003000000100"
+
+[items.zombie_door3]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "003100000100"
+
+[items.zombie_door4]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "003200000100"
+
+[items.zombie_door5]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "003300000100"
+
+[items.zombie_key1]
+name = "Zombie-Key-1"
+description = "A key from a zombie."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100002d"
+
+[items.zombie_key2]
+name = "Zombie-Key-2"
+description = "Key 1 to the Storeroom."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000030"
+
+[items.zombie_key3]
+name = "Zombie-Key-3"
+description = "Key 2 to the Storeroom."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000031"
+
+[items.zombie_key4]
+name = "Zombie-Key-4"
+description = "Key 3 to the Storeroom."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000032"
+
+[items.zombie_key5]
+name = "Zombie-Key-5"
+description = "Key 4 to the Storeroom."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000033"
+
+[items.zombie_skull1]
+name = "Skull"
+description = "The skull of a zombie"
+value = 250
+sprite = 50037
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000025"
+
+[items.zombie_skull2]
+name = "Skull"
+description = "A skull made of silver."
+value = 600
+sprite = 50038
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000026"
+
+[items.zombie_skull3]
+name = "Skull"
+description = "A skull made of pure gold."
+value = 1600
+sprite = 50042
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000027"

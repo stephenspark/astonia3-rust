@@ -1,4 +1,4 @@
-exclude = ["**/target/**", "Astonia_3_Server/**"]
+exclude = ["**/target/**", "data/zones/**"]
 
 [formatting]
 align_entries = false

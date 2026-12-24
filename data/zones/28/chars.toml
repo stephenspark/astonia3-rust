@@ -1,0 +1,336 @@
+[chars.Aston_Robber_Boss]
+name = "Robber Boss"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 102
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 50, V_ENDURANCE = 80, V_HP = 75, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 90, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 50, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 70, V_WARCRY = 90, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Boss_Master_Key"]
+spells = ["speed_spell_100", "base_spell50", "warrior_spell10", "warcry_spell50", "light_spell_32"]
+
+[chars.Aston_Robber_Guard]
+name = "Robber Guard"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 50, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 70, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell10", "warcry_spell45", "light_spell_32"]
+
+[chars.Aston_Robber_Keys]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 45, V_HP = 45, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Key_Area1"]
+spells = ["speed_spell_100", "base_spell40", "warrior_spell10", "warcry_spell35", "light_spell_32"]
+
+[chars.Aston_Robber_Norm]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 70, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 60, V_WARCRY = 70, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell10", "warcry_spell35", "light_spell_32"]
+
+[chars.Aston_Robber_Norm_Mage_Key]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 30, V_BLESS = 60, V_DAGGER = 60, V_DURATION = 40, V_ENDURANCE = 20, V_FIREBALL = 20, V_FLASH = 80, V_FREEZE = 90, V_HEAL = 30, V_HP = 20, V_IMMUNITY = 100, V_INT = 80, V_MAGICSHIELD = 70, V_MANA = 50, V_PERCEPT = 70, V_STEALTH = 1, V_STR = 30, V_WIS = 60 }
+worn = [{ slot = "WN_RHAND", item = "dagger7q1" }, { slot = "WN_LHAND", item = "torch" }]
+spells = ["speed_spell_100", "base_spell20", "mage_spell30", "light_spell_32"]
+
+[chars.Aston_Robber_Norm_Warrior_Key]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 70, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 60, V_WARCRY = 70, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell10", "warcry_spell35", "light_spell_32"]
+
+[chars.Aston_Robber_Strong]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell10", "warcry_spell45", "light_spell_32"]
+
+[chars.Aston_Robber_Strong_Key_1]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_1"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_2]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_2"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_3]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_3"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_4]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_4"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_5]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_5"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_6]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_6"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_7]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_7"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.Aston_Robber_Strong_Key_8]
+name = "Robber"
+description = "You see a robber.. and instinctively button your purse"
+sprite = 312
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 80, V_PERCEPT = 70, V_RAGE = 40, V_REGENERATE = 70, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 80, V_TACTICS = 60, V_WARCRY = 80, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+items = ["WS_Robber_Quest_Key_8"]
+spells = ["speed_spell_100", "base_spell45", "warrior_spell15", "warcry_spell45"]
+
+[chars.WS_Aristocrat]
+name = "Aristocrat"
+description = "You see a very wet, but otherwise well dressed mage"
+sprite = 208
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 100
+group = 2
+stats = { V_AGI = 30, V_BLESS = 60, V_DAGGER = 60, V_DURATION = 40, V_ENDURANCE = 20, V_FIREBALL = 20, V_FLASH = 80, V_FREEZE = 90, V_HEAL = 30, V_HP = 20, V_IMMUNITY = 100, V_INT = 80, V_LIGHT = 50, V_MAGICSHIELD = 70, V_MANA = 50, V_PERCEPT = 70, V_STEALTH = 1, V_STR = 30, V_WIS = 60 }
+worn = [{ slot = "WN_RHAND", item = "dagger7q1" }, { slot = "WN_LHAND", item = "torch" }]
+spells = ["speed_spell_100", "base_spell30", "mage_spell30"]
+
+[chars.WS_Broklin]
+name = "Broklin"
+description = "You see a short, very strong and quite angry dwarf, you supress the urge to make short jokes."
+sprite = 339
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 99
+group = 2
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_LIGHT = 50, V_PARRY = 70, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 60, V_WARCRY = 70, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Cave_Beast_Norm]
+name = "Cave Beast"
+description = "You see a beast, it blends in with the walls"
+sprite = 302
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 40, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 50, V_HP = 40, V_IMMUNITY = 80, V_INT = 40, V_PARRY = 50, V_PERCEPT = 50, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 50, V_STR = 40, V_TACTICS = 50, V_WIS = 20 }
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Cave_Beast_Norm_KEY]
+name = "Cave Beast"
+description = "You see a beast, it blends in with the walls"
+sprite = 302
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 40, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 50, V_HP = 40, V_IMMUNITY = 80, V_INT = 40, V_PARRY = 50, V_PERCEPT = 50, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 50, V_STR = 40, V_TACTICS = 50, V_WIS = 20 }
+items = ["WS_Lake_Lord_Key"]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Forest_Bear]
+name = "Forest Bear"
+description = "You see a fur mountain, EEEK! its a bear"
+sprite = 12
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 45
+stats = { V_AGI = 30, V_ARMORSKILL = 60, V_ATTACK = 60, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 60, V_HP = 40, V_IMMUNITY = 100, V_INT = 20, V_PARRY = 60, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 70, V_STR = 20, V_TACTICS = 60, V_WIS = 10 }
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Forest_Bear_Strong]
+name = "Forest Bear"
+description = "You see a fur mountain, EEEK! its a bear"
+sprite = 12
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 40, V_ARMORSKILL = 60, V_ATTACK = 60, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 60, V_HP = 40, V_IMMUNITY = 100, V_INT = 40, V_PARRY = 60, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 70, V_STR = 40, V_TACTICS = 60, V_WIS = 20 }
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Forest_Bear_Strong_QUEST]
+name = "Forest Bear"
+description = "You see a fur mountain, EEEK! its a bear"
+sprite = 12
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 60, V_ARMORSKILL = 60, V_ATTACK = 60, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 60, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 60, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 70, V_STR = 60, V_TACTICS = 60, V_WIS = 20 }
+items = ["WS_Bear_Head"]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Lake_Beast_Boss]
+name = "Lake Lord"
+description = "You see a murky image in the water.."
+sprite = 304
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 60, V_ARMORSKILL = 60, V_ATTACK = 60, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 60, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_PARRY = 60, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 70, V_STR = 60, V_TACTICS = 60, V_WIS = 20 }
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20"]
+
+[chars.WS_Lake_Beast_Norm]
+name = "Lake Beast"
+description = "You see a murky image in the water.."
+sprite = 303
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 60
+stats = { V_AGI = 40, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 50, V_HP = 40, V_IMMUNITY = 80, V_INT = 40, V_PARRY = 50, V_PERCEPT = 50, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 50, V_STR = 40, V_TACTICS = 50, V_WIS = 20 }
+items = ["underwater_potion"]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Treasure_Bear]
+name = "Forest Bear"
+description = "You see a fur mountain, EEEK! its a bear"
+sprite = 12
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 45
+stats = { V_AGI = 30, V_ARMORSKILL = 60, V_ATTACK = 60, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HAND = 60, V_HP = 40, V_IMMUNITY = 100, V_INT = 20, V_PARRY = 60, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 70, V_STR = 20, V_TACTICS = 60, V_WIS = 10 }
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.WS_Yoatin]
+name = "Yoatin"
+description = "You see a hunter, he seems nervous"
+sprite = 206
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 101
+group = 2
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_LIGHT = 50, V_PARRY = 70, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 60, V_WARCRY = 70, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]

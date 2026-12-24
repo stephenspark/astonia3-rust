@@ -1,0 +1,885 @@
+[items.arch_door_to_bran_forest]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 10
+arg = "8100fa001c000100000001"
+
+[items.bar_hole1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "fc001400000001"
+
+[items.bar_hole2]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "fc000900000001"
+
+[items.bar_ladder1]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "30006a00000001"
+
+[items.bar_ladder2]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "30005e00000001"
+
+[items.barrel]
+name = "Barrel"
+description = "A wooden barrel."
+sprite = 21115
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 82
+arg = "0000"
+
+[items.bloodbowl]
+name = "Bowl"
+description = "A bowl containing old blood"
+value = 100
+sprite = 51088
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000071"
+
+[items.bookcase_door1]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 59484
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+
+[items.bookcase_door2]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 59486
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+
+[items.bookcase_statues]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 15498
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 85
+arg = "01"
+
+[items.color_book1]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15527
+flags = ["IF_USE"]
+driver = 85
+arg = "02"
+
+[items.color_book2]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15528
+flags = ["IF_USE"]
+driver = 85
+arg = "03"
+
+[items.color_book3]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15529
+flags = ["IF_USE"]
+driver = 85
+arg = "04"
+
+[items.color_book4]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15530
+flags = ["IF_USE"]
+driver = 85
+arg = "05"
+
+[items.color_book5]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15531
+flags = ["IF_USE"]
+driver = 85
+arg = "06"
+
+[items.colortile_0_1]
+name = "steptrap"
+sprite = 59488
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0001"
+
+[items.colortile_0_2]
+name = "steptrap"
+sprite = 59489
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0002"
+
+[items.colortile_0_3]
+name = "steptrap"
+sprite = 59490
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0003"
+
+[items.colortile_0_4]
+name = "steptrap"
+sprite = 59491
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0004"
+
+[items.colortile_0_5]
+name = "steptrap"
+sprite = 59492
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0005"
+
+[items.colortile_0_6]
+name = "steptrap"
+sprite = 59493
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0006"
+
+[items.colortile_1_1]
+name = "steptrap"
+sprite = 59488
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0101"
+
+[items.colortile_1_2]
+name = "steptrap"
+sprite = 59489
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0102"
+
+[items.colortile_1_3]
+name = "steptrap"
+sprite = 59490
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0103"
+
+[items.colortile_1_4]
+name = "steptrap"
+sprite = 59491
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0104"
+
+[items.colortile_1_5]
+name = "steptrap"
+sprite = 59492
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0105"
+
+[items.colortile_1_6]
+name = "steptrap"
+sprite = 59493
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0106"
+
+[items.colortile_2_1]
+name = "steptrap"
+sprite = 59488
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0201"
+
+[items.colortile_2_2]
+name = "steptrap"
+sprite = 59489
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0202"
+
+[items.colortile_2_3]
+name = "steptrap"
+sprite = 59490
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0203"
+
+[items.colortile_2_4]
+name = "steptrap"
+sprite = 59491
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0204"
+
+[items.colortile_2_5]
+name = "steptrap"
+sprite = 59492
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0205"
+
+[items.colortile_2_6]
+name = "steptrap"
+sprite = 59493
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0206"
+
+[items.colortile_3_1]
+name = "steptrap"
+sprite = 59488
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0301"
+
+[items.colortile_3_2]
+name = "steptrap"
+sprite = 59489
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0302"
+
+[items.colortile_3_3]
+name = "steptrap"
+sprite = 59490
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0303"
+
+[items.colortile_3_4]
+name = "steptrap"
+sprite = 59491
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0304"
+
+[items.colortile_3_5]
+name = "steptrap"
+sprite = 59492
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0305"
+
+[items.colortile_3_6]
+name = "steptrap"
+sprite = 59493
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0306"
+
+[items.colortile_4_1]
+name = "steptrap"
+sprite = 59488
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0401"
+
+[items.colortile_4_2]
+name = "steptrap"
+sprite = 59489
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0402"
+
+[items.colortile_4_3]
+name = "steptrap"
+sprite = 59490
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0403"
+
+[items.colortile_4_4]
+name = "steptrap"
+sprite = 59491
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0404"
+
+[items.colortile_4_5]
+name = "steptrap"
+sprite = 59492
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0405"
+
+[items.colortile_4_6]
+name = "steptrap"
+sprite = 59493
+flags = ["IF_STEPACTION"]
+driver = 86
+arg = "0406"
+
+[items.drawer_note1]
+name = "Drawer"
+description = "An elegant wooden drawer."
+sprite = 21050
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 80
+arg = "00"
+
+[items.drawer_note2]
+name = "Drawer"
+description = "An elegant wooden drawer."
+sprite = 21048
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 80
+arg = "01"
+
+[items.drawer_note3]
+name = "Drawer"
+description = "An elegant wooden drawer."
+sprite = 21068
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 80
+arg = "02"
+
+[items.drawer_note4]
+name = "Box"
+description = "A wooden box."
+sprite = 16167
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 80
+arg = "03"
+
+[items.golden_lockpick]
+name = "Golden Lockpick"
+value = 500
+sprite = 51087
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100006e"
+
+[items.governor_cross]
+name = "Cross"
+description = "A cross made of steel."
+value = 100
+sprite = 59553
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000074"
+
+[items.green_door]
+name = ""
+sprite = 59545
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0072000001"
+
+[items.greenkey]
+name = "Green Key"
+description = "A key from the green area in Exkordon"
+value = 100
+sprite = 59549
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000072"
+
+[items.guardhouse_hole1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "f8005d00000001"
+
+[items.guardhouse_ladder1]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "51005b00000001"
+
+[items.library_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "0a00fa00000001"
+
+[items.library_key]
+name = "Library-Key"
+description = "A key belonging to the library in Exkordon"
+value = 25
+sprite = 15506
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100006f"
+
+[items.library_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "08003900000001"
+
+[items.library_sign1]
+name = "Sign"
+description = "Library of Exkordon. Closed at order of Governor."
+sprite = 50084
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.link_to_forest]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "7e000b00100001"
+
+[items.link_to_ice_army]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "0a001400170001"
+
+[items.link_to_nomad]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ed00ed00130001"
+
+[items.locked_stone_door]
+name = "Stone Door"
+description = "A door made of stone."
+sprite = 16035
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0076000001"
+
+[items.lockpick]
+name = "Lockpick"
+value = 100
+sprite = 51071
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000062"
+
+[items.merchant_note1]
+name = "Secret Trade Agreement"
+description = "An agreement between several merchants regulating the prices."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000069"
+
+[items.nabul_hole1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "e6003900000001"
+
+[items.nabul_ladder1]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "4c004a00000001"
+
+[items.palace_door1]
+name = ""
+sprite = 51072
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+arg = "0063000001"
+
+[items.palace_door2]
+name = ""
+sprite = 51072
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+arg = "0064000001"
+
+[items.palace_door3]
+name = ""
+sprite = 51072
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+arg = "0065000001"
+
+[items.palace_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "fb000400000001"
+
+[items.palace_key1]
+name = "Palace-Key-1"
+description = "A key belonging to the palace in Exkordon"
+value = 25
+sprite = 51074
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000063"
+
+[items.palace_key2]
+name = "Palace-Key-2"
+description = "A key belonging to the palace in Exkordon"
+value = 25
+sprite = 51075
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000064"
+
+[items.palace_key3]
+name = "Palace-Key-3"
+description = "A key belonging to the palace in Exkordon"
+value = 25
+sprite = 51076
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000065"
+
+[items.palace_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "38000400000001"
+
+[items.palace_note1]
+name = "Note"
+description = "The note contains details about the love life of Exkordon's Governor."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000066"
+
+[items.palace_note2]
+name = "Contract"
+description = "A contract between Exkordon's Governor and the Chief of the Thieves Guild."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000067"
+
+[items.palace_note3]
+name = "Diary of Exkordon's Governor"
+description = "A page from the diary describing the murder of a wealthy merchant."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000068"
+
+[items.pick_door]
+name = "Door"
+description = "A steel door."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 79
+
+[items.pick_door2]
+name = "Door"
+description = "A steel door."
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 79
+
+[items.poison_leaf]
+name = "Poison Leaf"
+description = "A brown leaf with three drops of poison on it."
+value = 200
+sprite = 51089
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000075"
+
+[items.random_book1]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15532
+flags = ["IF_USE"]
+driver = 85
+arg = "00"
+
+[items.random_book2]
+name = "Book"
+description = "A book is lying on the table here."
+sprite = 15533
+flags = ["IF_USE"]
+driver = 85
+arg = "00"
+
+[items.random_bookcase1]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 15447
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 85
+arg = "00"
+
+[items.random_bookcase2]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 15457
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 85
+arg = "00"
+
+[items.random_bookcase3]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 15467
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 85
+arg = "00"
+
+[items.random_bookcase4]
+name = "Bookcase"
+description = "Book, more books and even more books."
+sprite = 15477
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 85
+arg = "00"
+
+[items.red_door]
+name = ""
+sprite = 59547
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0073000001"
+
+[items.redkey]
+name = "Red Key"
+description = "A key from the red area in Exkordon"
+value = 100
+sprite = 59550
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000073"
+
+[items.robber_hole1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "de005900000001"
+
+[items.robber_ladder1]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "9d004a00000001"
+
+[items.runes_book1]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "1f"
+
+[items.sewer_door1a]
+name = ""
+sprite = 22487
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "006c000001"
+
+[items.sewer_door1b]
+name = ""
+sprite = 22489
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "006c000001"
+
+[items.sewer_door2a]
+name = ""
+sprite = 22487
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "006d000001"
+
+[items.sewer_door2b]
+name = ""
+sprite = 22489
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "006d000001"
+
+[items.sewer_key1]
+name = "Sewer-Key-1"
+description = "A key opening most sewer doors in Exkordon"
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100006c"
+
+[items.sewer_key2]
+name = "Sewer-Key-2"
+description = "A key opening most sewer doors in Exkordon"
+value = 25
+sprite = 50005
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100006d"
+
+[items.skel_raiser_governor]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59551
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "05"
+
+[items.skel_raiser_green]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59513
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "00"
+
+[items.skel_raiser_green_key]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59513
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "02"
+
+[items.skel_raiser_nolight]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59551
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "04"
+
+[items.skel_raiser_red]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59534
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "01"
+
+[items.skel_raiser_red_key]
+name = "Chair"
+description = "A wooden chair with handcuffs and old blood."
+sprite = 59534
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 87
+arg = "03"
+
+[items.skelly_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "3400dd00000001"
+
+[items.skelly_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "57002900000001"
+
+[items.spider_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "5600c200000001"
+
+[items.spider_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "3b006700000001"
+
+[items.teleport_into_tower1]
+name = "Door"
+description = "A huge door adorned with two skulls"
+sprite = 13149
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 10
+arg = "d900fd00000001"
+
+[items.teleport_outof_tower1]
+name = "Door"
+description = "A huge door adorned with two skulls"
+sprite = 13149
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 10
+arg = "14007b00000001"
+
+[items.to_bones1]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "0b000f00120001"
+
+[items.tower_door1]
+name = ""
+sprite = 13150
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.tower_door2]
+name = ""
+sprite = 13152
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.tower_stairs_down1]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "df00f200000001"
+
+[items.tower_stairs_up1]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "df00e000000001"
+
+[items.zombie_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "a800e000000001"
+
+[items.zombie_key1]
+name = "Zombie-Key-1"
+description = "A key from Zombie's Lair in Exkordon"
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000076"
+
+[items.zombie_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "55002400000001"

@@ -1,0 +1,166 @@
+[chars.army1s]
+name = "Josh"
+description = "A soldier-warrior."
+sprite = 2
+flags = ["CF_PLAYERLIKE", "CF_ALIVE"]
+driver = 44
+group = 2
+stats = { V_AGI = 2, V_ARMORSKILL = 3, V_ATTACK = 3, V_BODYCONTROL = 1, V_ENDURANCE = 1, V_HAND = 1, V_HP = 2, V_IMMUNITY = 3, V_INT = 2, V_PARRY = 3, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STR = 2, V_SURROUND = 1, V_SWORD = 3, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 2 }
+spells = ["light_spell_32"]
+
+[chars.army2s]
+name = "Bert"
+description = "A soldier-mage."
+sprite = 3
+flags = ["CF_PLAYERLIKE", "CF_ALIVE"]
+driver = 44
+group = 2
+stats = { V_AGI = 2, V_BLESS = 3, V_DAGGER = 3, V_ENDURANCE = 1, V_FIREBALL = 1, V_FLASH = 3, V_FREEZE = 2, V_HEAL = 2, V_HP = 2, V_IMMUNITY = 3, V_INT = 2, V_MAGICSHIELD = 3, V_MANA = 2, V_MEDITATE = 1, V_PERCEPT = 1, V_STR = 2, V_WIS = 2 }
+spells = ["light_spell_32"]
+
+[chars.army_boss]
+name = "Commander"
+description = "The commander of the underworld army."
+sprite = 352
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_ALIVE"]
+driver = 45
+group = 2
+stats = { V_AGI = 40, V_ARMORSKILL = 50, V_ATTACK = 49, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HP = 30, V_IMMUNITY = 50, V_INT = 40, V_MEDITATE = 1, V_PARRY = 49, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 40, V_SURROUND = 25, V_SWORD = 50, V_TACTICS = 49, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "sword6q2" }, { slot = "WN_HEAD", item = "helmet6q2" }, { slot = "WN_BODY", item = "armor6q2" }, { slot = "WN_LEGS", item = "leggings6q2" }, { slot = "WN_ARMS", item = "sleeves6q2" }]
+
+[chars.army_guard_m]
+name = "Guard"
+description = "A soldier."
+sprite = 161
+flags = ["CF_MALE", "CF_RESPAWN", "CF_PLAYERLIKE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=15;"
+group = 2
+stats = { V_AGI = 40, V_BLESS = 49, V_DAGGER = 50, V_ENDURANCE = 10, V_FIREBALL = 49, V_FLASH = 49, V_FREEZE = 49, V_HEAL = 25, V_HP = 30, V_IMMUNITY = 50, V_INT = 40, V_MAGICSHIELD = 49, V_MANA = 30, V_MEDITATE = 1, V_PERCEPT = 25, V_REGENERATE = 1, V_STR = 40, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "dagger6q2" }]
+spells = ["light_spell_32"]
+
+[chars.army_guard_w]
+name = "Guard"
+description = "A soldier."
+sprite = 160
+flags = ["CF_MALE", "CF_RESPAWN", "CF_PLAYERLIKE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=15;"
+group = 2
+stats = { V_AGI = 40, V_ARMORSKILL = 50, V_ATTACK = 49, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HP = 30, V_IMMUNITY = 50, V_INT = 40, V_MEDITATE = 1, V_PARRY = 49, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 40, V_SURROUND = 25, V_SWORD = 50, V_TACTICS = 49, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "sword5q2" }, { slot = "WN_HEAD", item = "helmet5q2" }, { slot = "WN_BODY", item = "armor5q2" }, { slot = "WN_LEGS", item = "leggings5q2" }, { slot = "WN_ARMS", item = "sleeves5q2" }]
+spells = ["light_spell_32"]
+
+[chars.fdemon10s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 60, V_ARMORSKILL = 60, V_ATTACK = 62, V_BODYCONTROL = 30, V_ENDURANCE = 10, V_HAND = 62, V_HP = 55, V_IMMUNITY = 62, V_INT = 60, V_MEDITATE = 1, V_PARRY = 62, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 30, V_STR = 60, V_SURROUND = 30, V_TACTICS = 55, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "light_spell_32"]
+
+[chars.fdemon1s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 40, V_ARMORSKILL = 40, V_ATTACK = 41, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 41, V_HP = 35, V_IMMUNITY = 41, V_INT = 40, V_MEDITATE = 1, V_PARRY = 41, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 40, V_SURROUND = 25, V_TACTICS = 35, V_WIS = 35 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]
+
+[chars.fdemon2s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 40, V_ARMORSKILL = 40, V_ATTACK = 44, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 44, V_HP = 38, V_IMMUNITY = 44, V_INT = 40, V_MEDITATE = 1, V_PARRY = 44, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 40, V_SURROUND = 25, V_TACTICS = 35, V_WIS = 35 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]
+
+[chars.fdemon3s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 41, V_ARMORSKILL = 40, V_ATTACK = 45, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 45, V_HP = 40, V_IMMUNITY = 45, V_INT = 42, V_MEDITATE = 1, V_PARRY = 45, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 42, V_SURROUND = 25, V_TACTICS = 42, V_WIS = 40 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]
+
+[chars.fdemon4s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 45, V_ARMORSKILL = 40, V_ATTACK = 48, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 48, V_HP = 42, V_IMMUNITY = 48, V_INT = 45, V_MEDITATE = 1, V_PARRY = 48, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 45, V_SURROUND = 25, V_TACTICS = 45, V_WIS = 40 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]
+
+[chars.fdemon5s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 45, V_ARMORSKILL = 40, V_ATTACK = 52, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 52, V_HP = 45, V_IMMUNITY = 52, V_INT = 45, V_MEDITATE = 1, V_PARRY = 52, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 45, V_SURROUND = 25, V_TACTICS = 45, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "light_spell_32"]
+
+[chars.fdemon6s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 46, V_ARMORSKILL = 50, V_ATTACK = 54, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 54, V_HP = 45, V_IMMUNITY = 54, V_INT = 47, V_MEDITATE = 1, V_PARRY = 54, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 47, V_SURROUND = 25, V_TACTICS = 50, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "light_spell_32"]
+
+[chars.fdemon7s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 56, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 56, V_HP = 48, V_IMMUNITY = 56, V_INT = 50, V_MEDITATE = 1, V_PARRY = 56, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 50, V_SURROUND = 25, V_TACTICS = 50, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "light_spell_32"]
+
+[chars.fdemon8s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 53, V_ARMORSKILL = 50, V_ATTACK = 58, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 58, V_HP = 48, V_IMMUNITY = 58, V_INT = 54, V_MEDITATE = 1, V_PARRY = 58, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 53, V_SURROUND = 25, V_TACTICS = 50, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "light_spell_32"]
+
+[chars.fdemon9s]
+name = "Fire Demon"
+description = "Eeek! A Demon!"
+sprite = 157
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_DEMON"]
+driver = 46
+group = 3
+stats = { V_AGI = 58, V_ARMORSKILL = 60, V_ATTACK = 60, V_BODYCONTROL = 30, V_ENDURANCE = 10, V_HAND = 60, V_HP = 52, V_IMMUNITY = 60, V_INT = 59, V_MEDITATE = 1, V_PARRY = 60, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 30, V_STR = 58, V_SURROUND = 30, V_TACTICS = 55, V_WIS = 40 }
+spells = ["weapon_spell_73", "armor_spell_73", "light_spell_32"]
+
+[chars.fdemon_big1]
+name = "Fire Golem"
+description = "Eeek! A Demon!"
+sprite = 190
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_FDEMON", "CF_RESPAWN", "CF_UNDEAD"]
+driver = 46
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+respawn = 180
+stats = { V_AGI = 40, V_ARMORSKILL = 40, V_ATTACK = 42, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_HAND = 42, V_HP = 35, V_IMMUNITY = 42, V_INT = 40, V_MEDITATE = 1, V_PARRY = 25, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 40, V_SURROUND = 25, V_TACTICS = 42, V_WIS = 35 }
+items = ["fdemon_blood"]
+spells = ["weapon_spell_43", "armor_spell_33", "light_spell_32", "speed_spell__100"]

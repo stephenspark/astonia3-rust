@@ -1,0 +1,256 @@
+[items.area_2_quest_door1a]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_2_quest_door1b]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_2_quest_door2a]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_2_quest_door2b]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_3_quest_door1a]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16055
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_3_quest_door1b]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16057
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_3_quest_door2a]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16055
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_3_quest_door2b]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16057
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_4_quest_door1a]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_4_quest_door1b]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_4_quest_door2a]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_4_quest_door2b]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_5_quest_door1a]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_5_quest_door1b]
+name = "a door"
+description = "a door."
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.area_5_quest_door2a]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.area_5_quest_door2b]
+name = "a door"
+description = "a door."
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.easy_fighter]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 23183
+arg = "01"
+id = "0x0100009d"
+
+[items.fighter_chestkey]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 14139
+arg = "07"
+id = "0x0100009d"
+
+[items.fighter_key1]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 14136
+arg = "05"
+id = "0x0100009d"
+
+[items.fighter_key2]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 14138
+arg = "06"
+id = "0x0100009d"
+
+[items.hard_fighter]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 23183
+arg = "03"
+id = "0x0100009d"
+
+[items.link_aston]
+name = ""
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "7800f800030001"
+
+[items.mis_book]
+name = "write me"
+description = "write me"
+sprite = 20789
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM"]
+
+[items.mis_documents]
+name = "write me"
+description = "write me"
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM"]
+
+[items.mis_key]
+name = "Key"
+description = "Key from Jobbington"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM"]
+
+[items.mis_ring]
+name = "write me"
+description = "write me"
+sprite = 10354
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM"]
+
+[items.mis_spoon]
+name = "write me"
+description = "write me"
+sprite = 10320
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM"]
+
+[items.mission_exit]
+name = "Mission Exit"
+description = "Teleports you back to Mister Jones."
+sprite = 17
+flags = ["IF_USE"]
+driver = 10
+arg = "ea00ea00000001"
+
+[items.normal_fighter]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 23183
+arg = "02"
+id = "0x0100009d"
+
+[items.quest_boss]
+name = "Easy Fighter"
+description = "Easy Fighter"
+sprite = 23183
+arg = "04"
+id = "0x0100009d"
+
+[items.quest_chest]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20086
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 131
+arg = "00000000000000"
+id = "0x0100009e"
+
+[items.quest_chest2]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 131
+arg = "00000000000000"
+id = "0x0100009e"
+
+[items.quest_door1]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x0100009f"
+
+[items.quest_door2]
+name = "Wood Door"
+description = "A Door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+id = "0x010000a0"
+
+[items.quest_entrance]
+name = "entrance"
+sprite = 5
+id = "0x010000a1"

@@ -1,0 +1,28 @@
+#include <windows.h>
+
+1 ICON "moa3.ico"
+
+1 VERSIONINFO
+FILEVERSION 1, 0, 0, 0
+PRODUCTVERSION 1, 0, 0, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+ BLOCK "StringFileInfo"
+ {
+  BLOCK "040904E4"
+  {
+   VALUE "FileDescription", "Astonia 3 Rust Client\000"
+   VALUE "FileVersion", "03.00.00\000"
+   VALUE "InternalName", "Astonia3\000"
+   VALUE "OriginalFilename", "Astonia3.exe\000"
+   VALUE "ProductName", "Astonia 3\000"
+   VALUE "ProductVersion", "03.00.00\000"
+  }
+ }
+ BLOCK "VarFileInfo"
+ {
+  VALUE "Translation", 0x0409, 0x04E4
+ }
+}

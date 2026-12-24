@@ -2,8 +2,8 @@
 //! Features:
 //!   - 32-voice stereo linear-interpolated mixer (DirectSound volume/pan curve)
 //!   - Pure-Rust Schroeder stereo reverb DSP (indoor/dungeon spatial acoustics)
-//!   - Automatic HD WAV SFX overrides (../sfx_hd/%03d.wav) with sound.pak fallback
-//!   - Looping per-area ambient music (../music/area_<id>.wav -> default.wav) with smooth crossfade
+//!   - Automatic HD WAV SFX overrides (assets/sfx_hd/%03d.wav) with assets/sound.pak fallback
+//!   - Looping per-area ambient music (assets/music/area_<id>.wav -> default.wav) with smooth crossfade
 
 use crate::app::APP;
 use std::fs::File;
@@ -1008,7 +1008,7 @@ fn load_wav_f32(path: &str, want_stereo: bool) -> Option<(u32, Vec<f32>)> {
 }
 
 fn load_sound_from_pak(nr: usize) -> Option<(u32, Vec<f32>)> {
-    let mut f = File::open("sound.pak").ok()?;
+    let mut f = File::open("assets/sound.pak").ok()?;
     let hdr_off = (nr as u64) * 12;
     f.seek(SeekFrom::Start(hdr_off)).ok()?;
     let mut hdr = [0u8; 12];
@@ -1041,7 +1041,7 @@ fn get_or_load_sound(cache: &mut [CachedSound], nr: usize) -> Option<(u32, Arc<V
         return None;
     }
 
-    let hd_path = format!("../sfx_hd/{nr:03}.wav");
+    let hd_path = format!("assets/sfx_hd/{nr:03}.wav");
     if let Some((freq, samples)) = load_wav_f32(&hd_path, false) {
         let arc = Arc::new(samples);
         cache[nr].freq = freq;
@@ -1298,9 +1298,9 @@ pub fn sound_set_area_music(area_id: i32) {
         }
     }
 
-    let area_path = format!("../music/area_{area_id}.wav");
+    let area_path = format!("assets/music/area_{area_id}.wav");
     let loaded =
-        load_wav_f32(&area_path, true).or_else(|| load_wav_f32("../music/default.wav", true));
+        load_wav_f32(&area_path, true).or_else(|| load_wav_f32("assets/music/default.wav", true));
     let Some((freq, samples)) = loaded else {
         return;
     };

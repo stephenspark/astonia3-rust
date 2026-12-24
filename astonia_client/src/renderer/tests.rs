@@ -26,6 +26,18 @@ static fontc_shaded: [u8; 1] = [0];
 
 #[test]
 fn validate_all_wgsl_pipelines_and_uniform_layouts() {
+    // Mesa llvmpipe JIT compiles shaders on the calling thread in CI, which can
+    // exceed Rust's default 2 MB test-thread stack on Linux.
+    std::thread::Builder::new()
+        .name("wgsl-validate".into())
+        .stack_size(16 * 1024 * 1024)
+        .spawn(validate_all_wgsl_pipelines_and_uniform_layouts_inner)
+        .expect("spawn wgsl validation thread")
+        .join()
+        .expect("wgsl validation panicked");
+}
+
+fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
     assert_eq!(std::mem::size_of::<SceneUniforms>() % 16, 0);
     assert_eq!(std::mem::size_of::<WorldPostParams>() % 16, 0);
     assert_eq!(std::mem::size_of::<PostParams>() % 16, 0);

@@ -24,19 +24,13 @@ fn cmd_build(root: &Path, extra: &[String]) -> bool {
         return false;
     }
     let ext = if cfg!(windows) { ".exe" } else { "" };
-    let built = root.join("target").join(profile).join(format!("moac{ext}"));
-    let dst_moac = root.join("Astonia_3_Client").join("moac").join(format!("moac{ext}"));
+    let built = root.join("target").join(profile).join(format!("Astonia3{ext}"));
     let dst_root = root.join(format!("Astonia3{ext}"));
-    if let Err(e) = fs::copy(&built, &dst_moac) {
-        eprintln!("error: failed to copy to {}: {e}", dst_moac.display());
-        return false;
-    }
     if let Err(e) = fs::copy(&built, &dst_root) {
         eprintln!("error: failed to copy to {}: {e}", dst_root.display());
         return false;
     }
     println!("\nBuild complete ({profile}): {}", dst_root.display());
-    println!("           and: {}", dst_moac.display());
     true
 }
 
@@ -235,7 +229,7 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
         cmd.args(["-server", addr]);
     }
     let ok = cmd.status().map(|s| s.success()).unwrap_or(false);
-    let log_path = root.join("Astonia_3_Client").join("moac").join("autotest.log");
+    let log_path = root.join("autotest.log");
     if let Ok(log) = fs::read_to_string(&log_path) {
         print!("{log}");
         let _ = fs::remove_file(&log_path);
@@ -276,16 +270,10 @@ fn cmd_test_server(_root: &Path) -> bool {
     ])
 }
 
-fn cmd_server(root: &Path, extra: &[String]) -> bool {
-    let legacy = extra.iter().any(|a| a == "--legacy");
-    let args: &[&str] = if legacy {
-        &["compose", "--profile", "legacy", "up", "-d", "--build"]
-    } else {
-        &["compose", "up", "-d", "--build"]
-    };
+fn cmd_server(root: &Path, _extra: &[String]) -> bool {
     Command::new("docker")
         .current_dir(root)
-        .args(args)
+        .args(["compose", "up", "-d", "--build"])
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -309,9 +297,7 @@ fn print_help() {
     println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
     println!("  play [args...]             Launch Astonia3");
     println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
-    println!(
-        "  server [--legacy]          Start pure-Rust Docker server (or legacy C + MariaDB stack)"
-    );
+    println!("  server                     Start pure-Rust Docker server (port 5556)");
     println!("  server-rs [--dev] [args]   Build and run pure-Rust server (SQLite, no Docker)");
 }
 

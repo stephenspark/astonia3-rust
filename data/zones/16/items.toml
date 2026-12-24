@@ -1,0 +1,104 @@
+[items.bonus_teleport]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "8200db00000001"
+
+[items.forest_note1]
+name = "Dirty Note"
+description = "Dig in the center of the golden table."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.forest_note2]
+name = "Old Note"
+description = "Not all that is wall is wall."
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.forest_note3]
+name = "Strange Note"
+description = "Four might seem more than one, but is it?"
+value = 5
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.forest_sign]
+name = "Sign"
+description = "The next area will be added here."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.forest_treasure]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 78
+
+[items.forest_treasure2]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 78
+arg = "01"
+
+[items.holy_dagger]
+name = "Dagger"
+description = "An excellent Dagger."
+value = 4000
+sprite = 10195
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST"]
+mods = [{ key = "V_WEAPON", value = 61 }]
+reqs = [{ key = "V_DAGGER", value = 50 }]
+arg = "00000000000000000000000000000000000000000000000000000000000000000000000000260000"
+id = "0x0100005d"
+
+[items.link_to_exkordon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "54007200110001"
+
+[items.link_to_swamp]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "b90006000f0001"
+
+[items.mantiss_body]
+name = "Mantis' Body"
+description = "The dead body of a praying mantis."
+value = 5
+sprite = 51070
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100005f"
+
+[items.robber_key]
+name = "Robber-Key"
+description = "A key from a robber in the forest."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000060"
+
+[items.skelly_key]
+name = "Skelly-Key"
+description = "A key from a skeleton in the dungeon below the forest."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000061"
+
+[items.spade]
+name = "Spade"
+description = "A stick of wood with a handle on one end and a metal blade on the other."
+value = 25
+sprite = 51069
+flags = ["IF_TAKE", "IF_USE"]
+driver = 77

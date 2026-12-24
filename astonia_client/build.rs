@@ -67,21 +67,20 @@ fn main() {
     }
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let moac_dir = manifest_dir.join("..").join("Astonia_3_Client").join("moac");
-    let rc_path = moac_dir.join("resource.rc");
+    let res_dir = manifest_dir.join("res");
+    let rc_path = res_dir.join("resource.rc");
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let res_path = out_dir.join("resource.res");
 
     println!("cargo:rerun-if-changed={}", rc_path.display());
-    println!("cargo:rerun-if-changed={}", moac_dir.join("resource.h").display());
-    println!("cargo:rerun-if-changed={}", moac_dir.join("res").join("moa3.ico").display());
+    println!("cargo:rerun-if-changed={}", res_dir.join("moa3.ico").display());
 
-    // Compile Windows resources (app icon + custom game cursors) via rc.exe
+    // Compile Windows resources (app icon + version info) via rc.exe
     let (rc_exe, sdk_includes) = find_windows_sdk_rc().expect(
         "Failed to find rc.exe on PATH or under Windows Kits\\10\\bin — install Windows 10/11 SDK",
     );
     let mut cmd = Command::new(&rc_exe);
-    cmd.arg("/nologo").arg(format!("/I{}", moac_dir.display()));
+    cmd.arg("/nologo").arg(format!("/I{}", res_dir.display()));
     for inc in sdk_includes {
         cmd.arg(format!("/I{}", inc.display()));
     }

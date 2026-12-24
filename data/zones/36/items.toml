@@ -1,0 +1,1340 @@
+[items.amazon_cave_ladder]
+name = "Ladder"
+description = "A ladder leading up..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "8c000700000001"
+
+[items.amazon_cell_door]
+name = "Door"
+description = "A locked door."
+sprite = 11099
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000100000a"
+
+[items.amazon_cell_key]
+name = "Amazon Key 1"
+description = "Key 1 from the Amazon den in Caligar."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000001"
+
+[items.amazon_chest_1]
+name = "Chest"
+description = "A chest."
+sprite = 20086
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "6f0200000a0100"
+
+[items.amazon_den_hole]
+name = "Hole"
+description = "A hole in the ground. It must lead somewhere..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "c200f900000001"
+
+[items.amazon_queen_den_door]
+name = "Door"
+description = "A locked door."
+sprite = 11099
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000200000a"
+
+[items.amazon_queen_den_key]
+name = "Amazon Key 2"
+description = "Key 2 from the Amazon den in Caligar."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000002"
+
+[items.cal_armor_spell_8]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 40 }]
+
+[items.cal_parry_spell]
+name = "Armor"
+mods = [{ key = "V_PARRY", value = 20 }]
+
+[items.caligar_barrel]
+name = "Barrel"
+description = "A barrel filled with ale."
+sprite = 21120
+
+[items.caligar_big_barrel]
+name = "Barrel"
+description = "A large barrel filled with ale."
+sprite = 21118
+
+[items.caligar_city_beer]
+name = "Ale"
+description = "Caligar's finest of Ale's! Fit for a King."
+value = 50
+sprite = 10429
+flags = ["IF_USE", "IF_TAKE"]
+
+[items.caligar_dungeon1_door]
+name = "Door"
+description = "A door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000f00000a"
+
+[items.caligar_dungeon1_key]
+name = "Dungeon Key"
+description = "Dungeon key 1 from Caligar."
+value = 25
+sprite = 50004
+flags = ["IF_QUEST", "IF_TAKE"]
+id = "0x0a00000f"
+
+[items.caligar_dungeon1_ladder]
+name = "Ladder"
+description = "A ladder leading up..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "c1007c00000001"
+
+[items.caligar_dungeon1_sign]
+name = "Sign"
+description = "Grendom - Prepare to fight."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.caligar_dungeon2_door]
+name = "Door"
+description = "A door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001000000a"
+
+[items.caligar_dungeon2_key]
+name = "Dungeon Key"
+description = "Dungeon key 2 from Caligar."
+value = 25
+sprite = 50004
+flags = ["IF_QUEST", "IF_TAKE"]
+id = "0x0a000010"
+
+[items.caligar_dungeon2_ladder]
+name = "Ladder"
+description = "A ladder leading up..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "7200e500000001"
+
+[items.caligar_dungeon2_sign]
+name = "Sign"
+description = "Argen - It's what you can't see that ails you the most."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.caligar_dungeon3_door]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 144
+arg = "03"
+
+[items.caligar_dungeon3_ladder]
+name = "Ladder"
+description = "A ladder leading up..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "5a00bc00000001"
+
+[items.caligar_dungeon3_sign]
+name = "Sign"
+description = "Rovin - Weight is the key."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.caligar_dungeon3_weight1]
+name = "Weight"
+description = "Perhaps it is used to cause pressure..."
+sprite = 21203
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 144
+arg = "02"
+
+[items.caligar_dungeon3_weight2]
+name = "Weight"
+description = "Perhaps it is used to cause pressure..."
+sprite = 21203
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 144
+arg = "02"
+
+[items.caligar_hole_dungeon1]
+name = "Hole"
+description = "A hole. You can hear strange noises from below..."
+sprite = 1008
+flags = ["IF_USE"]
+driver = 10
+arg = "da008400000001"
+
+[items.caligar_hole_dungeon2]
+name = "Hole"
+description = "A hole. You can hear strange noises from below..."
+sprite = 1008
+flags = ["IF_USE"]
+driver = 10
+arg = "da00a100000001"
+
+[items.caligar_hole_dungeon3]
+name = "Hole"
+description = "A hole. You can hear strange noises from below..."
+sprite = 1008
+flags = ["IF_USE"]
+driver = 10
+arg = "db00c000000001"
+
+[items.caligar_hole_underground]
+name = "Hole"
+description = "A leading down. You can hear strange noises from below..."
+sprite = 1008
+flags = ["IF_USE"]
+driver = 10
+arg = "b400f500000001"
+
+[items.caligar_library_door]
+name = "Library Door"
+description = "It's a door."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.caligar_library_sign]
+name = "Library Sign"
+description = "Caligar local library - Closed!"
+sprite = 50480
+flags = ["IF_USE"]
+
+[items.caligar_library_tele]
+name = "Bookcase"
+description = "No, your eyes are fine. That bookcase IS glowing."
+sprite = 16274
+flags = ["IF_USE"]
+driver = 10
+arg = "ea003d00000001"
+
+[items.caligar_p_tele1]
+name = "Teleport"
+description = "A teleporter."
+sprite = 14138
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9700d400000001"
+
+[items.caligar_p_tele2]
+name = "Teleport"
+description = "A teleporter."
+sprite = 14139
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9700b800000001"
+
+[items.caligar_p_tele3]
+name = "Teleport"
+description = "A teleporter."
+sprite = 14140
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9700c700000001"
+
+[items.caligar_p_tele4]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20283
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9700e100000001"
+
+[items.caligar_palace_BigCannon]
+name = "Cannon"
+description = "This looks dangeorous."
+sprite = 14164
+flags = ["IF_MOVEBLOCK"]
+driver = 144
+arg = "09"
+
+[items.caligar_palace_L4Tele]
+name = "Teleport"
+description = "Congratulations: You found the easy way out."
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "7d00df00000001"
+
+[items.caligar_palace_TeleFrom1]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f5009a00000001000000000001"
+
+[items.caligar_palace_TeleFrom10]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e7008500000001000000000001"
+
+[items.caligar_palace_TeleFrom11]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "ef007100000001000000000001"
+
+[items.caligar_palace_TeleFrom12]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f1008200000001000000000001"
+
+[items.caligar_palace_TeleFrom2]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f1009b00000001000000000001"
+
+[items.caligar_palace_TeleFrom3]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "ed009b00000001000000000001"
+
+[items.caligar_palace_TeleFrom4]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e7009f00000001000000000001"
+
+[items.caligar_palace_TeleFrom5]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e9009900000001000000000001"
+
+[items.caligar_palace_TeleFrom6]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f3009700000001000000000001"
+
+[items.caligar_palace_TeleFrom7]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f3009200000001000000000001"
+
+[items.caligar_palace_TeleFrom8]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e9009300000001000000000001"
+
+[items.caligar_palace_TeleFrom9]
+name = "Teleport"
+description = "A teleport"
+sprite = 14141
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "fa008500000001000000000001"
+
+[items.caligar_palace_TeleTo1]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f1009b00000001000000000001"
+
+[items.caligar_palace_TeleTo10]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "ef007100000001000000000001"
+
+[items.caligar_palace_TeleTo11]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f1008200000001000000000001"
+
+[items.caligar_palace_TeleTo12]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e1006f00000001000000000001"
+
+[items.caligar_palace_TeleTo2]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "ed009b00000001000000000001"
+
+[items.caligar_palace_TeleTo3]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e7009f00000001000000000001"
+
+[items.caligar_palace_TeleTo4]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e9009900000001000000000001"
+
+[items.caligar_palace_TeleTo5]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f3009700000001000000000001"
+
+[items.caligar_palace_TeleTo6]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "f3009200000001000000000001"
+
+[items.caligar_palace_TeleTo7]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e9009300000001000000000001"
+
+[items.caligar_palace_TeleTo8]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "fa008500000001000000000001"
+
+[items.caligar_palace_TeleTo9]
+name = "Teleport"
+description = "A teleport"
+sprite = 14194
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "e7008500000001000000000001"
+
+[items.caligar_palace_box]
+name = "Metal Box"
+description = "Perhaps used for blocking...?"
+sprite = 14230
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 144
+arg = "04"
+
+[items.caligar_palace_cannonNE]
+name = "Cannon"
+description = "This looks dangeorous."
+sprite = 14383
+flags = ["IF_MOVEBLOCK"]
+driver = 144
+arg = "08"
+
+[items.caligar_palace_cannonNW]
+name = "Cannon"
+description = "This looks dangeorous."
+sprite = 14381
+flags = ["IF_MOVEBLOCK"]
+driver = 144
+arg = "07"
+
+[items.caligar_palace_cannonSE]
+name = "Cannon"
+description = "This looks dangeorous."
+sprite = 14385
+flags = ["IF_MOVEBLOCK"]
+driver = 144
+arg = "05"
+
+[items.caligar_palace_cannonSW]
+name = "Cannon"
+description = "This looks dangeorous."
+sprite = 14379
+flags = ["IF_MOVEBLOCK"]
+driver = 144
+arg = "06"
+
+[items.caligar_palace_chest]
+name = "Chest"
+description = "An interesting looking chest made of cement."
+sprite = 13145
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "701800000a0100"
+
+[items.caligar_palace_chest_key]
+name = "Palace Chest Key"
+description = "Chest Key 1 from Caligar Palace."
+value = 25
+sprite = 13413
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000018"
+
+[items.caligar_palace_chest_keyp1]
+name = "Chest Key Part 1"
+value = 25
+sprite = 13414
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 144
+arg = "0a"
+id = "0x010000b3"
+
+[items.caligar_palace_chest_keyp2]
+name = "Chest Key Part 2"
+value = 25
+sprite = 13415
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 144
+arg = "0a"
+id = "0x010000b3"
+
+[items.caligar_palace_chest_keyp3]
+name = "Chest Key Part 3"
+value = 25
+sprite = 13416
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 144
+arg = "0a"
+id = "0x010000b3"
+
+[items.caligar_palace_door1]
+name = "Palace Door"
+description = "What a fancy looking door!"
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000500000a"
+
+[items.caligar_palace_door2]
+name = "Palace Door"
+description = "What a fancy looking door!"
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000600000a"
+
+[items.caligar_palace_door4]
+name = "Palace Door"
+description = "What a fancy looking door!"
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.caligar_palace_door5]
+name = "Palace Door"
+description = "What a fancy looking door!"
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.caligar_palace_door6]
+name = "Palace Door"
+description = "What a fancy looking door!"
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.caligar_palace_ent_door]
+name = "Palace Door"
+description = "A Door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "009900000a"
+
+[items.caligar_palace_fire_tile]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 25
+arg = "0000"
+
+[items.caligar_palace_key1]
+name = "Palace Key 1"
+description = "What a fancy looking key!"
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000005"
+
+[items.caligar_palace_key2]
+name = "Palace Key 2"
+description = "What a fancy looking key!"
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000006"
+
+[items.caligar_palace_pool_ne]
+name = "Pool of Water"
+description = "It's a pool of water."
+sprite = 20796
+flags = ["IF_USE"]
+driver = 144
+arg = "0b"
+
+[items.caligar_palace_pool_nw]
+name = "Pool of Water"
+description = "It's a pool of water."
+sprite = 20795
+flags = ["IF_USE"]
+driver = 144
+arg = "0b"
+
+[items.caligar_palace_pool_se]
+name = "Pool of Water"
+description = "It's a pool of water."
+sprite = 20794
+flags = ["IF_USE"]
+driver = 144
+arg = "0b"
+
+[items.caligar_palace_pool_sw]
+name = "Pool of Water"
+description = "It's a pool of water."
+sprite = 20793
+flags = ["IF_USE"]
+driver = 144
+arg = "0b"
+
+[items.caligar_palace_sign]
+name = "Hint"
+description = "Just because you can't see it, doesn't mean it doesn't exist."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.caligar_palace_stairs1]
+name = "Stairs"
+description = "Some stairs leading up..."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "a600e100000001"
+
+[items.caligar_palace_stairs2]
+name = "Stairs"
+description = "Some stairs leading up..."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "f9009d00000001"
+
+[items.caligar_palace_stairs3]
+name = "Stairs"
+description = "Some stairs leading up..."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "b100b200000001"
+
+[items.caligar_palace_stairsd_1]
+name = "Stairs"
+description = "Some stairs going down..."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "7900fb00000001"
+
+[items.caligar_palace_stairsd_2]
+name = "Stairs"
+description = "Some stairs going down..."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "6700ba00000001"
+
+[items.caligar_palace_stairsd_3]
+name = "Stairs"
+description = "Some stairs going down..."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "9100c800000001"
+
+[items.caligar_palace_stairsd_4]
+name = "Stairs"
+description = "Some stairs going down..."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "e3007800000001"
+
+[items.caligar_pl2_1]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 11127
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "a1d8"
+
+[items.caligar_pl2_2]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 11139
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "a4cf"
+
+[items.caligar_pl2_3]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 13214
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "a7c6"
+
+[items.caligar_pl2_4]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 14136
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "a1ba"
+
+[items.caligar_pl2_5]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 20044
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "a7b4"
+
+[items.caligar_pl2_fake1]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 11127
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9c00e200000001"
+
+[items.caligar_pl2_fake2]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 11139
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9c00d500000001"
+
+[items.caligar_pl2_fake3]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 13214
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9c00c800000001"
+
+[items.caligar_pl2_fake4]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 14136
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "9c00bb00000001"
+
+[items.caligar_pl2_fake5]
+name = "Teleport"
+description = "It's a teleport... or is it?"
+sprite = 20044
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a300e100000001"
+
+[items.caligar_return_tele1]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20284
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a300e100000001"
+
+[items.caligar_return_tele2]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20284
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a100d700000001"
+
+[items.caligar_return_tele3]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20284
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a500cf00000001"
+
+[items.caligar_return_tele4]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20284
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a700c500000001"
+
+[items.caligar_return_tele5]
+name = "Teleport"
+description = "A teleporter."
+sprite = 20284
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "a100b900000001"
+
+[items.caligar_skel_training_door]
+name = "Gate"
+description = "A gate... how exciting!"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001100000a"
+
+[items.caligar_skel_training_keyp]
+name = "Key Part II"
+description = "It's part of a key"
+value = 25
+sprite = 51130
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000b0"
+
+[items.caligar_skel_training_light]
+name = "Firey Skull"
+description = "Looks warm."
+sprite = 1024
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.caligar_skel_training_obelisk]
+name = "Obelisk of Bone"
+description = "It looks like it may open something."
+value = 25
+sprite = 13417
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000011"
+
+[items.caligar_skelly_door]
+name = "Strange Door"
+description = "A strange door, with engravings showing skeletons."
+sprite = 16037
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 144
+arg = "0c00"
+
+[items.caligar_small_barrel]
+name = "Barrel"
+description = "A small barrel filled with ale."
+sprite = 21115
+
+[items.caligar_small_tooth]
+name = "Tooth"
+description = "A small tooth from a small bear."
+value = 10
+sprite = 50002
+flags = ["IF_TAKE"]
+
+[items.caligar_tele_lamp]
+name = "Strange Lamp"
+description = "Hmm, there's something odd about this lamp..."
+sprite = 20926
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 40 }]
+driver = 10
+arg = "4c007c00000001"
+
+[items.caligar_teleport_door]
+name = "Door"
+description = "A door."
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001700000a"
+
+[items.caligar_teleport_key]
+name = "Mysterious Key"
+description = "A strange looking key."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000017"
+
+[items.caligar_underground_door]
+name = "Door"
+description = "A door."
+sprite = 20431
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001400000a"
+
+[items.caligar_underground_door1]
+name = "Door"
+description = "A door."
+sprite = 20431
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001500000a"
+
+[items.caligar_underground_door2]
+name = "Door"
+description = "A door."
+sprite = 20431
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001600000a"
+
+[items.caligar_underground_key]
+name = "Underground Pass Key 1"
+description = "Key 1 from the Caligar Underground Passage."
+value = 25
+sprite = 51136
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000014"
+
+[items.caligar_underground_key1]
+name = "Underground Pass Key 2"
+description = "Key 2 from the Caligar Underground Passage."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000015"
+
+[items.caligar_underground_key2]
+name = "Underground Pass Key 3"
+description = "Key 3 from the Caligar Underground Passage."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000016"
+
+[items.caligar_underground_ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "06000700000001"
+
+[items.caligar_underground_light_ne]
+name = ""
+sprite = 20415
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.caligar_underground_light_nw]
+name = ""
+sprite = 20406
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.caligar_underground_light_se]
+name = ""
+sprite = 20388
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.caligar_underground_light_sw]
+name = ""
+sprite = 20397
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.caligar_underground_stairs]
+name = "Stairs"
+description = "Some stairs leading up..."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "7c00e000000001"
+
+[items.caligar_vamp_door]
+name = "Strange Door"
+description = "A strange door, with engravings showing skeletons."
+sprite = 16037
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 144
+arg = "0c02"
+
+[items.caligar_vamp_training_door]
+name = "Gate"
+description = "A gate... how exciting!"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001300000a"
+
+[items.caligar_vamp_training_keyp]
+name = "Key Part III"
+description = "It's part of a key"
+value = 25
+sprite = 51132
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000b2"
+
+[items.caligar_vamp_training_obelisk]
+name = "Obelisk of Blood"
+description = "It looks like it may open something."
+value = 25
+sprite = 13419
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000013"
+
+[items.caligar_walldoor1]
+name = "Odd Wall"
+description = "It looks... odd."
+sprite = 50076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.caligar_walldoor2]
+name = "Odd Wall"
+description = "It looks... odd."
+sprite = 50076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.caligar_walldoor3]
+name = "Odd Wall"
+description = "It looks... odd."
+sprite = 50076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.caligar_walldoor4]
+name = "Odd Wall"
+description = "It looks... odd."
+sprite = 50076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.caligar_walldoor5]
+name = "Odd Wall"
+description = "It looks... odd."
+sprite = 50076
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.caligar_zomb_training_door]
+name = "Gate"
+description = "A gate... how exciting!"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001200000a"
+
+[items.caligar_zomb_training_keyp]
+name = "Key Part I"
+description = "It's part of a key"
+value = 25
+sprite = 51131
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000b1"
+
+[items.caligar_zomb_training_obelisk]
+name = "Obelisk of Flesh"
+description = "It looks like it may open something."
+value = 25
+sprite = 13418
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a000012"
+
+[items.caligar_zombie_door]
+name = "Strange Door"
+description = "A strange door, with engravings showing skeletons."
+sprite = 16037
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 144
+arg = "0c01"
+
+[items.carmin_palace_fb_ne]
+name = ""
+sprite = 11137
+
+[items.carmin_palace_fb_se]
+name = ""
+sprite = 11135
+
+[items.carmin_palace_vamp_door1]
+name = "Door"
+description = "A door."
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000c00000a"
+
+[items.carmin_palace_vamp_door2]
+name = "Door"
+description = "A door."
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000d00000a"
+
+[items.carmin_palace_vamp_door3]
+name = "Door"
+description = "A door."
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000e00000a"
+
+[items.carmin_palace_vamp_key1]
+name = "Caligar Palace Key"
+description = "Key 1 from level 3 of Caligar Palace."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a00000c"
+
+[items.carmin_palace_vamp_key2]
+name = "Caligar Palace Key"
+description = "Key 2 from level 3 of Caligar Palace."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a00000d"
+
+[items.carmin_palace_vamp_key3]
+name = "Caligar Palace Key"
+description = "Key 3 from level 3 of Caligar Palace."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0a00000e"
+
+[items.dictionary]
+name = "A Dictionary"
+description = "An old, well used, hand written dictionary."
+value = 25
+sprite = 15534
+flags = ["IF_USE", "IF_QUEST"]
+id = "0x010000ca"
+
+[items.flame_throw1_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20703
+flags = ["IF_MOVEBLOCK"]
+driver = 145
+arg = "0103"
+
+[items.flame_throw2_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20712
+flags = ["IF_MOVEBLOCK"]
+driver = 145
+arg = "0101"
+
+[items.flame_throw3_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20721
+flags = ["IF_MOVEBLOCK"]
+driver = 145
+arg = "0107"
+
+[items.flame_throw4_step]
+name = "Gargoyle Head"
+description = "A gargoyle's head carved in stone."
+sprite = 20730
+flags = ["IF_MOVEBLOCK"]
+driver = 145
+arg = "0105"
+
+[items.gray_dungeon_door1]
+name = "Door"
+description = "A door."
+sprite = 20429
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.gray_dungeon_door2]
+name = "Door"
+description = "A door."
+sprite = 20431
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.some]
+name = ""
+sprite = 13214
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.some2]
+name = ""
+sprite = 13223
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.some3]
+name = ""
+sprite = 13232
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.some4]
+name = ""
+sprite = 23208
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 120 }]
+
+[items.spear5q1]
+name = "Two-Handed Spear"
+description = "A Two-Handed Spear made of iron."
+value = 245
+sprite = 11121
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 51 }]
+reqs = [{ key = "V_TWOHAND", value = 40 }]
+
+[items.spear6q1]
+name = "Two-Handed Spear"
+description = "A Two-Handed Spear made of iron."
+value = 380
+sprite = 11121
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 61 }]
+reqs = [{ key = "V_TWOHAND", value = 50 }]
+
+[items.spear6q2]
+name = "Two-Handed Spear"
+description = "A Two-Handed Spear made of steel."
+value = 2400
+sprite = 11121
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 63 }]
+reqs = [{ key = "V_TWOHAND", value = 50 }]
+
+[items.spear7q2]
+name = "Two-Handed Spear"
+description = "A Two-Handed Spear made of steel."
+value = 4800
+sprite = 11121
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 73 }]
+reqs = [{ key = "V_TWOHAND", value = 60 }]
+
+[items.training_trap1]
+name = ""
+flags = ["IF_STEPACTION"]
+driver = 144
+arg = "0101"
+
+[items.training_trap2]
+name = ""
+flags = ["IF_STEPACTION"]
+driver = 144
+arg = "0102"
+
+[items.training_trap3]
+name = ""
+flags = ["IF_STEPACTION"]
+driver = 144
+arg = "0103"
+
+[items.treasure_111]
+name = "Homden's Ring of Magic"
+description = "A beautiful ring. It contains the inscription of Homden."
+sprite = 10347
+flags = ["IF_QUEST", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_FLASH", value = 10 }, { key = "V_STEALTH", value = 10 }, { key = "V_FREEZE", value = 10 }]
+id = "0x010000b3"
+
+[items.treasure_112]
+name = "Plaque"
+description = "It is inscribed by the late Emporer's of Aston."
+sprite = 11203
+flags = ["IF_QUEST"]
+id = "0x010000b4"

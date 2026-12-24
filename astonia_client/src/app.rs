@@ -583,13 +583,10 @@ pub fn run_client() {
         #[cfg(windows)]
         SetUnhandledExceptionFilter(Some(moac_crash_filter));
 
-        // Self-locate assets when launched from repo root (Astonia3.exe) or elsewhere.
+        // Self-locate assets/ relative to the executable when launched from any directory.
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
-                let client_dir = dir.join("Astonia_3_Client").join("moac");
-                if client_dir.is_dir() {
-                    let _ = std::env::set_current_dir(&client_dir);
-                } else if dir.join("sound.pak").is_file() {
+                if dir.join("assets").is_dir() {
                     let _ = std::env::set_current_dir(dir);
                 }
             }

@@ -1,0 +1,210 @@
+[chars.evilleadermonk]
+name = "Sarkilar"
+description = "A bald man in flowing robes."
+sprite = 347
+flags = ["CF_ALIVE", "CF_MALE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=30;chardist=0;stopdist=50;"
+group = 10
+stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 105, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 85 }
+items = ["kir_key", "dice6"]
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.evilmonk]
+name = "Evil Monk"
+description = "A bald man in flowing robes."
+sprite = 346
+flags = ["CF_ALIVE", "CF_MALE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=30;chardist=0;stopdist=50;"
+group = 10
+stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.golem1]
+name = "Golem\" description=\"A huge and massive creature made of stone."
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+respawn = 60
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 100, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell30", "warrior_hand30", "golem_immuntiy_spell"]
+
+[chars.harpy]
+name = "Harpy"
+description = "A huge creature, half woman, half bird."
+sprite = 341
+flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=30;chardist=0;stopdist=50;"
+group = 6
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WARCRY = 85, V_WIS = 50 }
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell30", "warrior_hand30", "warcry_spell45"]
+
+[chars.madhermit]
+name = "Mad Hermit"
+description = "An old man with a wild beard."
+sprite = 13
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 76
+group = 7
+stats = { V_AGI = 70, V_ATTACK = 83, V_BLESS = 75, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_FIREBALL = 75, V_FREEZE = 75, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 70, V_MANA = 45, V_PARRY = 83, V_PERCEPT = 74, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 70, V_TACTICS = 74, V_WIS = 70 }
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell30"]
+
+[chars.monk1]
+name = "Kir Laas"
+description = "A bald man in flowing robes."
+sprite = 348
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_HASNAME", "CF_MALE", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=4;"
+group = 9
+stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.monk2]
+name = "Kir Garan"
+description = "A bald man in flowing robes."
+sprite = 349
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_HASNAME", "CF_MALE", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=5;"
+group = 9
+stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.monk_gatama]
+name = "Kir Gatama\" description=\"A bald man in flowing robes."
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_NOPLRATT", "CF_HASNAME", "CF_MALE"]
+stats = { V_AGI = 50, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.monk_govida]
+name = "Kir Govida\" description=\"A bald man in flowing robes."
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_HASNAME", "CF_MALE"]
+stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
+spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
+
+[chars.monk_worker]
+name = "Monk\" description=\"A young man in flowing robes."
+flags = ["CF_ALIVE", "CF_NOPLRATT", "CF_MALE", "CF_ALLOWSWAP"]
+stats = { V_AGI = 69, V_ATTACK = 43, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 93, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 43, V_WIS = 50 }
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell30", "warrior_hand30"]
+
+[chars.nomad1]
+name = "Kalanur"
+description = "A tall man wearing ridiculously large boots."
+sprite = 339
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=1;diceskill=0;minbet=25;maxbet=200;maxloss=2000;"
+group = 4
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 50, V_REGENERATE = 40, V_SPEEDSKILL = 50, V_STEALTH = 74, V_STR = 73, V_TACTICS = 74, V_WARCRY = 75, V_WIS = 50 }
+worn = [{ slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }, { slot = "WN_BODY", item = "armor9q1" }]
+spells = ["weapon_spell_93", "warrior_hand35", "base_spell30", "warcry_spell35"]
+
+[chars.nomad2]
+name = "Irakar"
+description = "A tall man wearing ridiculously large boots."
+sprite = 340
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=2;diceskill=2;minbet=25;maxbet=200;maxloss=2000;"
+group = 4
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 50, V_REGENERATE = 40, V_SPEEDSKILL = 50, V_STEALTH = 74, V_STR = 73, V_TACTICS = 74, V_WARCRY = 75, V_WIS = 50 }
+worn = [{ slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }, { slot = "WN_BODY", item = "armor9q1" }]
+spells = ["weapon_spell_93", "warrior_hand35", "base_spell30", "warcry_spell35"]
+
+[chars.nomad3]
+name = "Karim"
+description = "A tall man wearing ridiculously large boots."
+sprite = 340
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=3;diceskill=4;minbet=50;maxbet=500;maxloss=2500;"
+group = 4
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 50, V_REGENERATE = 40, V_SPEEDSKILL = 50, V_STEALTH = 74, V_STR = 73, V_TACTICS = 74, V_WARCRY = 75, V_WIS = 50 }
+worn = [{ slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }, { slot = "WN_BODY", item = "armor9q1" }]
+spells = ["weapon_spell_93", "warrior_hand35", "base_spell30", "warcry_spell35"]
+
+[chars.nomad6]
+name = "Lorkan"
+description = "A tall man wearing ridiculously large boots."
+sprite = 340
+flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM"]
+driver = 73
+arg = "nr=6;diceskill=5;minbet=50;maxbet=500;maxloss=5000;"
+group = 4
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 50, V_REGENERATE = 40, V_SPEEDSKILL = 50, V_STEALTH = 74, V_STR = 73, V_TACTICS = 74, V_WARCRY = 75, V_WIS = 50 }
+worn = [{ slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }, { slot = "WN_BODY", item = "armor9q1" }]
+spells = ["weapon_spell_93", "warrior_hand35", "base_spell30", "warcry_spell35"]
+
+[chars.valkyrie1]
+name = "Valkyrie"
+description = "A tall, muscular woman."
+sprite = 344
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=30;chardist=0;stopdist=50;"
+group = 8
+stats = { V_AGI = 90, V_ATTACK = 105, V_BODYCONTROL = 70, V_ENDURANCE = 60, V_HP = 60, V_IMMUNITY = 108, V_INT = 90, V_PARRY = 105, V_PERCEPT = 97, V_REGENERATE = 70, V_SPEEDSKILL = 70, V_STR = 90, V_SWORD = 105, V_TACTICS = 97, V_WARCRY = 100, V_WIS = 90 }
+worn = [{ slot = "WN_HEAD", item = "helmet10q1" }, { slot = "WN_ARMS", item = "sleeves10q1" }, { slot = "WN_LEGS", item = "leggings10q1" }, { slot = "WN_BODY", item = "armor10q1" }, { slot = "WN_RHAND", item = "sword10q1" }]
+spells = ["base_spell40", "warrior_spell40", "warcry_spell45"]
+
+[chars.valkyrie2]
+name = "Valkyrie"
+description = "A tall, muscular woman."
+sprite = 345
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=30;chardist=0;stopdist=50;"
+group = 8
+stats = { V_AGI = 95, V_ATTACK = 105, V_BODYCONTROL = 70, V_ENDURANCE = 45, V_HP = 60, V_IMMUNITY = 108, V_INT = 95, V_PARRY = 105, V_PERCEPT = 97, V_REGENERATE = 70, V_SPEEDSKILL = 70, V_STR = 95, V_SWORD = 105, V_TACTICS = 97, V_WARCRY = 100, V_WIS = 95 }
+worn = [{ slot = "WN_HEAD", item = "helmet10q1" }, { slot = "WN_ARMS", item = "sleeves10q1" }, { slot = "WN_LEGS", item = "leggings10q1" }, { slot = "WN_BODY", item = "armor10q1" }, { slot = "WN_RHAND", item = "sword10q1" }]
+spells = ["base_spell50", "warrior_spell50", "warcry_spell45"]
+
+[chars.wolf1]
+name = "Wolf"
+description = "A huge, mean looking wolf."
+sprite = 335
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=30;chardist=0;stopdist=50;"
+group = 5
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
+items = ["skin1"]
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell20", "warrior_hand30"]
+
+[chars.wolf2]
+name = "Wolf"
+description = "A huge, mean looking wolf."
+sprite = 336
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=30;chardist=0;stopdist=50;"
+group = 5
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
+items = ["skin1"]
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell20", "warrior_hand30"]
+
+[chars.wolf3]
+name = "Wolf"
+description = "A huge, mean looking wolf."
+sprite = 337
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=30;chardist=0;stopdist=50;"
+group = 5
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
+items = ["skin1"]
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell20", "warrior_hand30"]
+
+[chars.wolf4]
+name = "Wolf"
+description = "A huge, mean looking wolf."
+sprite = 338
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=10;startdist=30;chardist=0;stopdist=50;"
+group = 5
+stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
+items = ["skin2"]
+spells = ["weapon_spell_93", "armor_spell_93", "base_spell20", "warrior_hand30"]

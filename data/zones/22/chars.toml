@@ -1,0 +1,442 @@
+[chars.lab2_daemon]
+name = "Daemon"
+description = "A fierce, but short sighted looking deamon."
+sprite = 29
+flags = ["CF_IMMORTAL", "CF_MALE", "CF_INFRARED", "CF_DEMON"]
+driver = 197
+group = 2
+stats = { V_AGI = 120, V_ARMORSKILL = 120, V_ATTACK = 120, V_BARTER = 30, V_BODYCONTROL = 120, V_ENDURANCE = 50, V_HAND = 120, V_HP = 50, V_IMMUNITY = 120, V_INT = 120, V_MEDITATE = 30, V_PARRY = 120, V_PERCEPT = 120, V_REGENERATE = 120, V_SPEEDSKILL = 120, V_STEALTH = 1, V_STR = 120, V_TACTICS = 120, V_WIS = 120 }
+spells = ["percept_spell_40", "weapon_spell_103", "armor_spell_103", "speed_spell_100"]
+
+[chars.lab2_herald]
+name = "Herald"
+description = "A small man with fear in his eyes."
+sprite = 47
+flags = ["CF_IMMORTAL", "CF_MALE", "CF_ALIVE", "CF_NOATTACK", "CF_QUESTITEM"]
+driver = 196
+group = 2
+stats = { V_AGI = 25, V_ARMORSKILL = 20, V_ATTACK = 20, V_BARTER = 40, V_BODYCONTROL = 20, V_ENDURANCE = 14, V_HAND = 20, V_HP = 30, V_IMMUNITY = 20, V_INT = 25, V_PARRY = 20, V_PERCEPT = 30, V_REGENERATE = 20, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 25, V_TACTICS = 20, V_WIS = 25 }
+
+[chars.lab2_skeleton]
+name = "Skeleton"
+description = "Rotten armor over rotten bones."
+sprite = 9
+flags = ["CF_UNDEAD", "CF_INFRARED", "CF_RESPAWN"]
+driver = 198
+arg = "aggressive=1;helper=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_ENDURANCE = 20, V_HP = 40, V_IMMUNITY = 30, V_INT = 35, V_PARRY = 35, V_PERCEPT = 20, V_STR = 38, V_SWORD = 40, V_TACTICS = 35, V_WIS = 25 }
+worn = [{ slot = "WN_RHAND", item = "sword5q1" }, { slot = "WN_HEAD", item = "helmet4q1" }, { slot = "WN_BODY", item = "armor4q1" }, { slot = "WN_LEGS", item = "leggings4q1" }, { slot = "WN_ARMS", item = "sleeves4q1" }]
+spells = ["warrior_spell5"]
+
+[chars.lab2_undead]
+name = "Undead"
+description = "Rotten clothes over rotten flesh."
+sprite = 43
+flags = ["CF_UNDEAD", "CF_INFRARED", "CF_RESPAWN"]
+driver = 198
+arg = "aggressive=1;helper=1;undead=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_ENDURANCE = 20, V_HAND = 40, V_HP = 40, V_IMMUNITY = 30, V_INT = 35, V_PARRY = 35, V_PERCEPT = 20, V_STR = 38, V_TACTICS = 35, V_WIS = 25 }
+spells = ["weapon_spell_53", "armor_spell_43", "warrior_spell5"]
+
+[chars.lab2_undead_key]
+name = "Undead"
+description = "Rotten clothes over rotten flesh."
+sprite = 43
+flags = ["CF_UNDEAD", "CF_INFRARED", "CF_RESPAWN"]
+driver = 198
+arg = "aggressive=1;helper=1;undead=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_ENDURANCE = 20, V_HAND = 40, V_HP = 40, V_IMMUNITY = 30, V_INT = 35, V_PARRY = 35, V_PERCEPT = 20, V_STR = 38, V_TACTICS = 35, V_WIS = 25 }
+spells = ["weapon_spell_53", "armor_spell_43", "warrior_spell5"]
+
+[chars.lab2_undead_patrol_crypta]
+name = "Undead"
+description = "Rotten clothes over rotten flesh."
+sprite = 43
+flags = ["CF_UNDEAD", "CF_INFRARED", "CF_RESPAWN"]
+driver = 198
+arg = "aggressive=1;helper=1;undead=1;patrol=2;"
+group = 2
+respawn = 60
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_ENDURANCE = 20, V_HAND = 40, V_HP = 40, V_IMMUNITY = 30, V_INT = 35, V_PARRY = 35, V_PERCEPT = 20, V_STR = 38, V_TACTICS = 35, V_WIS = 25 }
+spells = ["weapon_spell_53", "armor_spell_43", "warrior_spell5", "light_spell_32"]
+
+[chars.lab2_undead_patrol_graveyard]
+name = "Undead"
+description = "Rotten clothes over rotten flesh."
+sprite = 43
+flags = ["CF_UNDEAD", "CF_INFRARED", "CF_RESPAWN"]
+driver = 198
+arg = "aggressive=1;helper=1;undead=1;patrol=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_ENDURANCE = 20, V_HAND = 40, V_HP = 40, V_IMMUNITY = 30, V_INT = 35, V_PARRY = 35, V_PERCEPT = 20, V_STR = 38, V_TACTICS = 35, V_WIS = 25 }
+spells = ["weapon_spell_53", "armor_spell_43", "warrior_spell5", "light_spell_32"]
+
+[chars.lab3_beast1]
+name = "Beast"
+description = "A Glibby and glossy skinned underwater Creature."
+sprite = 24
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;startdist=20;stopdist=40;scavenger=4;"
+group = 2
+respawn = 60
+stats = { V_AGI = 30, V_ARMORSKILL = 30, V_ATTACK = 30, V_ENDURANCE = 20, V_HAND = 30, V_HP = 30, V_IMMUNITY = 30, V_INT = 30, V_PARRY = 30, V_PERCEPT = 20, V_STR = 30, V_TACTICS = 30, V_WIS = 22 }
+spells = ["weapon_spell_53", "armor_spell_33", "warrior_spell5"]
+
+[chars.lab3_beast1_prison_key]
+name = "Beast"
+description = "A Glibby and glossy skinned underwater Creature."
+sprite = 24
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;startdist=10;stopdist=16;scavenger=0;"
+group = 2
+respawn = 60
+stats = { V_AGI = 30, V_ARMORSKILL = 30, V_ATTACK = 30, V_ENDURANCE = 20, V_HAND = 30, V_HP = 30, V_IMMUNITY = 30, V_INT = 30, V_PARRY = 30, V_PERCEPT = 20, V_STR = 30, V_TACTICS = 30, V_WIS = 22 }
+items = ["lab3_prison_door_key"]
+spells = ["weapon_spell_53", "armor_spell_33", "warrior_spell5"]
+
+[chars.lab3_crustacean1]
+name = "Crustacean"
+description = "An aquatic arthropod having a segmented body and a chitinous exoskeleton."
+sprite = 16
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;chardist=10;stopdist=20;scavenger=4;"
+group = 2
+respawn = 60
+stats = { V_AGI = 26, V_ARMORSKILL = 20, V_ATTACK = 30, V_ENDURANCE = 10, V_HAND = 29, V_HP = 25, V_IMMUNITY = 30, V_INT = 26, V_PARRY = 29, V_PERCEPT = 20, V_STR = 26, V_TACTICS = 25, V_WIS = 22 }
+spells = ["weapon_spell_43", "armor_spell_53", "speed_spell_100"]
+
+[chars.lab3_crustacean2]
+name = "Large Crustacean"
+description = "An very large but slow aquatic arthropod."
+sprite = 400
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;startdist=16;stopdist=30;scavenger=2;"
+group = 2
+respawn = 60
+stats = { V_AGI = 30, V_ARMORSKILL = 20, V_ATTACK = 35, V_ENDURANCE = 20, V_HAND = 29, V_HP = 60, V_IMMUNITY = 50, V_INT = 30, V_PARRY = 35, V_PERCEPT = 20, V_STR = 30, V_TACTICS = 35, V_WIS = 30 }
+spells = ["weapon_spell_73", "armor_spell_63", "warrior_spell10", "speed_spell__100"]
+
+[chars.lab3_guard]
+name = "Guard"
+description = "A huge and massive stone golem guarding the Exit."
+sprite = 42
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_IMMORTAL"]
+driver = 194
+group = 2
+stats = { V_AGI = 100, V_ARMORSKILL = 100, V_ATTACK = 100, V_ENDURANCE = 100, V_HAND = 100, V_HP = 100, V_IMMUNITY = 30, V_INT = 100, V_PARRY = 100, V_PERCEPT = 100, V_STR = 100, V_TACTICS = 100, V_WIS = 100 }
+spells = ["weapon_spell_53", "armor_spell_53"]
+
+[chars.lab3_prisoner]
+name = "Prisoner"
+description = "He looks like he was in prison for some time."
+sprite = 43
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_IMMORTAL", "CF_QUESTITEM", "CF_NOATTACK"]
+driver = 195
+group = 2
+stats = { V_AGI = 30, V_ARMORSKILL = 30, V_ATTACK = 30, V_ENDURANCE = 20, V_HAND = 30, V_HP = 30, V_IMMUNITY = 30, V_INT = 30, V_PARRY = 30, V_PERCEPT = 20, V_STR = 30, V_TACTICS = 30, V_WIS = 22 }
+
+[chars.lab4_crazy_gnalb]
+name = "Crazy Gnalb"
+description = "A hairy, apelike creature staring at the fire."
+sprite = 402
+flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL"]
+driver = 193
+arg = "type=3;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_gnalb_king]
+name = "King"
+description = "The King of the hairy, apelike creatures."
+sprite = 404
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;startdist=16;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_gnalb_mage]
+name = "Mage"
+description = "A hairy apelike creature with horrible, staring eyes."
+sprite = 403
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=0;helper=1;startdist=16;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 8, V_ARMORSKILL = 1, V_BLESS = 10, V_ENDURANCE = 10, V_FIREBALL = 10, V_HAND = 8, V_HEAL = 10, V_HP = 10, V_IMMUNITY = 8, V_INT = 8, V_MAGICSHIELD = 10, V_MANA = 20, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 8, V_WIS = 7 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_gnalb_patrol]
+name = "Patrol Guard"
+description = "A strong, hairy, apelike creature. He looks angry and will attack almost everyone."
+sprite = 401
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 193
+arg = "type=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_med_gnalb]
+name = "Gnalb"
+description = "A hairy, apelike creature."
+sprite = 402
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=0;helper=1;startdist=16;stopdist=22;scavenger=2;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_seyan]
+name = "Observer"
+description = "A Seyan'Du. Just a novice, but already powerful."
+sprite = 153
+flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM"]
+driver = 192
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_war_gnalb]
+name = "Gnalb"
+description = "A strong, hairy, apelike creature."
+sprite = 405
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=0;helper=1;startdist=16;stopdist=22;scavenger=2;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 6, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_war_gnalb_fixed]
+name = "Entrance Guard"
+description = "A strong, hairy, apelike creature."
+sprite = 401
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=0;helper=0;startdist=18;stopdist=22;scavenger=0;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab4_war_gnalb_guard]
+name = "Guard"
+description = "A strong, hairy, apelike creature. He looks angry and will attack almost everyone."
+sprite = 401
+flags = ["CF_ALIVE", "CF_RESPAWN"]
+driver = 7
+arg = "aggressive=1;helper=1;startdist=16;stopdist=30;scavenger=0;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND = 10, V_HP = 13, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 10, V_TACTICS = 8, V_WARCRY = 8, V_WIS = 8 }
+spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab5_mage]
+name = "Mathor\" description=\"A Mage."
+sprite = 13
+flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL"]
+driver = 190
+group = 2
+stats = { V_AGI = 50, V_BLESS = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_STAFF = 50, V_STR = 50, V_WIS = 50 }
+
+[chars.lab5_one_gunned]
+name = "Asfaloth\" description=\"A demon with cripled wings."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 15, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab5_one_master]
+name = "Fao Thals\" description=\"A mighty Master Demon."
+flags = ["CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 23, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
+items = ["lab5_head1"]
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab5_one_normal]
+name = "Asfaloth\" description=\"A demon with cripled wings."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab5_one_servant]
+name = "Asfaloth\" description=\"A demon with cripled wings."
+flags = ["CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
+
+[chars.lab5_seyan]
+name = "Laros\" description=\"A Seyan'Du."
+sprite = 153
+flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM"]
+driver = 191
+group = 2
+stats = { V_AGI = 15, V_ARMORSKILL = 15, V_ATTACK = 15, V_ENDURANCE = 15, V_HP = 15, V_IMMUNITY = 15, V_INT = 15, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 15, V_SWORD = 15, V_TACTICS = 15, V_WARCRY = 15, V_WIS = 15 }
+
+[chars.lab5_spider]
+name = "Spider\" description=\"An ugly, white Spider."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 10, V_INT = 20, V_PARRY = 18, V_PERCEPT = 10, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
+spells = ["weapon_spell_23"]
+
+[chars.lab5_three_master]
+name = "Ch Dae Tyr\" description=\"A mighty, catlike Master Demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
+items = ["lab5_head3"]
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_three_normal]
+name = "Cyradeth\" description=\"A catlike demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_three_servant]
+name = "Cyradeth\" description=\"A catlike demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_three_servant_mage]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 10, V_MEDITATE = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.lab5_three_worker]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.lab5_three_worker_mage]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 10, V_MEDITATE = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.lab5_two_master]
+name = "Breth Ona\" description=\"A winged Master Demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 21, V_HP = 10, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
+items = ["lab5_head2"]
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_two_normal]
+name = "Beronath\" description=\"A winged demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_two_servant]
+name = "Beronath\" description=\"A winged demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_two_shortrange]
+name = "Beronath\" description=\"A winged demon."
+flags = ["CF_RESPAWN", "CF_INFRARED"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
+spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
+
+[chars.lab5_worker]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.lab5_worker_key1]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
+items = ["lab5_key1"]
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.lab5_worker_mage]
+name = "Worker\" description=\"A stupid looking little gnome."
+flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
+stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 20, V_MEDITATE = 1, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_13"]
+
+[chars.labgnome_fighter]
+name = "Gnome Fighter"
+description = "A cruel and horrible Gnome. He seems to love killing."
+sprite = 350
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 199
+arg = "aggressive=1;helper=1;fighter=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 24, V_ATTACK = 30, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 25, V_HP = 30, V_IMMUNITY = 24, V_INT = 20, V_PARRY = 20, V_PERCEPT = 10, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 24, V_SWORD = 1, V_TACTICS = 1, V_WIS = 15 }
+spells = ["weapon_spell_53", "armor_spell_13"]
+
+[chars.labgnome_fighter_pot]
+name = "Gnome Fighter"
+description = "A cruel and horrible Gnome. He seems to love killing."
+sprite = 350
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 199
+arg = "aggressive=1;helper=1;fighter=1"
+group = 2
+respawn = 60
+stats = { V_AGI = 24, V_ATTACK = 30, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 25, V_HP = 30, V_IMMUNITY = 24, V_INT = 20, V_PARRY = 20, V_PERCEPT = 10, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 24, V_SWORD = 1, V_TACTICS = 1, V_WIS = 15 }
+spells = ["weapon_spell_53", "armor_spell_13"]
+
+[chars.labgnome_fighter_text]
+name = "Gnome Fighter"
+description = "A cruel and horrible Gnome. He seems to love killing."
+sprite = 350
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 199
+arg = "aggressive=1;helper=1;fighter=1;text=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 24, V_ATTACK = 30, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 25, V_HP = 30, V_IMMUNITY = 24, V_INT = 20, V_PARRY = 20, V_PERCEPT = 10, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 24, V_SWORD = 1, V_TACTICS = 1, V_WIS = 15 }
+spells = ["weapon_spell_53", "armor_spell_13"]
+
+[chars.labgnome_master]
+name = "Immortal Master"
+description = "The ruler of the Gnomes."
+sprite = 23
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 199
+arg = "aggressive=1;helper=0;master=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 24, V_ATTACK = 30, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 25, V_HP = 30, V_IMMUNITY = 24, V_INT = 20, V_PARRY = 20, V_PERCEPT = 10, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 24, V_SWORD = 1, V_TACTICS = 1, V_WIS = 15 }
+spells = ["weapon_spell_53", "armor_spell_13"]
+
+[chars.labgnome_worker]
+name = "Gnome Worker"
+description = "An ugly and horrible Gnome. He seems to have a mind numbing job."
+sprite = 35
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 199
+arg = "aggressive=0;helper=1;"
+group = 2
+respawn = 60
+stats = { V_AGI = 24, V_ATTACK = 30, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 25, V_HP = 30, V_IMMUNITY = 24, V_INT = 20, V_PARRY = 20, V_PERCEPT = 10, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 24, V_SWORD = 1, V_TACTICS = 1, V_WIS = 15 }
+spells = ["weapon_spell_43", "armor_spell_13"]

@@ -1,23 +1,16 @@
-//! Runtime item instances, legacy `item_disk32` binary unpacking, equipment
-//! validation, starter gear, and Astonia `tool.c:look_item` tooltip formatting.
+//! Runtime item instances, equipment validation, starter gear, and tooltip formatting.
 
 use astonia_proto::{
-    worn_slot_flag, IF_BEYONDMAXMOD, IF_LABITEM, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED,
-    INVENTORYSIZE, MAXDEPOT, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER,
-    V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE,
-    V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY,
-    V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND,
-    V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND,
-    WN_RHAND,
+    worn_slot_flag, IF_BEYONDMAXMOD, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED, INVENTORYSIZE, MAXMOD,
+    SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL,
+    V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP,
+    V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE,
+    V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
+    V_TWOHAND, V_WARCRY, V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND, WN_RHAND,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::templates::{ItemTemplate, TemplateCatalog};
-
-pub const ITEM_DISK32_SIZE: usize = 228;
-pub const CHAR_DISK32_MIN_LEN: usize = 1092;
-/// `MAKE_DRD(DEV_ID_DB, 67 | PERSISTENT_PLAYER_DATA)` from `Astonia_3_Server/drdata.h`.
-pub const DRD_DEPOT_PPD: u32 = (1u32 << 31) | (1u32 << 24) | 67;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemInstance {
@@ -66,158 +59,7 @@ impl ItemInstance {
     }
 }
 
-fn read_cstr(buf: &[u8]) -> String {
-    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-    buf[..end].iter().map(|&b| b as char).collect()
-}
-
-fn read_i16_le(b: &[u8], off: usize) -> i16 {
-    i16::from_le_bytes([b[off], b[off + 1]])
-}
-
-fn read_u16_le(b: &[u8], off: usize) -> u16 {
-    u16::from_le_bytes([b[off], b[off + 1]])
-}
-
-fn read_u32_le(b: &[u8], off: usize) -> u32 {
-    u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
-}
-
-fn read_u64_le(b: &[u8], off: usize) -> u64 {
-    u64::from_le_bytes(b[off..off + 8].try_into().unwrap())
-}
-
-/// Decode `value[1][0..43]` base skills from a legacy `1092`-byte `char_disk32` blob.
-pub fn decode_legacy_skills(chr_blob: &[u8]) -> Option<[i16; V_MAX]> {
-    if chr_blob.len() < CHAR_DISK32_MIN_LEN {
-        return None;
-    }
-    let mut base = [0i16; V_MAX];
-    // `struct character`: offset 224 = value[0][0..43] (86 bytes),
-    // offset 310 = value[1][0..43] (86 bytes).
-    for (i, slot) in base.iter_mut().enumerate() {
-        *slot = read_i16_le(chr_blob, 310 + i * 2);
-    }
-    if base[V_HP] <= 0 {
-        return None;
-    }
-    Some(base)
-}
-
-/// Unpack a single `228`-byte `item_disk32` record matching `Astonia_3_Server/server.h`.
-pub fn unpack_item_disk32(b: &[u8]) -> Option<ItemInstance> {
-    if b.len() < ITEM_DISK32_SIZE {
-        return None;
-    }
-    let flags = read_u64_le(b, 0);
-    if flags == 0 || (flags & IF_LABITEM) != 0 {
-        return None;
-    }
-    let name = read_cstr(&b[8..48]);
-    let description = read_cstr(&b[48..128]);
-    let value = read_u32_le(b, 128);
-    let min_level = b[132];
-    let max_level = b[133];
-    let needs_class = b[134];
-    let mut mods = [(0i16, 0i16); MAXMOD];
-    for (i, slot) in mods.iter_mut().enumerate() {
-        let mi = read_i16_le(b, 140 + i * 2);
-        let mv = read_i16_le(b, 150 + i * 2);
-        *slot = (mi, mv);
-    }
-    let driver = read_u16_le(b, 170);
-    let drdata = b[172..212].to_vec();
-    let id = read_u32_le(b, 212);
-    let sprite = read_u32_le(b, 220);
-
-    Some(ItemInstance {
-        template_key: String::new(),
-        name,
-        description,
-        sprite,
-        flags,
-        value,
-        min_level,
-        max_level,
-        needs_class,
-        mods,
-        driver,
-        drdata,
-        id,
-    })
-}
-
-/// Decode worn (`0..12`), bag (`30..110`), and cursor (`citem`) items from legacy MariaDB blobs.
-pub fn decode_legacy_inventory(
-    chr_blob: &[u8],
-    item_blob: &[u8],
-) -> (Vec<Option<ItemInstance>>, Option<ItemInstance>) {
-    let mut slots: Vec<Option<ItemInstance>> = vec![None; INVENTORYSIZE];
-    if chr_blob.len() < CHAR_DISK32_MIN_LEN || item_blob.len() < ITEM_DISK32_SIZE {
-        return (slots, None);
-    }
-    let mut off = 0usize;
-    // In `struct character` (`disk32.h`): citem is at 432, item[0..110] is at 436..876.
-    for (slot, dst) in slots.iter_mut().enumerate() {
-        let present = read_u32_le(chr_blob, 436 + slot * 4);
-        if present == 0 {
-            continue;
-        }
-        if off + ITEM_DISK32_SIZE > item_blob.len() {
-            break;
-        }
-        let chunk = &item_blob[off..off + ITEM_DISK32_SIZE];
-        off += ITEM_DISK32_SIZE;
-        // Skip legacy active-spell pseudo-items stored in slots 12..30.
-        if (12..30).contains(&slot) {
-            continue;
-        }
-        if let Some(inst) = unpack_item_disk32(chunk) {
-            *dst = Some(inst);
-        }
-    }
-    let citem_present = read_u32_le(chr_blob, 432);
-    let citem = if citem_present != 0 && off + ITEM_DISK32_SIZE <= item_blob.len() {
-        unpack_item_disk32(&item_blob[off..off + ITEM_DISK32_SIZE])
-    } else {
-        None
-    };
-    (slots, citem)
-}
-
-/// Scan a legacy `legacy_ppd` TLV blob for `DRD_DEPOT_PPD` and unpack up to `MAXDEPOT`
-/// (80) `item_disk32` slots. Returns `None` if no depot PPD record is present.
-pub fn decode_legacy_depot(ppd_blob: &[u8]) -> Option<Vec<Option<ItemInstance>>> {
-    let mut off = 0usize;
-    while let Some(header_end) = off.checked_add(8) {
-        if header_end > ppd_blob.len() {
-            break;
-        }
-        let id = read_u32_le(ppd_blob, off);
-        let len = read_u32_le(ppd_blob, off + 4) as usize;
-        off = header_end;
-        let Some(end) = off.checked_add(len) else {
-            break;
-        };
-        if end > ppd_blob.len() {
-            break;
-        }
-        if id == DRD_DEPOT_PPD {
-            let payload = &ppd_blob[off..end];
-            let mut depot: Vec<Option<ItemInstance>> = vec![None; MAXDEPOT];
-            let max_slots = (payload.len() / ITEM_DISK32_SIZE).min(MAXDEPOT);
-            for (slot, dst) in depot.iter_mut().enumerate().take(max_slots) {
-                let start = slot * ITEM_DISK32_SIZE;
-                *dst = unpack_item_disk32(&payload[start..start + ITEM_DISK32_SIZE]);
-            }
-            return Some(depot);
-        }
-        off = end;
-    }
-    None
-}
-
-/// Sensible default base skills matching `zones/generic/player.chr`, scaled gently for QA levels.
+/// Sensible default base skills matching `chars.toml` player defaults, scaled gently for QA levels.
 pub fn default_class_skills(class_id: i32, level: i32) -> [i16; V_MAX] {
     let mut v = [0i16; V_MAX];
     let bonus = (level - 1).max(0) as i16;
@@ -441,26 +283,7 @@ pub fn format_item_look(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use astonia_proto::{IF_TAKE, IF_WNRHAND, V_WEAPON};
-
-    #[test]
-    fn unpacks_item_disk32_record() {
-        let mut raw = vec![0u8; ITEM_DISK32_SIZE];
-        raw[0..8].copy_from_slice(&(IF_TAKE | IF_WNRHAND).to_le_bytes());
-        raw[8..15].copy_from_slice(b"Sword I");
-        raw[48..61].copy_from_slice(b"A sharp sword");
-        raw[128..132].copy_from_slice(&42u32.to_le_bytes());
-        raw[140..142].copy_from_slice(&(V_WEAPON as i16).to_le_bytes());
-        raw[150..152].copy_from_slice(&8i16.to_le_bytes());
-        raw[220..224].copy_from_slice(&10200u32.to_le_bytes());
-
-        let inst = unpack_item_disk32(&raw).unwrap();
-        assert_eq!(inst.name, "Sword I");
-        assert_eq!(inst.description, "A sharp sword");
-        assert_eq!(inst.value, 42);
-        assert_eq!(inst.sprite, 10200);
-        assert_eq!(inst.mods[0], (V_WEAPON as i16, 8));
-    }
+    use astonia_proto::{IF_TAKE, IF_WNRHAND};
 
     #[test]
     fn can_equip_enforces_slot_twohanded_and_req() {
@@ -499,32 +322,5 @@ mod tests {
         assert!(lines.iter().any(|l| l == "Armor +4.00"));
         assert!(lines.iter().any(|l| l == "Armor Skill 5 (you have 1)"));
         assert!(lines.iter().any(|l| l.contains("quest item")));
-    }
-
-    #[test]
-    fn decode_legacy_depot_unpacks_tlv_slots() {
-        let mut tlv = Vec::new();
-        // Preceding unrelated record
-        tlv.extend_from_slice(&0x8100_0010u32.to_le_bytes());
-        tlv.extend_from_slice(&4u32.to_le_bytes());
-        tlv.extend_from_slice(&[1, 2, 3, 4]);
-
-        // DRD_DEPOT_PPD record with 2 item_disk32 slots (slot 0 empty, slot 1 filled)
-        let mut payload = vec![0u8; ITEM_DISK32_SIZE * 2];
-        let slot1 = &mut payload[ITEM_DISK32_SIZE..ITEM_DISK32_SIZE * 2];
-        slot1[0..8].copy_from_slice(&astonia_proto::IF_TAKE.to_le_bytes());
-        slot1[8..13].copy_from_slice(b"Torch");
-        slot1[220..224].copy_from_slice(&10299u32.to_le_bytes());
-        tlv.extend_from_slice(&DRD_DEPOT_PPD.to_le_bytes());
-        tlv.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-        tlv.extend_from_slice(&payload);
-
-        let depot = decode_legacy_depot(&tlv).expect("depot record should be found");
-        assert_eq!(depot.len(), MAXDEPOT);
-        assert!(depot[0].is_none());
-        let item = depot[1].as_ref().expect("slot 1 should unpack");
-        assert_eq!(item.name, "Torch");
-        assert_eq!(item.sprite, 10299);
-        assert!(decode_legacy_depot(&[0u8; 8]).is_none());
     }
 }

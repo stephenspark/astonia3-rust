@@ -1,0 +1,1082 @@
+[chars.arena_schapper]
+name = "Dibbler"
+description = "A small man with a quick grin."
+sprite = 230
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=6;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["hamburger", "chili", "torch", "blue_torch"]
+
+[chars.aston_arenamanager1]
+name = "Arenamanager"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 50
+arg = "arenax=233;arenay=122;arenafx=230;arenafy=119;arenatx=242;arenaty=125;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_arenamanager2]
+name = "Arenamanager"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 50
+arg = "arenax=233;arenay=116;arenafx=230;arenafy=113;arenatx=242;arenaty=119;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_arenamanager3]
+name = "Arenamanager"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 50
+arg = "arenax=233;arenay=110;arenafx=230;arenafy=107;arenatx=242;arenaty=113;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_arenamanager4]
+name = "Arenamanager"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 50
+arg = "arenax=233;arenay=104;arenafx=230;arenafy=101;arenatx=242;arenaty=107;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_arenamanager5]
+name = "Arenamanager"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 50
+arg = "arenax=233;arenay=98;arenafx=230;arenafy=95;arenatx=242;arenaty=101;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_arenamaster]
+name = "Arenamaster"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 48
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_carlos]
+name = "Carlos"
+description = "A young man with a stern look in his eyes."
+sprite = 17
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 90
+group = 1
+stats = { V_AGI = 12, V_BARTER = 10, V_BLESS = 20, V_DAGGER = 10, V_ENDURANCE = 15, V_FIREBALL = 20, V_FLASH = 20, V_FREEZE = 20, V_HAND = 10, V_HEAL = 20, V_HP = 15, V_IMMUNITY = 20, V_INT = 15, V_MAGICSHIELD = 20, V_MANA = 15, V_MEDITATE = 20, V_PERCEPT = 10, V_STR = 12, V_WIS = 15 }
+
+[chars.aston_clanclerk1]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 235
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "1"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk10]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 260
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "10"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk11]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 261
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "11"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk12]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 262
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "12"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk13]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 263
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "13"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk14]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 264
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "14"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk15]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 265
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "15"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk16]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 266
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "16"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk17]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 500
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "17"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk18]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 501
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "18"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk19]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 502
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "19"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk2]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 236
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "2"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk20]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 503
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "20"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk21]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 504
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "21"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk22]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 505
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "22"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk23]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 506
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "23"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk24]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 507
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "24"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk25]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 508
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "25"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk26]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 509
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "26"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk27]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 510
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "27"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk28]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 511
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "28"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk29]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 512
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "29"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk3]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 237
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "3"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk30]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 513
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "30"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk31]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 514
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "31"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk32]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 515
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "32"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk4]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 238
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "4"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk5]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 239
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "5"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk6]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 240
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "6"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk7]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 241
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "7"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk8]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 242
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "8"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanclerk9]
+name = "Clerk"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 259
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 28
+arg = "9"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clanmaster]
+name = "Clanmaster"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 27
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_clubmaster]
+name = "Clubmaster"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 113
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_jeremy]
+name = "Jeremy"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 234
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["empty_potion1", "empty_potion2", "empty_potion3", "healing_potion1", "healing_potion2", "healing_potion3", "mana_potion1", "mana_potion2", "mana_potion3", "combo_potion1", "combo_potion2", "combo_potion3", "brown_hat", "green_hat", "brown_cape", "blue_cape", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves", "recall_scroll1", "recall_scroll2", "recall_scroll3", "recall_scroll4", "recall_scroll5", "recall_scroll6", "recall_scroll7", "recall_scroll8", "recall_scroll9", "recall_scroll10", "recall_scroll11", "recall_scroll12", "recall_scroll13", "recall_scroll14", "recall_scroll15", "recall_scroll16", "recall_scroll17", "recall_scroll18", "recall_scroll19", "recall_scroll20", "recall_scroll21", "recall_scroll22", "recall_scroll23", "recall_scroll24", "recall_scroll25", "recall_scroll26", "recall_scroll27", "recall_scroll28", "torch", "green_torch", "clan_jewel"]
+
+[chars.aston_karl]
+name = "Karl"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 230
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["armor1q1", "armor1q2", "armor1q3", "armor2q1", "armor2q2", "armor2q3", "armor3q1", "armor3q2", "armor3q3", "armor4q1", "armor4q2", "armor4q3", "armor5q1", "armor5q2", "armor5q3", "armor6q1", "armor6q2", "armor6q3", "armor7q1", "armor7q2", "armor7q3", "armor8q1", "armor8q2", "armor8q3", "armor9q1", "armor9q2", "armor9q3", "armor10q1", "armor10q2", "armor10q3", "helmet1q1", "helmet1q2", "helmet1q3", "helmet2q1", "helmet2q2", "helmet2q3", "helmet3q1", "helmet3q2", "helmet3q3", "helmet4q1", "helmet4q2", "helmet4q3", "helmet5q1", "helmet5q2", "helmet5q3", "helmet6q1", "helmet6q2", "helmet6q3", "helmet7q1", "helmet7q2", "helmet7q3", "helmet8q1", "helmet8q2", "helmet8q3", "helmet9q1", "helmet9q2", "helmet9q3", "helmet10q1", "helmet10q2", "helmet10q3"]
+
+[chars.aston_ludwig]
+name = "Ludwig"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 231
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sleeves1q1", "sleeves1q2", "sleeves1q3", "sleeves2q1", "sleeves2q2", "sleeves2q3", "sleeves3q1", "sleeves3q2", "sleeves3q3", "sleeves4q1", "sleeves4q2", "sleeves4q3", "sleeves5q1", "sleeves5q2", "sleeves5q3", "sleeves6q1", "sleeves6q2", "sleeves6q3", "sleeves7q1", "sleeves7q2", "sleeves7q3", "sleeves8q1", "sleeves8q2", "sleeves8q3", "sleeves9q1", "sleeves9q2", "sleeves9q3", "sleeves10q1", "sleeves10q2", "sleeves10q3", "leggings1q1", "leggings1q2", "leggings1q3", "leggings2q1", "leggings2q2", "leggings2q3", "leggings3q1", "leggings3q2", "leggings3q3", "leggings4q1", "leggings4q2", "leggings4q3", "leggings5q1", "leggings5q2", "leggings5q3", "leggings6q1", "leggings6q2", "leggings6q3", "leggings7q1", "leggings7q2", "leggings7q3", "leggings8q1", "leggings8q2", "leggings8q3", "leggings9q1", "leggings9q2", "leggings9q3", "leggings10q1", "leggings10q2", "leggings10q3"]
+
+[chars.aston_lugh]
+name = "Lugh"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 229
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["ad_bracelet1", "ad_bracelet2", "ad_ring1", "ad_ring2", "ad_ring3", "ad_ring4", "ad_ring5", "plain_gold_ring", "ad_necklace1", "ad_necklace2", "ad_cape1", "ad_cape2", "ad_cape3", "ad_boots1", "ad_boots2", "ad_boots3", "ad_belt1", "ad_belt2"]
+
+[chars.aston_manfred]
+name = "Manfred"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 233
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["staff1q1", "staff1q2", "staff1q3", "staff2q1", "staff2q2", "staff2q3", "staff3q1", "staff3q2", "staff3q3", "staff4q1", "staff4q2", "staff4q3", "staff5q1", "staff5q2", "staff5q3", "staff6q1", "staff6q2", "staff6q3", "staff7q1", "staff7q2", "staff7q3", "staff8q1", "staff8q2", "staff8q3", "staff9q1", "staff9q2", "staff9q3", "staff10q1", "staff10q2", "staff10q3", "dagger1q1", "dagger1q2", "dagger1q3", "dagger2q1", "dagger2q2", "dagger2q3", "dagger3q1", "dagger3q2", "dagger3q3", "dagger4q1", "dagger4q2", "dagger4q3", "dagger5q1", "dagger5q2", "dagger5q3", "dagger6q1", "dagger6q2", "dagger6q3", "dagger7q1", "dagger7q2", "dagger7q3", "dagger8q1", "dagger8q2", "dagger8q3", "dagger9q1", "dagger9q2", "dagger9q3", "dagger10q1", "dagger10q2", "dagger10q3"]
+
+[chars.aston_norbert]
+name = "Norbert"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 232
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sword1q1", "sword1q2", "sword1q3", "sword2q1", "sword2q2", "sword2q3", "sword3q1", "sword3q2", "sword3q3", "sword4q1", "sword4q2", "sword4q3", "sword5q1", "sword5q2", "sword5q3", "sword6q1", "sword6q2", "sword6q3", "sword7q1", "sword7q2", "sword7q3", "sword8q1", "sword8q2", "sword8q3", "sword9q1", "sword9q2", "sword9q3", "sword10q1", "sword10q2", "sword10q3", "twohanded1q1", "twohanded1q2", "twohanded1q3", "twohanded2q1", "twohanded2q2", "twohanded2q3", "twohanded3q1", "twohanded3q2", "twohanded3q3", "twohanded4q1", "twohanded4q2", "twohanded4q3", "twohanded5q1", "twohanded5q2", "twohanded5q3", "twohanded6q1", "twohanded6q2", "twohanded6q3", "twohanded7q1", "twohanded7q2", "twohanded7q3", "twohanded8q1", "twohanded8q2", "twohanded8q3", "twohanded9q1", "twohanded9q2", "twohanded9q3", "twohanded10q1", "twohanded10q2", "twohanded10q3"]
+
+[chars.aston_silly_astro]
+name = "Geronimo"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 32
+group = 1
+stats = { V_AGI = 12, V_BARTER = 10, V_BLESS = 20, V_DAGGER = 10, V_ENDURANCE = 15, V_FIREBALL = 20, V_FLASH = 20, V_FREEZE = 20, V_HAND = 10, V_HEAL = 20, V_HP = 15, V_IMMUNITY = 20, V_INT = 15, V_MAGICSHIELD = 20, V_MANA = 15, V_MEDITATE = 20, V_PERCEPT = 10, V_STR = 12, V_WIS = 15 }
+
+[chars.aston_sir_jones]
+name = "Sir Jones"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 36
+group = 1
+stats = { V_AGI = 12, V_BARTER = 10, V_BLESS = 20, V_DAGGER = 10, V_ENDURANCE = 15, V_FIREBALL = 20, V_FLASH = 20, V_FREEZE = 20, V_HAND = 10, V_HEAL = 20, V_HP = 15, V_IMMUNITY = 20, V_INT = 15, V_MAGICSHIELD = 20, V_MANA = 15, V_MEDITATE = 20, V_PERCEPT = 10, V_STR = 12, V_WIS = 15 }
+
+[chars.aston_thomas]
+name = "Thomas"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 35
+group = 1
+stats = { V_AGI = 12, V_BARTER = 10, V_BLESS = 20, V_DAGGER = 10, V_ENDURANCE = 15, V_FIREBALL = 20, V_FLASH = 20, V_FREEZE = 20, V_HAND = 10, V_HEAL = 20, V_HP = 15, V_IMMUNITY = 20, V_INT = 15, V_MAGICSHIELD = 20, V_MANA = 15, V_MEDITATE = 20, V_PERCEPT = 10, V_STR = 12, V_WIS = 15 }
+
+[chars.aston_trader]
+name = "Trader"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 230
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 72
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.aston_wise_astro]
+name = "Gerassimo"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 33
+group = 1
+stats = { V_AGI = 12, V_BARTER = 10, V_BLESS = 20, V_DAGGER = 10, V_ENDURANCE = 15, V_FIREBALL = 20, V_FLASH = 20, V_FREEZE = 20, V_HAND = 10, V_HEAL = 20, V_HP = 15, V_IMMUNITY = 20, V_INT = 15, V_MAGICSHIELD = 20, V_MANA = 15, V_MEDITATE = 20, V_PERCEPT = 10, V_STR = 12, V_WIS = 15 }
+
+[chars.bigger_baddy]
+name = "Ghost Guard"
+description = "Once, this was a Palace Guard. Now..."
+sprite = 5
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 25
+group = 3
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 12, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 12, V_INT = 10, V_MEDITATE = 1, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STEALTH = 10, V_STR = 13, V_SURROUND = 5, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }]
+
+[chars.city_wesley]
+name = "Wesley"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 229
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 22
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.fighter1]
+name = "Scar"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=50;"
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 12, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 12, V_INT = 10, V_MEDITATE = 1, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }]
+
+[chars.fighter10]
+name = "Dupre"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=59;"
+respawn = 120
+stats = { V_AGI = 53, V_ARMORSKILL = 50, V_ATTACK = 55, V_BARTER = 1, V_BODYCONTROL = 45, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 50, V_IMMUNITY = 55, V_INT = 54, V_MEDITATE = 1, V_PARRY = 55, V_PERCEPT = 45, V_REGENERATE = 1, V_SPEEDSKILL = 45, V_STEALTH = 1, V_STR = 53, V_SURROUND = 1, V_TACTICS = 50, V_TWOHAND = 55, V_WARCRY = 45, V_WIS = 45 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q1" }, { slot = "WN_BODY", item = "armor6q1" }, { slot = "WN_HEAD", item = "helmet6q1" }, { slot = "WN_ARMS", item = "sleeves6q1" }, { slot = "WN_LEGS", item = "leggings6q1" }]
+
+[chars.fighter11]
+name = "Amkar"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=60;"
+respawn = 120
+stats = { V_AGI = 58, V_ARMORSKILL = 50, V_ATTACK = 60, V_BARTER = 1, V_BODYCONTROL = 50, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 55, V_IMMUNITY = 60, V_INT = 59, V_MEDITATE = 1, V_PARRY = 60, V_PERCEPT = 50, V_REGENERATE = 1, V_SPEEDSKILL = 50, V_STEALTH = 1, V_STR = 58, V_SURROUND = 1, V_TACTICS = 55, V_TWOHAND = 60, V_WARCRY = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "twohanded7q1" }, { slot = "WN_BODY", item = "armor6q1" }, { slot = "WN_HEAD", item = "helmet6q1" }, { slot = "WN_ARMS", item = "sleeves6q1" }, { slot = "WN_LEGS", item = "leggings6q1" }]
+
+[chars.fighter12]
+name = "Dubois"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=61;"
+respawn = 120
+stats = { V_AGI = 63, V_ARMORSKILL = 60, V_ATTACK = 65, V_BARTER = 1, V_BODYCONTROL = 55, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 60, V_IMMUNITY = 65, V_INT = 64, V_MEDITATE = 1, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 1, V_SPEEDSKILL = 55, V_STEALTH = 1, V_STR = 63, V_SURROUND = 4, V_TACTICS = 60, V_TWOHAND = 65, V_WARCRY = 55, V_WIS = 55 }
+worn = [{ slot = "WN_RHAND", item = "twohanded7q1" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+
+[chars.fighter13]
+name = "Krager"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=62;"
+respawn = 120
+stats = { V_AGI = 68, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 1, V_BODYCONTROL = 60, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 65, V_IMMUNITY = 70, V_INT = 69, V_MEDITATE = 1, V_PARRY = 70, V_PERCEPT = 60, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STEALTH = 1, V_STR = 68, V_SURROUND = 1, V_TACTICS = 65, V_TWOHAND = 70, V_WARCRY = 60, V_WIS = 60 }
+worn = [{ slot = "WN_RHAND", item = "twohanded8q1" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+
+[chars.fighter14]
+name = "Uskar"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=63;"
+respawn = 120
+stats = { V_AGI = 73, V_ARMORSKILL = 70, V_ATTACK = 75, V_BARTER = 1, V_BODYCONTROL = 65, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 70, V_IMMUNITY = 75, V_INT = 74, V_MEDITATE = 1, V_PARRY = 75, V_PERCEPT = 65, V_REGENERATE = 1, V_SPEEDSKILL = 65, V_STEALTH = 1, V_STR = 73, V_SURROUND = 1, V_TACTICS = 70, V_TWOHAND = 75, V_WARCRY = 70, V_WIS = 65 }
+worn = [{ slot = "WN_RHAND", item = "twohanded8q1" }, { slot = "WN_BODY", item = "armor8q1" }, { slot = "WN_HEAD", item = "helmet8q1" }, { slot = "WN_ARMS", item = "sleeves8q1" }, { slot = "WN_LEGS", item = "leggings8q1" }]
+
+[chars.fighter15]
+name = "Teokan"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=64;"
+respawn = 120
+stats = { V_AGI = 78, V_ARMORSKILL = 70, V_ATTACK = 80, V_BARTER = 1, V_BODYCONTROL = 70, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 75, V_IMMUNITY = 80, V_INT = 79, V_MEDITATE = 1, V_PARRY = 80, V_PERCEPT = 70, V_REGENERATE = 1, V_SPEEDSKILL = 70, V_STEALTH = 1, V_STR = 78, V_SURROUND = 1, V_TACTICS = 75, V_TWOHAND = 80, V_WARCRY = 70, V_WIS = 70 }
+worn = [{ slot = "WN_RHAND", item = "twohanded9q1" }, { slot = "WN_BODY", item = "armor8q1" }, { slot = "WN_HEAD", item = "helmet8q1" }, { slot = "WN_ARMS", item = "sleeves8q1" }, { slot = "WN_LEGS", item = "leggings8q1" }]
+
+[chars.fighter16]
+name = "Hagen"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=65;"
+respawn = 120
+stats = { V_AGI = 83, V_ARMORSKILL = 80, V_ATTACK = 85, V_BARTER = 1, V_BODYCONTROL = 75, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 80, V_IMMUNITY = 85, V_INT = 84, V_MEDITATE = 1, V_PARRY = 85, V_PERCEPT = 75, V_REGENERATE = 1, V_SPEEDSKILL = 75, V_STEALTH = 1, V_STR = 83, V_SURROUND = 1, V_TACTICS = 80, V_TWOHAND = 85, V_WARCRY = 75, V_WIS = 75 }
+worn = [{ slot = "WN_RHAND", item = "twohanded9q1" }, { slot = "WN_BODY", item = "armor9q1" }, { slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }]
+
+[chars.fighter17]
+name = "Gwendy"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=66;"
+respawn = 120
+stats = { V_AGI = 80, V_BARTER = 1, V_BLESS = 80, V_DAGGER = 85, V_ENDURANCE = 10, V_FIREBALL = 75, V_FLASH = 80, V_FREEZE = 75, V_HAND = 1, V_HEAL = 40, V_HP = 40, V_IMMUNITY = 85, V_INT = 80, V_MAGICSHIELD = 75, V_MANA = 70, V_MEDITATE = 1, V_PERCEPT = 60, V_PULSE = 80, V_REGENERATE = 1, V_STEALTH = 1, V_STR = 80, V_WIS = 80 }
+worn = [{ slot = "WN_RHAND", item = "dagger9q1" }]
+
+[chars.fighter18]
+name = "Gwendo"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=67;"
+respawn = 120
+stats = { V_AGI = 80, V_ARMORSKILL = 80, V_ATTACK = 85, V_BARTER = 1, V_BODYCONTROL = 60, V_ENDURANCE = 10, V_HAND = 1, V_HP = 40, V_IMMUNITY = 85, V_INT = 80, V_PARRY = 85, V_PERCEPT = 60, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STEALTH = 1, V_STR = 80, V_TACTICS = 80, V_TWOHAND = 85, V_WIS = 80 }
+worn = [{ slot = "WN_RHAND", item = "twohanded9q1" }, { slot = "WN_BODY", item = "armor9q1" }, { slot = "WN_HEAD", item = "helmet9q1" }, { slot = "WN_ARMS", item = "sleeves9q1" }, { slot = "WN_LEGS", item = "leggings9q1" }]
+
+[chars.fighter19]
+name = "Rusk"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=68;"
+respawn = 120
+stats = { V_AGI = 11, V_ARMORSKILL = 1, V_ATTACK = 12, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 13, V_INT = 12, V_MEDITATE = 1, V_PARRY = 13, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STEALTH = 1, V_STR = 12, V_SURROUND = 5, V_TACTICS = 5, V_TWOHAND = 13, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }]
+
+[chars.fighter2]
+name = "Dollface"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=51;"
+respawn = 120
+stats = { V_AGI = 13, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 1, V_BODYCONTROL = 10, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 15, V_INT = 14, V_MEDITATE = 1, V_PARRY = 15, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 10, V_STEALTH = 1, V_STR = 13, V_SURROUND = 1, V_TACTICS = 10, V_TWOHAND = 15, V_WARCRY = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }]
+
+[chars.fighter20]
+name = "Dasko"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=69;"
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 12, V_DAGGER = 10, V_ENDURANCE = 10, V_FIREBALL = 12, V_FLASH = 10, V_FREEZE = 10, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 13, V_INT = 12, V_MAGICSHIELD = 12, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 5, V_REGENERATE = 1, V_STEALTH = 1, V_STR = 10, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q1" }]
+
+[chars.fighter21]
+name = "Ultimo"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=70;"
+respawn = 120
+stats = { V_AGI = 115, V_ARMORSKILL = 90, V_ATTACK = 115, V_BARTER = 1, V_BODYCONTROL = 115, V_DAGGER = 1, V_ENDURANCE = 115, V_HAND = 1, V_HP = 115, V_IMMUNITY = 115, V_INT = 115, V_MEDITATE = 1, V_PARRY = 115, V_PERCEPT = 115, V_REGENERATE = 1, V_SPEEDSKILL = 115, V_STEALTH = 1, V_STR = 115, V_TACTICS = 115, V_TWOHAND = 115, V_WARCRY = 115, V_WIS = 115 }
+worn = [{ slot = "WN_RHAND", item = "twohanded10q1" }, { slot = "WN_BODY", item = "armor10q1" }, { slot = "WN_HEAD", item = "helmet10q1" }, { slot = "WN_ARMS", item = "sleeves10q1" }, { slot = "WN_LEGS", item = "leggings10q1" }]
+
+[chars.fighter3]
+name = "Grumpy"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=52;"
+respawn = 120
+stats = { V_AGI = 18, V_ARMORSKILL = 10, V_ATTACK = 20, V_BARTER = 1, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 20, V_INT = 19, V_MEDITATE = 1, V_PARRY = 20, V_PERCEPT = 15, V_REGENERATE = 1, V_SPEEDSKILL = 15, V_STEALTH = 1, V_STR = 18, V_SURROUND = 1, V_TACTICS = 15, V_TWOHAND = 20, V_WARCRY = 15, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }]
+
+[chars.fighter4]
+name = "Honk"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=53;"
+respawn = 120
+stats = { V_AGI = 23, V_ARMORSKILL = 20, V_ATTACK = 25, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 20, V_IMMUNITY = 25, V_INT = 24, V_MEDITATE = 1, V_PARRY = 25, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 23, V_SURROUND = 1, V_TACTICS = 20, V_TWOHAND = 25, V_WARCRY = 20, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded3q1" }, { slot = "WN_BODY", item = "armor3q1" }, { slot = "WN_HEAD", item = "helmet3q1" }, { slot = "WN_ARMS", item = "sleeves3q1" }, { slot = "WN_LEGS", item = "leggings3q1" }]
+
+[chars.fighter5]
+name = "Rudolf"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=54;"
+respawn = 120
+stats = { V_AGI = 28, V_ARMORSKILL = 20, V_ATTACK = 30, V_BARTER = 1, V_BODYCONTROL = 25, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 25, V_IMMUNITY = 30, V_INT = 29, V_MEDITATE = 1, V_PARRY = 30, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STEALTH = 1, V_STR = 28, V_SURROUND = 1, V_TACTICS = 25, V_TWOHAND = 30, V_WARCRY = 25, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "twohanded4q1" }, { slot = "WN_BODY", item = "armor3q1" }, { slot = "WN_HEAD", item = "helmet3q1" }, { slot = "WN_ARMS", item = "sleeves3q1" }, { slot = "WN_LEGS", item = "leggings3q1" }]
+
+[chars.fighter6]
+name = "Tamaris"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=55;"
+respawn = 120
+stats = { V_AGI = 33, V_ARMORSKILL = 30, V_ATTACK = 35, V_BARTER = 1, V_BODYCONTROL = 30, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 30, V_IMMUNITY = 35, V_INT = 34, V_MEDITATE = 1, V_PARRY = 35, V_PERCEPT = 30, V_REGENERATE = 1, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 33, V_SURROUND = 1, V_TACTICS = 30, V_TWOHAND = 35, V_WARCRY = 30, V_WIS = 25 }
+worn = [{ slot = "WN_RHAND", item = "twohanded4q1" }, { slot = "WN_BODY", item = "armor4q1" }, { slot = "WN_HEAD", item = "helmet4q1" }, { slot = "WN_ARMS", item = "sleeves4q1" }, { slot = "WN_LEGS", item = "leggings4q1" }]
+
+[chars.fighter7]
+name = "Tarkan"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=56;"
+respawn = 120
+stats = { V_AGI = 38, V_ARMORSKILL = 30, V_ATTACK = 40, V_BARTER = 1, V_BODYCONTROL = 30, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 35, V_IMMUNITY = 40, V_INT = 39, V_MEDITATE = 1, V_PARRY = 40, V_PERCEPT = 30, V_REGENERATE = 1, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 38, V_SURROUND = 1, V_TACTICS = 35, V_TWOHAND = 40, V_WARCRY = 30, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "twohanded5q1" }, { slot = "WN_BODY", item = "armor4q1" }, { slot = "WN_HEAD", item = "helmet4q1" }, { slot = "WN_ARMS", item = "sleeves4q1" }, { slot = "WN_LEGS", item = "leggings4q1" }]
+
+[chars.fighter8]
+name = "Humba"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=57;"
+respawn = 120
+stats = { V_AGI = 43, V_ARMORSKILL = 40, V_ATTACK = 45, V_BARTER = 1, V_BODYCONTROL = 35, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 40, V_IMMUNITY = 45, V_INT = 44, V_MEDITATE = 1, V_PARRY = 45, V_PERCEPT = 40, V_REGENERATE = 1, V_SPEEDSKILL = 35, V_STEALTH = 1, V_STR = 43, V_SURROUND = 1, V_TACTICS = 40, V_TWOHAND = 45, V_WARCRY = 35, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "twohanded5q1" }, { slot = "WN_BODY", item = "armor5q1" }, { slot = "WN_HEAD", item = "helmet5q1" }, { slot = "WN_ARMS", item = "sleeves5q1" }, { slot = "WN_LEGS", item = "leggings5q1" }]
+
+[chars.fighter9]
+name = "Willem"
+description = "A bulky man with a long scar running from his chin to his left eye."
+sprite = 5
+flags = ["CF_PLAYERLIKE", "CF_ALIVE", "CF_NOBLESS"]
+driver = 49
+arg = "storage=58;"
+respawn = 120
+stats = { V_AGI = 48, V_ARMORSKILL = 40, V_ATTACK = 50, V_BARTER = 1, V_BODYCONTROL = 40, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 45, V_IMMUNITY = 50, V_INT = 49, V_MEDITATE = 1, V_PARRY = 50, V_PERCEPT = 40, V_REGENERATE = 1, V_SPEEDSKILL = 40, V_STEALTH = 1, V_STR = 48, V_SURROUND = 1, V_TACTICS = 45, V_TWOHAND = 50, V_WARCRY = 40, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q1" }, { slot = "WN_BODY", item = "armor5q1" }, { slot = "WN_HEAD", item = "helmet5q1" }, { slot = "WN_ARMS", item = "sleeves5q1" }, { slot = "WN_LEGS", item = "leggings5q1" }]
+
+[chars.gate_welcome]
+name = "Gatekeeper"
+description = "Ye Gatekeeper"
+sprite = 153
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_INFRARED", "CF_NOGIVE", "CF_ALIVE"]
+driver = 39
+group = 4
+respawn = 120
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STR = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q1" }, { slot = "WN_BODY", item = "armor6q1" }, { slot = "WN_HEAD", item = "helmet6q1" }, { slot = "WN_ARMS", item = "sleeves6q1" }, { slot = "WN_LEGS", item = "leggings6q1" }]
+
+[chars.gatekeeper_m]
+name = "Gatekeeper"
+description = "Ye Gatekeeper"
+sprite = 153
+flags = ["CF_INFRARED", "CF_NOBODY", "CF_ALIVE"]
+driver = 40
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 4
+respawn = 120
+stats = { V_AGI = 50, V_BLESS = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_STAFF = 50, V_STR = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "staff6q1" }]
+
+[chars.gatekeeper_s]
+name = "Gatekeeper"
+description = "Ye Gatekeeper"
+sprite = 153
+flags = ["CF_INFRARED", "CF_NOBODY", "CF_ALIVE"]
+driver = 40
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 4
+respawn = 120
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STR = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q1" }, { slot = "WN_BODY", item = "armor6q1" }, { slot = "WN_HEAD", item = "helmet6q1" }, { slot = "WN_ARMS", item = "sleeves6q1" }, { slot = "WN_LEGS", item = "leggings6q1" }]
+
+[chars.gatekeeper_w]
+name = "Gatekeeper"
+description = "Ye Gatekeeper"
+sprite = 153
+flags = ["CF_INFRARED", "CF_NOBODY", "CF_ALIVE"]
+driver = 40
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 4
+respawn = 120
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STR = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q1" }, { slot = "WN_BODY", item = "armor6q1" }, { slot = "WN_HEAD", item = "helmet6q1" }, { slot = "WN_ARMS", item = "sleeves6q1" }, { slot = "WN_LEGS", item = "leggings6q1" }]
+
+[chars.janitor]
+name = "Janitor"
+description = "..."
+sprite = 207
+flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL"]
+driver = 85
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.kelly]
+name = "Kelly"
+description = "A tough looking young woman."
+sprite = 152
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 30
+group = 1
+stats = { V_AGI = 16, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 15, V_INT = 17, V_PARRY = 15, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 17, V_SURROUND = 5, V_SWORD = 15, V_TACTICS = 5, V_TWOHAND = 15, V_WARCRY = 5, V_WIS = 11 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_advisor1]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_advisor2]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=8;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_advisor3]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=9;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_master]
+name = "Governor"
+description = "The military governor of Aston."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 42
+arg = "storage=27;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.seymour]
+name = "Seymour"
+description = "A young man with a quick smile."
+sprite = 17
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 24
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.supermax]
+name = "Super Max"
+description = "A veteran of many battles."
+sprite = 17
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 98
+group = 1
+stats = { V_AGI = 125, V_ARMORSKILL = 110, V_ATTACK = 125, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 115, V_HAND = 5, V_HP = 115, V_IMMUNITY = 125, V_INT = 125, V_PARRY = 125, V_PERCEPT = 115, V_REGENERATE = 105, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 125, V_SURROUND = 5, V_SWORD = 125, V_TACTICS = 5, V_TWOHAND = 125, V_WARCRY = 5, V_WIS = 125 }
+worn = [{ slot = "WN_RHAND", item = "twohanded10q2" }, { slot = "WN_BODY", item = "armor10q2" }, { slot = "WN_HEAD", item = "helmet10q2" }, { slot = "WN_LEGS", item = "leggings10q2" }, { slot = "WN_ARMS", item = "sleeves10q2" }]
+
+[chars.teach0]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=0;quest=0;option=600;cost=50;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach1]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=1;quest=0;option=900;cost=50;dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach10]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=10;quest=0;option=600;cost=50;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 1, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach2]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=2;quest=0;option=400;cost=50;dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach3]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=3;quest=0;option=900;cost=50;dir=4;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach4]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=4;quest=0;option=300;cost=50;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach5]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=5;quest=0;option=600;cost=50;dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach6]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=6;quest=0;option=600;cost=50;dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach7]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=7;quest=0;option=400;cost=50;dir=1;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach8]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=8;quest=0;option=400;cost=50;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.teach9]
+name = "Teacher"
+description = "A young man with a quick smile."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_NOGIVE", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 55
+arg = "nr=9;quest=0;option=600;cost=50;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]

@@ -1,0 +1,1575 @@
+[items.demonshrine2a]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59000
+flags = ["IF_USE"]
+min_level = 28
+driver = 35
+
+[items.demonshrine2b]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59001
+flags = ["IF_USE"]
+min_level = 28
+driver = 35
+
+[items.fdemon_blood]
+name = "Golem Blood"
+description = "A stinking, extremely cold liquid."
+sprite = 14347
+flags = ["IF_USE"]
+driver = 50
+arg = "00"
+
+[items.fdemon_bloodbank]
+name = "Container"
+description = "A container made by the ancients to hold a liquid."
+sprite = 14349
+flags = ["IF_TAKE"]
+id = "0x0100004b"
+
+[items.fdemon_bloodbank2]
+name = "Container"
+description = "A container made by the ancients to hold a liquid."
+sprite = 14352
+flags = ["IF_TAKE"]
+arg = "03"
+id = "0x0100004b"
+
+[items.fdemon_bloodbank_chest54]
+name = "Contaier"
+sprite = 14349
+flags = ["IF_USE"]
+driver = 5
+arg = "36000000000000"
+
+[items.fdemon_cannon1]
+name = ""
+sprite = 14378
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 46
+arg = "00000000000000000000000003"
+
+[items.fdemon_cannon2]
+name = ""
+sprite = 14380
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 46
+arg = "00000000000000000000000005"
+
+[items.fdemon_cannon3]
+name = ""
+sprite = 14382
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 46
+arg = "00000000000000000000000007"
+
+[items.fdemon_cannon4]
+name = ""
+sprite = 14384
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 46
+arg = "00000000000000000000000001"
+
+[items.fdemon_crystal1]
+name = "Red Crystal"
+description = "A small red crystal made by the ancients."
+value = 25
+sprite = 59020
+flags = ["IF_TAKE"]
+arg = "10"
+id = "0x0100004a"
+
+[items.fdemon_crystal2]
+name = "Red Crystal"
+description = "A red crystal made by the ancients."
+value = 25
+sprite = 59040
+flags = ["IF_TAKE"]
+arg = "18"
+id = "0x0100004a"
+
+[items.fdemon_crystal3]
+name = "Red Crystal"
+description = "A big red crystal made by the ancients."
+value = 25
+sprite = 59041
+flags = ["IF_TAKE"]
+arg = "20"
+id = "0x0100004a"
+
+[items.fdemon_crystal4]
+name = "Red Crystal"
+description = "A red crystal made by the ancients."
+value = 25
+sprite = 59042
+flags = ["IF_TAKE"]
+arg = "28"
+id = "0x0100004a"
+
+[items.fdemon_crystal5]
+name = "Red Crystal"
+description = "A red crystal made by the ancients."
+value = 25
+sprite = 59043
+flags = ["IF_TAKE"]
+arg = "30"
+id = "0x0100004a"
+
+[items.fdemon_farm1]
+name = ""
+sprite = 14411
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 49
+arg = "0110"
+
+[items.fdemon_farm2]
+name = ""
+sprite = 14411
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 49
+arg = "0118"
+
+[items.fdemon_farm3]
+name = ""
+sprite = 14411
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 49
+arg = "0120"
+
+[items.fdemon_farm4]
+name = ""
+sprite = 14411
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 49
+arg = "0128"
+
+[items.fdemon_farm5]
+name = ""
+sprite = 14411
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 49
+arg = "0130"
+
+[items.fdemon_lava]
+name = ""
+sprite = 14363
+flags = ["IF_USE"]
+driver = 51
+
+[items.fdemon_loader1]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01"
+
+[items.fdemon_loader1_1]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000001"
+
+[items.fdemon_loader1_10]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000a"
+
+[items.fdemon_loader1_11]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000b"
+
+[items.fdemon_loader1_12]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000c"
+
+[items.fdemon_loader1_13]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000d"
+
+[items.fdemon_loader1_14]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000e"
+
+[items.fdemon_loader1_15]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000000f"
+
+[items.fdemon_loader1_16]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000010"
+
+[items.fdemon_loader1_17]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000011"
+
+[items.fdemon_loader1_18]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000012"
+
+[items.fdemon_loader1_19]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000013"
+
+[items.fdemon_loader1_2]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000002"
+
+[items.fdemon_loader1_20]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000014"
+
+[items.fdemon_loader1_21]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000015"
+
+[items.fdemon_loader1_22]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000016"
+
+[items.fdemon_loader1_23]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000017"
+
+[items.fdemon_loader1_24]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000018"
+
+[items.fdemon_loader1_25]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000019"
+
+[items.fdemon_loader1_26]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001a"
+
+[items.fdemon_loader1_27]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001b"
+
+[items.fdemon_loader1_28]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001c"
+
+[items.fdemon_loader1_29]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001d"
+
+[items.fdemon_loader1_3]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000003"
+
+[items.fdemon_loader1_30]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001e"
+
+[items.fdemon_loader1_31]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0100000000001f"
+
+[items.fdemon_loader1_32]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000020"
+
+[items.fdemon_loader1_33]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000021"
+
+[items.fdemon_loader1_34]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000022"
+
+[items.fdemon_loader1_35]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000023"
+
+[items.fdemon_loader1_4]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000004"
+
+[items.fdemon_loader1_5]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000005"
+
+[items.fdemon_loader1_6]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000006"
+
+[items.fdemon_loader1_7]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000007"
+
+[items.fdemon_loader1_8]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000008"
+
+[items.fdemon_loader1_9]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "01000000000009"
+
+[items.fdemon_loader2]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02"
+
+[items.fdemon_loader2_1]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000001"
+
+[items.fdemon_loader2_10]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000a"
+
+[items.fdemon_loader2_11]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000b"
+
+[items.fdemon_loader2_12]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000c"
+
+[items.fdemon_loader2_13]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000d"
+
+[items.fdemon_loader2_14]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000e"
+
+[items.fdemon_loader2_15]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000000f"
+
+[items.fdemon_loader2_16]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000010"
+
+[items.fdemon_loader2_17]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000011"
+
+[items.fdemon_loader2_18]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000012"
+
+[items.fdemon_loader2_19]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000013"
+
+[items.fdemon_loader2_2]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000002"
+
+[items.fdemon_loader2_20]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000014"
+
+[items.fdemon_loader2_21]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000015"
+
+[items.fdemon_loader2_22]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000016"
+
+[items.fdemon_loader2_23]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000017"
+
+[items.fdemon_loader2_24]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000018"
+
+[items.fdemon_loader2_25]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000019"
+
+[items.fdemon_loader2_26]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001a"
+
+[items.fdemon_loader2_27]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001b"
+
+[items.fdemon_loader2_28]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001c"
+
+[items.fdemon_loader2_29]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001d"
+
+[items.fdemon_loader2_3]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000003"
+
+[items.fdemon_loader2_30]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001e"
+
+[items.fdemon_loader2_31]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0200000000001f"
+
+[items.fdemon_loader2_32]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000020"
+
+[items.fdemon_loader2_33]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000021"
+
+[items.fdemon_loader2_34]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000022"
+
+[items.fdemon_loader2_35]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000023"
+
+[items.fdemon_loader2_4]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000004"
+
+[items.fdemon_loader2_5]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000005"
+
+[items.fdemon_loader2_6]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000006"
+
+[items.fdemon_loader2_7]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000007"
+
+[items.fdemon_loader2_8]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000008"
+
+[items.fdemon_loader2_9]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "02000000000009"
+
+[items.fdemon_loader3]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03"
+
+[items.fdemon_loader3_1]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000001"
+
+[items.fdemon_loader3_10]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000a"
+
+[items.fdemon_loader3_11]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000b"
+
+[items.fdemon_loader3_12]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000c"
+
+[items.fdemon_loader3_13]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000d"
+
+[items.fdemon_loader3_14]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000e"
+
+[items.fdemon_loader3_15]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000000f"
+
+[items.fdemon_loader3_16]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000010"
+
+[items.fdemon_loader3_17]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000011"
+
+[items.fdemon_loader3_18]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000012"
+
+[items.fdemon_loader3_19]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000013"
+
+[items.fdemon_loader3_2]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000002"
+
+[items.fdemon_loader3_20]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000014"
+
+[items.fdemon_loader3_21]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000015"
+
+[items.fdemon_loader3_22]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000016"
+
+[items.fdemon_loader3_23]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000017"
+
+[items.fdemon_loader3_24]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000018"
+
+[items.fdemon_loader3_25]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000019"
+
+[items.fdemon_loader3_26]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001a"
+
+[items.fdemon_loader3_27]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001b"
+
+[items.fdemon_loader3_28]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001c"
+
+[items.fdemon_loader3_29]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001d"
+
+[items.fdemon_loader3_3]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000003"
+
+[items.fdemon_loader3_30]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001e"
+
+[items.fdemon_loader3_31]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "0300000000001f"
+
+[items.fdemon_loader3_32]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000020"
+
+[items.fdemon_loader3_33]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000021"
+
+[items.fdemon_loader3_34]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000022"
+
+[items.fdemon_loader3_35]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000023"
+
+[items.fdemon_loader3_4]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000004"
+
+[items.fdemon_loader3_5]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000005"
+
+[items.fdemon_loader3_6]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000006"
+
+[items.fdemon_loader3_7]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000007"
+
+[items.fdemon_loader3_8]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000008"
+
+[items.fdemon_loader3_9]
+name = "Loader"
+description = "A strange device which seems to be able to hold a crystal."
+sprite = 14234
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 45
+arg = "03000000000009"
+
+[items.fdemon_sign10a]
+name = "Sign"
+description = "Defense Station 10"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign10b]
+name = "Sign"
+description = "Defense Station 10"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign11a]
+name = "Sign"
+description = "Defense Station 11"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign11b]
+name = "Sign"
+description = "Defense Station 11"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign12a]
+name = "Sign"
+description = "Defense Station 12"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign12b]
+name = "Sign"
+description = "Defense Station 12"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign13a]
+name = "Sign"
+description = "Defense Station 13"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign13b]
+name = "Sign"
+description = "Defense Station 13"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign14a]
+name = "Sign"
+description = "Defense Station 14"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign14b]
+name = "Sign"
+description = "Defense Station 14"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign15a]
+name = "Sign"
+description = "Defense Station 15"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign15b]
+name = "Sign"
+description = "Defense Station 15"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign16a]
+name = "Sign"
+description = "Defense Station 16"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign16b]
+name = "Sign"
+description = "Defense Station 16"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign17a]
+name = "Sign"
+description = "Defense Station 17"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign17b]
+name = "Sign"
+description = "Defense Station 17"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign18a]
+name = "Sign"
+description = "Defense Station 18"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign18b]
+name = "Sign"
+description = "Defense Station 18"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign19a]
+name = "Sign"
+description = "Defense Station 19"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign19b]
+name = "Sign"
+description = "Defense Station 19"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign1a]
+name = "Sign"
+description = "Defense Station 1"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign1b]
+name = "Sign"
+description = "Defense Station 1"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign20a]
+name = "Sign"
+description = "Defense Station 20"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign20b]
+name = "Sign"
+description = "Defense Station 20"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign21a]
+name = "Sign"
+description = "Defense Station 21"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign21b]
+name = "Sign"
+description = "Defense Station 21"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign22a]
+name = "Sign"
+description = "Defense Station 22"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign22b]
+name = "Sign"
+description = "Defense Station 22"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign23a]
+name = "Sign"
+description = "Defense Station 23"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign23b]
+name = "Sign"
+description = "Defense Station 23"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign24a]
+name = "Sign"
+description = "Defense Station 24"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign24b]
+name = "Sign"
+description = "Defense Station 24"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign25a]
+name = "Sign"
+description = "Defense Station 25"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign25b]
+name = "Sign"
+description = "Defense Station 25"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign26a]
+name = "Sign"
+description = "Defense Station 26"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign26b]
+name = "Sign"
+description = "Defense Station 26"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign27a]
+name = "Sign"
+description = "Defense Station 27"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign27b]
+name = "Sign"
+description = "Defense Station 27"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign28a]
+name = "Sign"
+description = "Defense Station 28"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign28b]
+name = "Sign"
+description = "Defense Station 28"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign29a]
+name = "Sign"
+description = "Defense Station 29"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign29b]
+name = "Sign"
+description = "Defense Station 29"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign2a]
+name = "Sign"
+description = "Defense Station 2"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign2b]
+name = "Sign"
+description = "Defense Station 2"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign30a]
+name = "Sign"
+description = "Defense Station 30"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign30b]
+name = "Sign"
+description = "Defense Station 30"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign31a]
+name = "Sign"
+description = "Defense Station 31"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign31b]
+name = "Sign"
+description = "Defense Station 31"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign32a]
+name = "Sign"
+description = "Defense Station 32"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign32b]
+name = "Sign"
+description = "Defense Station 32"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign33a]
+name = "Sign"
+description = "Defense Station 33"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign33b]
+name = "Sign"
+description = "Defense Station 33"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign34a]
+name = "Sign"
+description = "Defense Station 34"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign34b]
+name = "Sign"
+description = "Defense Station 34"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign35a]
+name = "Sign"
+description = "Defense Station 35"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign35b]
+name = "Sign"
+description = "Defense Station 35"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign3a]
+name = "Sign"
+description = "Defense Station 3"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign3b]
+name = "Sign"
+description = "Defense Station 3"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign4a]
+name = "Sign"
+description = "Defense Station 4"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign4b]
+name = "Sign"
+description = "Defense Station 4"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign5a]
+name = "Sign"
+description = "Defense Station 5"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign5b]
+name = "Sign"
+description = "Defense Station 5"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign6a]
+name = "Sign"
+description = "Defense Station 6"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign6b]
+name = "Sign"
+description = "Defense Station 6"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign7a]
+name = "Sign"
+description = "Defense Station 7"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign7b]
+name = "Sign"
+description = "Defense Station 7"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign8a]
+name = "Sign"
+description = "Defense Station 8"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign8b]
+name = "Sign"
+description = "Defense Station 8"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemon_sign9a]
+name = "Sign"
+description = "Defense Station 9"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.fdemon_sign9b]
+name = "Sign"
+description = "Defense Station 9"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.fdemongate]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0110"
+
+[items.fdemongate10]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0a10"
+
+[items.fdemongate2]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0210"
+
+[items.fdemongate3]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0310"
+
+[items.fdemongate4]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0410"
+
+[items.fdemongate5]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0510"
+
+[items.fdemongate6]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0610"
+
+[items.fdemongate7]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0710"
+
+[items.fdemongate8]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0810"
+
+[items.fdemongate9]
+name = "Gate"
+description = "A strangely glowing device."
+sprite = 14277
+flags = ["IF_MOVEBLOCK"]
+driver = 47
+arg = "0910"
+
+[items.fdemonlight]
+name = "Light"
+description = "A strangely glowing device."
+sprite = 14192
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 44
+
+[items.fdemonwaypoint]
+name = ""
+sprite = 14202
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 48
+
+[items.fire_exit_aston]
+name = "Door"
+sprite = 14299
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.hidden_fire_door]
+name = ""
+sprite = 50330
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.link_to_edemon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "e8000b00060001"
+
+[items.link_to_idemon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "030008000a000100000001"
+
+[items.treasure_54]
+name = "Container"
+description = "A container made by the ancients to hold a liquid."
+sprite = 14349
+flags = ["IF_TAKE"]
+id = "0x0100004b"

@@ -1,0 +1,851 @@
+[items.EARTHPENTS1]
+name = "EARTHPENTS1"
+description = "EARTHPENTS1"
+
+[items.EARTHPENTS2]
+name = "EARTHPENTS2"
+description = "EARTHPENTS2"
+
+[items.EARTHPENTS3]
+name = "EARTHPENTS3"
+description = "EARTHPENTS3"
+
+[items.EARTHPENTS4]
+name = "EARTHPENTS4"
+description = "EARTHPENTS4"
+
+[items.EUCERASA]
+name = "EUCERASA"
+description = "EUCERASA"
+
+[items.EUISARA]
+name = "EUISARA"
+description = "EUISARA"
+
+[items.EXKSPIDERS]
+name = "EXKSPIDERS"
+description = "EXKSPIDERS"
+
+[items.FIREPENTS1]
+name = "FIREPENTS1"
+description = "FIREPENTS1"
+
+[items.FIREPENTS2]
+name = "FIREPENTS2"
+description = "FIREPENTS2"
+
+[items.FIREPENTS3]
+name = "FIREPENTS3"
+description = "FIREPENTS3"
+
+[items.FIREPENTS4]
+name = "FIREPENTS4"
+description = "FIREPENTS4"
+
+[items.FIREUGROUND15]
+name = "FIREUGROUND15"
+description = "FIREUGROUND15"
+
+[items.FIREUGROUND18]
+name = "FIREUGROUND18"
+description = "FIREUGROUND18"
+
+[items.FIREUGROUND30]
+name = "FIREUGROUND30"
+description = "FIREUGROUND30"
+
+[items.FIREUGROUND4]
+name = "FIREUGROUND4"
+description = "FIREUGROUND4"
+
+[items.FORESTNE]
+name = "FORESTNE"
+description = "FORESTNE"
+
+[items.FORESTSW]
+name = "FORESTSW"
+description = "FORESTSW"
+
+[items.ICEPENTS1]
+name = "ICEPENTS1"
+description = "ICEPENTS1"
+
+[items.ICEPENTS2]
+name = "ICEPENTS2"
+description = "ICEPENTS2"
+
+[items.ICEPENTS3]
+name = "ICEPENTS3"
+description = "ICEPENTS3"
+
+[items.ICEPENTS4]
+name = "ICEPENTS4"
+description = "ICEPENTS4"
+
+[items.PALACE]
+name = "PALACE"
+description = "PALACE"
+
+[items.SKELLIE1]
+name = "SKELLIE1"
+description = "SKELLIE1"
+
+[items.SWAMPSNW]
+name = "SWAMPSNW"
+description = "SWAMPSNW"
+
+[items.SWAMPSSW]
+name = "SWAMPSSW"
+description = "SWAMPSSW"
+
+[items.ZOMBIE1]
+name = "ZOMBIE1"
+description = "ZOMBIE1"
+
+[items.ZOMBIE3]
+name = "ZOMBIE3"
+description = "ZOMBIE3"
+
+[items.earth_pents1_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "22001100000001"
+
+[items.earth_pents1_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "26001100000001"
+
+[items.earth_pents1_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "2a000300000001"
+
+[items.earth_pents1_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "2a000700000001"
+
+[items.earth_pents2_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "53001a00000001"
+
+[items.earth_pents2_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "53001d00000001"
+
+[items.earth_pents2_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "58001500000001"
+
+[items.earth_pents2_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "5b001500000001"
+
+[items.earth_pents3_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "bf001500000001"
+
+[items.earth_pents3_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "c5001b00000001"
+
+[items.earth_pents4_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "e3001000000001"
+
+[items.earth_pents4_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "e9000a00000001"
+
+[items.earth_pents4_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "e9001600000001"
+
+[items.eu_cerasa_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "23006800000001"
+
+[items.eu_cerasa_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "27006800000001"
+
+[items.eu_cerasa_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "2a006500000001"
+
+[items.eu_cerasa_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "2a006100000001"
+
+[items.eu_isara_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "0d006d00000001"
+
+[items.eu_isara_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "0d006900000001"
+
+[items.eu_isara_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "14006500000001"
+
+[items.eu_isara_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "19006800000001"
+
+[items.eu_isara_door_5]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "19006c00000001"
+
+[items.eu_isara_door_6]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "10007100000001"
+
+[items.exkordon_spiders_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "68001000000001"
+
+[items.exkordon_spiders_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "6e000a00000001"
+
+[items.exkordon_spiders_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "74001000000001"
+
+[items.exkordon_spiders_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "6e001600000001"
+
+[items.fire_pents1_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "0c003a00000001"
+
+[items.fire_pents1_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "12003400000001"
+
+[items.fire_pents1_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "18003a00000001"
+
+[items.fire_pents2_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "34002400000001"
+
+[items.fire_pents2_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "3a002a00000001"
+
+[items.fire_pents3_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "48003100000001"
+
+[items.fire_pents3_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "48002e00000001"
+
+[items.fire_pents3_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "4b002900000001"
+
+[items.fire_pents3_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "4f002900000001"
+
+[items.fire_pents3_door_5]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "54002c00000001"
+
+[items.fire_pents3_door_6]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "54003100000001"
+
+[items.fire_pents3_door_7]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "4d003400000001"
+
+[items.fire_pents4_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "62002a00000001"
+
+[items.fire_pents4_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "68002400000001"
+
+[items.fire_underground15_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "a5002f00000001"
+
+[items.fire_underground15_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "ab002900000001"
+
+[items.fire_underground15_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "b1002f00000001"
+
+[items.fire_underground15_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "ab003500000001"
+
+[items.fire_underground18_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "bf002a00000001"
+
+[items.fire_underground18_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "c5002400000001"
+
+[items.fire_underground30_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "e3002400000001"
+
+[items.fire_underground30_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "ef002400000001"
+
+[items.fire_underground30_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "e9002a00000001"
+
+[items.fire_underground4_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "81002a00000001"
+
+[items.fire_underground4_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "87002400000001"
+
+[items.forest_ne_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "bf005300000001"
+
+[items.forest_ne_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "c5005900000001"
+
+[items.forest_sw_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "ee005900000001"
+
+[items.forest_sw_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "f4005300000001"
+
+[items.ice_pents1_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "05004900000001"
+
+[items.ice_pents1_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "0b004300000001"
+
+[items.ice_pents2_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "29004e00000001"
+
+[items.ice_pents2_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "2f004800000001"
+
+[items.ice_pents2_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "35004e00000001"
+
+[items.ice_pents2_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "2f005400000001"
+
+[items.ice_pents3_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "48005900000001"
+
+[items.ice_pents3_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "4e005300000001"
+
+[items.ice_pents3_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "54005900000001"
+
+[items.ice_pents4_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "68004e00000001"
+
+[items.ice_pents4_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "6d004900000001"
+
+[items.ice_pents4_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "72004e00000001"
+
+[items.ice_pents4_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "6d005300000001"
+
+[items.palace_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "53006d00000001"
+
+[items.palace_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "59006a00000001"
+
+[items.palace_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "59007300000001"
+
+[items.skellie1_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "03001100000001"
+
+[items.skellie1_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "05001100000001"
+
+[items.skellie1_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "07001100000001"
+
+[items.skellie1_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "11000300000001"
+
+[items.skellie1_door_5]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "11000500000001"
+
+[items.skellie1_door_6]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "11000700000001"
+
+[items.swamps_nw_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "7f005300000001"
+
+[items.swamps_nw_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "84005300000001"
+
+[items.swamps_nw_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "87005600000001"
+
+[items.swamps_nw_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "87005b00000001"
+
+[items.swamps_sw_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "a5004300000001"
+
+[items.swamps_sw_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "ab004900000001"
+
+[items.swamps_sw_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "b1004300000001"
+
+[items.zombie1_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "86001000000001"
+
+[items.zombie1_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "8c000a00000001"
+
+[items.zombie1_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "92001000000001"
+
+[items.zombie1_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "8c001600000001"
+
+[items.zombie3_door_1]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "a0000a00000001"
+
+[items.zombie3_door_2]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "a6000e00000001"
+
+[items.zombie3_door_3]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20122
+flags = ["IF_USE"]
+driver = 10
+arg = "a6001200000001"
+
+[items.zombie3_door_4]
+name = "Door"
+description = "Today is a good day to die!"
+sprite = 20124
+flags = ["IF_USE"]
+driver = 10
+arg = "a0001600000001"

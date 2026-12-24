@@ -196,8 +196,7 @@ fn decode_png_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 
 /// Decodes the embedded dark-fantasy shield crest PNG for the cross-platform window/taskbar icon.
 pub fn load_app_icon() -> Option<Icon> {
-    let (w, h, rgba) =
-        decode_png_rgba(include_bytes!("../../Astonia_3_Client/moac/res/app_icon.png"))?;
+    let (w, h, rgba) = decode_png_rgba(include_bytes!("../../assets/ui/app_icon.png"))?;
     Icon::from_rgba(rgba, w, h).ok()
 }
 
@@ -208,9 +207,9 @@ pub fn init_custom_cursors(event_loop: &ActiveEventLoop) {
         let src = CustomCursor::from_rgba(rgba, w as u16, h as u16, hx, hy).ok()?;
         Some(event_loop.create_custom_cursor(src))
     };
-    let default = make(include_bytes!("../../Astonia_3_Client/moac/res/cursor_default.png"), 1, 1);
-    let attack = make(include_bytes!("../../Astonia_3_Client/moac/res/cursor_attack.png"), 1, 1);
-    let spell = make(include_bytes!("../../Astonia_3_Client/moac/res/cursor_spell.png"), 20, 20);
+    let default = make(include_bytes!("../../assets/ui/cursor_default.png"), 1, 1);
+    let attack = make(include_bytes!("../../assets/ui/cursor_attack.png"), 1, 1);
+    let spell = make(include_bytes!("../../assets/ui/cursor_spell.png"), 20, 20);
     if let Ok(mut st) = state().lock() {
         st.custom_cursors = CustomCursors { default, attack, spell };
         st.last_cursor = None;

@@ -1,0 +1,707 @@
+[items.blue_torch1]
+name = ""
+sprite = 59730
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.blue_torch2]
+name = ""
+sprite = 59731
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.blue_torch3]
+name = ""
+sprite = 59732
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.blue_torch4]
+name = ""
+sprite = 59733
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.equip1]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_TACTICS", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip2]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_WIS", value = 1 }, { key = "V_INT", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }]
+
+[items.equip3]
+name = "Equip3"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HP", value = 1 }, { key = "V_ENDURANCE", value = 1 }, { key = "V_WARCRY", value = 1 }, { key = "V_RAGE", value = 1 }, { key = "V_SPEEDSKILL", value = 1 }]
+
+[items.green_torch1]
+name = ""
+sprite = 59494
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.green_torch2]
+name = ""
+sprite = 59495
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.green_torch3]
+name = ""
+sprite = 59496
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.green_torch4]
+name = ""
+sprite = 59497
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.hell_pentlvl1a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl1b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl1c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl2a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl2b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl2c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl3a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl3b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl3c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl4a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl4b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl4c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl5a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl5b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl5c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl6a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl6b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl6c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl7a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl7b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl7c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl8a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.hell_pentlvl8b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.hell_pentlvl8c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.ice_pent_light]
+name = ""
+sprite = 21660
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.link_random_dungeon]
+name = ""
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "fa00e5000e0001"
+
+[items.orange_torch1]
+name = ""
+sprite = 20044
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.orange_torch2]
+name = ""
+sprite = 20054
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.orange_torch3]
+name = ""
+sprite = 20064
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.orange_torch4]
+name = ""
+sprite = 20074
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.pent_exit_aston]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.pent_exit_bran]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "d800a4001d0001"
+
+[items.pentboss_door1]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 81
+
+[items.pentboss_door2]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 81
+
+[items.red_torch1]
+name = ""
+sprite = 59515
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.red_torch2]
+name = ""
+sprite = 59516
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.red_torch3]
+name = ""
+sprite = 59517
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.red_torch4]
+name = ""
+sprite = 59518
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.to_section1]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "a4003500220001"
+
+[items.to_section2]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "a4007300220001"
+
+[items.to_section3]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "a400b100220001"
+
+[items.to_section4]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "dc003500220001"
+
+[items.to_section5]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "dc007300220001"
+
+[items.to_section6]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "dc00b100220001"
+
+[items.warped_bonus]
+name = "Green Ball"
+description = "A green ball on a metal stand."
+sprite = 59195
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 114
+
+[items.warped_door1]
+name = "Door"
+description = "A steel door, painted red."
+sprite = 59678
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 113
+
+[items.warped_door2]
+name = "Door"
+description = "A steel door, painted red."
+sprite = 59680
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 113
+
+[items.warped_door_key]
+name = "Green Key"
+description = "A green key, from Rodney's Warped World."
+sprite = 59738
+flags = ["IF_TAKE", "IF_USE"]
+id = "0x01000091"
+
+[items.warped_hint10]
+name = "Sign"
+description = "10 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint15]
+name = "Sign"
+description = "15 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint20]
+name = "Sign"
+description = "20 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint25]
+name = "Sign"
+description = "25 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint30]
+name = "Sign"
+description = "30 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint35]
+name = "Sign"
+description = "35 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint40]
+name = "Sign"
+description = "40 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint45]
+name = "Sign"
+description = "45 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint5]
+name = "Sign"
+description = "5 to go."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_hint_lie]
+name = "Sign"
+description = "I lied. There's more."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.warped_keydoor1]
+name = "Door"
+description = "A steel door, painted green.."
+sprite = 59739
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 116
+
+[items.warped_keydoor2]
+name = "Door"
+description = "A steel door, painted green.."
+sprite = 59741
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 116
+
+[items.warped_normaldoor1]
+name = "Door"
+description = "A steel door."
+sprite = 17048
+flags = ["IF_DOOR", "IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 2
+
+[items.warped_normaldoor2]
+name = "Door"
+description = "A steel door."
+sprite = 17050
+flags = ["IF_DOOR", "IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 2
+
+[items.warped_return1]
+name = "Shape"
+description = "A green glowing shape on the ground."
+sprite = 14200
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "0001"
+
+[items.warped_return2]
+name = "Shape"
+description = "A orange glowing shape on the ground."
+sprite = 14201
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "0002"
+
+[items.warped_return3]
+name = "Shape"
+description = "A red glowing shape on the ground."
+sprite = 14202
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "0003"
+
+[items.warped_return4]
+name = "Shape"
+description = "A blue glowing shape on the ground."
+sprite = 14203
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "0004"
+
+[items.warped_return5]
+name = "Shape"
+description = "A white glowing shape on the ground."
+sprite = 59743
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "0005"
+
+[items.warped_teleport1]
+name = "Cylinder"
+description = "A green glowing cylinder."
+sprite = 14136
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "01"
+
+[items.warped_teleport2]
+name = "Cylinder"
+description = "A orange glowing cylinder."
+sprite = 14138
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "02"
+
+[items.warped_teleport3]
+name = "Cylinder"
+description = "A red glowing cylinder."
+sprite = 14139
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "03"
+
+[items.warped_teleport4]
+name = "Cylinder"
+description = "A blue glowing cylinder."
+sprite = 14140
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "04"
+
+[items.warped_teleport5]
+name = "Cylinder"
+description = "A white glowing cylinder."
+sprite = 14141
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 112
+arg = "05"
+
+[items.warped_teleport_key1]
+name = "Half Sphere"
+description = "A green half sphere on a golden tablet."
+sprite = 59196
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+arg = "01"
+id = "0x01000090"
+
+[items.warped_teleport_key2]
+name = "Half Sphere"
+description = "A orange half sphere on a golden tablet."
+sprite = 59197
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+arg = "02"
+id = "0x01000090"
+
+[items.warped_teleport_key3]
+name = "Half Sphere"
+description = "A red half sphere on a golden tablet."
+sprite = 59198
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+arg = "03"
+id = "0x01000090"
+
+[items.warped_teleport_key4]
+name = "Half Sphere"
+description = "A blue half sphere on a golden tablet."
+sprite = 59199
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+arg = "04"
+id = "0x01000090"
+
+[items.warped_teleport_key5]
+name = "Half Sphere"
+description = "A white half sphere on a golden tablet."
+sprite = 59665
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+arg = "05"
+id = "0x01000090"
+
+[items.warped_teleport_keyspawn1]
+name = "Half Sphere"
+description = "A green glowing half sphere on a stand"
+sprite = 14190
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 115
+arg = "01"
+
+[items.warped_teleport_keyspawn2]
+name = "Half Sphere"
+description = "A orange glowing half sphere on a stand."
+sprite = 14191
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 115
+arg = "02"
+
+[items.warped_teleport_keyspawn3]
+name = "Half Sphere"
+description = "A red glowing half sphere on a stand."
+sprite = 14192
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 115
+arg = "03"
+
+[items.warped_teleport_keyspawn4]
+name = "Half Sphere"
+description = "A blue glowing half sphere on a stand."
+sprite = 14193
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 115
+arg = "04"
+
+[items.warped_teleport_keyspawn5]
+name = "Half Sphere"
+description = "A white glowing half sphere on a stand."
+sprite = 14194
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 25 }]
+driver = 115
+arg = "05"
+
+[items.warped_warning]
+name = "Sign"
+description = "There are level 97 monsters in the light-blue area -- Zot"
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.white_torch1]
+name = ""
+sprite = 59734
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.white_torch2]
+name = ""
+sprite = 59735
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.white_torch3]
+name = ""
+sprite = 59736
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.white_torch4]
+name = ""
+sprite = 59737
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]

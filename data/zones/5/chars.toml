@@ -1,0 +1,175 @@
+[chars.ratling1]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 7, V_BODYCONTROL = 3, V_ENDURANCE = 10, V_FLASH = 6, V_FREEZE = 6, V_HAND = 7, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 7, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STR = 10, V_SURROUND = 3, V_TACTICS = 7, V_WIS = 10 }
+spells = ["weapon_spell_13", "armor_spell_13", "ratling_spell1"]
+
+[chars.ratling10]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 26, V_ARMORSKILL = 30, V_ATTACK = 33, V_BODYCONTROL = 16, V_ENDURANCE = 10, V_FLASH = 33, V_FREEZE = 33, V_HAND = 33, V_HP = 20, V_IMMUNITY = 33, V_INT = 27, V_MANA = 18, V_MEDITATE = 1, V_PARRY = 33, V_PERCEPT = 16, V_REGENERATE = 1, V_SPEEDSKILL = 16, V_STR = 27, V_SURROUND = 16, V_TACTICS = 33, V_WIS = 25 }
+spells = ["weapon_spell_43", "armor_spell_43", "ratling_spell10"]
+
+[chars.ratling11]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 30, V_ARMORSKILL = 30, V_ATTACK = 35, V_BODYCONTROL = 17, V_ENDURANCE = 10, V_FLASH = 35, V_FREEZE = 35, V_HAND = 35, V_HP = 25, V_IMMUNITY = 35, V_INT = 30, V_MANA = 20, V_MEDITATE = 1, V_PARRY = 35, V_PERCEPT = 17, V_REGENERATE = 1, V_SPEEDSKILL = 17, V_STR = 30, V_SURROUND = 17, V_TACTICS = 35, V_WIS = 25 }
+spells = ["weapon_spell_43", "armor_spell_43", "ratling_spell11"]
+
+[chars.ratling12]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 33, V_ARMORSKILL = 30, V_ATTACK = 38, V_BODYCONTROL = 19, V_ENDURANCE = 10, V_FLASH = 38, V_FREEZE = 38, V_HAND = 38, V_HP = 25, V_IMMUNITY = 38, V_INT = 34, V_MANA = 20, V_MEDITATE = 1, V_PARRY = 38, V_PERCEPT = 19, V_REGENERATE = 1, V_SPEEDSKILL = 19, V_STR = 33, V_SURROUND = 19, V_TACTICS = 38, V_WIS = 30 }
+spells = ["weapon_spell_43", "armor_spell_43", "ratling_spell12"]
+
+[chars.ratling13]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 35, V_ARMORSKILL = 40, V_ATTACK = 40, V_BODYCONTROL = 21, V_ENDURANCE = 10, V_FLASH = 40, V_FREEZE = 40, V_HAND = 40, V_HP = 23, V_IMMUNITY = 42, V_INT = 35, V_MANA = 18, V_MEDITATE = 1, V_PARRY = 40, V_PERCEPT = 21, V_REGENERATE = 1, V_SPEEDSKILL = 21, V_STR = 35, V_SURROUND = 21, V_TACTICS = 40, V_WIS = 30 }
+spells = ["weapon_spell_53", "armor_spell_53", "ratling_spell13"]
+
+[chars.ratling14]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 38, V_ARMORSKILL = 40, V_ATTACK = 44, V_BODYCONTROL = 22, V_ENDURANCE = 10, V_FLASH = 44, V_FREEZE = 44, V_HAND = 44, V_HP = 25, V_IMMUNITY = 44, V_INT = 39, V_MANA = 22, V_MEDITATE = 1, V_PARRY = 44, V_PERCEPT = 22, V_REGENERATE = 1, V_SPEEDSKILL = 22, V_STR = 38, V_SURROUND = 22, V_TACTICS = 40, V_WIS = 35 }
+spells = ["weapon_spell_53", "armor_spell_53", "ratling_spell14"]
+
+[chars.ratling15]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 40, V_ARMORSKILL = 40, V_ATTACK = 45, V_BODYCONTROL = 23, V_ENDURANCE = 10, V_FLASH = 45, V_FREEZE = 45, V_HAND = 45, V_HP = 25, V_IMMUNITY = 45, V_INT = 40, V_MANA = 22, V_MEDITATE = 1, V_PARRY = 45, V_PERCEPT = 23, V_REGENERATE = 1, V_SPEEDSKILL = 23, V_STR = 40, V_SURROUND = 23, V_TACTICS = 45, V_WIS = 35 }
+spells = ["weapon_spell_53", "armor_spell_53", "ratling_spell15"]
+
+[chars.ratling16]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 41, V_ARMORSKILL = 50, V_ATTACK = 48, V_BODYCONTROL = 25, V_ENDURANCE = 10, V_FLASH = 48, V_FREEZE = 48, V_HAND = 48, V_HP = 25, V_IMMUNITY = 50, V_INT = 42, V_MANA = 22, V_MEDITATE = 1, V_PARRY = 48, V_PERCEPT = 25, V_REGENERATE = 1, V_SPEEDSKILL = 25, V_STR = 42, V_SURROUND = 25, V_TACTICS = 45, V_WIS = 40 }
+spells = ["weapon_spell_63", "armor_spell_63", "ratling_spell16"]
+
+[chars.ratling2]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 11, V_ARMORSKILL = 1, V_ATTACK = 10, V_BODYCONTROL = 3, V_ENDURANCE = 10, V_FLASH = 10, V_FREEZE = 10, V_HAND = 10, V_HP = 10, V_IMMUNITY = 10, V_INT = 12, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 10, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STR = 12, V_SURROUND = 3, V_TACTICS = 10, V_WIS = 10 }
+spells = ["weapon_spell_23", "armor_spell_23", "ratling_spell2"]
+
+[chars.ratling3]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 11, V_ARMORSKILL = 10, V_ATTACK = 12, V_BODYCONTROL = 5, V_ENDURANCE = 10, V_FLASH = 12, V_FREEZE = 12, V_HAND = 12, V_HP = 12, V_IMMUNITY = 12, V_INT = 12, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STR = 12, V_SURROUND = 5, V_TACTICS = 12, V_WIS = 10 }
+spells = ["weapon_spell_23", "armor_spell_23", "ratling_spell3"]
+
+[chars.ratling4]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 15, V_BODYCONTROL = 5, V_ENDURANCE = 10, V_FLASH = 15, V_FREEZE = 15, V_HAND = 15, V_HP = 12, V_IMMUNITY = 15, V_INT = 15, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 15, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STR = 15, V_SURROUND = 5, V_TACTICS = 15, V_WIS = 15 }
+spells = ["weapon_spell_23", "armor_spell_23", "ratling_spell4"]
+
+[chars.ratling5]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 17, V_ARMORSKILL = 10, V_ATTACK = 18, V_BODYCONTROL = 9, V_ENDURANCE = 10, V_FLASH = 18, V_FREEZE = 18, V_HAND = 18, V_HP = 12, V_IMMUNITY = 18, V_INT = 17, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 18, V_PERCEPT = 9, V_REGENERATE = 1, V_SPEEDSKILL = 9, V_STR = 16, V_SURROUND = 5, V_TACTICS = 18, V_WIS = 15 }
+spells = ["weapon_spell_23", "armor_spell_23", "ratling_spell5"]
+
+[chars.ratling6]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 18, V_ARMORSKILL = 20, V_ATTACK = 21, V_BODYCONTROL = 10, V_ENDURANCE = 10, V_FLASH = 21, V_FREEZE = 21, V_HAND = 21, V_HP = 15, V_IMMUNITY = 21, V_INT = 18, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 21, V_PERCEPT = 10, V_REGENERATE = 1, V_SPEEDSKILL = 10, V_STR = 19, V_SURROUND = 10, V_TACTICS = 21, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_33", "ratling_spell6"]
+
+[chars.ratling7]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 20, V_ARMORSKILL = 20, V_ATTACK = 24, V_BODYCONTROL = 12, V_ENDURANCE = 10, V_FLASH = 24, V_FREEZE = 24, V_HAND = 24, V_HP = 18, V_IMMUNITY = 24, V_INT = 20, V_MANA = 15, V_MEDITATE = 1, V_PARRY = 24, V_PERCEPT = 12, V_REGENERATE = 1, V_SPEEDSKILL = 12, V_STR = 20, V_SURROUND = 12, V_TACTICS = 24, V_WIS = 15 }
+spells = ["weapon_spell_33", "armor_spell_33", "ratling_spell7"]
+
+[chars.ratling8]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 21, V_ARMORSKILL = 20, V_ATTACK = 28, V_BODYCONTROL = 14, V_ENDURANCE = 10, V_FLASH = 27, V_FREEZE = 27, V_HAND = 28, V_HP = 18, V_IMMUNITY = 28, V_INT = 22, V_MANA = 15, V_MEDITATE = 1, V_PARRY = 28, V_PERCEPT = 12, V_REGENERATE = 1, V_SPEEDSKILL = 14, V_STR = 22, V_SURROUND = 14, V_TACTICS = 28, V_WIS = 20 }
+spells = ["weapon_spell_33", "armor_spell_33", "ratling_spell8"]
+
+[chars.ratling9]
+name = "Ratling"
+description = "Eeek! A Ratling!"
+sprite = 156
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 81
+arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=40;"
+group = 3
+stats = { V_AGI = 25, V_ARMORSKILL = 30, V_ATTACK = 30, V_BODYCONTROL = 15, V_ENDURANCE = 10, V_FLASH = 30, V_FREEZE = 30, V_HAND = 30, V_HP = 18, V_IMMUNITY = 30, V_INT = 25, V_MANA = 16, V_MEDITATE = 1, V_PARRY = 30, V_PERCEPT = 15, V_REGENERATE = 1, V_SPEEDSKILL = 15, V_STR = 25, V_SURROUND = 15, V_TACTICS = 30, V_WIS = 20 }
+spells = ["weapon_spell_43", "armor_spell_43", "ratling_spell9"]

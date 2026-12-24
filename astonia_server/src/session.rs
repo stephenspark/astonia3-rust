@@ -1,0 +1,314 @@
+//! Connected client session state, quest rewards, military ranks, and zone transitions.
+
+use std::collections::HashSet;
+use std::io::Write;
+use std::net::TcpStream;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::companion::CompanionState;
+use crate::db::{CharacterRecord, QuestState, SqliteStore, Store};
+use crate::items::ItemInstance;
+use crate::quests::QuestCatalog;
+use crate::wire::{ClientViewport, FrameEncoder};
+use crate::world::{PlayerIntent, World};
+use crate::zones::ZoneManager;
+use astonia_proto::{
+    read_cstr, xor_password, WorldRates, ACCT_RESP_MAGIC, AC_IDLE, MAX_PASSWORD, MAX_USERNAME,
+    PAC_IDLE, P_MERCENARY,
+};
+pub(crate) const LOGIN_PKT_LEN: usize = MAX_USERNAME + MAX_PASSWORD + 4 + 12; // 72 bytes
+pub(crate) const PLAYER_CN_BASE: u16 = 100;
+pub(crate) const COMP_CN_BASE: u16 = 300;
+pub(crate) const VIEW_RADIUS: i32 = 44;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OpenContainer {
+    None,
+    Merchant(u16),
+    Depot,
+}
+
+pub(crate) enum SocialEvent {
+    Shout { speaker: String, msg: String },
+    Tell { from: String, to: String, msg: String },
+    ClanSay { clan_id: u8, speaker: String, msg: String },
+    InspectPlayer { viewer_cn: u16, target_cn: u16 },
+    GivePlayer { from_cn: u16, target_cn: u16 },
+    BackupNow,
+    ShutdownNow,
+}
+
+pub(crate) fn military_rank_name(mil_exp: u32) -> &'static str {
+    match mil_exp {
+        0..=99 => "Recruit",
+        100..=499 => "Private",
+        500..=1_499 => "Corporal",
+        1_500..=3_999 => "Sergeant",
+        4_000..=9_999 => "Lieutenant",
+        10_000..=24_999 => "Captain",
+        25_000..=59_999 => "Major",
+        60_000..=149_999 => "Colonel",
+        _ => "Marshal",
+    }
+}
+
+pub(crate) fn unix_now_u32() -> u32 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0)
+}
+
+pub(crate) struct ClientSession {
+    pub(crate) stream: TcpStream,
+    pub(crate) enc: FrameEncoder,
+    pub(crate) vp: ClientViewport,
+    pub(crate) inbuf: Vec<u8>,
+    pub(crate) logged_in: bool,
+    pub(crate) char_rec: Option<CharacterRecord>,
+    pub(crate) cn: u16,
+    pub(crate) companion_cn: u16,
+    pub(crate) companion: Option<CompanionState>,
+    pub(crate) flags: HashSet<String>,
+    pub(crate) intent: PlayerIntent,
+    pub(crate) action: u8,
+    pub(crate) duration: u8,
+    pub(crate) step: u8,
+    pub(crate) walk_to: Option<(i32, i32)>,
+    pub(crate) combat_cooldown: u32,
+    pub(crate) last_cmd_tick: u32,
+    pub(crate) last_regen_tick: u32,
+    pub(crate) last_save_tick: u32,
+    pub(crate) bless: Option<(u32, i16)>,
+    pub(crate) rage: i32,
+    pub(crate) sent_rage: i32,
+    pub(crate) sent_act: (u16, u16, u16),
+    pub(crate) container: OpenContainer,
+    pub(crate) ignored: HashSet<String>,
+    pub(crate) greeted: bool,
+}
+
+impl ClientSession {
+    pub(crate) fn new(stream: TcpStream, cn: u16, companion_cn: u16) -> Self {
+        let _ = stream.set_nodelay(true);
+        let _ = stream.set_nonblocking(true);
+        Self {
+            stream,
+            enc: FrameEncoder::new(),
+            vp: ClientViewport::new(),
+            inbuf: Vec::with_capacity(512),
+            logged_in: false,
+            char_rec: None,
+            cn,
+            companion_cn,
+            companion: None,
+            flags: HashSet::new(),
+            intent: PlayerIntent::Idle,
+            action: AC_IDLE,
+            duration: 1,
+            step: 0,
+            walk_to: None,
+            combat_cooldown: 0,
+            last_cmd_tick: 0,
+            last_regen_tick: 0,
+            last_save_tick: 0,
+            bless: None,
+            rage: 0,
+            sent_rage: 0,
+            sent_act: (PAC_IDLE, 0, 0),
+            container: OpenContainer::None,
+            ignored: HashSet::new(),
+            greeted: false,
+        }
+    }
+
+    pub(crate) fn bless_bonus(&self) -> i16 {
+        self.bless.map(|(_, b)| b).unwrap_or(0)
+    }
+
+    pub(crate) fn close_container(&mut self) {
+        if self.container != OpenContainer::None {
+            self.container = OpenContainer::None;
+            self.enc.push_concnt(0);
+            self.enc.push_contype(0);
+        }
+    }
+
+    pub(crate) fn area_id(&self) -> u16 {
+        self.char_rec.as_ref().map(|c| c.area_id).unwrap_or(1)
+    }
+}
+
+pub(crate) fn send_acct_reply(stream: &mut TcpStream, ok: bool, msg: &str) {
+    let mut resp = vec![ACCT_RESP_MAGIC[0], ACCT_RESP_MAGIC[1], if ok { 1 } else { 0 }];
+    let b = msg.as_bytes();
+    let len = b.len().min(200);
+    resp.push(len as u8);
+    resp.extend_from_slice(&b[..len]);
+    let _ = stream.write_all(&resp);
+    let _ = stream.flush();
+}
+
+pub(crate) fn parse_login_name_pw(buf: &[u8]) -> (String, String) {
+    let mut name_arr = [0u8; MAX_USERNAME];
+    name_arr.copy_from_slice(&buf[..MAX_USERNAME]);
+    let mut pw_arr = [0u8; MAX_PASSWORD];
+    pw_arr.copy_from_slice(&buf[MAX_USERNAME..MAX_USERNAME + MAX_PASSWORD]);
+    xor_password(&name_arr, &mut pw_arr);
+    (read_cstr(&name_arr), read_cstr(&pw_arr))
+}
+
+pub(crate) fn push_rates_summary(enc: &mut FrameEncoder, rates: &WorldRates) {
+    enc.push_text(&format!(
+        "\u{00B0}c5World Rates: \u{00B0}c0EXP={}x  Gold={}x  Mil={}x  Speed=+{}  SkillMax={}  AutoVIP={}  NoFog={}",
+        rates.exp_multiplier,
+        rates.gold_multiplier,
+        rates.military_multiplier,
+        rates.player_speed_bonus,
+        rates.skill_max,
+        if rates.auto_vip { "ON" } else { "OFF" },
+        if rates.no_fog_of_war { "ON" } else { "OFF" }
+    ));
+}
+
+pub(crate) fn send_questlog(sess: &mut ClientSession, store: &SqliteStore, quests: &QuestCatalog) {
+    let (cid, shrine_used, continuity) = sess
+        .char_rec
+        .as_ref()
+        .map(|c| (c.id, c.shrine_used, c.shrine_continuity))
+        .unwrap_or((0, [0u32; 8], 100));
+    let bytes = quests.build_questlog_bytes(|qid| {
+        store.get_quest_state(cid, qid).unwrap_or(QuestState::NotStarted)
+    });
+    sess.enc.push_questlog(&bytes, &shrine_used, continuity);
+}
+
+pub(crate) fn record_npc_kills(
+    sess: &mut ClientSession,
+    store: &SqliteStore,
+    quests: &QuestCatalog,
+    rates: &WorldRates,
+    kills: &[(String, String)],
+) {
+    if kills.is_empty() {
+        return;
+    }
+    let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
+    // Award scaled Military EXP per kill (`military_multiplier` + `Mercenary` bonus).
+    if let Some(ch) = sess.char_rec.as_mut() {
+        let base_mil = (kills.len() as u32) * 5;
+        let merc_bonus = 100 + (ch.prof[P_MERCENARY] as u32) * 2;
+        let mil_gain = (base_mil * rates.military_multiplier * merc_bonus) / 100;
+        let old_rank = military_rank_name(ch.mil_exp);
+        ch.mil_exp = ch.mil_exp.saturating_add(mil_gain);
+        let new_rank = military_rank_name(ch.mil_exp);
+        if new_rank != old_rank {
+            sess.enc
+                .push_text(&format!("\u{00B0}c5Promoted! Your new military rank is {new_rank}!"));
+        }
+    }
+    for (kname, ktpl) in kills {
+        let updates = quests.on_npc_killed(kname, ktpl, |qid| {
+            store.get_quest_progress(cid, qid).unwrap_or((QuestState::NotStarted, 0))
+        });
+        for (qid, title, cur, target, giver) in updates {
+            let _ = store.set_quest_progress(cid, &qid, QuestState::Active, cur);
+            if cur >= target {
+                sess.enc.push_text(&format!(
+                    "\u{00B0}c2Quest Ready [{title}]: {cur}/{target}! Return to {giver} and say 'report'."
+                ));
+            } else {
+                sess.enc.push_text(&format!("\u{00B0}c5Quest Progress [{title}]: {cur}/{target}."));
+            }
+        }
+    }
+}
+
+pub(crate) struct QuestReward {
+    pub(crate) quest_id: String,
+    pub(crate) npc: String,
+    pub(crate) text: String,
+    pub(crate) exp_awarded: u32,
+    pub(crate) gold_awarded: u32,
+    pub(crate) grants_flags: Vec<String>,
+    pub(crate) reward_items: Vec<String>,
+}
+
+pub(crate) fn complete_quest_rewards(
+    sess: &mut ClientSession,
+    store: &SqliteStore,
+    quests: &QuestCatalog,
+    rates: &WorldRates,
+    world: &World,
+    reward: QuestReward,
+) {
+    let QuestReward { quest_id, npc, text, exp_awarded, gold_awarded, grants_flags, reward_items } =
+        reward;
+    let Some(ch) = sess.char_rec.as_mut() else { return };
+    let cid = ch.id;
+    let _ = store.set_quest_state(cid, &quest_id, QuestState::Completed);
+    for f in grants_flags {
+        sess.flags.insert(f.clone());
+        let _ = store.add_flag(cid, &f);
+    }
+    ch.exp = ch.exp.saturating_add(exp_awarded);
+    ch.gold = ch.gold.saturating_add(gold_awarded);
+    World::recalc_char_stats(ch, rates, sess.bless.map(|(_, b)| b).unwrap_or(0));
+    let mut got_names = Vec::new();
+    for key in reward_items {
+        if let Some(tpl) = world.templates.items.get(&key) {
+            let inst = ItemInstance::from_template(tpl);
+            let nm = inst.name.clone();
+            if let Some(slot) = World::find_free_bag_slot(ch) {
+                ch.inventory[slot] = Some(inst);
+                got_names.push(nm);
+            } else if ch.citem.is_none() {
+                ch.citem = Some(inst);
+                got_names.push(nm);
+            }
+        }
+    }
+    let _ = store.save_character(ch);
+    sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
+    let mut reward_line =
+        format!("\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{gold_awarded} Gold");
+    if !got_names.is_empty() {
+        reward_line.push_str(&format!(", received {}", got_names.join(", ")));
+    }
+    reward_line.push('.');
+    sess.enc.push_text(&reward_line);
+    send_questlog(sess, store, quests);
+}
+
+pub(crate) fn transition_player_zone(
+    sess: &mut ClientSession,
+    zones: &mut ZoneManager,
+    store: &SqliteStore,
+    target_area: u16,
+    tx: i32,
+    ty: i32,
+    msg: Option<&str>,
+) {
+    if let Err(e) = zones.ensure_zone(target_area) {
+        sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+        return;
+    }
+    sess.close_container();
+    sess.intent = PlayerIntent::Idle;
+    sess.walk_to = None;
+    sess.action = AC_IDLE;
+    sess.duration = 1;
+    sess.step = 0;
+    if let Some(ch) = sess.char_rec.as_mut() {
+        ch.area_id = target_area;
+        ch.x = tx.clamp(1, 254);
+        ch.y = ty.clamp(1, 254);
+        if let Some(comp) = sess.companion.as_mut() {
+            comp.area_id = ch.area_id;
+            comp.x = ch.x + 1;
+            comp.y = ch.y;
+        }
+        let _ = store.save_character(ch);
+    }
+    sess.vp.clear_cells(&mut sess.enc);
+    if let Some(m) = msg {
+        sess.enc.push_text(m);
+    }
+}

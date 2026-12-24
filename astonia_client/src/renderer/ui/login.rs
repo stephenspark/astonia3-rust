@@ -50,42 +50,27 @@ impl WgpuRenderer {
             };
         }
 
-        load_ui_png!(login_bg, "../../../../Astonia_3_Client/moac/res/login_bg.png");
-        load_ui_png!(login_banner, "../../../../Astonia_3_Client/moac/res/login_banner.png");
-        load_ui_png!(ui_action_bar, "../../../../Astonia_3_Client/moac/res/ui_action_bar.png");
-        load_ui_png!(ui_login_panel, "../../../../Astonia_3_Client/moac/res/ui_login_panel.png");
-        load_ui_png!(
-            ui_crest_astonia,
-            "../../../../Astonia_3_Client/moac/res/ui_crest_astonia.png"
-        );
-        load_ui_png!(ui_radar_frame, "../../../../Astonia_3_Client/moac/res/ui_radar_frame.png");
-        load_ui_png!(ui_top_strip, "../../../../Astonia_3_Client/moac/res/ui_top_strip.png");
-        load_ui_png!(ui_chat_frame, "../../../../Astonia_3_Client/moac/res/ui_chat_frame.png");
-        load_ui_png!(
-            ui_button_crimson,
-            "../../../../Astonia_3_Client/moac/res/ui_button_crimson.png"
-        );
-        load_ui_png!(ui_button_iron, "../../../../Astonia_3_Client/moac/res/ui_button_iron.png");
-        load_ui_png!(ui_move_target, "../../../../Astonia_3_Client/moac/res/ui_move_target.png");
-        load_ui_png!(ui_bar_frame, "../../../../Astonia_3_Client/moac/res/ui_bar_frame.png");
-        load_ui_png!(ui_drawer_panel, "../../../../Astonia_3_Client/moac/res/ui_drawer_panel.png");
-        load_ui_png!(ui_globe_frame, "../../../../Astonia_3_Client/moac/res/ui_globe_frame.png");
-        load_ui_png!(
-            ui_class_warrior,
-            "../../../../Astonia_3_Client/moac/res/ui_class_warrior.png"
-        );
-        load_ui_png!(ui_class_mage, "../../../../Astonia_3_Client/moac/res/ui_class_mage.png");
-        load_ui_png!(
-            ui_warning_crest,
-            "../../../../Astonia_3_Client/moac/res/ui_warning_crest.png"
-        );
-        load_ui_png!(ui_card_bezel, "../../../../Astonia_3_Client/moac/res/ui_card_bezel.png");
-        load_ui_png!(ui_slot_well, "../../../../Astonia_3_Client/moac/res/ui_slot_well.png");
-        load_ui_png!(
-            ui_portrait_frame,
-            "../../../../Astonia_3_Client/moac/res/ui_portrait_frame.png"
-        );
-        load_ui_png!(ui_teleport_map, "../../../../Astonia_3_Client/moac/res/ui_teleport_map.png");
+        load_ui_png!(login_bg, "../../../../assets/ui/login_bg.png");
+        load_ui_png!(login_banner, "../../../../assets/ui/login_banner.png");
+        load_ui_png!(ui_action_bar, "../../../../assets/ui/ui_action_bar.png");
+        load_ui_png!(ui_login_panel, "../../../../assets/ui/ui_login_panel.png");
+        load_ui_png!(ui_crest_astonia, "../../../../assets/ui/ui_crest_astonia.png");
+        load_ui_png!(ui_radar_frame, "../../../../assets/ui/ui_radar_frame.png");
+        load_ui_png!(ui_top_strip, "../../../../assets/ui/ui_top_strip.png");
+        load_ui_png!(ui_chat_frame, "../../../../assets/ui/ui_chat_frame.png");
+        load_ui_png!(ui_button_crimson, "../../../../assets/ui/ui_button_crimson.png");
+        load_ui_png!(ui_button_iron, "../../../../assets/ui/ui_button_iron.png");
+        load_ui_png!(ui_move_target, "../../../../assets/ui/ui_move_target.png");
+        load_ui_png!(ui_bar_frame, "../../../../assets/ui/ui_bar_frame.png");
+        load_ui_png!(ui_drawer_panel, "../../../../assets/ui/ui_drawer_panel.png");
+        load_ui_png!(ui_globe_frame, "../../../../assets/ui/ui_globe_frame.png");
+        load_ui_png!(ui_class_warrior, "../../../../assets/ui/ui_class_warrior.png");
+        load_ui_png!(ui_class_mage, "../../../../assets/ui/ui_class_mage.png");
+        load_ui_png!(ui_warning_crest, "../../../../assets/ui/ui_warning_crest.png");
+        load_ui_png!(ui_card_bezel, "../../../../assets/ui/ui_card_bezel.png");
+        load_ui_png!(ui_slot_well, "../../../../assets/ui/ui_slot_well.png");
+        load_ui_png!(ui_portrait_frame, "../../../../assets/ui/ui_portrait_frame.png");
+        load_ui_png!(ui_teleport_map, "../../../../assets/ui/ui_teleport_map.png");
 
         self.login_assets_ready = true;
     }

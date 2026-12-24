@@ -1,0 +1,444 @@
+//! Player spell casting across all 10 Astonia 3 spells.
+
+use super::*;
+impl World {
+    pub fn cast_spell(
+        &mut self,
+        ch: &mut CharacterRecord,
+        caster_cn: u16,
+        spell: SpellCast,
+        rates: &WorldRates,
+        tick: u32,
+        bless_state: &mut Option<(u32, i16)>,
+    ) -> (Vec<String>, u8, Vec<(String, String)>) {
+        let mut msgs = Vec::new();
+        let mut kills = Vec::new();
+        match spell {
+            SpellCast::Heal => {
+                if ch.eff_values[V_HEAL] <= 0 {
+                    return (vec!["You do not know the Heal spell.".into()], AC_IDLE, kills);
+                }
+                let missing = (ch.max_hp - ch.hp).max(0);
+                if missing == 0 {
+                    return (vec!["You are already at full health.".into()], AC_IDLE, kills);
+                }
+                let cost = (missing / 4).max(2).min(ch.mana);
+                if ch.mana < 2 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                let heal = (ch.eff_values[V_HEAL] as i32 * 2).min(missing).max(2);
+                ch.mana -= cost;
+                ch.hp = (ch.hp + heal).min(ch.max_hp);
+                self.spawn_char_effect(
+                    CEF_HEAL,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(12),
+                );
+                msgs.push(format!("\u{00B0}c2Heal restores +{heal} HP (-{cost} mana)."));
+                (msgs, AC_HEAL_SELF, kills)
+            }
+            SpellCast::Bless => {
+                if ch.eff_values[V_BLESS] <= 0 {
+                    return (vec!["You do not know the Bless spell.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 2 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 2;
+                let bonus = (ch.eff_values[V_BLESS] / 4).max(2);
+                let until = tick + 120 * TICKS;
+                *bless_state = Some((until, bonus));
+                Self::recalc_char_stats(ch, rates, bonus);
+                self.spawn_char_effect(
+                    CEF_BLESS,
+                    &[caster_cn as i32, tick as i32, until as i32, bonus as i32],
+                    until,
+                );
+                msgs.push(format!("\u{00B0}c2Blessed! +{bonus} to attributes for 2 minutes."));
+                (msgs, AC_BLESS_SELF, kills)
+            }
+            SpellCast::MagicShield => {
+                if ch.eff_values[V_MAGICSHIELD] <= 0 {
+                    return (vec!["You do not know Magic Shield.".into()], AC_IDLE, kills);
+                }
+                let max_ls = ch.eff_values[V_MAGICSHIELD] as i32 * 2;
+                let need = (max_ls - ch.lifeshield).max(0);
+                if need == 0 || ch.mana < 1 {
+                    return (
+                        vec!["Magic Shield is already full or out of mana.".into()],
+                        AC_IDLE,
+                        kills,
+                    );
+                }
+                let mana_cost = ((need + 1) / 2).min(ch.mana);
+                let gain = (mana_cost * 2).min(need);
+                ch.mana -= mana_cost;
+                ch.lifeshield += gain;
+                self.spawn_char_effect(
+                    CEF_SHIELD,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(18),
+                );
+                msgs.push(format!("\u{00B0}c2Magic Shield raised by +{gain} (-{mana_cost} mana)."));
+                (msgs, AC_MAGICSHIELD, kills)
+            }
+            SpellCast::Fireball { x, y, target_cn } => {
+                if ch.eff_values[V_FIREBALL] <= 0 {
+                    return (vec!["You do not know Fire.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 3 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                let (raw_tx, raw_ty) = if let Some(cn) = target_cn {
+                    let Some(npc) = self.npc_by_cn(cn) else {
+                        return (vec!["Invalid target.".into()], AC_IDLE, kills);
+                    };
+                    (npc.x, npc.y)
+                } else {
+                    (x, y)
+                };
+                // Clamp projectile range to 16 tiles and trace ray so Fireball never passes through walls.
+                let tx = raw_tx.clamp(ch.x - 16, ch.x + 16);
+                let ty = raw_ty.clamp(ch.y - 16, ch.y + 16);
+                let (ix, iy, hit_wall) =
+                    self.map.trace_ray_until_blocked(ch.x, ch.y, tx, ty, |bx, by| {
+                        self.tile_blocks_sight(bx, by)
+                    });
+                ch.mana -= 3;
+                if (ix, iy) != (ch.x, ch.y) {
+                    let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
+                    let flight = ticks_from_legacy(dist.clamp(2, 16));
+                    self.spawn_char_effect(
+                        CEF_FIREBALL,
+                        &[tick as i32, ch.x, ch.y, ix, iy],
+                        tick + flight,
+                    );
+                }
+                self.spawn_tile_effect(
+                    ix,
+                    iy,
+                    &[CEF_EXPLODE, tick as i32, 50450],
+                    tick + ticks_from_legacy(10),
+                );
+                let dmg = 6 + ch.eff_values[V_FIREBALL] as i32;
+                let targets: Vec<usize> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                            && self
+                                .map
+                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                for idx in targets {
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fireball", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if msgs.is_empty() {
+                    if hit_wall {
+                        msgs.push("Your Fireball slams into a wall.".into());
+                    } else {
+                        msgs.push("Your Fireball erupts harmlessly.".into());
+                    }
+                }
+                (msgs, AC_ATTACK1, kills)
+            }
+            SpellCast::Ball { x, y, target_cn } => {
+                if ch.eff_values[V_FLASH] <= 0 {
+                    return (vec!["You do not know Lightning.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 3 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                let (raw_tx, raw_ty) = if let Some(cn) = target_cn {
+                    let Some(npc) = self.npc_by_cn(cn) else {
+                        return (vec!["Invalid target.".into()], AC_IDLE, kills);
+                    };
+                    (npc.x, npc.y)
+                } else {
+                    (x, y)
+                };
+                let tx = raw_tx.clamp(ch.x - 16, ch.x + 16);
+                let ty = raw_ty.clamp(ch.y - 16, ch.y + 16);
+                let (ix, iy, hit_wall) =
+                    self.map.trace_ray_until_blocked(ch.x, ch.y, tx, ty, |bx, by| {
+                        self.tile_blocks_sight(bx, by)
+                    });
+                ch.mana -= 3;
+                if (ix, iy) != (ch.x, ch.y) {
+                    let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
+                    let flight = ticks_from_legacy((dist * 2).clamp(4, 24));
+                    self.spawn_char_effect(
+                        CEF_BALL,
+                        &[tick as i32, ch.x, ch.y, ix, iy],
+                        tick + flight,
+                    );
+                }
+                let dmg = 5 + ch.eff_values[V_FLASH] as i32;
+                let targets: Vec<(usize, u16)> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                            && self
+                                .map
+                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    })
+                    .map(|(i, n)| (i, n.cn))
+                    .collect();
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_STRIKE,
+                        &[ncn as i32, ix, iy],
+                        tick + ticks_from_legacy(14),
+                    );
+                    let (dmsgs, k) =
+                        self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if msgs.is_empty() {
+                    if hit_wall {
+                        msgs.push("Your Lightning Ball fizzles against a wall.".into());
+                    } else {
+                        msgs.push("Your Lightning Ball dissipates.".into());
+                    }
+                }
+                (msgs, AC_FLASH, kills)
+            }
+            SpellCast::Flash => {
+                if ch.eff_values[V_FLASH] <= 0 {
+                    return (vec!["You do not know Lightning.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 3 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 3;
+                self.spawn_char_effect(
+                    CEF_FLASH,
+                    &[caster_cn as i32],
+                    tick + ticks_from_legacy(18),
+                );
+                let dmg = 5 + ch.eff_values[V_FLASH] as i32;
+                let targets: Vec<(usize, u16)> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                    })
+                    .map(|(i, n)| (i, n.cn))
+                    .collect();
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_STRIKE,
+                        &[ncn as i32, ch.x, ch.y],
+                        tick + ticks_from_legacy(14),
+                    );
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Lightning", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if msgs.is_empty() {
+                    msgs.push("Lightning crackles around you.".into());
+                }
+                (msgs, AC_FLASH, kills)
+            }
+            SpellCast::Freeze => {
+                if ch.eff_values[V_FREEZE] <= 0 {
+                    return (vec!["You do not know Freeze.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 2 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 2;
+                let until = tick + 6 * TICKS;
+                let mut frozen_cns = Vec::new();
+                for npc in &mut self.npcs {
+                    if npc.is_alive()
+                        && !npc.is_friendly()
+                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 3
+                    {
+                        let blocked = {
+                            let nx = npc.x;
+                            let ny = npc.y;
+                            !self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
+                                self.items
+                                    .get(&(bx, by))
+                                    .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
+                                    .unwrap_or(false)
+                            })
+                        };
+                        if !blocked {
+                            npc.frozen_until_tick = until;
+                            frozen_cns.push(npc.cn);
+                        }
+                    }
+                }
+                let count = frozen_cns.len();
+                for ncn in frozen_cns {
+                    self.spawn_char_effect(
+                        CEF_FREEZE,
+                        &[ncn as i32, tick as i32, until as i32],
+                        until,
+                    );
+                }
+                msgs.push(format!("\u{00B0}c5Freeze locks {count} nearby enemy(s) in ice!"));
+                (msgs, AC_FREEZE, kills)
+            }
+            SpellCast::Warcry => {
+                if ch.endurance < 4 {
+                    return (vec!["Not enough endurance.".into()], AC_IDLE, kills);
+                }
+                ch.endurance -= 4;
+                let until = tick + 3 * TICKS;
+                self.spawn_char_effect(
+                    CEF_WARCRY,
+                    &[caster_cn as i32, until as i32],
+                    tick + ticks_from_legacy(36),
+                );
+                let mut stunned_cns = Vec::new();
+                for npc in &mut self.npcs {
+                    if npc.is_alive()
+                        && !npc.is_friendly()
+                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 2
+                    {
+                        let nx = npc.x;
+                        let ny = npc.y;
+                        let los = self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
+                            self.items
+                                .get(&(bx, by))
+                                .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
+                                .unwrap_or(false)
+                        });
+                        if los {
+                            npc.stunned_until_tick = until;
+                            stunned_cns.push(npc.cn);
+                        }
+                    }
+                }
+                let count = stunned_cns.len();
+                for ncn in stunned_cns {
+                    self.spawn_char_effect(
+                        CEF_WARCRY,
+                        &[ncn as i32, until as i32],
+                        tick + ticks_from_legacy(36),
+                    );
+                }
+                msgs.push(format!("\u{00B0}c5You roar a Warcry! {count} enemy(s) stunned."));
+                (msgs, AC_WARCRY, kills)
+            }
+            SpellCast::Pulse => {
+                if ch.eff_values[V_PULSE] <= 0 {
+                    return (vec!["You do not know Pulse.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 2 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 2;
+                self.spawn_tile_effect(
+                    ch.x,
+                    ch.y,
+                    &[CEF_PULSE, tick as i32],
+                    tick + ticks_from_legacy(20),
+                );
+                let dmg = 4 + ch.eff_values[V_PULSE] as i32;
+                let targets: Vec<(usize, u16)> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 4
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                    })
+                    .map(|(i, n)| (i, n.cn))
+                    .collect();
+                let mut gained = 0i32;
+                for (idx, ncn) in targets {
+                    self.spawn_char_effect(
+                        CEF_PULSEBACK,
+                        &[ncn as i32, ch.x, ch.y],
+                        tick + ticks_from_legacy(14),
+                    );
+                    gained += 2;
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Pulse", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if gained > 0 {
+                    ch.mana = (ch.mana + gained).min(ch.max_mana);
+                    msgs.push(format!("\u{00B0}c2Pulse drains +{gained} mana!"));
+                } else {
+                    msgs.push("An arcane pulse ripples outward.".into());
+                }
+                (msgs, AC_PULSE, kills)
+            }
+            SpellCast::FireRing => {
+                if ch.eff_values[V_FIREBALL] <= 0 {
+                    return (vec!["You do not know Fire.".into()], AC_IDLE, kills);
+                }
+                if ch.mana < 4 {
+                    return (vec!["Not enough mana.".into()], AC_IDLE, kills);
+                }
+                ch.mana -= 4;
+                self.spawn_char_effect(
+                    CEF_FIRERING,
+                    &[caster_cn as i32, tick as i32],
+                    tick + ticks_from_legacy(14),
+                );
+                let dmg = 5 + ch.eff_values[V_FIREBALL] as i32;
+                let targets: Vec<usize> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| {
+                        n.is_alive()
+                            && !n.is_friendly()
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 2
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                for idx in targets {
+                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fire Ring", rates, tick);
+                    msgs.extend(dmsgs);
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                }
+                if msgs.is_empty() {
+                    msgs.push("A ring of fire erupts around you!".into());
+                }
+                (msgs, AC_ATTACK1, kills)
+            }
+        }
+    }
+}

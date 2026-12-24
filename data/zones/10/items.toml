@@ -1,0 +1,430 @@
+[items.demonshrine2a]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59000
+flags = ["IF_USE"]
+min_level = 40
+driver = 35
+
+[items.demonshrine2b]
+name = "Book"
+description = "Some sort of book is floating here."
+sprite = 59001
+flags = ["IF_USE"]
+min_level = 40
+driver = 35
+
+[items.exit_to_edemon]
+name = "Transport"
+description = "A strange glowing column."
+sprite = 20284
+flags = ["IF_USE"]
+driver = 10
+arg = "e1002f00060001"
+
+[items.freak_door0]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR", "IF_STEPACTION"]
+driver = 58
+arg = "000000000000000000"
+
+[items.freak_door1]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR", "IF_STEPACTION"]
+driver = 58
+arg = "000000000000000001"
+
+[items.freak_door2]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR", "IF_STEPACTION"]
+driver = 58
+arg = "000000000000000002"
+
+[items.freak_door3]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR", "IF_STEPACTION"]
+driver = 58
+arg = "000000000000000003"
+
+[items.freak_door4]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR", "IF_STEPACTION"]
+driver = 58
+arg = "000000000000000004"
+
+[items.hidden_door1]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_amulet1]
+name = "Ice Amulet"
+value = 12
+sprite = 50508
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNNECK"]
+mods = [{ key = "V_COLD", value = 1 }]
+reqs = [{ key = "V_DEMON", value = 38 }]
+
+[items.ice_amulet1_spawn]
+name = ""
+sprite = 50508
+flags = ["IF_USE"]
+driver = 53
+arg = "05"
+
+[items.ice_amulet2]
+name = "Ice Amulet"
+value = 12
+sprite = 50508
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNNECK"]
+mods = [{ key = "V_COLD", value = 2 }]
+reqs = [{ key = "V_DEMON", value = 49 }]
+
+[items.ice_amulet2_spawn]
+name = ""
+sprite = 50508
+flags = ["IF_USE"]
+driver = 53
+arg = "0b"
+
+[items.ice_belt1]
+name = "Ice Belt"
+value = 12
+sprite = 50507
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNBELT"]
+mods = [{ key = "V_COLD", value = 1 }]
+reqs = [{ key = "V_DEMON", value = 33 }]
+
+[items.ice_belt1_spawn]
+name = ""
+sprite = 50507
+flags = ["IF_USE"]
+driver = 53
+arg = "03"
+
+[items.ice_belt2]
+name = "Ice Belt"
+value = 12
+sprite = 50507
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNBELT"]
+mods = [{ key = "V_COLD", value = 2 }]
+reqs = [{ key = "V_DEMON", value = 45 }]
+
+[items.ice_belt2_spawn]
+name = ""
+sprite = 50507
+flags = ["IF_USE"]
+driver = 53
+arg = "09"
+
+[items.ice_boots1]
+name = "Ice Boots"
+value = 12
+sprite = 50511
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNFEET"]
+mods = [{ key = "V_COLD", value = 1 }]
+reqs = [{ key = "V_DEMON", value = 33 }]
+
+[items.ice_boots1_spawn]
+name = ""
+sprite = 50511
+flags = ["IF_USE"]
+driver = 53
+arg = "01"
+
+[items.ice_boots2]
+name = "Ice Boots"
+value = 12
+sprite = 50511
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNFEET"]
+mods = [{ key = "V_COLD", value = 2 }]
+reqs = [{ key = "V_DEMON", value = 42 }]
+
+[items.ice_boots2_spawn]
+name = ""
+sprite = 50511
+flags = ["IF_USE"]
+driver = 53
+arg = "07"
+
+[items.ice_cape1]
+name = "Ice Cape"
+value = 12
+sprite = 50506
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNCLOAK"]
+mods = [{ key = "V_COLD", value = 1 }]
+reqs = [{ key = "V_DEMON", value = 33 }]
+
+[items.ice_cape1_spawn]
+name = ""
+sprite = 50506
+flags = ["IF_USE"]
+driver = 53
+arg = "02"
+
+[items.ice_cape2]
+name = "Ice Cape"
+value = 12
+sprite = 50506
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNCLOAK"]
+mods = [{ key = "V_COLD", value = 2 }]
+reqs = [{ key = "V_DEMON", value = 42 }]
+
+[items.ice_cape2_spawn]
+name = ""
+sprite = 50506
+flags = ["IF_USE"]
+driver = 53
+arg = "08"
+
+[items.ice_chest55]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 50518
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "374f000001d002"
+
+[items.ice_chest_key55]
+name = "Ice Chest Key"
+description = "A key made of a metal looking like ice."
+sprite = 50517
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100004f"
+
+[items.ice_door1b]
+name = "Door"
+sprite = 21685
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_door1b_key]
+name = ""
+sprite = 21685
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004d000001"
+
+[items.ice_door1s]
+name = "Door"
+sprite = 21681
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_door1s_key]
+name = ""
+sprite = 21681
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004d000001"
+
+[items.ice_door2b]
+name = "Door"
+sprite = 21687
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_door2b_key]
+name = ""
+sprite = 21687
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004d000001"
+
+[items.ice_door2s]
+name = "Door"
+sprite = 21683
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_door2s_key]
+name = ""
+sprite = 21683
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "004d000001"
+
+[items.ice_exit_aston]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.ice_exit_bran]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "d800a4001d00010000000001"
+
+[items.ice_pent_light]
+name = ""
+sprite = 21660
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.ice_ring1]
+name = "Ice Ring"
+value = 12
+sprite = 50509
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_COLD", value = 1 }]
+reqs = [{ key = "V_DEMON", value = 40 }]
+
+[items.ice_ring1_spawn]
+name = ""
+sprite = 50509
+flags = ["IF_USE"]
+driver = 53
+arg = "04"
+
+[items.ice_ring2]
+name = "Ice Ring"
+value = 12
+sprite = 50509
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_COLD", value = 2 }]
+reqs = [{ key = "V_DEMON", value = 49 }]
+
+[items.ice_ring2_spawn]
+name = ""
+sprite = 50509
+flags = ["IF_USE"]
+driver = 53
+arg = "0a"
+
+[items.ice_scroll]
+name = "Scroll of Teleport"
+description = "An ancient scroll of teleport from the ice underworld."
+value = 2
+sprite = 50011
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 55
+arg = "0505"
+
+[items.idemon_book1]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "18"
+
+[items.idemon_book2]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "19"
+
+[items.idemon_book3]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 14211
+flags = ["IF_USE"]
+driver = 16
+arg = "1a"
+
+[items.light_ring]
+name = "Ring of Light"
+description = "A silver ring emitting a faint light."
+value = 1500
+sprite = 50515
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING", "IF_QUEST", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 1 }]
+driver = 12
+arg = "0000c030"
+
+[items.link_to_fdemon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "17000f00080001"
+
+[items.link_to_palace]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ef00ee000b0001"
+
+[items.melting_key]
+name = "Ice Key"
+description = "A key made of ice."
+value = 2
+sprite = 50494
+flags = ["IF_TAKE", "IF_QUEST"]
+driver = 52
+arg = "10"
+id = "0x0100004d"
+
+[items.melting_key2]
+name = "Ice Key"
+description = "A key made of cold ice."
+value = 2
+sprite = 50494
+flags = ["IF_TAKE", "IF_QUEST"]
+driver = 52
+arg = "20"
+id = "0x0100004d"
+
+[items.melting_key2_spawn]
+name = ""
+sprite = 50494
+flags = ["IF_USE"]
+driver = 53
+arg = "06"
+
+[items.melting_key_spawn]
+name = ""
+sprite = 50494
+flags = ["IF_USE"]
+driver = 53
+arg = "00"
+
+[items.reflect_ring]
+name = "Ring of Reflect Fireball"
+description = "A silver ring adorned with a red jewel."
+value = 1500
+sprite = 50516
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING", "IF_QUEST"]
+min_level = 35
+arg = "f0490200"
+id = "0x0100004e"
+
+[items.standard_idemon_door1]
+name = ""
+sprite = 14175
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.standard_idemon_door2]
+name = ""
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.treasure_55]
+name = "Ring of Reflect Fireball"
+description = "A silver ring adorned with a red jewel."
+value = 1500
+sprite = 50516
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING", "IF_QUEST"]
+min_level = 35
+arg = "f0490200"
+id = "0x0100004e"
+
+[items.warmfire]
+name = "Camp Fire"
+description = "A camp fire. A welcome sight in the cold."
+sprite = 20530
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 20 }]
+driver = 54

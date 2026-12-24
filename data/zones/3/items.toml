@@ -1,0 +1,521 @@
+[items.astro_sign]
+name = "Sign"
+description = "Help wanted! Talk to Gerassimo"
+sprite = 50163
+flags = ["IF_USE"]
+
+[items.carlos_key]
+name = "Carlos-Key"
+description = "A key from Carlos."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000093"
+
+[items.chili]
+name = "Chili"
+description = "A steaming bowl of chili."
+value = 38
+sprite = 15222
+flags = ["IF_TAKE", "IF_USE"]
+driver = 64
+arg = "01"
+
+[items.fire]
+name = "Fire"
+sprite = 20530
+mods = [{ key = "V_LIGHT", value = 20 }]
+
+[items.hamburger]
+name = "Hamburger"
+description = "A meaty, juicy hamburger."
+value = 18
+sprite = 15220
+flags = ["IF_TAKE", "IF_USE"]
+driver = 64
+arg = "00"
+
+[items.labentrance]
+name = "Door"
+description = "Written on it is: The Labyrinth. Take care."
+sprite = 17050
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK", "IF_SOUNDBLOCK"]
+driver = 101
+
+[items.lfreduct]
+name = "Shrine of Spell Change"
+description = "Using this will reset your Flash and Fireball and return the experience."
+sprite = 59404
+flags = ["IF_USE"]
+driver = 97
+
+[items.link_catacombs]
+name = "Door"
+description = "A steel door."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 10
+arg = "fc00fd000d0001"
+
+[items.link_creeper_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "1a009400020001"
+
+[items.link_crypt_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "e500fc00020001"
+
+[items.link_edemon_below]
+name = "Door"
+description = "Written on it is: Earth Underground, Level 20 and better."
+sprite = 14299
+flags = ["IF_USE"]
+driver = 10
+arg = "ec00f700060001"
+
+[items.link_fire_below]
+name = "Transport"
+description = "Written on it is: Fire Underground, Level 30 and better!"
+sprite = 14299
+flags = ["IF_USE"]
+driver = 10
+arg = "e400f800080001"
+
+[items.link_fish]
+name = "Door"
+description = "A strangely placed door leading... somewhere far far away."
+sprite = 20461
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "f100f400140001"
+
+[items.link_fpents1_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 39 to 46."
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "08000400070001"
+
+[items.link_fpents2_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 47 to 54."
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "08004400070001"
+
+[items.link_fpents3_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 55 to 62."
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "05008600070001"
+
+[items.link_fpents4_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 63 to 70."
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "0400c400070001"
+
+[items.link_hpents_below]
+name = "Door"
+description = "Written on it is: Hell Pents, Level 103 to 118."
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "35000300190001"
+
+[items.link_ice_below]
+name = "Transport"
+description = "Written on it is: Ice Underground, Level 45 and better!"
+sprite = 14299
+flags = ["IF_USE"]
+driver = 10
+arg = "060007000a0001"
+
+[items.link_ipents1_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 71 to 78."
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "04000200090001"
+
+[items.link_ipents2_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 79 to 86."
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "06004200090001"
+
+[items.link_ipents3_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 87 to 94."
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "06008300090001"
+
+[items.link_ipents4_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 95 to 102."
+sprite = 14175
+flags = ["IF_USE"]
+driver = 10
+arg = "0600c200090001"
+
+[items.link_job_area]
+name = ""
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "e700e500200001"
+
+[items.link_loisan_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "03005600020001"
+
+[items.link_moony_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "0600c000020001"
+
+[items.link_park_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "92000400020001"
+
+[items.link_pents1_below]
+name = "Door"
+description = "Written on it is: Pentagram Quest, Level 7 to 14"
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "04000700040001"
+
+[items.link_pents2_below]
+name = "Door"
+description = "Written on it is: Pentagram Quest, Level 15 to 22"
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "06004500040001"
+
+[items.link_pents3_below]
+name = "Door"
+description = "Written on it is: Pentagram Quest, Level 23 to 30"
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "04008600040001"
+
+[items.link_pents4_below]
+name = "Door"
+description = "Written on it is: Pentagram Quest, Level 31 to 38"
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "0500c300040001"
+
+[items.link_random_dungeon]
+name = ""
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "fa00f5000e0001"
+
+[items.link_rouven]
+name = "Stairs"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "4300ec001a0001"
+
+[items.link_sewers_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 22496
+flags = ["IF_USE"]
+driver = 10
+arg = "80008000050001"
+
+[items.link_smugglers]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "7c006d001a0001"
+
+[items.link_testpents_below]
+name = "Door"
+description = "Written on it is: Test Area, Level 1 to 102."
+sprite = 14177
+flags = ["IF_USE"]
+driver = 10
+arg = "07000700150001"
+
+[items.link_to_cameron]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "07001700010001"
+
+[items.link_to_mines]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ee00f3000c0001"
+
+[items.link_to_swamp]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "f900f9000f0001"
+
+[items.link_tunnel]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fa00fa00210001"
+
+[items.loisan_chest1]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1400000000a800"
+
+[items.loisan_chest2]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1500000000a800"
+
+[items.loisan_chest3]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1600000000a800"
+
+[items.loisan_chest4]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1700000000a800"
+
+[items.onoff_torch1]
+name = ""
+sprite = 20044
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+driver = 17
+arg = "0164"
+
+[items.onoff_torch2]
+name = ""
+sprite = 20054
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+driver = 17
+arg = "0164"
+
+[items.onoff_torch3]
+name = ""
+sprite = 20064
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+driver = 17
+arg = "0164"
+
+[items.onoff_torch4]
+name = ""
+sprite = 20074
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+driver = 17
+arg = "0164"
+
+[items.palace_chest1]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "18000000001800"
+
+[items.palace_door]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 9
+
+[items.palace_hint1]
+name = "Sign"
+description = "Where there is light, no evil can spawn."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.palace_hint2]
+name = "Sign"
+description = "When all is light, the door will open."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.palace_sorry]
+name = "Sign"
+description = "Sorry, this area is under construction. Please take a Skull instead."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.pent_warning1]
+name = "Sign"
+description = "Pentagram Quest, Level 7 to 14"
+sprite = 50121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+
+[items.pent_warning2]
+name = "Sign"
+description = "Pentagram Quest, Level 15 to 22"
+sprite = 50121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+
+[items.pent_warning3]
+name = "Sign"
+description = "Pentagram Quest, Level 23 to 30"
+sprite = 50121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+
+[items.pent_warning4]
+name = "Sign"
+description = "Pentagram Quest, Level 31 to 38"
+sprite = 50121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+
+[items.teleport_steel_door]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "03"
+
+[items.teleport_steel_door_b]
+name = "steel door"
+description = "a door made of steel."
+sprite = 17048
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "03"
+
+[items.teleport_steel_door_normal]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "00000000000001"
+
+[items.teleport_steel_door_normal2]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "00000000000001"
+
+[items.teleport_steel_door_normal2b]
+name = "steel door"
+description = "a door made of steel."
+sprite = 17050
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "00000000000001"
+
+[items.toplist]
+name = "Top List"
+description = "A big sign listing the best fighters. USE to read."
+sprite = 15155
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 63
+
+[items.treasure_20]
+name = "Skull"
+description = "The skull of a zombie"
+sprite = 50037
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000025"
+
+[items.treasure_21]
+name = "Skull"
+description = "The skull of a zombie"
+sprite = 50037
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000025"
+
+[items.treasure_22]
+name = "Skull"
+description = "The skull of a zombie"
+sprite = 50037
+flags = ["IF_TAKE"]
+id = "0x01000025"
+
+[items.treasure_23]
+name = "Skull"
+description = "The skull of a zombie"
+sprite = 50037
+flags = ["IF_TAKE"]
+id = "0x01000025"
+
+[items.treasure_24]
+name = "Skull"
+description = "A skull made of pure gold."
+sprite = 50042
+flags = ["IF_TAKE"]
+id = "0x01000027"
+
+[items.ug_ladder1]
+name = ""
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e900ba00000001"
+
+[items.ug_ladder2]
+name = ""
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "e300b700000001"

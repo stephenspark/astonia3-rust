@@ -1,15 +1,17 @@
-//! Astonia 3 `.map` zone loader and bounded 8-directional A* pathfinding.
+//! Astonia 3 zone map loader (`zone.toml` + zlib-compressed `tiles.bin.z`) and bounded 8-directional A* pathfinding.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
-use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::fs;
+use std::io::Read;
 use std::path::Path;
 
-use astonia_proto::{
-    MF_DOOR, MF_INDOORS, MF_MOVEBLOCK, MF_NEUTRAL, MF_PEACE, MF_RESTAREA, MF_SHOUTBLOCK,
-    MF_SIGHTBLOCK, MF_SOUNDBLOCK, MF_TMOVEBLOCK, MF_TSIGHTBLOCK, MF_UNDERWATER,
-};
+use astonia_proto::{MF_MOVEBLOCK, MF_SIGHTBLOCK, MF_TSIGHTBLOCK};
+use flate2::read::ZlibDecoder;
+use serde::Deserialize;
+
+const MAP_MAGIC: &[u8; 4] = b"A3MP";
+const MAP_VERSION: u8 = 1;
 
 #[derive(Copy, Clone, Debug, Default)]
 pub struct MapTile {
@@ -20,18 +22,30 @@ pub struct MapTile {
     pub flags: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct MapCharSpawn {
     pub x: i32,
     pub y: i32,
     pub template: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct MapItemSpawn {
     pub x: i32,
     pub y: i32,
     pub template: String,
+}
+
+#[derive(Deserialize)]
+struct ZoneFile {
+    #[allow(dead_code)]
+    name: String,
+    width: usize,
+    height: usize,
+    #[serde(default)]
+    char_spawns: Vec<MapCharSpawn>,
+    #[serde(default)]
+    item_spawns: Vec<MapItemSpawn>,
 }
 
 pub struct WorldMap {
@@ -81,76 +95,62 @@ impl WorldMap {
         }
     }
 
-    pub fn load_astonia_map<P: AsRef<Path>>(
-        path: P,
-        width: usize,
-        height: usize,
-    ) -> Result<Self, String> {
-        let file = File::open(path.as_ref())
-            .map_err(|e| format!("failed to open map {}: {e}", path.as_ref().display()))?;
-        let reader = BufReader::new(file);
-        let mut map = Self::empty(width, height);
-        let mut cur_pos: Option<(i32, i32, usize)> = None;
-
-        for line in reader.lines() {
-            let line = line.map_err(|e| format!("map read error: {e}"))?;
-            let t = line.trim();
-            if let Some(rest) = t.strip_prefix("field=\"") {
-                let coords = rest.trim_end_matches('"');
-                if let Some((xs, ys)) = coords.split_once(',') {
-                    if let (Ok(x), Ok(y)) = (xs.parse::<usize>(), ys.parse::<usize>()) {
-                        cur_pos = if x < width && y < height {
-                            Some((x as i32, y as i32, x + y * width))
-                        } else {
-                            None
-                        };
-                    }
-                }
-                continue;
-            }
-            let Some((cx, cy, idx)) = cur_pos else { continue };
-            if let Some(v) = t.strip_prefix("gsprite=") {
-                if let Ok(raw) = v.parse::<i32>() {
-                    let bits = raw as u32;
-                    map.tiles[idx].gsprite = (bits & 0xFFFF) as u16;
-                    map.tiles[idx].gsprite2 = (bits >> 16) as u16;
-                }
-            } else if let Some(v) = t.strip_prefix("fsprite=") {
-                if let Ok(raw) = v.parse::<i32>() {
-                    let bits = raw as u32;
-                    map.tiles[idx].fsprite = (bits & 0xFFFF) as u16;
-                    map.tiles[idx].fsprite2 = (bits >> 16) as u16;
-                }
-            } else if let Some(flag) = t.strip_prefix("flag=") {
-                let bit = match flag {
-                    "MF_MOVEBLOCK" => MF_MOVEBLOCK,
-                    "MF_SIGHTBLOCK" => MF_SIGHTBLOCK,
-                    "MF_TMOVEBLOCK" => MF_TMOVEBLOCK,
-                    "MF_TSIGHTBLOCK" => MF_TSIGHTBLOCK,
-                    "MF_INDOORS" => MF_INDOORS,
-                    "MF_RESTAREA" => MF_RESTAREA,
-                    "MF_DOOR" => MF_DOOR,
-                    "MF_SOUNDBLOCK" => MF_SOUNDBLOCK,
-                    "MF_SHOUTBLOCK" => MF_SHOUTBLOCK,
-                    "MF_PEACE" => MF_PEACE,
-                    "MF_NEUTRAL" => MF_NEUTRAL,
-                    "MF_UNDERWATER" => MF_UNDERWATER,
-                    _ => 0,
-                };
-                map.tiles[idx].flags |= bit;
-            } else if let Some(ch_key) = t.strip_prefix("ch=") {
-                let key = ch_key.trim();
-                if !key.is_empty() {
-                    map.char_spawns.push(MapCharSpawn { x: cx, y: cy, template: key.to_string() });
-                }
-            } else if let Some(it_key) = t.strip_prefix("it=") {
-                let key = it_key.trim();
-                if !key.is_empty() {
-                    map.item_spawns.push(MapItemSpawn { x: cx, y: cy, template: key.to_string() });
-                }
-            }
+    /// Load a zone from its `zone.toml` manifest and sibling `tiles.bin.z` tile grid.
+    pub fn load_zone_file<P: AsRef<Path>>(zone_toml_path: P) -> Result<Self, String> {
+        let toml_path = zone_toml_path.as_ref();
+        let text = fs::read_to_string(toml_path)
+            .map_err(|e| format!("failed to read zone {}: {e}", toml_path.display()))?;
+        let zone: ZoneFile = toml::from_str(&text)
+            .map_err(|e| format!("failed to parse zone {}: {e}", toml_path.display()))?;
+        let tiles_path = toml_path
+            .parent()
+            .ok_or_else(|| format!("zone path has no parent: {}", toml_path.display()))?
+            .join("tiles.bin.z");
+        let data = fs::read(&tiles_path)
+            .map_err(|e| format!("failed to read tiles {}: {e}", tiles_path.display()))?;
+        if data.len() < 10 || &data[0..4] != MAP_MAGIC || data[4] != MAP_VERSION {
+            return Err(format!("invalid tiles header in {}", tiles_path.display()));
         }
-        Ok(map)
+        let w = u16::from_le_bytes([data[6], data[7]]) as usize;
+        let h = u16::from_le_bytes([data[8], data[9]]) as usize;
+        if w != zone.width || h != zone.height {
+            return Err(format!(
+                "tiles dimensions ({w}x{h}) do not match zone.toml ({}x{}) in {}",
+                zone.width,
+                zone.height,
+                tiles_path.display()
+            ));
+        }
+        let expected = w * h * 12;
+        let mut raw = Vec::with_capacity(expected);
+        ZlibDecoder::new(&data[10..])
+            .read_to_end(&mut raw)
+            .map_err(|e| format!("failed to decompress {}: {e}", tiles_path.display()))?;
+        if raw.len() != expected {
+            return Err(format!(
+                "tile payload length {} != expected {} in {}",
+                raw.len(),
+                expected,
+                tiles_path.display()
+            ));
+        }
+        let mut tiles = Vec::with_capacity(w * h);
+        for c in raw.as_chunks::<12>().0 {
+            tiles.push(MapTile {
+                gsprite: u16::from_le_bytes([c[0], c[1]]),
+                gsprite2: u16::from_le_bytes([c[2], c[3]]),
+                fsprite: u16::from_le_bytes([c[4], c[5]]),
+                fsprite2: u16::from_le_bytes([c[6], c[7]]),
+                flags: u32::from_le_bytes([c[8], c[9], c[10], c[11]]),
+            });
+        }
+        Ok(Self {
+            width: w,
+            height: h,
+            tiles,
+            char_spawns: zone.char_spawns,
+            item_spawns: zone.item_spawns,
+        })
     }
 
     #[inline]

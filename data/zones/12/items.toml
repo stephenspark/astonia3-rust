@@ -1,0 +1,644 @@
+[items.link_to_aston]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "24007e00030001"
+
+[items.link_to_bran]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "7000f7001d00010000000001"
+
+[items.mine_chest56]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "38520000013822"
+
+[items.mine_chest57]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "39530000013822"
+
+[items.mine_chest58]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3a540000013822"
+
+[items.mine_chest59]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3b550000013822"
+
+[items.mine_chest60]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3c560000013822"
+
+[items.mine_chest61]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3d570000013822"
+
+[items.mine_chest62]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3e580000013822"
+
+[items.mine_chest63]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "3f590000013822"
+
+[items.mine_door10s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0a000700"
+
+[items.mine_door10t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0a010301"
+
+[items.mine_door11s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0b000700"
+
+[items.mine_door11t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0b010301"
+
+[items.mine_door12s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0c000700"
+
+[items.mine_door12t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0c010301"
+
+[items.mine_door13s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0d000700"
+
+[items.mine_door13t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0d010301"
+
+[items.mine_door14s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0e000700"
+
+[items.mine_door14t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0e010301"
+
+[items.mine_door15s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "0f000700"
+
+[items.mine_door15t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "0f010301"
+
+[items.mine_door16s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "10000700"
+
+[items.mine_door16t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "10010301"
+
+[items.mine_door17s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "11000700"
+
+[items.mine_door17t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "11010301"
+
+[items.mine_door1s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "01000300"
+
+[items.mine_door1t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "01010701"
+
+[items.mine_door2s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "02000300"
+
+[items.mine_door2t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "02010701"
+
+[items.mine_door3s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "03000300"
+
+[items.mine_door3t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "03010701"
+
+[items.mine_door4s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "04000300"
+
+[items.mine_door4t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "04010701"
+
+[items.mine_door5s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "05000300"
+
+[items.mine_door5t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "05010701"
+
+[items.mine_door6s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "06000300"
+
+[items.mine_door6t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "06010701"
+
+[items.mine_door7s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "07000300"
+
+[items.mine_door7t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "07010701"
+
+[items.mine_door8s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "08000300"
+
+[items.mine_door8t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "08010701"
+
+[items.mine_door9s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "09000700"
+
+[items.mine_door9t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "09010301"
+
+[items.mine_gateway_door]
+name = "Grimroot Door"
+description = "The door has a peculiarly shaped lock and a picture of golem is on it."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 127
+arg = "d900fb001f00"
+
+[items.mine_gateway_key_part1]
+name = "Mine gateway key part"
+description = "One of four parts of the mine gateway key."
+value = 10
+sprite = 52201
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 126
+arg = "01"
+
+[items.mine_gateway_key_part2]
+name = "Mine gateway key part"
+description = "One of four parts of the mine gateway key."
+value = 10
+sprite = 52202
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 126
+arg = "02"
+
+[items.mine_gateway_key_part3]
+name = "Mine gateway key part"
+description = "One of four parts of the mine gateway key."
+value = 10
+sprite = 52203
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 126
+arg = "04"
+
+[items.mine_gateway_key_part4]
+name = "Mine gateway key part"
+description = "One of four parts of the mine gateway key."
+value = 10
+sprite = 52204
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 126
+arg = "08"
+
+[items.mine_key1]
+name = "Mine-Key-1"
+description = "Treasure chest key from mine level 1."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000052"
+
+[items.mine_key2]
+name = "Mine-Key-2"
+description = "Treasure chest key from mine level 2."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000053"
+
+[items.mine_key3]
+name = "Mine-Key-3"
+description = "Treasure chest key from mine level 3."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000054"
+
+[items.mine_key4]
+name = "Mine-Key-4"
+description = "Treasure chest key from mine level 4."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000055"
+
+[items.mine_key5]
+name = "Mine-Key-5"
+description = "Treasure chest key from mine level 5."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000056"
+
+[items.mine_key6]
+name = "Mine-Key-6"
+description = "Treasure chest key from mine level 6."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000057"
+
+[items.mine_key7]
+name = "Mine-Key-7"
+description = "Treasure chest key from mine level 7."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000058"
+
+[items.mine_key8]
+name = "Mine-Key-8"
+description = "Treasure chest key from mine level 8."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000059"
+
+[items.mine_keydoor1]
+name = "Judgement Door"
+description = "The first of four doors to tell if you are worthy to reach Grimroot."
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 125
+arg = "01"
+
+[items.mine_keydoor2]
+name = "Judgement Door"
+description = "The second of four doors to tell if you are worthy to reach Grimroot."
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 125
+arg = "02"
+
+[items.mine_keydoor3]
+name = "Judgement Door"
+description = "The third of four doors to tell if you are worthy to reach Grimroot."
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 125
+arg = "03"
+
+[items.mine_keydoor4]
+name = "Judgement Door"
+description = "The fourth of four doors to tell if you are worthy to reach Grimroot."
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 125
+arg = "04"
+
+[items.mine_keydoor_out]
+name = "Strange Door"
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e700f200000001"
+
+[items.mine_wall]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "030001"
+
+[items.mine_wall10]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "06020a"
+
+[items.mine_wall11]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "09040b"
+
+[items.mine_wall12]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "0c060c"
+
+[items.mine_wall13]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "0f080d"
+
+[items.mine_wall14]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "120a0e"
+
+[items.mine_wall15]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "150c0f"
+
+[items.mine_wall16]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "180e10"
+
+[items.mine_wall2]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "060102"
+
+[items.mine_wall3]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "090203"
+
+[items.mine_wall4]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "0c0304"
+
+[items.mine_wall5]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "0f0405"
+
+[items.mine_wall6]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "120506"
+
+[items.mine_wall7]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "150607"
+
+[items.mine_wall8]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "180708"
+
+[items.mine_wall9]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "030109"
+
+[items.treasure_56]
+name = "Pile of Gold"
+description = "1000 units of Gold"
+value = 25000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02e8030000"
+
+[items.treasure_57]
+name = "Pile of Gold"
+description = "1500 units of Gold"
+value = 37500
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02dc050000"
+
+[items.treasure_58]
+name = "Pile of Gold"
+description = "2250 units of Gold"
+value = 56250
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02ca080000"
+
+[items.treasure_59]
+name = "Pile of Gold"
+description = "3000 units of Gold"
+value = 75000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02b80b0000"
+
+[items.treasure_60]
+name = "Pile of Gold"
+description = "4000 units of Gold"
+value = 100000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02a00f0000"
+
+[items.treasure_61]
+name = "Pile of Gold"
+description = "5500 units of Gold"
+value = 137500
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "027c150000"
+
+[items.treasure_62]
+name = "Pile of Gold"
+description = "7000 units of Gold"
+value = 175000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02581b0000"
+
+[items.treasure_63]
+name = "Pile of Gold"
+description = "9000 units of Gold"
+value = 225000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "0228230000"

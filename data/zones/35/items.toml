@@ -1,0 +1,574 @@
+[items.link_aston]
+name = "Door"
+description = "A strangely placed door leading... somewhere far far away."
+sprite = 20461
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "d800c600030001"
+
+[items.lq_apple]
+name = "Apple"
+description = "A beautiful, juicy, appetizing apple."
+value = 5
+sprite = 50024
+flags = ["IF_TAKE"]
+
+[items.lq_berry]
+name = "Berry"
+description = "A berry."
+value = 45
+sprite = 50218
+flags = ["IF_TAKE"]
+
+[items.lq_bracelet]
+name = "Bracelet"
+description = "A golden bracelet from the Life Quest Area."
+value = 2500
+sprite = 10332
+flags = ["IF_TAKE", "IF_WNARMS"]
+
+[items.lq_flower]
+name = "Flower"
+description = "A flower."
+value = 45
+sprite = 50193
+flags = ["IF_TAKE"]
+
+[items.lq_key]
+name = "Key"
+description = "A key from the Life Quest Area."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE"]
+
+[items.lq_mushroom]
+name = "Mushroom"
+description = "A mushroom."
+value = 150
+flags = ["IF_TAKE"]
+
+[items.lq_necklace]
+name = "Necklace"
+description = "A small pearl necklace from the Life Quest Area."
+value = 2500
+sprite = 10361
+flags = ["IF_TAKE", "IF_WNNECK"]
+
+[items.lq_note]
+name = "A Note"
+description = "Nothing is written on it."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE"]
+
+[items.lq_potion]
+name = "A potion"
+description = "A potion from the Life Quest Area."
+value = 250
+sprite = 10301
+flags = ["IF_TAKE"]
+
+[items.lq_ring]
+name = "Ring"
+description = "A silver ring from the Life Quest Area."
+value = 1500
+sprite = 10337
+flags = ["IF_TAKE", "IF_WNLRING", "IF_WNRRING"]
+
+[items.lq_torch]
+name = "Torch"
+description = "A torch from the Life Quest Area."
+value = 10
+sprite = 50023
+flags = ["IF_TAKE", "IF_WNLHAND", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 1 }]
+driver = 12
+arg = "00007878"
+
+[items.lqx_door1]
+name = "East Gate"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door2]
+name = "West Gate"
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door3]
+name = "Palace, Backroom"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door4]
+name = "Palace, Throneroom"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door5]
+name = "Palace, Entrance"
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door6]
+name = "Dungeon, Entrance"
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door7]
+name = "GK Hall, Entrance"
+sprite = 17050
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a1]
+name = "A Block"
+description = "A Block Door 1"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a2]
+name = "A Block"
+description = "A Block Door 2"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a3]
+name = "A Block"
+description = "A Block Door 3"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a4]
+name = "A Block"
+description = "A Block Door 4"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a5]
+name = "A Block "
+description = "A Block Door 5"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a6]
+name = "A Block"
+description = "A Block Door 6"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a7]
+name = "A Block"
+description = "A Block Door 7"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a8]
+name = "A BLock"
+description = "A Block Door 8"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_a9]
+name = "A Block"
+description = "A Block Door 9"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b1]
+name = "B Block"
+description = "B Block Door 1"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b10]
+name = "B Block"
+description = "B Block door 10."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b11]
+name = "B Block"
+description = "B Block door 11"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b12]
+name = "B Block"
+description = "B Block door 12"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b13]
+name = "B Block"
+description = "B Block door 13."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b14]
+name = "B Block"
+description = "B Block door 14"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b2]
+name = "B Block"
+description = "B Block door 2"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b3]
+name = "B Block"
+description = "B Block door 3"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b4]
+name = "B Block"
+description = "B Block door 4."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b5]
+name = "B Block"
+description = "B Block door 5"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b6]
+name = "B Block"
+description = "B Block door 6"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b7]
+name = "B Block"
+description = "B Block door 7"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b8]
+name = "B Block"
+description = "B Block door 8"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_b9]
+name = "B Block"
+description = "B Block door 9"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c1]
+name = "C Block"
+description = "C Block Door 1"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c10]
+name = "C Block"
+description = "C Block door 10."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c11]
+name = "C Block"
+description = "C Block door 11"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c12]
+name = "C Block"
+description = "C Block door 12"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c13]
+name = "C Block"
+description = "C Block door 13."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c14]
+name = "C Block"
+description = "C Block door 14"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c2]
+name = "C Block"
+description = "C Block door 2"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c3]
+name = "C Block"
+description = "C Block door 3"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c4]
+name = "C Block"
+description = "C Block door 4."
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c5]
+name = "C Block"
+description = "C Block door 5"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c6]
+name = "C Block"
+description = "C Block door 6"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c7]
+name = "C Block"
+description = "C Block door 7"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c8]
+name = "C Block"
+description = "C Block door 8"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_c9]
+name = "C Block"
+description = "C Block door 9"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_cor1]
+name = "Corridor"
+description = "Corridor door 1"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_cor2]
+name = "Corridor"
+description = "Corridor door 2"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_cor3]
+name = "Corridor"
+description = "Corridor door 3"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d1]
+name = "D Block"
+description = "D Block Door 1"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d2]
+name = "D Block"
+description = "D Block Door 2"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d3]
+name = "D Block"
+description = "D Block Door 3"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d4]
+name = "D Block"
+description = "D Block Door 4"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d5]
+name = "D Block "
+description = "D Block Door 5"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d6]
+name = "D Block"
+description = "D Block Door 6"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d7]
+name = "D Block"
+description = "D Block Door 7"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d8]
+name = "D Block"
+description = "D block Door 8"
+sprite = 20593
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_d9]
+name = "D Block"
+description = "D Block Door 9"
+sprite = 20591
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_door_sw1]
+name = "Swamp"
+description = "Swamp door"
+sprite = 16200
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0000000000000000000001"
+
+[items.lqx_entrance]
+name = "entrance"
+sprite = 21143
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 104
+
+[items.lqx_ladder1]
+name = ""
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e900ba00000001"
+
+[items.lqx_ladder2]
+name = ""
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "e300b700000001"
+
+[items.lqx_spell]
+name = "LQX Spell"
+
+[items.lqx_ticker]
+name = "ticker"
+driver = 103
+
+[items.skull_light]
+name = ""
+sprite = 20074
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.skull_light2]
+name = ""
+sprite = 20064
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]

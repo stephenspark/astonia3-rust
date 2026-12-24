@@ -1,0 +1,293 @@
+[chars.Imperial_Guard]
+name = "Imperial Guard"
+description = "A guard of the Imperial Army."
+sprite = 282
+flags = ["CF_RESPAWN", "CF_NOPLRATT", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=0;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;dir=5;daydir=5;nightdir=5;"
+group = 3
+respawn = 60
+stats = { V_AGI = 20, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 1, V_BODYCONTROL = 10, V_DAGGER = 1, V_ENDURANCE = 20, V_HAND = 1, V_HP = 25, V_IMMUNITY = 15, V_INT = 15, V_PARRY = 15, V_PERCEPT = 10, V_REGENERATE = 1, V_SPEEDSKILL = 10, V_STEALTH = 10, V_STR = 20, V_SURROUND = 10, V_SWORD = 20, V_TACTICS = 15, V_TWOHAND = 1, V_WARCRY = 10, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.Smuggler]
+name = "Smuggler"
+description = "A smuggling bandit."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 17, V_ARMORSKILL = 10, V_ATTACK = 14, V_BARTER = 1, V_BODYCONTROL = 8, V_DAGGER = 1, V_ENDURANCE = 17, V_HAND = 1, V_HP = 20, V_IMMUNITY = 14, V_INT = 13, V_PARRY = 14, V_PERCEPT = 8, V_REGENERATE = 1, V_SPEEDSKILL = 8, V_STEALTH = 8, V_STR = 18, V_SWORD = 20, V_TACTICS = 11, V_TWOHAND = 1, V_WIS = 13 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.Smuggler_smuggler_key1]
+name = "Smuggler"
+description = "A smuggling bandit."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 17, V_ARMORSKILL = 10, V_ATTACK = 14, V_BARTER = 1, V_BODYCONTROL = 8, V_DAGGER = 1, V_ENDURANCE = 17, V_HAND = 1, V_HP = 20, V_IMMUNITY = 14, V_INT = 13, V_PARRY = 14, V_PERCEPT = 8, V_REGENERATE = 1, V_SPEEDSKILL = 8, V_STEALTH = 8, V_STR = 18, V_SWORD = 20, V_TACTICS = 11, V_TWOHAND = 1, V_WIS = 13 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+items = ["smuggler_key1"]
+
+[chars.Smuggler_smuggler_key2]
+name = "Smuggler"
+description = "A smuggling bandit."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 17, V_ARMORSKILL = 10, V_ATTACK = 14, V_BARTER = 1, V_BODYCONTROL = 8, V_DAGGER = 1, V_ENDURANCE = 17, V_HAND = 1, V_HP = 20, V_IMMUNITY = 14, V_INT = 13, V_PARRY = 14, V_PERCEPT = 8, V_REGENERATE = 1, V_SPEEDSKILL = 8, V_STEALTH = 8, V_STR = 18, V_SWORD = 20, V_TACTICS = 11, V_TWOHAND = 1, V_WIS = 13 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+items = ["smuggler_key2"]
+
+[chars.Smuggler_smuggler_key3]
+name = "Smuggler"
+description = "A smuggling bandit."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 17, V_ARMORSKILL = 10, V_ATTACK = 14, V_BARTER = 1, V_BODYCONTROL = 8, V_DAGGER = 1, V_ENDURANCE = 17, V_HAND = 1, V_HP = 20, V_IMMUNITY = 14, V_INT = 13, V_PARRY = 14, V_PERCEPT = 8, V_REGENERATE = 1, V_SPEEDSKILL = 8, V_STEALTH = 8, V_STR = 18, V_SWORD = 20, V_TACTICS = 11, V_TWOHAND = 1, V_WIS = 13 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+items = ["smuggler_key3"]
+
+[chars.breath_of_death_staff]
+name = "Breath of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 40, V_ENDURANCE = 15, V_FIREBALL = 50, V_FLASH = 40, V_FREEZE = 20, V_HEAL = 20, V_HP = 35, V_IMMUNITY = 50, V_INT = 45, V_MAGICSHIELD = 30, V_MANA = 45, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+items = ["dragon_staff"]
+
+[chars.burrow_fiend1]
+name = "Burrow Fiend"
+description = "A demon with sharp claws made for tunneling."
+sprite = 224
+flags = ["CF_RESPAWN", "CF_NOGIVE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=0;chardist=30;stopdist=50;"
+group = 1
+respawn = 140
+stats = { V_AGI = 30, V_ARMORSKILL = 10, V_ATTACK = 35, V_BARTER = 1, V_BLESS = 10, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 30, V_HP = 30, V_IMMUNITY = 35, V_INT = 30, V_MAGICSHIELD = 25, V_MANA = 30, V_MEDITATE = 10, V_PARRY = 30, V_PERCEPT = 40, V_REGENERATE = 1, V_SPEEDSKILL = 15, V_STEALTH = 1, V_STR = 30, V_SWORD = 1, V_TACTICS = 20, V_TWOHAND = 1, V_WIS = 30 }
+
+[chars.commander]
+name = "Imperial Commander"
+description = "A commander of the Imperial Army."
+sprite = 282
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_ALIVE", "CF_QUESTITEM"]
+driver = 88
+arg = "aggressive=0;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;dir=5;daydir=5;nightdir=5;"
+group = 3
+respawn = 60
+stats = { V_AGI = 20, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 1, V_BODYCONTROL = 10, V_DAGGER = 1, V_ENDURANCE = 20, V_HAND = 1, V_HP = 25, V_IMMUNITY = 15, V_INT = 15, V_PARRY = 15, V_PERCEPT = 10, V_REGENERATE = 1, V_SPEEDSKILL = 10, V_STEALTH = 10, V_STR = 20, V_SURROUND = 10, V_SWORD = 20, V_TACTICS = 15, V_TWOHAND = 1, V_WARCRY = 10, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.dragon_of_death]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 40, V_ENDURANCE = 15, V_FIREBALL = 40, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 40, V_INT = 40, V_MAGICSHIELD = 30, V_MANA = 40, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+
+[chars.dragon_of_death_2]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 35, V_ENDURANCE = 15, V_FIREBALL = 45, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 30, V_MANA = 35, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 40, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+
+[chars.dragon_of_death_3]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 45, V_ENDURANCE = 15, V_FIREBALL = 45, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 35, V_MANA = 40, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 50, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+
+[chars.dragon_of_death_4]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 30, V_BARTER = 1, V_BLESS = 45, V_ENDURANCE = 15, V_FIREBALL = 45, V_FLASH = 30, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 35, V_MANA = 40, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 35, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+
+[chars.dragon_of_death_key1]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 40, V_ENDURANCE = 15, V_FIREBALL = 40, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 40, V_INT = 40, V_MAGICSHIELD = 30, V_MANA = 40, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 35 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["dragon_door_key_1"]
+
+[chars.dragon_of_death_key2]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 35, V_ENDURANCE = 15, V_FIREBALL = 45, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 30, V_MANA = 35, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+items = ["dragon_door_key_2"]
+
+[chars.dragon_of_death_key3]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 40, V_ENDURANCE = 15, V_FIREBALL = 45, V_FLASH = 15, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 30, V_MANA = 40, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+items = ["dragon_door_key_3"]
+
+[chars.dragon_of_death_key4]
+name = "Dragon of Death"
+description = "A fire breathing killing machine"
+sprite = 32
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 25, V_BARTER = 1, V_BLESS = 40, V_ENDURANCE = 15, V_FIREBALL = 45, V_FREEZE = 20, V_HEAL = 20, V_HP = 30, V_IMMUNITY = 45, V_INT = 45, V_MAGICSHIELD = 30, V_MANA = 45, V_MEDITATE = 20, V_PERCEPT = 1, V_STAFF = 30, V_STEALTH = 1, V_STR = 30, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+items = ["dragon_door_key_4"]
+
+[chars.knight_castle_james]
+name = "James"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 12
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.mage_bodyguard]
+name = "Mage Bodyguard"
+description = "A mage trained to protect the smuggler leader."
+sprite = 291
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 15, V_BARTER = 1, V_BLESS = 10, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 10, V_FLASH = 10, V_FREEZE = 10, V_HAND = 1, V_HEAL = 10, V_HP = 20, V_IMMUNITY = 15, V_INT = 15, V_MAGICSHIELD = 10, V_MANA = 20, V_MEDITATE = 10, V_PERCEPT = 10, V_STAFF = 20, V_STEALTH = 10, V_STR = 15, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "staff3q1" }]
+
+[chars.smuggle_leader]
+name = "Smuggler Leader"
+description = "The leader of the smuggling operation."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 89
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 20, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 1, V_BLESS = 15, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 20, V_FIREBALL = 15, V_FLASH = 15, V_FREEZE = 15, V_HAND = 1, V_HEAL = 15, V_HP = 25, V_IMMUNITY = 15, V_INT = 15, V_MAGICSHIELD = 15, V_MEDITATE = 15, V_PARRY = 15, V_PERCEPT = 15, V_REGENERATE = 15, V_SPEEDSKILL = 15, V_STEALTH = 15, V_STR = 20, V_SURROUND = 15, V_SWORD = 1, V_TACTICS = 15, V_TWOHAND = 20, V_WARCRY = 15, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "twohanded3q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["smuggler_key4"]
+
+[chars.vault_guard1]
+name = "Vault Guard"
+description = "An aggressive guard with a blank stare."
+sprite = 106
+flags = ["CF_RESPAWN", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=0;chardist=30;stopdist=50;"
+group = 1
+respawn = 140
+stats = { V_AGI = 30, V_ARMORSKILL = 10, V_ATTACK = 35, V_BARTER = 1, V_BLESS = 10, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 30, V_IMMUNITY = 30, V_INT = 30, V_MAGICSHIELD = 20, V_MANA = 30, V_MEDITATE = 10, V_PARRY = 30, V_PERCEPT = 40, V_REGENERATE = 1, V_SPEEDSKILL = 15, V_STEALTH = 1, V_STR = 30, V_SWORD = 30, V_TACTICS = 20, V_TWOHAND = 1, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "sword4q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.vault_guard2]
+name = "Vault Officer"
+description = "An aggressive guard with a blank stare."
+sprite = 101
+flags = ["CF_RESPAWN", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=0;chardist=30;stopdist=50;"
+group = 1
+respawn = 200
+stats = { V_AGI = 30, V_ARMORSKILL = 10, V_ATTACK = 40, V_BARTER = 1, V_BLESS = 10, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 30, V_IMMUNITY = 35, V_INT = 35, V_MAGICSHIELD = 25, V_MANA = 30, V_MEDITATE = 10, V_PARRY = 35, V_PERCEPT = 40, V_REGENERATE = 1, V_SPEEDSKILL = 15, V_STEALTH = 1, V_STR = 35, V_SWORD = 30, V_TACTICS = 20, V_TWOHAND = 1, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "sword4q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+items = ["vault_key2"]
+
+[chars.vault_mage1]
+name = "Vault Scholar"
+description = "An aggressive mage with a blank stare."
+sprite = 51
+flags = ["CF_RESPAWN", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=0;chardist=30;stopdist=50;"
+group = 1
+respawn = 140
+stats = { V_AGI = 20, V_BARTER = 1, V_BLESS = 15, V_DAGGER = 10, V_DURATION = 1, V_ENDURANCE = 10, V_FIREBALL = 20, V_FLASH = 35, V_FREEZE = 25, V_HAND = 10, V_HP = 30, V_IMMUNITY = 30, V_INT = 40, V_MAGICSHIELD = 35, V_MANA = 40, V_MEDITATE = 10, V_PERCEPT = 40, V_STAFF = 30, V_STEALTH = 1, V_STR = 20, V_WIS = 40 }
+worn = [{ slot = "WN_RHAND", item = "staff4q1" }]
+
+[chars.vault_rouven]
+name = "Rouven"
+description = "A man of middle age and average looks."
+sprite = 151
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 130
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 20, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 20, V_IMMUNITY = 20, V_INT = 20, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 20, V_SWORD = 15, V_TACTICS = 13, V_TWOHAND = 1, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }]
+
+[chars.warrior_bodyguard]
+name = "Warrior Bodyguard"
+description = "A warrior trained to protect the smuggler leader."
+sprite = 275
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 1, V_BODYCONTROL = 10, V_DAGGER = 1, V_ENDURANCE = 20, V_HAND = 1, V_HP = 20, V_IMMUNITY = 15, V_INT = 15, V_PARRY = 10, V_PERCEPT = 10, V_REGENERATE = 10, V_SPEEDSKILL = 10, V_STEALTH = 10, V_STR = 15, V_SURROUND = 10, V_SWORD = 1, V_TACTICS = 10, V_TWOHAND = 20, V_WARCRY = 10, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "twohanded3q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]

@@ -1,0 +1,1334 @@
+[items.armor_spell]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1 }]
+
+[items.armor_spell_10]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 200 }]
+
+[items.armor_spell_103]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 2060 }]
+
+[items.armor_spell_113]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 2260 }]
+
+[items.armor_spell_123]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 2460 }]
+
+[items.armor_spell_13]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 260 }]
+
+[items.armor_spell_133]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 2660 }]
+
+[items.armor_spell_143]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 2860 }]
+
+[items.armor_spell_153]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 3060 }]
+
+[items.armor_spell_163]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 3260 }]
+
+[items.armor_spell_23]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 460 }]
+
+[items.armor_spell_33]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 660 }]
+
+[items.armor_spell_43]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 860 }]
+
+[items.armor_spell_500]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 500 }]
+
+[items.armor_spell_53]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1060 }]
+
+[items.armor_spell_63]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1260 }]
+
+[items.armor_spell_73]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1460 }]
+
+[items.armor_spell_8]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 160 }]
+
+[items.armor_spell_83]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1660 }]
+
+[items.armor_spell_93]
+name = "Armor"
+mods = [{ key = "V_ARMOR", value = 1860 }]
+
+[items.base_spell20]
+name = "Base"
+mods = [{ key = "V_WIS", value = 20 }, { key = "V_INT", value = 20 }, { key = "V_AGI", value = 20 }, { key = "V_STR", value = 20 }]
+
+[items.base_spell30]
+name = "Base"
+mods = [{ key = "V_WIS", value = 30 }, { key = "V_INT", value = 30 }, { key = "V_AGI", value = 30 }, { key = "V_STR", value = 30 }]
+
+[items.base_spell35]
+name = "Base"
+mods = [{ key = "V_WIS", value = 35 }, { key = "V_INT", value = 35 }, { key = "V_AGI", value = 35 }, { key = "V_STR", value = 35 }]
+
+[items.base_spell40]
+name = "Base"
+mods = [{ key = "V_WIS", value = 40 }, { key = "V_INT", value = 40 }, { key = "V_AGI", value = 40 }, { key = "V_STR", value = 40 }]
+
+[items.base_spell45]
+name = "Base"
+mods = [{ key = "V_WIS", value = 45 }, { key = "V_INT", value = 45 }, { key = "V_AGI", value = 45 }, { key = "V_STR", value = 45 }]
+
+[items.base_spell50]
+name = "Base"
+mods = [{ key = "V_WIS", value = 50 }, { key = "V_INT", value = 50 }, { key = "V_AGI", value = 50 }, { key = "V_STR", value = 50 }]
+
+[items.bless_spell]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 1 }, { key = "V_WIS", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }]
+
+[items.bless_spell_12]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 12 }, { key = "V_WIS", value = 12 }, { key = "V_AGI", value = 12 }, { key = "V_STR", value = 12 }]
+
+[items.bless_spell_18]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 18 }, { key = "V_WIS", value = 18 }, { key = "V_AGI", value = 18 }, { key = "V_STR", value = 18 }]
+
+[items.bless_spell_2]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 2 }, { key = "V_WIS", value = 2 }, { key = "V_AGI", value = 2 }, { key = "V_STR", value = 2 }]
+
+[items.bless_spell_24]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 24 }, { key = "V_WIS", value = 24 }, { key = "V_AGI", value = 24 }, { key = "V_STR", value = 24 }]
+
+[items.bless_spell_28]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 28 }, { key = "V_WIS", value = 28 }, { key = "V_AGI", value = 28 }, { key = "V_STR", value = 28 }]
+
+[items.bless_spell_32]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 32 }, { key = "V_WIS", value = 32 }, { key = "V_AGI", value = 32 }, { key = "V_STR", value = 32 }]
+
+[items.bless_spell_4]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 4 }, { key = "V_WIS", value = 4 }, { key = "V_AGI", value = 4 }, { key = "V_STR", value = 4 }]
+
+[items.bless_spell_40]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 40 }, { key = "V_WIS", value = 40 }, { key = "V_AGI", value = 40 }, { key = "V_STR", value = 40 }]
+
+[items.bless_spell_46]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 46 }, { key = "V_WIS", value = 46 }, { key = "V_AGI", value = 46 }, { key = "V_STR", value = 46 }]
+
+[items.bless_spell_52]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 52 }, { key = "V_WIS", value = 52 }, { key = "V_AGI", value = 52 }, { key = "V_STR", value = 52 }]
+
+[items.bless_spell_56]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 56 }, { key = "V_WIS", value = 56 }, { key = "V_AGI", value = 56 }, { key = "V_STR", value = 56 }]
+
+[items.bless_spell_58]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 58 }, { key = "V_WIS", value = 58 }, { key = "V_AGI", value = 58 }, { key = "V_STR", value = 58 }]
+
+[items.bless_spell_62]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 62 }, { key = "V_WIS", value = 62 }, { key = "V_AGI", value = 62 }, { key = "V_STR", value = 62 }]
+
+[items.bless_spell_64]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 64 }, { key = "V_WIS", value = 64 }, { key = "V_AGI", value = 64 }, { key = "V_STR", value = 64 }]
+
+[items.bless_spell_68]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 68 }, { key = "V_WIS", value = 68 }, { key = "V_AGI", value = 68 }, { key = "V_STR", value = 68 }]
+
+[items.bless_spell_74]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 74 }, { key = "V_WIS", value = 74 }, { key = "V_AGI", value = 74 }, { key = "V_STR", value = 74 }]
+
+[items.bless_spell_8]
+name = "Bless"
+description = "A Spell of Bless."
+mods = [{ key = "V_INT", value = 8 }, { key = "V_WIS", value = 8 }, { key = "V_AGI", value = 8 }, { key = "V_STR", value = 8 }]
+
+[items.dead_body]
+name = "Body"
+description = "A dead body. It stinks."
+flags = ["IF_USE"]
+
+[items.dwarf_recall100]
+name = "Dwarven recall scroll"
+description = "A recall scroll for the lost dwarf in level 100 mines."
+value = 10
+sprite = 21102
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000095"
+
+[items.dwarf_recall110]
+name = "Dwarven recall scroll"
+description = "A recall scroll for the lost dwarf in level 110 mines."
+value = 10
+sprite = 21102
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000096"
+
+[items.dwarf_recall120]
+name = "Dwarven recall scroll"
+description = "A recall scroll for the lost dwarf in level 120 mines."
+value = 10
+sprite = 21102
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000097"
+
+[items.dwarf_recall90]
+name = "Dwarven recall scroll"
+description = "A recall scroll for the lost dwarf in level 90 mines."
+value = 10
+sprite = 21102
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000094"
+
+[items.fireball_spell_10]
+name = "Fireball"
+mods = [{ key = "V_FIREBALL", value = 10 }]
+
+[items.firering_spell]
+name = "Firering"
+description = "A Spell of Firering."
+
+[items.flash_spell]
+name = "Flash"
+description = "A Spell of Flash."
+mods = [{ key = "V_LIGHT", value = 1 }]
+
+[items.flower_h]
+name = "Horentia"
+description = "A flower is growing here."
+value = 10
+sprite = 52215
+flags = ["IF_USE"]
+driver = 129
+arg = "02"
+
+[items.flower_i]
+name = "Immani"
+description = "A flower is growing here."
+value = 10
+sprite = 52217
+flags = ["IF_USE"]
+driver = 129
+arg = "03"
+
+[items.flower_j]
+name = "Jamana"
+description = "A flower is growing here."
+value = 10
+sprite = 52219
+flags = ["IF_USE"]
+driver = 129
+arg = "04"
+
+[items.freeze_spell]
+name = "Freeze"
+description = "A Spell of Freeze."
+mods = [{ key = "V_SPEED", value = 1 }]
+
+[items.gold_10000]
+name = "Pile of Gold"
+description = "10000 units of Gold"
+value = 250000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "0210270000"
+
+[items.gold_11000]
+name = "Pile of Gold"
+description = "11000 units of Gold"
+value = 275000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02f82a0000"
+
+[items.gold_12000]
+name = "Pile of Gold"
+description = "12000 units of Gold"
+value = 300000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02e02e0000"
+
+[items.gold_13000]
+name = "Pile of Gold"
+description = "13000 units of Gold"
+value = 325000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02c8320000"
+
+[items.gold_chest_101]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "655b0000062220"
+
+[items.gold_chest_102]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "665c0000062220"
+
+[items.gold_chest_103]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "675d0000062220"
+
+[items.gold_chest_104]
+name = "Chest"
+description = "A wooden chest with golden bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "685e0000062220"
+
+[items.hp_spell]
+name = "Hitpoints"
+mods = [{ key = "V_HP", value = 1 }]
+
+[items.infravision_spell]
+name = "Infravision"
+description = "A Spell of Infravision."
+flags = ["IF_LABITEM"]
+
+[items.light_spell_32]
+name = "Light"
+mods = [{ key = "V_LIGHT", value = 32 }]
+
+[items.light_spell_80]
+name = "Light"
+mods = [{ key = "V_LIGHT", value = 80 }]
+
+[items.liz_cave_ff]
+name = "Cave Entrance"
+description = "The entrance to a dark and damp cave..."
+sprite = 23139
+flags = ["IF_USE"]
+driver = 10
+arg = "90003c00000001"
+
+[items.liz_cave_ff_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "b8000d00000001"
+
+[items.liz_cave_ff_hole]
+name = "hole"
+description = "A hole leading down into another cave..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "6c002100000001"
+
+[items.liz_cave_ff_ladder]
+name = "ladder"
+description = "A ladder leading up into another cave..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "76006200000001"
+
+[items.liz_cave_gf_exit_left]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "c3001900000001"
+
+[items.liz_cave_gf_exit_right]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "c3000b00000001"
+
+[items.liz_cave_gf_ladder]
+name = "ladder"
+description = "A ladder leading up into another cave..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "77005000000001"
+
+[items.liz_cave_gfleft]
+name = "Cave Entrance"
+description = "The entrance to a dark and damp cave..."
+sprite = 23139
+flags = ["IF_USE"]
+driver = 10
+arg = "90001900000001"
+
+[items.liz_cave_gfright]
+name = "Cave Entrance"
+description = "The entrance to a dark and damp cave..."
+sprite = 23139
+flags = ["IF_USE"]
+driver = 10
+arg = "90000b00000001"
+
+[items.liz_cave_sf]
+name = "Cave Entrance"
+description = "The entrance to a dark and damp cave..."
+sprite = 23139
+flags = ["IF_USE"]
+driver = 10
+arg = "90007300000001"
+
+[items.liz_cave_sf_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "b8000d00000001"
+
+[items.liz_cave_sf_hole]
+name = "hole"
+description = "A hole leading down into another cave..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "6b003700000001"
+
+[items.liz_cave_some_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "ab001000000001"
+
+[items.liz_finalcave_entrance]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "09003c00000001"
+
+[items.liz_finalcave_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "47000500000001"
+
+[items.liz_uw_entrance]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "60001d00000001"
+
+[items.liz_uw_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "ba004e00000001"
+
+[items.liz_uwcave1_entrance]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "60003d00000001"
+
+[items.liz_uwcave1_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "4c003200000001"
+
+[items.liz_uwcave2_entrance]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "61006200000001"
+
+[items.liz_uwcave2_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "2b002e00000001"
+
+[items.liz_uwcave3_entrance]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "18001500000001"
+
+[items.liz_uwcave3_exit]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "26001700000001"
+
+[items.lizard_big_tooth]
+name = "Lizard Tooth"
+description = "A sharp lizard's tooth."
+value = 10
+sprite = 50002
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000099"
+
+[items.lizard_brown_berry]
+name = "Brown berry"
+description = "A delicious looking berry with magical properties."
+value = 10
+sprite = 11094
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100009a"
+
+[items.lizard_brown_berry_plant]
+name = "Brown berry plant"
+description = "A brown berry seems to be growing on this plant."
+value = 10
+sprite = 11093
+flags = ["IF_USE"]
+driver = 129
+arg = "01"
+
+[items.lizard_chest_105]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "695f000006a800"
+
+[items.lizard_chest_106]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "6a60000006a800"
+
+[items.lizard_chest_107]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "6b61000006a800"
+
+[items.lizard_chest_108]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "6c65000006a800"
+
+[items.lizard_chest_109]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "6d66000006a800"
+
+[items.lizard_chest_key1]
+name = "Lizard Chest Key 1"
+description = "A key taken from the lizards for a treasure chest."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005f"
+
+[items.lizard_chest_key2]
+name = "Lizard Chest Key 2"
+description = "A key taken from the lizards for a treasure chest."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000060"
+
+[items.lizard_chest_key3]
+name = "Lizard Chest Key 3"
+description = "A key taken from the lizards for a treasure chest."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000061"
+
+[items.lizard_chest_key4]
+name = "Lizard Chest Key 4"
+description = "A key taken from the lizards for a treasure chest."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000065"
+
+[items.lizard_chest_key5]
+name = "Lizard Chest Key 5"
+description = "A key taken from the lizards for a treasure chest."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000066"
+
+[items.lizard_elite_door1]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0062000006"
+
+[items.lizard_elite_door1se]
+name = ""
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0062000006"
+
+[items.lizard_elite_door2]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0063000006"
+
+[items.lizard_elite_door3]
+name = ""
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0064000006"
+
+[items.lizard_elite_head]
+name = "Elite Lizard Head"
+description = "The elite lizard sure lost its head over you."
+value = 10
+sprite = 51068
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100009b"
+
+[items.lizard_elite_key1]
+name = "Elite Lizard Key 1"
+description = "The first of three keys to the elite lizard's cage."
+value = 10
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000062"
+
+[items.lizard_elite_key2]
+name = "Elite Lizard Key 2"
+description = "The second of three keys to the elite lizard's cage."
+value = 10
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000063"
+
+[items.lizard_elite_key3]
+name = "Elite Lizard Key 3"
+description = "The third of three keys to the elite lizard's cage."
+value = 10
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000064"
+
+[items.lizard_mold1]
+name = "Key Mold 1"
+description = "A chest containing a mold for a key."
+value = 10
+sprite = 16283
+flags = ["IF_TAKE", "IF_QUEST"]
+arg = "01"
+id = "0x0100009c"
+
+[items.lizard_mold2]
+name = "Key Mold 2"
+description = "A chest containing a mold for a key."
+value = 10
+sprite = 16283
+flags = ["IF_TAKE", "IF_QUEST"]
+arg = "02"
+id = "0x0100009c"
+
+[items.lizard_mold3]
+name = "Key Mold 3"
+description = "A chest containing a mold for a key."
+value = 10
+sprite = 16283
+flags = ["IF_TAKE", "IF_QUEST"]
+arg = "03"
+id = "0x0100009c"
+
+[items.lizard_temple_door1]
+name = ""
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0065000006"
+
+[items.lizard_temple_door2]
+name = ""
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0066000006"
+
+[items.lizard_underwater_potion]
+name = "Underwater Potion"
+description = "A refreshing potion to breath underwater."
+value = 10
+sprite = 11188
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 128
+
+[items.mage_fire40]
+name = "Mage"
+mods = [{ key = "V_FIREBALL", value = 40 }, { key = "V_BLESS", value = 40 }, { key = "V_MAGICSHIELD", value = 40 }, { key = "V_FREEZE", value = 40 }, { key = "V_IMMUNITY", value = 40 }]
+
+[items.mage_fire60]
+name = "Mage"
+mods = [{ key = "V_FIREBALL", value = 60 }, { key = "V_BLESS", value = 60 }, { key = "V_MAGICSHIELD", value = 60 }, { key = "V_FREEZE", value = 60 }, { key = "V_IMMUNITY", value = 60 }]
+
+[items.mage_hand35]
+name = "Mage"
+mods = [{ key = "V_HAND", value = 35 }, { key = "V_FLASH", value = 35 }, { key = "V_MAGICSHIELD", value = 35 }, { key = "V_MANA", value = 35 }, { key = "V_IMMUNITY", value = 35 }]
+
+[items.mage_spell30]
+name = "Mage"
+mods = [{ key = "V_FIREBALL", value = 30 }, { key = "V_FLASH", value = 30 }, { key = "V_MAGICSHIELD", value = 30 }, { key = "V_MANA", value = 30 }, { key = "V_IMMUNITY", value = 30 }]
+
+[items.mana_spell]
+name = "Mana"
+mods = [{ key = "V_MANA", value = 1 }]
+
+[items.mine_door18s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "12000300"
+
+[items.mine_door18t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "12010701"
+
+[items.mine_door19s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "13000300"
+
+[items.mine_door19t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "13010701"
+
+[items.mine_door20s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "14000300"
+
+[items.mine_door20t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "14010701"
+
+[items.mine_door21s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "15000300"
+
+[items.mine_door21t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "15010701"
+
+[items.mine_door22s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "16000700"
+
+[items.mine_door22t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "16010301"
+
+[items.mine_door23s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "17000700"
+
+[items.mine_door23t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "17010301"
+
+[items.mine_door24s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "18000700"
+
+[items.mine_door24t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "18010301"
+
+[items.mine_door25s]
+name = ""
+sprite = 15000
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 62
+arg = "19000700"
+
+[items.mine_door25t]
+name = ""
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 62
+arg = "19010301"
+
+[items.mine_gateway_door]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 10
+arg = "e70004000c0001"
+
+[items.mine_key10]
+name = "Mine-Key-10"
+description = "Treasure chest key from mine level 10"
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005c"
+
+[items.mine_key11]
+name = "Mine-Key-11"
+description = "Treasure chest key from mine level 11"
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005d"
+
+[items.mine_key12]
+name = "Mine-Key-12"
+description = "Treasure chest key from mine level 12"
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005e"
+
+[items.mine_key9]
+name = "Mine-Key-9"
+description = "Treasure chest key from mine level 9"
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005b"
+
+[items.mine_wall100]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "1e0912"
+
+[items.mine_wall100g]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "1e1216"
+
+[items.mine_wall110]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "210a13"
+
+[items.mine_wall110g]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "211417"
+
+[items.mine_wall120]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "240b14"
+
+[items.mine_wall120g]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "241718"
+
+[items.mine_wall90]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "1b0811"
+
+[items.mine_wall90g]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 60
+arg = "1b1015"
+
+[items.money]
+name = "Money"
+description = "A small pile of coins."
+sprite = 700
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.nonomagic_spell]
+name = "NoNoMagic"
+description = "A Spell of NoNoMagic."
+
+[items.percept_spell_40]
+name = "Percept"
+mods = [{ key = "V_PERCEPT", value = 40 }]
+
+[items.picked_flower_h]
+name = "Horentia"
+description = "A flower."
+value = 10
+sprite = 52216
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 130
+arg = "01"
+
+[items.picked_flower_i]
+name = "Immani"
+description = "A flower."
+value = 10
+sprite = 52218
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 130
+arg = "02"
+
+[items.picked_flower_j]
+name = "Jamana"
+description = "A flower."
+value = 10
+sprite = 52220
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 130
+arg = "04"
+
+[items.poison]
+name = "Poison"
+mods = [{ key = "V_HP", value = -1 }]
+
+[items.potion_spell]
+name = "Potion"
+
+[items.ratling_spell1]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_FLASH", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.ratling_spell10]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 10 }, { key = "V_ATTACK", value = 10 }, { key = "V_PARRY", value = 10 }, { key = "V_FLASH", value = 10 }, { key = "V_IMMUNITY", value = 10 }]
+
+[items.ratling_spell11]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 11 }, { key = "V_ATTACK", value = 11 }, { key = "V_PARRY", value = 11 }, { key = "V_FLASH", value = 11 }, { key = "V_IMMUNITY", value = 11 }]
+
+[items.ratling_spell12]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 12 }, { key = "V_ATTACK", value = 12 }, { key = "V_PARRY", value = 12 }, { key = "V_FLASH", value = 12 }, { key = "V_IMMUNITY", value = 12 }]
+
+[items.ratling_spell13]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 13 }, { key = "V_ATTACK", value = 13 }, { key = "V_PARRY", value = 13 }, { key = "V_FLASH", value = 13 }, { key = "V_IMMUNITY", value = 13 }]
+
+[items.ratling_spell14]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 14 }, { key = "V_ATTACK", value = 14 }, { key = "V_PARRY", value = 14 }, { key = "V_FLASH", value = 14 }, { key = "V_IMMUNITY", value = 14 }]
+
+[items.ratling_spell15]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 15 }, { key = "V_ATTACK", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_FLASH", value = 15 }, { key = "V_IMMUNITY", value = 15 }]
+
+[items.ratling_spell16]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 16 }, { key = "V_ATTACK", value = 16 }, { key = "V_PARRY", value = 16 }, { key = "V_FLASH", value = 16 }, { key = "V_IMMUNITY", value = 16 }]
+
+[items.ratling_spell2]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 2 }, { key = "V_ATTACK", value = 2 }, { key = "V_PARRY", value = 2 }, { key = "V_FLASH", value = 2 }, { key = "V_IMMUNITY", value = 2 }]
+
+[items.ratling_spell3]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 3 }, { key = "V_ATTACK", value = 3 }, { key = "V_PARRY", value = 3 }, { key = "V_FLASH", value = 3 }, { key = "V_IMMUNITY", value = 3 }]
+
+[items.ratling_spell4]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 4 }, { key = "V_ATTACK", value = 4 }, { key = "V_PARRY", value = 4 }, { key = "V_FLASH", value = 4 }, { key = "V_IMMUNITY", value = 4 }]
+
+[items.ratling_spell5]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 5 }, { key = "V_ATTACK", value = 5 }, { key = "V_PARRY", value = 5 }, { key = "V_FLASH", value = 5 }, { key = "V_IMMUNITY", value = 5 }]
+
+[items.ratling_spell6]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 6 }, { key = "V_ATTACK", value = 6 }, { key = "V_PARRY", value = 6 }, { key = "V_FLASH", value = 6 }, { key = "V_IMMUNITY", value = 6 }]
+
+[items.ratling_spell7]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 7 }, { key = "V_ATTACK", value = 7 }, { key = "V_PARRY", value = 7 }, { key = "V_FLASH", value = 7 }, { key = "V_IMMUNITY", value = 7 }]
+
+[items.ratling_spell8]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 8 }, { key = "V_ATTACK", value = 8 }, { key = "V_PARRY", value = 8 }, { key = "V_FLASH", value = 8 }, { key = "V_IMMUNITY", value = 8 }]
+
+[items.ratling_spell9]
+name = "RatSpell"
+mods = [{ key = "V_HAND", value = 9 }, { key = "V_ATTACK", value = 9 }, { key = "V_PARRY", value = 9 }, { key = "V_FLASH", value = 9 }, { key = "V_IMMUNITY", value = 9 }]
+
+[items.speed_spell_100]
+name = "Armor"
+mods = [{ key = "V_SPEED", value = 100 }]
+
+[items.speed_spell_50]
+name = "Armor"
+mods = [{ key = "V_SPEED", value = 50 }]
+
+[items.speed_spell__100]
+name = "Armor"
+mods = [{ key = "V_SPEED", value = -100 }]
+
+[items.treasure_101]
+name = "Pile of Gold"
+description = "10000 units of Gold"
+value = 250000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "0210270000"
+
+[items.treasure_102]
+name = "Pile of Gold"
+description = "11000 units of Gold"
+value = 275000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02f82a0000"
+
+[items.treasure_103]
+name = "Pile of Gold"
+description = "12000 units of Gold"
+value = 300000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02e02e0000"
+
+[items.treasure_104]
+name = "Pile of Gold"
+description = "13000 units of Gold"
+value = 325000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02c8320000"
+
+[items.treasure_105]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 25000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_106]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 25000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_107]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 25000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_108]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 25000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_109]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 25000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.warcry_spell35]
+name = "Warcry Spell"
+mods = [{ key = "V_WARCRY", value = 35 }, { key = "V_ENDURANCE", value = 35 }]
+
+[items.warcry_spell45]
+name = "Warcry Spell"
+mods = [{ key = "V_WARCRY", value = 45 }, { key = "V_ENDURANCE", value = 45 }]
+
+[items.warcry_spell50]
+name = "Warcry Spell"
+mods = [{ key = "V_WARCRY", value = 50 }, { key = "V_ENDURANCE", value = 50 }]
+
+[items.warped_spell30]
+name = "Warped"
+mods = [{ key = "V_HP", value = 30 }, { key = "V_ENDURANCE", value = 30 }, { key = "V_WARCRY", value = 30 }, { key = "V_RAGE", value = 30 }]
+
+[items.warped_spell45]
+name = "Warped"
+mods = [{ key = "V_HP", value = 45 }, { key = "V_ENDURANCE", value = 45 }, { key = "V_WARCRY", value = 45 }, { key = "V_RAGE", value = 45 }]
+
+[items.warrior_hand10]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 10 }, { key = "V_ATTACK", value = 10 }, { key = "V_PARRY", value = 10 }, { key = "V_TACTICS", value = 10 }, { key = "V_IMMUNITY", value = 10 }]
+
+[items.warrior_hand15]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 15 }, { key = "V_ATTACK", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_TACTICS", value = 15 }, { key = "V_IMMUNITY", value = 15 }]
+
+[items.warrior_hand20]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 20 }, { key = "V_ATTACK", value = 20 }, { key = "V_PARRY", value = 20 }, { key = "V_TACTICS", value = 20 }, { key = "V_IMMUNITY", value = 20 }]
+
+[items.warrior_hand25]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 25 }, { key = "V_ATTACK", value = 25 }, { key = "V_PARRY", value = 25 }, { key = "V_TACTICS", value = 25 }, { key = "V_IMMUNITY", value = 25 }]
+
+[items.warrior_hand30]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 30 }, { key = "V_ATTACK", value = 30 }, { key = "V_PARRY", value = 30 }, { key = "V_TACTICS", value = 30 }, { key = "V_IMMUNITY", value = 30 }]
+
+[items.warrior_hand35]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 35 }, { key = "V_ATTACK", value = 35 }, { key = "V_PARRY", value = 35 }, { key = "V_TACTICS", value = 35 }, { key = "V_IMMUNITY", value = 35 }]
+
+[items.warrior_hand40]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 40 }, { key = "V_ATTACK", value = 40 }, { key = "V_PARRY", value = 40 }, { key = "V_TACTICS", value = 40 }, { key = "V_IMMUNITY", value = 40 }]
+
+[items.warrior_hand45]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 45 }, { key = "V_ATTACK", value = 45 }, { key = "V_PARRY", value = 45 }, { key = "V_TACTICS", value = 45 }, { key = "V_IMMUNITY", value = 45 }]
+
+[items.warrior_hand5]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 5 }, { key = "V_ATTACK", value = 5 }, { key = "V_PARRY", value = 5 }, { key = "V_TACTICS", value = 5 }, { key = "V_IMMUNITY", value = 5 }]
+
+[items.warrior_hand60]
+name = "Warrior"
+mods = [{ key = "V_HAND", value = 60 }, { key = "V_ATTACK", value = 60 }, { key = "V_PARRY", value = 60 }, { key = "V_TACTICS", value = 60 }, { key = "V_IMMUNITY", value = 60 }]
+
+[items.warrior_spell10]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 10 }, { key = "V_ATTACK", value = 10 }, { key = "V_PARRY", value = 10 }, { key = "V_TACTICS", value = 10 }, { key = "V_IMMUNITY", value = 10 }]
+
+[items.warrior_spell15]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 15 }, { key = "V_ATTACK", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_TACTICS", value = 15 }, { key = "V_IMMUNITY", value = 15 }]
+
+[items.warrior_spell20]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 20 }, { key = "V_ATTACK", value = 20 }, { key = "V_PARRY", value = 20 }, { key = "V_TACTICS", value = 20 }, { key = "V_IMMUNITY", value = 20 }]
+
+[items.warrior_spell25]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 25 }, { key = "V_ATTACK", value = 25 }, { key = "V_PARRY", value = 25 }, { key = "V_TACTICS", value = 25 }, { key = "V_IMMUNITY", value = 25 }]
+
+[items.warrior_spell30]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 30 }, { key = "V_ATTACK", value = 30 }, { key = "V_PARRY", value = 30 }, { key = "V_TACTICS", value = 30 }, { key = "V_IMMUNITY", value = 30 }]
+
+[items.warrior_spell35]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 35 }, { key = "V_ATTACK", value = 35 }, { key = "V_PARRY", value = 35 }, { key = "V_TACTICS", value = 35 }, { key = "V_IMMUNITY", value = 35 }]
+
+[items.warrior_spell40]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 40 }, { key = "V_ATTACK", value = 40 }, { key = "V_PARRY", value = 40 }, { key = "V_TACTICS", value = 40 }, { key = "V_IMMUNITY", value = 40 }]
+
+[items.warrior_spell45]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 45 }, { key = "V_ATTACK", value = 45 }, { key = "V_PARRY", value = 45 }, { key = "V_TACTICS", value = 45 }, { key = "V_IMMUNITY", value = 45 }]
+
+[items.warrior_spell5]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 5 }, { key = "V_ATTACK", value = 5 }, { key = "V_PARRY", value = 5 }, { key = "V_TACTICS", value = 5 }, { key = "V_IMMUNITY", value = 5 }]
+
+[items.warrior_spell50]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 50 }, { key = "V_ATTACK", value = 50 }, { key = "V_PARRY", value = 50 }, { key = "V_TACTICS", value = 50 }, { key = "V_IMMUNITY", value = 50 }]
+
+[items.warrior_spell55]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 55 }, { key = "V_ATTACK", value = 55 }, { key = "V_PARRY", value = 55 }, { key = "V_TACTICS", value = 55 }, { key = "V_IMMUNITY", value = 55 }]
+
+[items.warrior_spell60]
+name = "Warrior"
+mods = [{ key = "V_SWORD", value = 60 }, { key = "V_ATTACK", value = 60 }, { key = "V_PARRY", value = 60 }, { key = "V_TACTICS", value = 60 }, { key = "V_IMMUNITY", value = 60 }]
+
+[items.weapon_spell]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 1 }]
+
+[items.weapon_spell_10]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 10 }]
+
+[items.weapon_spell_103]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 103 }]
+
+[items.weapon_spell_113]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 113 }]
+
+[items.weapon_spell_123]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 123 }]
+
+[items.weapon_spell_13]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 13 }]
+
+[items.weapon_spell_133]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 133 }]
+
+[items.weapon_spell_143]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 143 }]
+
+[items.weapon_spell_153]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 153 }]
+
+[items.weapon_spell_163]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 163 }]
+
+[items.weapon_spell_23]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 23 }]
+
+[items.weapon_spell_33]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 33 }]
+
+[items.weapon_spell_43]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 43 }]
+
+[items.weapon_spell_53]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 53 }]
+
+[items.weapon_spell_63]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 63 }]
+
+[items.weapon_spell_73]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 73 }]
+
+[items.weapon_spell_8]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 8 }]
+
+[items.weapon_spell_83]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 83 }]
+
+[items.weapon_spell_93]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 93 }]

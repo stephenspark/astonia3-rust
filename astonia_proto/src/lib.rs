@@ -152,9 +152,16 @@ pub const MF_RESTAREA: u32 = 1 << 5;
 pub const MF_DOOR: u32 = 1 << 6;
 pub const MF_SOUNDBLOCK: u32 = 1 << 7;
 pub const MF_SHOUTBLOCK: u32 = 1 << 9;
+pub const MF_CLAN: u32 = 1 << 10;
+pub const MF_ARENA: u32 = 1 << 11;
 pub const MF_PEACE: u32 = 1 << 12;
 pub const MF_NEUTRAL: u32 = 1 << 13;
+pub const MF_FIRETHRU: u32 = 1 << 14;
+pub const MF_SLOWDEATH: u32 = 1 << 15;
+pub const MF_NOLIGHT: u32 = 1 << 16;
+pub const MF_NOMAGIC: u32 = 1 << 17;
 pub const MF_UNDERWATER: u32 = 1 << 18;
+pub const MF_NOREGEN: u32 = 1 << 19;
 
 // Client map flags (matching Astonia_3_Server/client.h)
 pub const CMF_LIGHT: u32 = 15;

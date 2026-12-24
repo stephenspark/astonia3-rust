@@ -1,0 +1,1021 @@
+[items.deathfibrin]
+name = "Staff of Deathfibrin"
+sprite = 10418
+flags = ["IF_TAKE", "IF_USE", "IF_NODECAY", "IF_LABITEM"]
+driver = 198
+
+[items.deathfibrin_shrine]
+name = "Deathfibrin Shrine"
+description = "The Shrine of Deathfibrin"
+sprite = 10428
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 1 }]
+driver = 198
+
+[items.gnalb_fireplace_crazy]
+name = ""
+sprite = 20530
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.gnalb_fireplace_key]
+name = ""
+sprite = 11113
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 80 }]
+driver = 191
+arg = "01"
+
+[items.gnalb_fireplace_on]
+name = ""
+sprite = 20530
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 500 }]
+
+[items.gnalb_standlight_on]
+name = ""
+sprite = 20521
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 2000 }]
+
+[items.lab1_infravision_potion]
+name = "Infravision Potion"
+description = "A bottled red liquid, bearing the insignia of Ishtar."
+value = 500
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE", "IF_LABITEM"]
+driver = 88
+arg = "06"
+
+[items.lab2_adm_door1]
+name = "Door"
+description = "A noble door made of wood."
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0006000002"
+
+[items.lab2_adm_door2]
+name = "Door"
+description = "A noble door made of wood."
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0006000002"
+
+[items.lab2_adm_door_key]
+name = "Key"
+description = "The key to the graveyards administrative building."
+value = 5
+sprite = 11019
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000006"
+
+[items.lab2_altar1]
+name = "Altar"
+description = "This altar shows Ishtar during a water ceremonie."
+sprite = 11008
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_altar2]
+name = "Altar"
+description = "This altar shows Ishtar during a water ceremonie."
+sprite = 11009
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_altar3]
+name = "Altar"
+description = "This altar shows Ishtar during a water ceremonie."
+sprite = 11010
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_arathas_ring]
+name = "Arathas Ring"
+description = "A ring made of a strange metal adorned with a cross."
+sprite = 11018
+flags = ["IF_TAKE", "IF_WNLRING", "IF_WNRRING", "IF_LABITEM", "IF_QUEST"]
+driver = 1017
+id = "0x02000005"
+
+[items.lab2_book_diary]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 11014
+flags = ["IF_USE"]
+driver = 16
+arg = "64"
+
+[items.lab2_book_diary_page]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 11015
+flags = ["IF_USE"]
+driver = 16
+arg = "65"
+
+[items.lab2_book_eldrick]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 15532
+flags = ["IF_USE"]
+driver = 197
+arg = "02"
+
+[items.lab2_book_henry]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 15528
+flags = ["IF_USE"]
+driver = 197
+arg = "01"
+
+[items.lab2_book_john]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 15530
+flags = ["IF_USE"]
+driver = 197
+arg = "03"
+
+[items.lab2_book_mariah]
+name = "Book"
+description = "A huge metal-bound book."
+sprite = 15536
+flags = ["IF_USE"]
+driver = 197
+arg = "04"
+
+[items.lab2_crypt_useless_door]
+name = "Door"
+description = "A huge door made of stone."
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0007000002"
+
+[items.lab2_deamon_trap_kill]
+name = "Deamon trap"
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 195
+arg = "02"
+
+[items.lab2_deamon_trap_warn]
+name = "Deamon trap"
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 195
+arg = "01"
+
+[items.lab2_elias_amulet]
+name = "Elias Amulet"
+description = "It creates an aura of magic and sacredness."
+sprite = 10436
+flags = ["IF_TAKE", "IF_WNNECK", "IF_LABITEM", "IF_QUEST"]
+driver = 1017
+
+[items.lab2_elias_belt]
+name = "Elias Belt"
+description = "This is a part of Elias heritage."
+sprite = 10434
+flags = ["IF_TAKE", "IF_WNBELT", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000004"
+
+[items.lab2_elias_boots]
+name = "Elias Boots"
+description = "This is a part of Elias heritage."
+sprite = 10433
+flags = ["IF_TAKE", "IF_WNFEET", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000003"
+
+[items.lab2_elias_cape]
+name = "Elias Cape"
+description = "This is a part of Elias heritage."
+sprite = 10432
+flags = ["IF_TAKE", "IF_WNCLOAK", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000002"
+
+[items.lab2_elias_hat]
+name = "Elias Hat"
+description = "This is a part of Elias heritage."
+sprite = 10431
+flags = ["IF_TAKE", "IF_WNHEAD", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000001"
+
+[items.lab2_emptybowl]
+name = "Bowl"
+description = "A bowl. It's empty."
+sprite = 11011
+flags = ["IF_TAKE", "IF_LABITEM"]
+driver = 196
+
+[items.lab2_grave_a]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 11000
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_grave_amulet]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 11016
+flags = ["IF_USE"]
+driver = 197
+arg = "05"
+
+[items.lab2_grave_arathas]
+name = "Grave"
+description = "The name Arathas is written on it."
+sprite = 20751
+flags = ["IF_USE"]
+driver = 197
+arg = "06"
+
+[items.lab2_grave_b]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 11002
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_grave_c]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 11004
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_grave_d]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 11006
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_grave_e]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 20748
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_grave_f]
+name = "Grave"
+description = "An unnamed grave."
+sprite = 20751
+flags = ["IF_USE"]
+driver = 197
+
+[items.lab2_holywaterbowl]
+name = "Bowl"
+description = "A bowl filled with holy water."
+sprite = 11013
+flags = ["IF_TAKE", "IF_LABITEM"]
+driver = 196
+
+[items.lab2_regenerate_spell]
+name = "lab2_regenerate_spell"
+driver = 194
+arg = "0210"
+
+[items.lab2_waterbowl]
+name = "Bowl"
+description = "A bowl filled with water."
+sprite = 11012
+flags = ["IF_TAKE", "IF_LABITEM"]
+driver = 196
+
+[items.lab2_well1]
+name = "Well"
+description = "A well filled with water. There are some bowls on it's ground."
+sprite = 20793
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_well2]
+name = "Well"
+description = "A well filled with water. There are some bowls on it's ground."
+sprite = 20794
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_well3]
+name = "Well"
+description = "A well filled with water. There are some bowls on it's ground."
+sprite = 20795
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab2_well4]
+name = "Well"
+description = "A well filled with water. There are some bowls on it's ground."
+sprite = 20796
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 196
+
+[items.lab3_brownberry]
+name = "Brownberry"
+description = "It looks a little bit like a pear, but seems to have a hard and resistant skin."
+sprite = 11094
+flags = ["IF_USE", "IF_LABITEM", "IF_QUEST", "IF_TAKE"]
+driver = 193
+arg = "0b"
+
+[items.lab3_brownberry_plant1]
+name = "Brownberryplant"
+sprite = 11093
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "030202"
+
+[items.lab3_lightplant1]
+name = ""
+sprite = 11063
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 150 }]
+
+[items.lab3_lightplant2]
+name = ""
+sprite = 11064
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 150 }]
+
+[items.lab3_lightplant3]
+name = ""
+sprite = 11065
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 150 }]
+
+[items.lab3_note_generic]
+name = "Note"
+description = "A piece of oiled paper with some handwritings."
+sprite = 11074
+flags = ["IF_USE", "IF_QUEST", "IF_LABITEM", "IF_TAKE"]
+driver = 192
+arg = "0300"
+
+[items.lab3_prison_door]
+name = ""
+sprite = 22489
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.lab3_prison_door_key]
+name = "Key"
+description = "The prison key."
+value = 5
+sprite = 11075
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000007"
+
+[items.lab3_prison_door_locked]
+name = ""
+sprite = 22489
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0007000002"
+
+[items.lab3_skeleton_entrance]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11071
+flags = ["IF_USE"]
+driver = 192
+arg = "0204"
+
+[items.lab3_skeleton_large]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11071
+flags = ["IF_USE"]
+driver = 192
+arg = "0205"
+
+[items.lab3_skeleton_oxygen1]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11070
+flags = ["IF_USE"]
+driver = 192
+arg = "0201"
+
+[items.lab3_skeleton_oxygen2]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11071
+flags = ["IF_USE"]
+driver = 192
+arg = "0202"
+
+[items.lab3_skeleton_pass]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11070
+flags = ["IF_USE"]
+driver = 192
+arg = "0214"
+
+[items.lab3_skeleton_talk]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11072
+flags = ["IF_USE"]
+driver = 192
+arg = "0203"
+
+[items.lab3_skeleton_white]
+name = "Skeleton"
+description = "Once an mighty Adventurer seeking the last Gate. Now..."
+sprite = 11072
+flags = ["IF_USE"]
+driver = 192
+arg = "0206"
+
+[items.lab3_small_lightplant1]
+name = ""
+sprite = 11066
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.lab3_small_lightplant2]
+name = ""
+sprite = 11067
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.lab3_small_lightplant3]
+name = ""
+sprite = 11068
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.lab3_teleport_in]
+name = "Door"
+description = "It seems to be a magical barrier to the water."
+sprite = 11062
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_SIGHTBLOCK"]
+driver = 192
+arg = "01fd0000"
+
+[items.lab3_teleport_in_pass]
+name = "Door"
+description = "It seems to be a magical barrier to the water."
+sprite = 11062
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_SIGHTBLOCK"]
+driver = 192
+arg = "01fd0001"
+
+[items.lab3_teleport_out]
+name = "Door"
+description = "It seems to be a magical barrier to the water."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SOUNDBLOCK", "IF_SIGHTBLOCK"]
+driver = 192
+arg = "01030000"
+
+[items.lab3_whiteberry_light]
+name = "Whiteberrylight"
+sprite = 5
+flags = ["IF_LABITEM"]
+mods = [{ key = "V_LIGHT", value = 0 }]
+driver = 193
+arg = "0a0000"
+
+[items.lab3_whiteberry_one]
+name = "Whiteberry"
+sprite = 60000
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "060104"
+
+[items.lab3_whiteberry_plant1]
+name = "Whiteberryplant"
+sprite = 11083
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "020606"
+
+[items.lab3_whiteberry_plant2]
+name = "Whiteberryplant"
+sprite = 11090
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "020606"
+
+[items.lab3_whiteberry_three]
+name = "Whiteberry"
+sprite = 60010
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "060304"
+
+[items.lab3_whiteberry_two]
+name = "Whiteberry"
+sprite = 60005
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "060204"
+
+[items.lab3_yellowberry_one]
+name = "Yellowberry"
+sprite = 11020
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "050104"
+
+[items.lab3_yellowberry_plant1]
+name = "Yellowberryplant"
+sprite = 11041
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "010606"
+
+[items.lab3_yellowberry_plant2]
+name = "Yellowberryplant"
+sprite = 11048
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "010606"
+
+[items.lab3_yellowberry_plant3]
+name = "Yellowberryplant"
+sprite = 11055
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 193
+arg = "010606"
+
+[items.lab3_yellowberry_three]
+name = "Yellowberry"
+sprite = 11030
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "050304"
+
+[items.lab3_yellowberry_two]
+name = "Yellowberry"
+sprite = 11025
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE"]
+driver = 193
+arg = "050204"
+
+[items.lab4_crown]
+name = "Crown"
+description = "The Kings crown."
+sprite = 11122
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x0200000c"
+
+[items.lab4_mage_door]
+name = ""
+sprite = 11099
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0008000002"
+
+[items.lab4_mage_key]
+name = "Key"
+description = "The mages key."
+value = 5
+sprite = 11103
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000008"
+
+[items.lab4_szepter]
+name = "Szepter"
+description = "The mages szepter."
+sprite = 11121
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x0200000b"
+
+[items.lab4_useless_crazy_door]
+name = ""
+sprite = 20544
+flags = ["IF_MOVEBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0009000002"
+
+[items.lab5_back]
+name = "Door"
+description = "A steel door."
+sprite = 17050
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 190
+arg = "08"
+
+[items.lab5_chestbox1]
+name = "Chest"
+sprite = 11147
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0301"
+
+[items.lab5_chestbox2]
+name = "Chest"
+sprite = 11149
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0301"
+
+[items.lab5_chestbox2_sword]
+name = "Chest"
+sprite = 11147
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0304"
+
+[items.lab5_chestbox2_twohanded]
+name = "Chest"
+sprite = 11147
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0305"
+
+[items.lab5_chestbox_dagger]
+name = "Chest"
+sprite = 11147
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0303"
+
+[items.lab5_chestbox_mana1]
+name = "Chest"
+sprite = 11190
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0306"
+
+[items.lab5_chestbox_mana2]
+name = "Chest"
+sprite = 11192
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0306"
+
+[items.lab5_chestbox_manslayer]
+name = "Chest"
+sprite = 11149
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0307"
+
+[items.lab5_chestbox_staff]
+name = "Chest"
+sprite = 11147
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 190
+arg = "0302"
+
+[items.lab5_combopotion]
+name = "Magical Combo Potion"
+description = "A bottle containing a yellow liquid."
+sprite = 11151
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST", "IF_LABITEM"]
+driver = 190
+arg = "04"
+
+[items.lab5_dagger]
+name = "Dagger"
+description = "A sacred Dagger made of stone."
+value = 500
+sprite = 11173
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER", "IF_QUEST", "IF_LABITEM"]
+mods = [{ key = "V_WEAPON", value = 31 }, { key = "V_DAGGER", value = 10 }, { key = "V_ARMOR", value = 60 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+id = "0x02000010"
+
+[items.lab5_entrance_1]
+name = ""
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 190
+arg = "0701"
+
+[items.lab5_entrance_2]
+name = ""
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 190
+arg = "0702"
+
+[items.lab5_entrance_3]
+name = ""
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 190
+arg = "0703"
+
+[items.lab5_entrance_4]
+name = ""
+sprite = 5
+flags = ["IF_STEPACTION"]
+driver = 190
+arg = "0700"
+
+[items.lab5_fireface1]
+name = ""
+sprite = 11135
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "02"
+
+[items.lab5_fireface2]
+name = ""
+sprite = 11136
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "02"
+
+[items.lab5_fireface3]
+name = ""
+sprite = 11137
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "02"
+
+[items.lab5_fireface4]
+name = ""
+sprite = 11138
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "02"
+
+[items.lab5_gun]
+name = "Gun"
+description = "A gun with a lever to use."
+sprite = 11178
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "09"
+
+[items.lab5_head1]
+name = "Demon Head"
+description = "The head of the Demon thou hast slain."
+sprite = 11169
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x0200000d"
+
+[items.lab5_head2]
+name = "Daemonhead"
+description = "The head of the Breth ona, whom thou hast slain."
+sprite = 11170
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x0200000e"
+
+[items.lab5_head3]
+name = "Daemonhead"
+description = "The Head of the Demon thou hast slain."
+sprite = 11171
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x0200000f"
+
+[items.lab5_key1]
+name = "Key"
+description = "A door key."
+value = 5
+sprite = 11019
+flags = ["IF_TAKE", "IF_LABITEM", "IF_QUEST"]
+id = "0x02000011"
+
+[items.lab5_key1_door]
+name = "Door"
+description = "A wooden door."
+sprite = 16057
+flags = ["IF_USE", "IF_DOOR", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 2
+arg = "0011000002"
+
+[items.lab5_key1_door2]
+name = "Door"
+description = "A wooden door."
+sprite = 16055
+flags = ["IF_USE", "IF_DOOR", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 2
+arg = "0011000002"
+
+[items.lab5_light]
+name = ""
+sprite = 11139
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 250 }]
+
+[items.lab5_lightface1]
+name = ""
+sprite = 11135
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "0d"
+
+[items.lab5_lightface2]
+name = ""
+sprite = 11136
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "0d"
+
+[items.lab5_lightface3]
+name = ""
+sprite = 11137
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "0d"
+
+[items.lab5_lightface4]
+name = ""
+sprite = 11138
+flags = ["IF_MOVEBLOCK"]
+driver = 190
+arg = "0d"
+
+[items.lab5_manapotion]
+name = "Magical Mana Potion"
+description = "A bottle containing a blue liquid."
+sprite = 11188
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST", "IF_LABITEM"]
+driver = 190
+arg = "0c"
+
+[items.lab5_manslayer]
+name = "Blackjack"
+description = "A sacred blackjack made of stone."
+value = 1000
+sprite = 11194
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_HAND", "IF_QUEST", "IF_LABITEM"]
+mods = [{ key = "V_WEAPON", value = 24 }]
+reqs = [{ key = "V_HAND", value = 1 }]
+id = "0x02000010"
+
+[items.lab5_name_1]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11155
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0501"
+
+[items.lab5_name_2]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11156
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0502"
+
+[items.lab5_name_3]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11153
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0503"
+
+[items.lab5_no_potions]
+name = "Door"
+description = "A steel door."
+sprite = 17050
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 190
+arg = "0b"
+
+[items.lab5_obelisk]
+name = "Obelisk"
+description = "It is emitting a healthy and warm feeling. Try and touch it."
+sprite = 11127
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 500 }]
+driver = 190
+arg = "01"
+
+[items.lab5_pike1]
+name = "Pike"
+sprite = 11186
+flags = ["IF_STEPACTION"]
+driver = 190
+arg = "0a"
+
+[items.lab5_realname_1]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11155
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0601"
+
+[items.lab5_realname_2]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11156
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0602"
+
+[items.lab5_realname_3]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11153
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0603"
+
+[items.lab5_realname_fake1]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11153
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0601"
+
+[items.lab5_realname_fake2]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11154
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0601"
+
+[items.lab5_realname_fake3]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11155
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0601"
+
+[items.lab5_realname_fake4]
+name = "Plate"
+description = "A Plate with some hard to read symbols written on."
+sprite = 11156
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 190
+arg = "0601"
+
+[items.lab5_secret_door1]
+name = ""
+sprite = 11176
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 2
+
+[items.lab5_staff]
+name = "Staff"
+description = "A sacred Staff made of stone."
+value = 700
+sprite = 11172
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_STAFF", "IF_QUEST", "IF_LABITEM"]
+mods = [{ key = "V_WEAPON", value = 32 }, { key = "V_STAFF", value = 10 }, { key = "V_ARMOR", value = 60 }]
+reqs = [{ key = "V_STAFF", value = 1 }]
+id = "0x02000010"
+
+[items.lab5_sword]
+name = "Sword"
+description = "A sacred Sword made of stone."
+value = 1000
+sprite = 11174
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_SWORD", "IF_QUEST", "IF_LABITEM"]
+mods = [{ key = "V_WEAPON", value = 34 }]
+reqs = [{ key = "V_SWORD", value = 1 }]
+id = "0x02000010"
+
+[items.lab5_twohanded]
+name = "Two-Handed Sword"
+description = "A sacred Two-Handed Sword made of stone."
+value = 1500
+sprite = 11175
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND", "IF_QUEST", "IF_LABITEM"]
+mods = [{ key = "V_WEAPON", value = 37 }]
+reqs = [{ key = "V_TWOHAND", value = 1 }]
+id = "0x02000010"
+
+[items.labtorchA]
+name = ""
+sprite = 20044
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 199
+arg = "01"
+
+[items.labtorchB]
+name = ""
+sprite = 20054
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 199
+arg = "01"
+
+[items.labtorchC]
+name = ""
+sprite = 20064
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 199
+arg = "01"
+
+[items.labtorchD]
+name = ""
+sprite = 20074
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 199
+arg = "01"

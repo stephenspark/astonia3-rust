@@ -1,0 +1,715 @@
+//! Client packet dispatch and per-tick player intent execution.
+
+use std::path::PathBuf;
+
+use crate::commands::handle_command;
+use crate::db::{QuestState, SqliteStore, Store};
+use crate::items::format_item_look;
+use crate::quests::{QuestCatalog, QuestOutcome};
+use crate::session::*;
+use crate::world::{
+    open_depot_window, open_merchant_store, PlayerIntent, SpellCast, StepActionOutcome, World,
+    WorldUseOutcome, SPAWN_X, SPAWN_Y,
+};
+use crate::zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
+use astonia_proto::{
+    dir_from_delta, read_cstr, ticks_from_legacy, WorldRates, AC_IDLE, AC_WALK, CLIENT_INFO_SIZE,
+    CL_BALL, CL_BLESS, CL_CLIENTINFO, CL_CONTAINER, CL_CONTAINER_FAST, CL_DROP, CL_DROP_GOLD,
+    CL_FASTSELL, CL_FIGHTMODE, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_GETQUESTLOG, CL_GIVE, CL_HEAL,
+    CL_JUNK_ITEM, CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM,
+    CL_LOOK_MAP, CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE, CL_REOPENQUEST,
+    CL_SPEED, CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE,
+    CL_USE_INV, CL_WARCRY, IF_QUEST, P_TRADER, TICKS,
+};
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn consume_client_commands(
+    sess: &mut ClientSession,
+    store: &SqliteStore,
+    zones: &mut ZoneManager,
+    rates: &mut WorldRates,
+    quests: &mut QuestCatalog,
+    quest_dir: &PathBuf,
+    tick: u32,
+    online_names: &[String],
+    broadcasts: &mut Vec<(String, String)>,
+    social: &mut Vec<SocialEvent>,
+) {
+    loop {
+        if sess.inbuf.is_empty() {
+            break;
+        }
+        let op = sess.inbuf[0];
+        let needed = match op {
+            CL_NOP | CL_MAGICSHIELD | CL_FLASH | CL_WARCRY | CL_FREEZE | CL_PULSE | CL_STOP
+            | CL_DROP_GOLD | CL_JUNK_ITEM | CL_GETQUESTLOG => 1,
+            CL_SWAP | CL_CONTAINER | CL_CONTAINER_FAST | CL_LOOK_CONTAINER | CL_USE_INV
+            | CL_FASTSELL | CL_LOOK_INV | CL_SPEED | CL_FIGHTMODE | CL_REOPENQUEST => 2,
+            CL_KILL | CL_BLESS | CL_HEAL | CL_RAISE | CL_LOOK_CHAR | CL_GIVE | CL_TELEPORT => 3,
+            CL_MOVE | CL_TAKE | CL_DROP | CL_USE | CL_LOOK_MAP | CL_LOOK_ITEM | CL_FIREBALL
+            | CL_BALL | CL_TAKE_GOLD | CL_TICKER | CL_PING => 5,
+            CL_TEXT | CL_LOG => {
+                if sess.inbuf.len() < 2 {
+                    break;
+                }
+                2 + sess.inbuf[1] as usize
+            }
+            CL_CLIENTINFO => 1 + CLIENT_INFO_SIZE,
+            _ => {
+                sess.inbuf.clear();
+                break;
+            }
+        };
+        if sess.inbuf.len() < needed {
+            break;
+        }
+        let pkt: Vec<u8> = sess.inbuf.drain(..needed).collect();
+        if op != CL_TICKER {
+            sess.last_cmd_tick = tick;
+        }
+
+        let bless_bonus = sess.bless_bonus();
+        let cur_area = sess.area_id();
+        let sess_cn = sess.cn;
+        match op {
+            CL_MOVE => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                sess.intent = PlayerIntent::MoveTo(x, y);
+            }
+            CL_STOP => {
+                sess.intent = PlayerIntent::Idle;
+                sess.close_container();
+            }
+            CL_TAKE => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                sess.intent = PlayerIntent::TakeItem(x, y);
+            }
+            CL_DROP => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                sess.intent = PlayerIntent::DropItem(x, y);
+            }
+            CL_USE => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                sess.intent = PlayerIntent::UseItem(x, y);
+            }
+            CL_KILL => {
+                let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
+                sess.intent = PlayerIntent::AttackNpc(cn);
+            }
+            CL_GIVE => {
+                let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
+                let has_citem = sess.char_rec.as_ref().and_then(|c| c.citem.as_ref()).is_some();
+                if has_citem && (PLAYER_CN_BASE..COMP_CN_BASE).contains(&cn) && cn != sess_cn {
+                    social.push(SocialEvent::GivePlayer { from_cn: sess_cn, target_cn: cn });
+                } else if has_citem {
+                    sess.intent = PlayerIntent::GiveNpc(cn);
+                } else if zones
+                    .zone(cur_area)
+                    .and_then(|w| w.npc_by_cn(cn))
+                    .map(|n| n.is_merchant)
+                    .unwrap_or(false)
+                {
+                    sess.intent = PlayerIntent::OpenMerchant(cn);
+                }
+            }
+            CL_SWAP => {
+                let slot = pkt[1] as usize;
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    if let Err(e) = World::swap_item(ch, slot, rates, bless_bonus) {
+                        sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+                    }
+                }
+            }
+            CL_USE_INV => {
+                let slot = pkt[1] as usize;
+                if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
+                    match World::use_inventory_item(ch, slot, &world.templates) {
+                        Ok((msg, teleported)) => {
+                            sess.enc.push_text(&msg);
+                            if teleported {
+                                transition_player_zone(
+                                    sess, zones, store, 1, SPAWN_X, SPAWN_Y, None,
+                                );
+                            }
+                        }
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                }
+            }
+            CL_JUNK_ITEM => {
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    if let Some(it) = ch.citem.clone() {
+                        if (it.flags & IF_QUEST) != 0 {
+                            sess.enc.push_text("\u{00B0}c3Cannot junk a quest item.");
+                        } else {
+                            ch.citem = None;
+                            sess.enc.push_text(&format!("Destroyed {}.", it.name));
+                        }
+                    }
+                }
+            }
+            CL_RAISE => {
+                let vn = u16::from_le_bytes([pkt[1], pkt[2]]) as usize;
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    match World::raise_skill(ch, vn, rates, bless_bonus) {
+                        Ok(msg) => sess.enc.push_text(&msg),
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                }
+            }
+            CL_SPEED => {
+                let mode = pkt[1].min(2);
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    ch.speed_mode = mode;
+                    sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                }
+            }
+            CL_FIGHTMODE => {
+                let mode = pkt[1].min(2);
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    ch.fight_mode = mode;
+                    sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                }
+            }
+            CL_TELEPORT => {
+                let nr = pkt[1] as usize;
+                if let Some(node) = TELEPORT_NODES.get(nr) {
+                    if node.area > 0 {
+                        transition_player_zone(
+                            sess,
+                            zones,
+                            store,
+                            node.area,
+                            node.x,
+                            node.y,
+                            Some(&format!("\u{00B0}c5Arrived in {}.", node.name)),
+                        );
+                    }
+                }
+            }
+            CL_CONTAINER | CL_CONTAINER_FAST => {
+                let slot = pkt[1] as usize;
+                match sess.container {
+                    OpenContainer::Depot => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            if op == CL_CONTAINER_FAST {
+                                match World::depot_fast_move(ch, slot) {
+                                    Ok(m) => sess.enc.push_text(&m),
+                                    Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                }
+                            } else if let Err(e) = World::depot_swap(ch, slot) {
+                                sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+                            }
+                            open_depot_window(&mut sess.enc, ch);
+                            let _ = store.save_character(ch);
+                        }
+                    }
+                    OpenContainer::Merchant(mcn) => {
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_mut(), zones.zone(cur_area))
+                        {
+                            if let Some(npc) = world.npc_by_cn(mcn) {
+                                if let Some(ware) = npc.wares.get(slot).cloned() {
+                                    let price = World::shop_buy_price(
+                                        &ware,
+                                        ch.eff_values[astonia_proto::V_BARTER],
+                                        ch.prof[P_TRADER],
+                                    );
+                                    if ch.gold < price {
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c3You need {price} gold to buy {}.",
+                                            ware.name
+                                        ));
+                                    } else if op == CL_CONTAINER_FAST {
+                                        if let Some(bag_slot) = World::find_free_bag_slot(ch) {
+                                            ch.gold -= price;
+                                            let name = ware.name.clone();
+                                            ch.inventory[bag_slot] = Some(ware);
+                                            sess.enc.push_text(&format!(
+                                                "\u{00B0}c2Bought {name} for {price} gold."
+                                            ));
+                                        } else {
+                                            sess.enc.push_text("\u{00B0}c3Your backpack is full.");
+                                        }
+                                    } else if ch.citem.is_none() {
+                                        ch.gold -= price;
+                                        let name = ware.name.clone();
+                                        ch.citem = Some(ware);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Bought {name} for {price} gold."
+                                        ));
+                                    } else {
+                                        sess.enc.push_text(
+                                            "\u{00B0}c3Empty your cursor before buying.",
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OpenContainer::None => {}
+                }
+            }
+            CL_FASTSELL => {
+                let slot = pkt[1] as usize;
+                if matches!(sess.container, OpenContainer::Merchant(_)) {
+                    if let Some(ch) = sess.char_rec.as_mut() {
+                        if let Some(item) = ch.inventory.get(slot).and_then(|o| o.clone()) {
+                            if (item.flags & IF_QUEST) != 0 {
+                                sess.enc.push_text("\u{00B0}c3You cannot sell a quest item.");
+                            } else if item.value == 0 {
+                                sess.enc.push_text("\u{00B0}c3That item has no resale value.");
+                            } else {
+                                let price = World::shop_sell_price(
+                                    &item,
+                                    ch.eff_values[astonia_proto::V_BARTER],
+                                    ch.prof[P_TRADER],
+                                );
+                                ch.inventory[slot] = None;
+                                ch.gold = ch.gold.saturating_add(price);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c2Sold {} for {price} gold.",
+                                    item.name
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            CL_HEAL | CL_BLESS | CL_MAGICSHIELD | CL_FIREBALL | CL_BALL | CL_FLASH | CL_FREEZE
+            | CL_WARCRY | CL_PULSE => {
+                let spell = match op {
+                    CL_HEAL => SpellCast::Heal,
+                    CL_BLESS => SpellCast::Bless,
+                    CL_MAGICSHIELD => SpellCast::MagicShield,
+                    CL_FIREBALL => {
+                        let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                        let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                        let target_cn = (x == 0 && y > 0).then_some(y as u16);
+                        let (px, py) = sess.char_rec.as_ref().map(|c| (c.x, c.y)).unwrap_or((0, 0));
+                        if target_cn == Some(sess_cn) || (x == px && y == py) {
+                            SpellCast::FireRing
+                        } else {
+                            SpellCast::Fireball { x, y, target_cn }
+                        }
+                    }
+                    CL_BALL => {
+                        let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                        let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                        let target_cn = (x == 0 && y > 0).then_some(y as u16);
+                        SpellCast::Ball { x, y, target_cn }
+                    }
+                    CL_FLASH => SpellCast::Flash,
+                    CL_FREEZE => SpellCast::Freeze,
+                    CL_WARCRY => SpellCast::Warcry,
+                    _ => SpellCast::Pulse,
+                };
+                let spell_kills = if let (Some(ch), Some(world)) =
+                    (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
+                {
+                    let (msgs, anim, ks) =
+                        world.cast_spell(ch, sess_cn, spell, rates, tick, &mut sess.bless);
+                    for m in msgs {
+                        sess.enc.push_text(&m);
+                    }
+                    if anim != AC_IDLE {
+                        let d = ticks_from_legacy(10);
+                        sess.action = anim;
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
+                    }
+                    ks
+                } else {
+                    Vec::new()
+                };
+                record_npc_kills(sess, store, quests, rates, &spell_kills);
+            }
+            CL_LOOK_INV => {
+                let slot = pkt[1] as usize;
+                if let Some(ch) = sess.char_rec.as_ref() {
+                    if let Some(item) = ch.inventory.get(slot).and_then(|o| o.as_ref()) {
+                        for line in format_item_look(item, &ch.base_values, ch.is_admin) {
+                            sess.enc.push_text(&line);
+                        }
+                    }
+                }
+            }
+            CL_LOOK_CONTAINER => {
+                let slot = pkt[1] as usize;
+                match sess.container {
+                    OpenContainer::Depot => {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if let Some(item) = ch.depot.get(slot).and_then(|o| o.as_ref()) {
+                                for line in format_item_look(item, &ch.base_values, ch.is_admin) {
+                                    sess.enc.push_text(&line);
+                                }
+                            }
+                        }
+                    }
+                    OpenContainer::Merchant(mcn) => {
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_ref(), zones.zone(cur_area))
+                        {
+                            if let Some(ware) = world.npc_by_cn(mcn).and_then(|n| n.wares.get(slot))
+                            {
+                                for line in format_item_look(ware, &ch.base_values, ch.is_admin) {
+                                    sess.enc.push_text(&line);
+                                }
+                            }
+                        }
+                    }
+                    OpenContainer::None => {}
+                }
+            }
+            CL_LOOK_ITEM => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(cur_area)) {
+                    if let Some(wi) = world.items.get(&(x, y)) {
+                        for line in format_item_look(&wi.item, &ch.base_values, ch.is_admin) {
+                            sess.enc.push_text(&line);
+                        }
+                    }
+                }
+            }
+            CL_LOOK_CHAR => {
+                let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
+                if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&cn) {
+                    social.push(SocialEvent::InspectPlayer { viewer_cn: sess_cn, target_cn: cn });
+                } else if let Some(npc) =
+                    zones.zone(cur_area).and_then(|w| w.npc_by_cn(cn)).cloned()
+                {
+                    sess.enc.push_text(&format!("\u{00B0}c5{} (Lv.{}):", npc.name, npc.level));
+                    if !npc.description.is_empty() {
+                        sess.enc.push_text(&npc.description);
+                    }
+                    if npc.is_merchant {
+                        sess.intent = PlayerIntent::OpenMerchant(cn);
+                    }
+                }
+            }
+            CL_LOOK_MAP => {
+                let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
+                let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
+                if let Some(wi) = zones.zone(cur_area).and_then(|w| w.items.get(&(x, y))) {
+                    sess.enc.push_text(&format!("{}: {}", wi.item.name, wi.item.description));
+                }
+            }
+            CL_TEXT => {
+                let text = read_cstr(&pkt[2..]);
+                if let Some(msg) = handle_command(
+                    sess,
+                    &text,
+                    store,
+                    zones,
+                    rates,
+                    quests,
+                    quest_dir,
+                    online_names,
+                    social,
+                ) {
+                    broadcasts.push(msg);
+                }
+            }
+            CL_PING => {
+                let ts = u32::from_le_bytes([pkt[1], pkt[2], pkt[3], pkt[4]]);
+                sess.enc.push_ping(ts);
+            }
+            CL_GETQUESTLOG => {
+                send_questlog(sess, store, quests);
+            }
+            CL_REOPENQUEST => {
+                let slot = pkt[1] as usize;
+                let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
+                if let Some(qid) = quests.quest_id_by_slot(slot).map(str::to_string) {
+                    let _ = store.set_quest_state(cid, &qid, QuestState::NotStarted);
+                    sess.enc.push_text("\u{00B0}c5Quest reopened.");
+                }
+                send_questlog(sess, store, quests);
+            }
+            _ => {}
+        }
+    }
+}
+
+pub(crate) fn step_player_intent(
+    sess: &mut ClientSession,
+    zones: &mut ZoneManager,
+    store: &SqliteStore,
+    quests: &QuestCatalog,
+    rates: &WorldRates,
+    tick: u32,
+) {
+    if let Some((until, _)) = sess.bless {
+        if tick >= until {
+            sess.bless = None;
+            if let Some(ch) = sess.char_rec.as_mut() {
+                World::recalc_char_stats(ch, rates, 0);
+                sess.enc.push_text("Your Bless has worn off.");
+            }
+        }
+    }
+
+    let cur_area = sess.area_id();
+    if let (OpenContainer::Merchant(mcn), Some(ch)) = (sess.container, sess.char_rec.as_ref()) {
+        let too_far = zones
+            .zone(cur_area)
+            .and_then(|w| w.npc_by_cn(mcn))
+            .map(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()) > 4)
+            .unwrap_or(true);
+        if too_far {
+            sess.close_container();
+        }
+    }
+
+    if sess.combat_cooldown > 0 {
+        sess.combat_cooldown -= 1;
+    }
+
+    let mut pending_tp: Option<(u16, i32, i32, String)> = None;
+    let mut pending_kills: Vec<(String, String)> = Vec::new();
+    let mut pending_turnin: Option<QuestOutcome> = None;
+    let mut pending_shrine_refresh = false;
+
+    // Advance active animation/walk step first (true Astonia `act_walk` step-then-move).
+    if sess.action != AC_IDLE {
+        sess.step = sess.step.saturating_add(1);
+        if sess.step < sess.duration {
+            return;
+        }
+        if let Some((nx, ny)) = sess.walk_to.take() {
+            if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
+                ch.x = nx;
+                ch.y = ny;
+                if let Some(step_out) = world.trigger_step_action(ch.x, ch.y, tick) {
+                    match step_out {
+                        StepActionOutcome::Message(msg) => {
+                            sess.enc.push_text(&format!("\u{00B0}c5{msg}"));
+                        }
+                        StepActionOutcome::Teleport { area, x, y } => {
+                            let target_area = if area == 0 { ch.area_id } else { area };
+                            pending_tp = Some((
+                                target_area,
+                                x,
+                                y,
+                                "\u{00B0}c5You step through the passage.".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        sess.action = AC_IDLE;
+        sess.duration = 1;
+        sess.step = 0;
+    }
+
+    let intent = sess.intent;
+
+    if pending_tp.is_none() {
+        let Some(ch) = sess.char_rec.as_mut() else { return };
+        let Some(world) = zones.zone_mut(cur_area) else { return };
+
+        let (goal, stop_dist): ((i32, i32), i32) = match intent {
+            PlayerIntent::Idle => {
+                if tick.wrapping_sub(sess.last_cmd_tick) >= 4 * TICKS
+                    && tick.wrapping_sub(sess.last_regen_tick) >= TICKS
+                {
+                    world.passive_regen(ch);
+                    sess.last_regen_tick = tick;
+                }
+                return;
+            }
+            PlayerIntent::MoveTo(x, y) => ((x, y), 0),
+            PlayerIntent::TakeItem(x, y)
+            | PlayerIntent::UseItem(x, y)
+            | PlayerIntent::DropItem(x, y) => ((x, y), 1),
+            PlayerIntent::AttackNpc(cn)
+            | PlayerIntent::OpenMerchant(cn)
+            | PlayerIntent::GiveNpc(cn) => {
+                let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
+                    sess.intent = PlayerIntent::Idle;
+                    return;
+                };
+                ((npc.x, npc.y), 1)
+            }
+        };
+
+        let dist = (goal.0 - ch.x).abs().max((goal.1 - ch.y).abs());
+        if dist <= stop_dist {
+            match intent {
+                PlayerIntent::MoveTo(_, _) => {
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::TakeItem(x, y) => {
+                    match world.player_take_item(ch, x, y) {
+                        Ok(m) => sess.enc.push_text(&m),
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::DropItem(x, y) => {
+                    match world.player_drop_item(ch, x, y, tick) {
+                        Ok(m) => sess.enc.push_text(&m),
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::UseItem(x, y) => {
+                    match world.use_world_item(ch, x, y, rates, tick) {
+                        WorldUseOutcome::None => {}
+                        WorldUseOutcome::Messages(msgs) => {
+                            for m in msgs {
+                                sess.enc.push_text(&m);
+                            }
+                        }
+                        WorldUseOutcome::Teleport { area, x, y, msg } => {
+                            pending_tp = Some((area, x, y, msg));
+                        }
+                        WorldUseOutcome::OpenTeleportMap => {
+                            let mask = teleport_unlock_mask();
+                            sess.enc.push_teleport(&mask);
+                        }
+                        WorldUseOutcome::OpenDepot => {
+                            sess.container = OpenContainer::Depot;
+                            open_depot_window(&mut sess.enc, ch);
+                        }
+                        WorldUseOutcome::ShrineUsed(msg) => {
+                            sess.enc.push_text(&msg);
+                            let _ = store.save_character(ch);
+                            pending_shrine_refresh = true;
+                        }
+                    }
+                    let d = ticks_from_legacy(6);
+                    sess.action = World::npc_action_anim(true);
+                    sess.duration = d as u8;
+                    sess.step = 0;
+                    sess.walk_to = None;
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::AttackNpc(cn) => {
+                    if sess.combat_cooldown == 0 {
+                        let (msgs, anim, killed) =
+                            world.player_melee_attack(ch, cn, &mut sess.rage, rates, tick);
+                        for m in msgs {
+                            sess.enc.push_text(&m);
+                        }
+                        pending_kills.extend(killed);
+                        let d = ticks_from_legacy(10);
+                        sess.action = anim;
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
+                        sess.combat_cooldown = ticks_from_legacy(16);
+                    }
+                }
+                PlayerIntent::GiveNpc(cn) => {
+                    if let (Some(npc), Some(item)) = (world.npc_by_cn(cn), ch.citem.clone()) {
+                        let cid = ch.id;
+                        if let Some(o) = quests.handle_item_turnin(&npc.name, &item, rates, |qid| {
+                            store.get_quest_state(cid, qid).unwrap_or(QuestState::NotStarted)
+                        }) {
+                            ch.citem = None;
+                            pending_turnin = Some(o);
+                        } else {
+                            sess.enc.push_text(&format!(
+                                "{} doesn't seem to want {}.",
+                                npc.name, item.name
+                            ));
+                        }
+                    }
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::OpenMerchant(cn) => {
+                    if let Some(npc) = world.npc_by_cn(cn) {
+                        if npc.is_merchant {
+                            sess.container = OpenContainer::Merchant(cn);
+                            open_merchant_store(&mut sess.enc, npc, ch);
+                        }
+                    }
+                    sess.intent = PlayerIntent::Idle;
+                }
+                PlayerIntent::Idle => {}
+            }
+        } else {
+            let next_step = world.map.find_next_step((ch.x, ch.y), goal, stop_dist, 400, |x, y| {
+                if let Some(wi) = world.items.get(&(x, y)) {
+                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                        return true;
+                    }
+                }
+                if let Some(&idx) = world.npc_pos.get(&(x, y)) {
+                    if world.npcs[idx].is_alive() {
+                        return true;
+                    }
+                }
+                false
+            });
+            if let Some((nx, ny)) = next_step {
+                let dx = nx - ch.x;
+                let dy = ny - ch.y;
+                ch.dir = dir_from_delta(dx, dy);
+                let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
+                let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
+                    ch.endurance = (ch.endurance - 1).max(0);
+                    2
+                } else {
+                    0
+                };
+                let dur = ticks_from_legacy(6)
+                    .saturating_sub(bonus_ticks)
+                    .saturating_sub(speed_mode_bonus)
+                    .clamp(6, 20);
+                // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
+                sess.walk_to = Some((nx, ny));
+                sess.action = AC_WALK;
+                sess.duration = dur as u8;
+                sess.step = 0;
+            } else {
+                sess.intent = PlayerIntent::Idle;
+            }
+        }
+    }
+
+    if let Some((area, tx, ty, msg)) = pending_tp {
+        transition_player_zone(sess, zones, store, area, tx, ty, Some(&msg));
+    }
+    if pending_shrine_refresh {
+        send_questlog(sess, store, quests);
+    }
+    record_npc_kills(sess, store, quests, rates, &pending_kills);
+    if let Some(QuestOutcome::Completed {
+        quest_id,
+        npc,
+        text,
+        exp_awarded,
+        gold_awarded,
+        grants_flags,
+        reward_items,
+    }) = pending_turnin
+    {
+        if let Some(world) = zones.zone(cur_area) {
+            complete_quest_rewards(
+                sess,
+                store,
+                quests,
+                rates,
+                world,
+                QuestReward {
+                    quest_id,
+                    npc,
+                    text,
+                    exp_awarded,
+                    gold_awarded,
+                    grants_flags,
+                    reward_items,
+                },
+            );
+        }
+    }
+}

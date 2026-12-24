@@ -1,0 +1,1281 @@
+[items.Arkhata_Sign]
+name = "Sign"
+description = "Welcome to Arkhata, Stranger!"
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.Bandit_Door1]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0001000013"
+
+[items.Bandit_Door1_big]
+name = ""
+sprite = 16035
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0015000013"
+
+[items.Bandit_Door2]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0002000013"
+
+[items.Bandit_Door3]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0003000013"
+
+[items.Bandit_Sign]
+name = "Sign"
+description = "Hold on to your pockets - Bandits ahead!"
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.Big_room_tele1]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "6c00aa00000001"
+
+[items.Big_room_tele2]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "6c00a700000001"
+
+[items.Big_room_tele3]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7500b200000001"
+
+[items.Big_room_tele4]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7500af00000001"
+
+[items.Big_room_tele5]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7100c000000001"
+
+[items.Big_room_tele6]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7100bd00000001"
+
+[items.Big_room_tele_vamp]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7500b900000001"
+
+[items.Big_room_tele_vampback]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7500b600000001"
+
+[items.Buddah_Statue]
+name = "Buddah Statue"
+description = "A Little Buddah Statue."
+sprite = 23266
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c4"
+
+[items.Captain_sign]
+name = "Sign"
+description = "Captain's Lounge."
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.Captainsroom_sign]
+name = "Sign"
+description = "Captain's Bedroom."
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.Clerk_sign]
+name = "Sign"
+description = "Clerk's Office."
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.Creeper_Hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "d900a800000001"
+
+[items.Creeper_stairs_down]
+name = "Stairs"
+description = "Stairs, leading somewhere."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "f700b800000001"
+
+[items.Creeper_stairs_up]
+name = "Stairs"
+description = "Stairs, leading somewhere."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "ec00b200000001"
+
+[items.Dwarf_spell35]
+name = "War"
+mods = [{ key = "V_ATTACK", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_IMMUNITY", value = 15 }]
+
+[items.Fake_Door]
+name = ""
+sprite = 21197
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.Father_Ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "eb006c00000001"
+
+[items.Father_hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "7300ea00000001"
+
+[items.Fighting_School]
+name = "Sign"
+description = "Academy of the Fighting Arts."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.Fiona_Ring]
+name = "A Ring"
+description = "A beautiful silver ring. 'To my Queen Fiona' is engraved on it. "
+value = 25
+sprite = 10348
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_SPEEDSKILL", value = 8 }, { key = "V_PERCEPT", value = 8 }]
+id = "0x010000b7"
+
+[items.Forterss_quest_key1_20_13]
+name = "A Key"
+description = "Fortress Dungeon Key 1."
+value = 5
+sprite = 51075
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000020"
+
+[items.Forterss_quest_key2_21_13]
+name = "A Key"
+description = "Fortress Dungeon Key 2."
+value = 5
+sprite = 51074
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000021"
+
+[items.Forterss_quest_key3_22_13]
+name = "A Key"
+description = "Fortress Dungeon Key 3."
+value = 5
+sprite = 51076
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000022"
+
+[items.Forterss_quest_note1]
+name = "Note 1"
+description = "A note containing classified information about a money transport."
+value = 25
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c6"
+
+[items.Forterss_quest_note2]
+name = "Note 2"
+description = "A note containing classified information about a money transport."
+value = 25
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c7"
+
+[items.Forterss_quest_note3]
+name = "Note 3"
+description = "A note containing classified information about a money transport."
+value = 25
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c8"
+
+[items.Fortress_door1]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0014000013"
+
+[items.Fortress_door2]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0014000013"
+
+[items.Fortress_door3]
+name = ""
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0014000013"
+
+[items.Fortress_quest_door1]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0020000013"
+
+[items.Fortress_quest_door2]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0021000013"
+
+[items.Fortress_quest_door3]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0022000013"
+
+[items.Frawd_spell15]
+name = "Power"
+mods = [{ key = "V_IMMUNITY", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_BODYCONTROL", value = 15 }, { key = "V_TACTICS", value = 15 }, { key = "V_PERCEPT", value = 35 }]
+
+[items.GladiatorSpell]
+name = ""
+mods = [{ key = "V_HAND", value = 13 }, { key = "V_ATTACK", value = 13 }, { key = "V_PARRY", value = 13 }, { key = "V_FLASH", value = 13 }, { key = "V_IMMUNITY", value = 13 }]
+
+[items.Golem_area_door1]
+name = ""
+description = "A door"
+sprite = 21145
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.Golem_area_door2]
+name = ""
+description = "A door"
+sprite = 21141
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.Golem_key_part1]
+name = "Key part"
+description = "An orange key part. Might want to find all pieces."
+sprite = 13414
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 146
+arg = "02"
+id = "0x010000ca"
+
+[items.Golem_key_part2]
+name = "Key part"
+description = "An orange key part. Might want to find all pieces."
+sprite = 13415
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 146
+arg = "02"
+id = "0x010000cb"
+
+[items.Golem_key_part3]
+name = "Key part"
+description = "An orange key part. Might want to find all pieces."
+sprite = 13416
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 146
+arg = "02"
+id = "0x010000cc"
+
+[items.Golem_leader_door]
+name = ""
+description = "A door"
+sprite = 21141
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0089000013"
+
+[items.Golem_spell35]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 10 }, { key = "V_ARMOR", value = 20 }]
+
+[items.Golem_useable_cage]
+name = ""
+sprite = 20577
+flags = ["IF_USE"]
+
+[items.Grey_Scroll]
+name = "Grey Scroll"
+description = "A grey scroll."
+sprite = 23270
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c2"
+
+[items.Harpy_Cape]
+name = "Skin"
+description = "The blue skin of a harpy."
+value = 25
+sprite = 50125
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c9"
+
+[items.Harpy_spell35]
+name = "HarpySpell"
+mods = [{ key = "V_HAND", value = 35 }, { key = "V_WEAPON", value = 35 }, { key = "V_ATTACK", value = 35 }]
+
+[items.Harpya_spell15]
+name = "Powering"
+mods = [{ key = "V_ATTACK", value = 15 }, { key = "V_PARRY", value = 15 }, { key = "V_BODYCONTROL", value = 15 }, { key = "V_TACTICS", value = 15 }, { key = "V_ARMOR", value = 750 }]
+
+[items.Holy_Sign]
+name = "Sign"
+description = "Holy Water - Do Not Drink!"
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.Holy_pool]
+name = "Holy Pool"
+description = "This pool seems to hold a holy liquid, perhaps a source of knowledge?"
+sprite = 51630
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 146
+arg = "00"
+
+[items.Holy_potion]
+name = "Holy Potion"
+description = "A potion containing holy water."
+sprite = 23198
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.Holy_sign]
+name = "Sign"
+description = "A spring containing holy water... What could it be used for?"
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.Ice_Light]
+name = "Light"
+description = "Ice light"
+sprite = 21660
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.Ice_Sign]
+name = "Sign"
+description = "There's more in here than what meets the eye."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.Ice_tele_from_ice]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "fb00c400000001"
+
+[items.Ice_tele_to_ice]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHtBLOCK"]
+driver = 10
+arg = "fb00c700000001"
+
+[items.Iron_Pot]
+name = "Pot"
+description = "A pot made of iron. It feels extremely cold."
+sprite = 50075
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c1"
+
+[items.Iron_Potion]
+name = "Iron Potion"
+description = "A potion of superhuman strength."
+value = 25
+sprite = 50253
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c5"
+
+[items.Ishatrs_Bracelet]
+name = "Bracelet of Insignia."
+description = "A beautiful golden bracelet. It has been blessed with the insignia of Ishtar."
+value = 25
+sprite = 10334
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000b6"
+
+[items.Jada_House_Ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "1a002900000001"
+
+[items.Judge_sign]
+name = "Sign"
+description = "House of Law."
+sprite = 50480
+flags = ["IF_USE"]
+
+[items.Key_Part1]
+name = "A part of the Broken key."
+sprite = 51140
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x010000b8"
+
+[items.Key_Part2]
+name = "A part of the Broken key."
+sprite = 51141
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x010000b9"
+
+[items.Key_Part3]
+name = "A part of the Broken key."
+sprite = 51142
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x010000ba"
+
+[items.Knoger_Door1__Lord]
+name = ""
+description = "A door"
+sprite = 16035
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0010000013"
+
+[items.Knoger_Door1_before_Lord]
+name = ""
+description = "A door"
+sprite = 16037
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0009000013"
+
+[items.Knoger_Door1_first]
+name = ""
+description = "A door"
+sprite = 16035
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0008000013"
+
+[items.Knoger_Sign]
+name = "Sign"
+description = "Knoger Residence. Leave at once!"
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.Knoger_stairs_up2]
+name = "Stairs"
+description = "Stairs leading up."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "50002000000001"
+
+[items.Library_Ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "1e004300000001"
+
+[items.Lord_Tele1]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20123
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7000c500000001"
+
+[items.Lord_Tele2]
+name = "Steel Door"
+description = "A teleporting door made of steel."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "7000c200000001"
+
+[items.Mine_Quest_Hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "a600eb00000001"
+
+[items.Rammy_Crown]
+name = "Rammy's Crown"
+description = "A beautiful shiny crown, which belongs to Rammy."
+value = 25
+sprite = 11122
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000b5"
+
+[items.Rammy_sign]
+name = "Sign"
+description = "Official guard station."
+sprite = 50480
+flags = ["IF_USE"]
+
+[items.Red_Scroll]
+name = "Red Scroll"
+description = "A Red scroll."
+sprite = 23269
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c3"
+
+[items.Seeker_door]
+name = "Door"
+description = "An ice cold door made of steel."
+sprite = 21683
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0081000013"
+
+[items.Seeker_key]
+name = "Door Key"
+description = "Seems to unlock something."
+value = 5
+sprite = 50517
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000081"
+
+[items.Shop_Hole]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "ba002c00000001"
+
+[items.Skeleton_Door1_big]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0017000013"
+
+[items.Skeleton_Light1]
+name = "Light"
+description = "Ice light"
+sprite = 13087
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.Skeleton_Light2]
+name = "Light"
+description = "Ice light"
+sprite = 13095
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.Skelly_Ladder]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "22000300000001"
+
+[items.Spoon_chest_key]
+name = "Chest-key"
+description = "A Chest key from a Frawd."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x1300004c"
+
+[items.Srhank_spell35]
+name = "Freeze"
+mods = [{ key = "V_FREEZE", value = 40 }, { key = "V_WARCRY", value = 40 }, { key = "V_ENDURANCE", value = 40 }]
+
+[items.Stairs__down]
+name = "Stairs"
+description = "Stairs leading down."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "56001f00000001"
+
+[items.Tact_spell20]
+name = "Tact"
+mods = [{ key = "V_TACTICS", value = 20 }, { key = "V_IMMUNITY", value = 15 }, { key = "V_BODYCONTROL", value = 15 }]
+
+[items.Teleport1]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "05007800000001"
+
+[items.Teleport14]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "03008b00000001"
+
+[items.Teleport24]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "8b001a00000001"
+
+[items.Teleport25]
+name = ""
+sprite = 21040
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "ad00dd00000001"
+
+[items.Teleport26]
+name = ""
+sprite = 21099
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0b007300000001"
+
+[items.Teleporter10]
+name = ""
+sprite = 16275
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "22007600000001"
+
+[items.Teleporter11]
+name = ""
+sprite = 21278
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05007b00000001"
+
+[items.Teleporter12]
+name = ""
+sprite = 21239
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1e008600000001"
+
+[items.Teleporter13]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "04008e00000001"
+
+[items.Teleporter2]
+name = ""
+sprite = 21261
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1c008500000001"
+
+[items.Teleporter20]
+name = ""
+sprite = 21099
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05008e00000001"
+
+[items.Teleporter21]
+name = ""
+sprite = 21267
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05008e00000001"
+
+[items.Teleporter22]
+name = ""
+sprite = 21282
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05008e00000001"
+
+[items.Teleporter3]
+name = ""
+sprite = 21239
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0c008a00000001"
+
+[items.Teleporter4]
+name = ""
+sprite = 21094
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "22007d00000001"
+
+[items.Teleporter5]
+name = ""
+sprite = 16174
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "1a008900000001"
+
+[items.Teleporter6]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 10
+arg = "9b005b00000001"
+
+[items.Teleporter7]
+name = ""
+sprite = 21264
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0b008700000001"
+
+[items.Teleporter8]
+name = ""
+sprite = 21115
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05008e00000001"
+
+[items.Teleporter9]
+name = ""
+sprite = 21310
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1f007800000001"
+
+[items.Teleporter_door_1]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f500b600000001"
+
+[items.Teleporter_door_10]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f300ab00000001"
+
+[items.Teleporter_door_11]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f900bb00000001"
+
+[items.Teleporter_door_13]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "ed00a800000001"
+
+[items.Teleporter_door_14]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "ee00ab00000001"
+
+[items.Teleporter_door_15]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "fb00b600000001"
+
+[items.Teleporter_door_16]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "db00a800000001"
+
+[items.Teleporter_door_17]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "e900ad00000001"
+
+[items.Teleporter_door_2]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "ee00ad00000001"
+
+[items.Teleporter_door_20]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "ed00a800000001"
+
+[items.Teleporter_door_21]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f500b600000001"
+
+[items.Teleporter_door_22]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "e100a800000001"
+
+[items.Teleporter_door_5]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "fb00ba00000001"
+
+[items.Teleporter_door_6]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "e900ad00000001"
+
+[items.Teleporter_door_9]
+name = "Teleporter"
+description = "A Teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "db00a800000001"
+
+[items.Teleporter_nr12]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f800ae00000001"
+
+[items.Teleporter_nr18]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "90000500000001"
+
+[items.Teleporter_nr19]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11062
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "e900ab00000001"
+
+[items.Teleporter_nr3]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "f300ae00000001"
+
+[items.Teleporter_nr7]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "fa00b000000001"
+
+[items.Teleporter_nr8]
+name = "Teleporter"
+description = "A teleporter door."
+sprite = 11061
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 50 }]
+driver = 10
+arg = "fa00b000000001"
+
+[items.Torture_sign]
+name = "Sign"
+description = "Torture Chamber."
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.Vamp_door1]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0060000013"
+
+[items.Vamp_door2]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0061000013"
+
+[items.Vamp_door2_2nd]
+name = ""
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0061000013"
+
+[items.Vamp_door3]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0062000013"
+
+[items.Vamp_door4]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0063000013"
+
+[items.Vamp_key1]
+name = "Vampire-key-1"
+description = "Key 1 from a vampire."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000060"
+
+[items.Vamp_key2]
+name = "Vampire-key-2"
+description = "Key 2 from a vampire."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000061"
+
+[items.Vamp_key3]
+name = "Vampire-key-3"
+description = "Key 3 from a vampire."
+value = 25
+sprite = 50005
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000062"
+
+[items.Vamp_key4]
+name = "Vampire-key-4"
+description = "Key 4 from a vampire."
+value = 25
+sprite = 50005
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000063"
+
+[items.Vampire_Area_Sign]
+name = "Sign"
+description = "Vampire residence. Expect bitemarks and bloodloss."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.Vampire_Door1_first]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0016000013"
+
+[items.Weapon_spell35]
+name = "Weapon"
+mods = [{ key = "V_WEAPON", value = 35 }, { key = "V_ARMOR", value = 1500 }]
+
+[items.Weed_Plant_Sign]
+name = "Sign"
+description = "Weed plant. Weed for cows... Now if there would be any cows!"
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.china_light]
+name = "China Light"
+description = "..."
+sprite = 23207
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 80 }]
+
+[items.crematorium_sign]
+name = "Sign"
+description = "Arkhata Crematorium - Closed!"
+sprite = 50480
+flags = ["IF_USE"]
+
+[items.flash_spell35]
+name = "Flash"
+mods = [{ key = "V_FLASH", value = 35 }]
+
+[items.freeze_spell35]
+name = "Freeze"
+mods = [{ key = "V_FREEZE", value = 35 }]
+
+[items.ice_eye_sign]
+name = "Sign"
+description = "Ice and floating eyes beyond this door. Min level 48."
+sprite = 50120
+flags = ["IF_USE"]
+
+[items.infravision_pot]
+name = "Infravision Pot"
+description = "A light where darkess roams."
+value = 500
+sprite = 59804
+flags = ["IF_TAKE", "IF_USE"]
+driver = 88
+arg = "06"
+
+[items.key10_13]
+name = "Knoger Key 3"
+description = "Seems to unlock something."
+value = 5
+sprite = 51075
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000010"
+
+[items.key11_13]
+name = "Knoger Key 1"
+description = "A finished key. Should open something now. A door, perhaps."
+value = 5
+sprite = 13413
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000089"
+
+[items.key14_13_main]
+name = "Fortress Key"
+description = "Key to the Fortress."
+value = 5
+sprite = 11019
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000014"
+
+[items.key15_13_big]
+name = "Big key 1"
+description = "Seems to unlock something... A door maybe."
+value = 5
+sprite = 51075
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000015"
+
+[items.key16_13_big]
+name = "Big key 2"
+description = "Seems to unlock something... A door maybe."
+value = 5
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000016"
+
+[items.key17_13_big]
+name = "Big key 3"
+description = "Seems to unlock something... A door maybe."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000017"
+
+[items.key1_13]
+name = "Bandit Key 1"
+description = "Seems to unlock something."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000001"
+
+[items.key2_13]
+name = "Bandit Key 2"
+description = "Seems to unlock something."
+value = 5
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000002"
+
+[items.key3_13]
+name = "Bandit Key 3"
+description = "Seems to unlock something."
+value = 5
+sprite = 50005
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000003"
+
+[items.key8_13]
+name = "Knoger Key 1"
+description = "Seems to unlock something."
+value = 5
+sprite = 51074
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000008"
+
+[items.key9_13]
+name = "Knoger Key 2"
+description = "Seems to unlock something."
+value = 5
+sprite = 51076
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x13000009"
+
+[items.letter1]
+name = "Letter to Captain"
+description = "This man/woman is trustworthy. He/she will help securing the trade-route."
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000bb"
+
+[items.letter2]
+name = "Letter to Ramin"
+description = "A detailed arrangement concerning the newly established trade route."
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000bc"
+
+[items.letter3]
+name = "Letter to Count Bran"
+description = "A detailed arrangement concerning the newly established trade route."
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000bd"
+
+[items.letter4]
+name = "Answer to Captain"
+description = "An arrangement with travelling passes has been made."
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000be"
+
+[items.letter5]
+name = "Pass to Fortress"
+description = "Whilst carrying this, the fortress guard will not harm thee."
+sprite = 21097
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000bf"
+
+[items.light_flame]
+name = "Light Flame"
+sprite = 1024
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+
+[items.link_bran]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "4e00fa001d0001"
+
+[items.mad_chest113]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "714c0000130000"
+
+[items.mage_spell35]
+name = "Holyness"
+mods = [{ key = "V_FLASH", value = 20 }, { key = "V_FREEZE", value = 20 }]
+
+[items.smoke_light]
+name = "smoke Light"
+sprite = 1034
+mods = [{ key = "V_LIGHT", value = 80 }]
+
+[items.stopwatch]
+name = "Watch"
+description = "A watch. Counting time. Backwards. Three Hours. Tick Tock."
+sprite = 15513
+flags = ["IF_TAKE", "IF_QUEST", "IF_LABITEM", "IF_NODEPOT", "IF_NOJUNK"]
+driver = 146
+arg = "01"
+
+[items.treasure_113]
+name = "The Darkness Blade"
+description = "A dark blade with a strange glow to it. You sense it has a will of its own."
+value = 225
+sprite = 10375
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x010000c0"

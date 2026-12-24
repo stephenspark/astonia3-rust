@@ -1,0 +1,445 @@
+//! Per-client viewport diffing, LOS lighting, and visible character sync.
+
+use super::*;
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct ViewportCell {
+    gsprite: u16,
+    gsprite2: u16,
+    fsprite: u16,
+    fsprite2: u16,
+    isprite: u32,
+    flags: u32,
+    pub(super) cn: u16,
+    csprite: u32,
+    action: u8,
+    duration: u8,
+    step: u8,
+    dir: u8,
+    health: u8,
+    mana: u8,
+    shield: u8,
+    ef0: u32,
+}
+
+/// Snapshot of a character to render inside a client's viewport.
+#[derive(Clone, Debug)]
+pub struct VisibleChar {
+    pub cn: u16,
+    pub x: i32,
+    pub y: i32,
+    pub sprite: u32,
+    pub action: u8,
+    pub duration: u8,
+    pub step: u8,
+    pub dir: u8,
+    pub hp_pct: u8,
+    pub mana_pct: u8,
+    pub shield_pct: u8,
+    pub level: u8,
+    pub name: String,
+    pub clan: u8,
+    pub pk_status: u8,
+}
+
+/// Tracks what each connected client currently sees so we only send deltas.
+pub struct ClientViewport {
+    pub origin_x: i32,
+    pub origin_y: i32,
+    pub initialized: bool,
+    pub(super) cells: Vec<ViewportCell>,
+    known_names: HashSet<u16>,
+    sent_val: [[i16; V_MAX]; 2],
+    sent_items: [(u32, u32); INVENTORYSIZE],
+    sent_citem: (u32, u32),
+    sent_hp: i32,
+    sent_mana: i32,
+    sent_end: i32,
+    sent_ls: i32,
+    sent_gold: u32,
+    sent_exp: u32,
+    sent_exp_used: u32,
+    sent_mil_exp: u32,
+    sent_ceffect: [([i32; 8], usize); MAXEF],
+    sent_ueffect: u64,
+    sent_companion: Option<[u8; COMPANION_PKT_LEN]>,
+    sent_prof: Option<[u8; P_MAX]>,
+}
+
+pub struct ViewportParams<'a> {
+    pub ox: i32,
+    pub oy: i32,
+    pub radius: i32,
+    pub player_light: i32,
+    pub no_fog_of_war: bool,
+    pub chars: &'a [VisibleChar],
+}
+
+impl ClientViewport {
+    pub fn new() -> Self {
+        Self {
+            origin_x: 0,
+            origin_y: 0,
+            initialized: false,
+            cells: vec![ViewportCell::default(); MAP_CELLS],
+            known_names: HashSet::new(),
+            sent_val: [[i16::MIN; V_MAX]; 2],
+            sent_items: [(u32::MAX, u32::MAX); INVENTORYSIZE],
+            sent_citem: (u32::MAX, u32::MAX),
+            sent_hp: i32::MIN,
+            sent_mana: i32::MIN,
+            sent_end: i32::MIN,
+            sent_ls: i32::MIN,
+            sent_gold: u32::MAX,
+            sent_exp: u32::MAX,
+            sent_exp_used: u32::MAX,
+            sent_mil_exp: u32::MAX,
+            sent_ceffect: [([0i32; 8], 0usize); MAXEF],
+            sent_ueffect: 0,
+            sent_companion: None,
+            sent_prof: None,
+        }
+    }
+
+    pub fn clear_cells(&mut self, enc: &mut FrameEncoder) {
+        self.cells.fill(ViewportCell::default());
+        self.initialized = false;
+        if self.sent_ueffect != 0 {
+            self.sent_ueffect = 0;
+            enc.push_ueffect(0);
+        }
+        self.sent_ceffect = [([0i32; 8], 0usize); MAXEF];
+    }
+
+    pub fn sync_effects(&mut self, enc: &mut FrameEncoder, effects: &[ActiveEffect]) {
+        let mut mask = 0u64;
+        for (slot, ef) in effects.iter().take(MAXEF).enumerate() {
+            mask |= 1u64 << slot;
+            if self.sent_ceffect[slot] != (ef.words, ef.word_count) {
+                enc.push_ceffect(slot as u8, &ef.words[..ef.word_count]);
+                self.sent_ceffect[slot] = (ef.words, ef.word_count);
+            }
+        }
+        if mask != self.sent_ueffect {
+            enc.push_ueffect(mask);
+            self.sent_ueffect = mask;
+        }
+    }
+
+    pub fn sync_companion(&mut self, enc: &mut FrameEncoder, pkt: [u8; COMPANION_PKT_LEN]) {
+        if self.sent_companion != Some(pkt) {
+            enc.push_companion(&pkt);
+            self.sent_companion = Some(pkt);
+        }
+    }
+
+    fn shift_cells(&mut self, dx: i32, dy: i32) {
+        // Matches `player_check_scroll` in `Astonia_3_Server/player.c`
+        let shift = dx + dy * (MAPDX as i32);
+        if shift == 0 {
+            return;
+        }
+        let n = MAP_CELLS;
+        if shift > 0 {
+            let s = shift as usize;
+            if s < n {
+                self.cells.copy_within(s..n, 0);
+            }
+        } else {
+            let s = (-shift) as usize;
+            if s < n {
+                self.cells.copy_within(0..(n - s), s);
+            }
+        }
+    }
+
+    pub fn sync_origin_and_scroll(&mut self, enc: &mut FrameEncoder, new_x: i32, new_y: i32) {
+        if !self.initialized {
+            self.origin_x = new_x;
+            self.origin_y = new_y;
+            self.initialized = true;
+            enc.push_origin(new_x, new_y);
+            return;
+        }
+        let dx = new_x - self.origin_x;
+        let dy = new_y - self.origin_y;
+        if dx == 0 && dy == 0 {
+            return;
+        }
+        if dx.abs() <= 1 && dy.abs() <= 1 {
+            enc.push_scroll(dx, dy);
+            self.shift_cells(dx, dy);
+        } else {
+            self.cells.fill(ViewportCell::default());
+        }
+        self.origin_x = new_x;
+        self.origin_y = new_y;
+        enc.push_origin(new_x, new_y);
+    }
+
+    pub fn sync_viewport(
+        &mut self,
+        enc: &mut FrameEncoder,
+        world: &World,
+        view: ViewportParams<'_>,
+    ) {
+        let ViewportParams { ox, oy, radius, player_light, no_fog_of_war, chars } = view;
+        let r = radius.min(DIST as i32);
+        let mut char_grid: std::collections::HashMap<usize, &VisibleChar> =
+            std::collections::HashMap::with_capacity(chars.len());
+        for vc in chars {
+            let dx = vc.x - ox;
+            let dy = vc.y - oy;
+            if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
+                let cx = (DIST as i32 + dx) as usize;
+                let cy = (DIST as i32 + dy) as usize;
+                char_grid.insert(cx + cy * MAPDX, vc);
+            }
+        }
+        let mut tile_ef_grid: std::collections::HashMap<(i32, i32), u32> =
+            std::collections::HashMap::new();
+        for ef in &world.effects {
+            if let Some(pos) = ef.tile {
+                tile_ef_grid.entry(pos).or_insert(ef.nr as u32);
+            }
+        }
+        // Gather nearby light-emitting world items (torches, lamps, arcane pads) for O(1)-ish dynamic glow.
+        let mut local_lights: Vec<(i32, i32, i32)> = Vec::new();
+        for (&(ix, iy), wi) in &world.items {
+            if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
+                let power: i32 = wi
+                    .item
+                    .mods
+                    .iter()
+                    .filter(|(idx, val)| *idx as usize == V_LIGHT && *val > 0)
+                    .map(|(_, val)| *val as i32)
+                    .sum();
+                if power > 0 {
+                    local_lights.push((ix, iy, power));
+                }
+            }
+        }
+
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx.abs() + dy.abs() > DIST as i32 {
+                    continue;
+                }
+                let mx = ox + dx;
+                let my = oy + dy;
+                let cx = (DIST as i32 + dx) as usize;
+                let cy = (DIST as i32 + dy) as usize;
+                let cell_idx = cx + cy * MAPDX;
+                let prev = self.cells[cell_idx];
+
+                let t = world.map.get(mx, my);
+                let visible = no_fog_of_war
+                    || (dx.abs() <= 1 && dy.abs() <= 1)
+                    || world.map.has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
+
+                let (isprite, flags, ef0) = if !visible {
+                    (0u32, 0u32, 0u32)
+                } else {
+                    let item_opt = world.items.get(&(mx, my));
+                    let ispr = item_opt.map(|wi| wi.item.sprite).unwrap_or(0);
+
+                    // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
+                    let dist = dx.abs().max(dy.abs());
+                    let light_radius = if no_fog_of_war {
+                        36 + (player_light / 40).clamp(0, 8)
+                    } else {
+                        12 + (player_light / 35).clamp(0, 10)
+                    };
+                    let mut light =
+                        if dist <= light_radius { 1i32 } else { 1 + (dist - light_radius) / 2 };
+                    // Carve warm pools around nearby torches/lamps/glowing items.
+                    if light > 1 && !local_lights.is_empty() {
+                        let mut best_boost = 0i32;
+                        for &(lx, ly, power) in &local_lights {
+                            let ld = (mx - lx).abs().max((my - ly).abs());
+                            let lrad = (2 + power / 60).clamp(2, 5);
+                            if ld <= lrad {
+                                let boost = (lrad - ld + 2).min(6);
+                                if boost > best_boost {
+                                    best_boost = boost;
+                                }
+                            }
+                        }
+                        light -= best_boost;
+                    }
+                    let max_light = if no_fog_of_war { 6 } else { 12 };
+                    let mut fl = CMF_VISIBLE | (light.clamp(1, max_light) as u32);
+                    if (t.flags & MF_UNDERWATER) != 0 {
+                        fl |= CMF_UNDERWATER;
+                    }
+                    if let Some(wi) = item_opt {
+                        if (wi.item.flags & IF_TAKE) != 0 {
+                            fl |= CMF_TAKE;
+                        }
+                        if (wi.item.flags & IF_USE) != 0 {
+                            fl |= CMF_USE;
+                        }
+                    }
+                    if (t.flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 {
+                        fl |= CMF_LIGHT;
+                    }
+                    let ef = tile_ef_grid.get(&(mx, my)).copied().unwrap_or(0);
+                    (ispr, fl, ef)
+                };
+
+                let dg = (t.gsprite != prev.gsprite || t.gsprite2 != prev.gsprite2)
+                    .then_some((t.gsprite, t.gsprite2));
+                let df = (t.fsprite != prev.fsprite || t.fsprite2 != prev.fsprite2)
+                    .then_some((t.fsprite, t.fsprite2));
+                let di = (isprite != prev.isprite).then_some(isprite);
+                let dfl = (flags != prev.flags).then_some(flags);
+
+                if dg.is_some() || df.is_some() || di.is_some() || dfl.is_some() {
+                    enc.push_tile_diff(cell_idx, dg, df, di, dfl);
+                    self.cells[cell_idx].gsprite = t.gsprite;
+                    self.cells[cell_idx].gsprite2 = t.gsprite2;
+                    self.cells[cell_idx].fsprite = t.fsprite;
+                    self.cells[cell_idx].fsprite2 = t.fsprite2;
+                    self.cells[cell_idx].isprite = isprite;
+                    self.cells[cell_idx].flags = flags;
+                }
+
+                if ef0 != prev.ef0 {
+                    enc.push_tile_ef0(cell_idx, ef0);
+                    self.cells[cell_idx].ef0 = ef0;
+                }
+
+                let vc_opt = if visible { char_grid.get(&cell_idx) } else { None };
+                if let Some(vc) = vc_opt {
+                    if !self.known_names.contains(&vc.cn) {
+                        enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
+                        self.known_names.insert(vc.cn);
+                    }
+                    let c_changed = prev.cn != vc.cn
+                        || prev.csprite != vc.sprite
+                        || prev.action != vc.action
+                        || prev.duration != vc.duration
+                        || prev.dir != vc.dir
+                        || prev.health != vc.hp_pct
+                        || prev.mana != vc.mana_pct
+                        || prev.shield != vc.shield_pct
+                        || (vc.step == 0 && prev.step != 0);
+                    if c_changed {
+                        enc.push_tile_char(
+                            cell_idx,
+                            vc.sprite,
+                            vc.cn,
+                            vc.action,
+                            vc.duration,
+                            vc.step,
+                            vc.dir,
+                            vc.hp_pct,
+                            vc.mana_pct,
+                            vc.shield_pct,
+                        );
+                        let c = &mut self.cells[cell_idx];
+                        c.cn = vc.cn;
+                        c.csprite = vc.sprite;
+                        c.action = vc.action;
+                        c.duration = vc.duration;
+                        c.step = vc.step;
+                        c.dir = vc.dir;
+                        c.health = vc.hp_pct;
+                        c.mana = vc.mana_pct;
+                        c.shield = vc.shield_pct;
+                    } else if vc.duration > 1 {
+                        // Mirror client `auto_tick()` progression without redundant SV_MAP10 spam.
+                        self.cells[cell_idx].step = vc.step;
+                    }
+                } else if prev.cn != 0 {
+                    enc.push_tile_char_clear(cell_idx);
+                    let c = &mut self.cells[cell_idx];
+                    c.cn = 0;
+                    c.csprite = 0;
+                    c.action = 0;
+                    c.duration = 0;
+                    c.step = 0;
+                    c.dir = 0;
+                    c.health = 0;
+                }
+            }
+        }
+    }
+
+    pub fn sync_stats_and_items(&mut self, enc: &mut FrameEncoder, ch: &CharacterRecord) {
+        for v in 0..V_MAX {
+            let eff = ch.eff_values[v];
+            if self.sent_val[0][v] != eff {
+                enc.push_val(0, v as u8, eff);
+                self.sent_val[0][v] = eff;
+            }
+            let base = ch.base_values[v];
+            if self.sent_val[1][v] != base {
+                enc.push_val(1, v as u8, base);
+                self.sent_val[1][v] = base;
+            }
+        }
+
+        if self.sent_hp != ch.hp {
+            enc.push_hp(ch.hp);
+            self.sent_hp = ch.hp;
+        }
+        if self.sent_mana != ch.mana {
+            enc.push_mana(ch.mana);
+            self.sent_mana = ch.mana;
+        }
+        if self.sent_end != ch.endurance {
+            enc.push_endurance(ch.endurance);
+            self.sent_end = ch.endurance;
+        }
+        if self.sent_ls != ch.lifeshield {
+            enc.push_lifeshield(ch.lifeshield);
+            self.sent_ls = ch.lifeshield;
+        }
+        if self.sent_exp != ch.exp {
+            enc.push_exp(ch.exp);
+            self.sent_exp = ch.exp;
+        }
+        if self.sent_exp_used != ch.exp_used {
+            enc.push_exp_used(ch.exp_used);
+            self.sent_exp_used = ch.exp_used;
+        }
+        if self.sent_mil_exp != ch.mil_exp {
+            enc.push_mil_exp(ch.mil_exp);
+            self.sent_mil_exp = ch.mil_exp;
+        }
+        if self.sent_gold != ch.gold {
+            enc.push_gold(ch.gold);
+            self.sent_gold = ch.gold;
+        }
+
+        for (slot, sent) in self.sent_items.iter_mut().enumerate().take(INVENTORYSIZE) {
+            let (spr, fl) = match ch.inventory.get(slot).and_then(|o| o.as_ref()) {
+                Some(it) => (it.sprite, (it.flags & ITEM_WIRE_FLAGS_MASK) as u32),
+                None => (0, 0),
+            };
+            if *sent != (spr, fl) {
+                enc.push_setitem(slot as u8, spr, fl);
+                *sent = (spr, fl);
+            }
+        }
+
+        let (cspr, cfl) = match ch.citem.as_ref() {
+            Some(it) => (it.sprite, (it.flags & ITEM_WIRE_FLAGS_MASK) as u32),
+            None => (0, 0),
+        };
+        if self.sent_citem != (cspr, cfl) {
+            enc.push_setcitem(cspr, cfl);
+            self.sent_citem = (cspr, cfl);
+        }
+
+        if self.sent_prof != Some(ch.prof) {
+            enc.push_prof(&ch.prof);
+            self.sent_prof = Some(ch.prof);
+        }
+    }
+
+    pub fn get_light(ch: &CharacterRecord) -> i32 {
+        ch.eff_values[V_LIGHT] as i32
+    }
+}

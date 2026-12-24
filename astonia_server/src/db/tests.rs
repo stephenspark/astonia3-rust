@@ -1,0 +1,81 @@
+use super::*;
+
+#[test]
+fn sqlite_auth_create_delete_and_rates() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    store.seed_defaults().unwrap();
+
+    let (acc, ch) = store.authenticate("QAMage", "qamage").unwrap().unwrap();
+    assert!(acc.is_admin);
+    assert_eq!(ch.level, 23);
+    assert!(store.authenticate("QAMage", "wrong").unwrap().is_none());
+
+    let rates = store.load_rates().unwrap();
+    assert_eq!(rates, WorldRates::default());
+    assert_eq!(rates.exp_multiplier, 1);
+    assert_eq!(rates.skill_max, 500);
+    assert!(rates.auto_vip);
+
+    let mut updated = rates;
+    updated.exp_multiplier = 25;
+    updated.auto_vip = false;
+    store.save_rates(&updated).unwrap();
+    assert_eq!(store.load_rates().unwrap(), updated);
+
+    let cid = store.create_character("HeroOne", "secret1", "h@local", 1, false).unwrap();
+    assert!(cid > 0);
+    let (_, mut hero) = store.authenticate("heroone", "secret1").unwrap().unwrap();
+    hero.base_values[astonia_proto::V_ATTACK] = 17;
+    hero.inventory[astonia_proto::WN_RHAND] = Some(ItemInstance {
+        template_key: "sword1q1".into(),
+        name: "Sword".into(),
+        sprite: 10200,
+        flags: astonia_proto::IF_TAKE | astonia_proto::IF_WNRHAND,
+        ..ItemInstance::default()
+    });
+    hero.area_id = 3;
+    hero.bank_gold = 1234;
+    hero.prof[astonia_proto::P_ATHLETE] = 5;
+    hero.shrine_used[0] = 0x05;
+    hero.shrine_continuity = 85;
+    hero.depot[0] = Some(ItemInstance {
+        template_key: "healing_potion1".into(),
+        name: "Healing Potion".into(),
+        sprite: 10292,
+        flags: astonia_proto::IF_TAKE,
+        ..ItemInstance::default()
+    });
+    store.save_character(&hero).unwrap();
+    let (_, reloaded) = store.authenticate("HeroOne", "secret1").unwrap().unwrap();
+    assert_eq!(reloaded.base_values[astonia_proto::V_ATTACK], 17);
+    assert_eq!(reloaded.area_id, 3);
+    assert_eq!(reloaded.bank_gold, 1234);
+    assert_eq!(reloaded.prof[astonia_proto::P_ATHLETE], 5);
+    assert_eq!(reloaded.shrine_used[0], 0x05);
+    assert_eq!(reloaded.shrine_continuity, 85);
+    store.set_quest_progress(reloaded.id, "bear_hunt", QuestState::Active, 3).unwrap();
+    assert_eq!(
+        store.get_quest_progress(reloaded.id, "bear_hunt").unwrap(),
+        (QuestState::Active, 3)
+    );
+
+    let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
+    assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);
+    let cinfo = store.get_clan_info(clan_id as i64).unwrap().unwrap();
+    assert_eq!(cinfo.name, "IronGuard");
+    assert_eq!(cinfo.members.len(), 1);
+    store.leave_clan(reloaded.id).unwrap();
+    assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), 0);
+
+    store.send_mail("Alice", "HeroOne", "Meet at Aston!").unwrap();
+    let inbox = store.list_mail("heroone").unwrap();
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0].content, "Meet at Aston!");
+    assert_eq!(store.clear_mail("HeroOne").unwrap(), 1);
+    assert!(store.list_mail("HeroOne").unwrap().is_empty());
+    assert_eq!(reloaded.depot[0].as_ref().map(|i| i.sprite), Some(10292));
+    assert_eq!(reloaded.inventory[astonia_proto::WN_RHAND].as_ref().map(|i| i.sprite), Some(10200));
+    assert!(reloaded.has_saved_inventory);
+    assert!(store.delete_character("HeroOne", "secret1").unwrap());
+    assert!(store.authenticate("HeroOne", "secret1").unwrap().is_none());
+}

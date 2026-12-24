@@ -1,0 +1,508 @@
+[items.basis]
+name = ""
+sprite = 13018
+flags = ["IF_USE"]
+driver = 89
+arg = "00"
+
+[items.bone]
+name = "Bone"
+description = "A human leg bone."
+value = 1
+sprite = 13031
+flags = ["IF_TAKE", "IF_USE"]
+driver = 89
+arg = "01"
+id = "0x01000077"
+
+[items.bone_door1]
+name = "Bone Door"
+description = "A door made of bones."
+sprite = 13055
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.bone_door2]
+name = "Bone Door"
+description = "A door made of bones."
+sprite = 13057
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.bone_door3]
+name = "Bone Door"
+description = "A door made of bones."
+sprite = 13059
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.bone_door4]
+name = "Bone Door"
+description = "A door made of bones."
+sprite = 13061
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.bone_hint5]
+name = "Parchment"
+description = "USE to read"
+value = 100
+sprite = 21097
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 94
+arg = "05"
+
+[items.bone_hint6]
+name = "Parchment"
+description = "USE to read"
+value = 100
+sprite = 21097
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 94
+arg = "06"
+
+[items.bone_hint7]
+name = "Parchment"
+description = "USE to read"
+value = 100
+sprite = 21097
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 94
+arg = "07"
+
+[items.bone_hint8]
+name = "Parchment"
+description = "USE to read"
+value = 100
+sprite = 21097
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 94
+arg = "08"
+
+[items.bone_hint9]
+name = "Parchment"
+description = "USE to read"
+value = 100
+sprite = 21097
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 94
+arg = "09"
+
+[items.bone_light1]
+name = ""
+sprite = 13063
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.bone_light2]
+name = ""
+sprite = 13071
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.bone_light3]
+name = ""
+sprite = 13079
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.bone_light4]
+name = ""
+sprite = 13087
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.bone_light5]
+name = ""
+sprite = 13095
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.bone_wall]
+name = ""
+sprite = 13117
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 92
+
+[items.bone_wall2]
+name = ""
+sprite = 13123
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 92
+
+[items.bone_wall3]
+name = ""
+sprite = 13129
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 92
+
+[items.bone_wall4]
+name = ""
+sprite = 13135
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 92
+
+[items.bones_book1]
+name = "Book"
+description = "A huge metal book."
+sprite = 14210
+flags = ["IF_USE"]
+driver = 16
+arg = "27"
+
+[items.bones_book2]
+name = "Book"
+description = "A huge metal book."
+sprite = 14210
+flags = ["IF_USE"]
+driver = 16
+arg = "28"
+
+[items.bridge]
+name = "Bone"
+description = "A human leg bone."
+sprite = 13035
+flags = ["IF_TAKE", "IF_USE"]
+driver = 89
+arg = "05"
+id = "0x01000077"
+
+[items.holder1]
+name = ""
+sprite = 13103
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 91
+arg = "00"
+
+[items.holder2]
+name = ""
+sprite = 13104
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 91
+arg = "0001"
+
+[items.holder3]
+name = ""
+sprite = 13115
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 91
+arg = "0002"
+
+[items.holder3b]
+name = ""
+sprite = 13115
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 91
+arg = "0003"
+
+[items.ladder1]
+name = ""
+sprite = 51097
+flags = ["IF_USE"]
+driver = 90
+arg = "00"
+
+[items.ladder2]
+name = ""
+sprite = 50334
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 90
+arg = "01"
+
+[items.rune_book1]
+name = "Book of Simple Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "20"
+
+[items.rune_book2]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "21"
+
+[items.rune_book3a]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "22"
+
+[items.rune_book3b]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "23"
+
+[items.rune_book4a]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "24"
+
+[items.rune_book4b]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "25"
+
+[items.rune_book4c]
+name = "Book of Runes"
+description = "USE to read."
+sprite = 20789
+flags = ["IF_USE"]
+driver = 16
+arg = "26"
+
+[items.to_bones2]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "89002800000001"
+
+[items.to_bones3]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "b3003000000001"
+
+[items.to_bones4]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "2d007900000001"
+
+[items.to_bones5]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "6c005f00000001"
+
+[items.to_bones6]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "c7004800000001"
+
+[items.to_bones7]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "3e00ba00000001"
+
+[items.to_bones8]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "9f00b700000001"
+
+[items.to_bones9]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "ec00ac00000001"
+
+[items.to_exit]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "0c000800000001"
+
+[items.to_tower1]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "de00fa00110001"
+
+[items.to_tower2]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "af00fa00000001"
+
+[items.to_tower3]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "bf00f000000001"
+
+[items.to_tower4]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "d900fb00000001"
+
+[items.to_tower5]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "e600fb00000001"
+
+[items.to_tower6]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "f000f000000001"
+
+[items.to_tower7]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "c500db00000001"
+
+[items.to_tower8]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "d900db00000001"
+
+[items.to_tower9]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "af00c700000001"
+
+[items.tower2_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "b900fc00000001"
+
+[items.tower2_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "b900ea00000001"
+
+[items.tower3_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "c900f200000001"
+
+[items.tower3_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "c900e000000001"
+
+[items.tower4_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "d000f200000001"
+
+[items.tower4_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "d000e100000001"
+
+[items.tower5_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "ea00fc00000001"
+
+[items.tower5_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "ea00eb00000001"
+
+[items.tower6_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "f900fc00000001"
+
+[items.tower6_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "f900ea00000001"
+
+[items.tower7_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "c900d200000001"
+
+[items.tower7_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "b900d100000001"
+
+[items.tower8_down]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "d900d200000001"
+
+[items.tower8_up]
+name = ""
+sprite = 15540
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "e900d100000001"
+
+[items.tower_door1]
+name = ""
+sprite = 13150
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.tower_door2]
+name = ""
+sprite = 13152
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.work_sign]
+name = "Sign"
+description = "This part is not finished. Please come back after the next update."
+sprite = 50121
+flags = ["IF_USE"]

@@ -1,0 +1,172 @@
+[chars.edemon1]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 17, V_DEMON = 5, V_ENDURANCE = 10, V_HAND = 20, V_HP = 17, V_IMMUNITY = 20, V_INT = 17, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 17, V_WIS = 17 }
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon1_key1]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 17, V_DEMON = 5, V_ENDURANCE = 10, V_HAND = 20, V_HP = 17, V_IMMUNITY = 20, V_INT = 17, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 17, V_WIS = 17 }
+items = ["edemon_key1"]
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon2]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 20, V_DEMON = 10, V_ENDURANCE = 10, V_HAND = 23, V_HP = 20, V_IMMUNITY = 23, V_INT = 20, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 20, V_WIS = 20 }
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon2s]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;notsecure=1;"
+group = 3
+respawn = 120
+stats = { V_AGI = 20, V_DEMON = 10, V_ENDURANCE = 10, V_HAND = 23, V_HP = 20, V_IMMUNITY = 23, V_INT = 20, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 20, V_WIS = 20 }
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon3]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 25, V_DEMON = 15, V_ENDURANCE = 15, V_HAND = 28, V_HP = 25, V_IMMUNITY = 28, V_INT = 25, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 25, V_WIS = 25 }
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon3_circle]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 25, V_DEMON = 15, V_ENDURANCE = 15, V_HAND = 28, V_HP = 25, V_IMMUNITY = 28, V_INT = 25, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 25, V_WIS = 25 }
+items = ["edemon_key_circle"]
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon3_rect]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 25, V_DEMON = 15, V_ENDURANCE = 15, V_HAND = 28, V_HP = 25, V_IMMUNITY = 28, V_INT = 25, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 25, V_WIS = 25 }
+items = ["edemon_key_rect"]
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon3_strike]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 25, V_DEMON = 15, V_ENDURANCE = 15, V_HAND = 28, V_HP = 25, V_IMMUNITY = 28, V_INT = 25, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 25, V_WIS = 25 }
+items = ["edemon_key_strike"]
+spells = ["weapon_spell_33", "armor_spell_33", "light_spell_32"]
+
+[chars.edemon4]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 26, V_DEMON = 20, V_ENDURANCE = 15, V_HAND = 30, V_HP = 25, V_IMMUNITY = 30, V_INT = 27, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 27, V_WIS = 25 }
+spells = ["weapon_spell_43", "armor_spell_43", "light_spell_32"]
+
+[chars.edemon4_crystal]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 154
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 26, V_DEMON = 20, V_ENDURANCE = 15, V_HAND = 30, V_HP = 25, V_IMMUNITY = 30, V_INT = 27, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 27, V_WIS = 25 }
+items = ["edemon_crystal"]
+spells = ["weapon_spell_43", "armor_spell_43", "light_spell_32"]
+
+[chars.edemon5]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 155
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 30, V_DEMON = 25, V_ENDURANCE = 15, V_HAND = 33, V_HP = 25, V_IMMUNITY = 33, V_INT = 30, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 30, V_WIS = 25 }
+spells = ["weapon_spell_43", "armor_spell_43", "light_spell_32"]
+
+[chars.edemon5_orange]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 155
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 30, V_DEMON = 25, V_ENDURANCE = 15, V_HAND = 33, V_HP = 25, V_IMMUNITY = 33, V_INT = 30, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 30, V_WIS = 25 }
+spells = ["weapon_spell_43", "armor_spell_43", "light_spell_32"]
+
+[chars.edemon6]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 155
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+group = 3
+respawn = 120
+stats = { V_AGI = 35, V_DEMON = 30, V_ENDURANCE = 15, V_HAND = 40, V_HP = 30, V_IMMUNITY = 40, V_INT = 35, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 35, V_WIS = 30 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]
+
+[chars.edemon6s]
+name = "Earth Demon"
+description = "Eeek! A Demon!"
+sprite = 155
+flags = ["CF_NOBODY", "CF_INFRARED", "CF_EDEMON", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=0;chardist=40;stopdist=0;notsecure=1;mindist=2;"
+group = 3
+respawn = 120
+stats = { V_AGI = 35, V_DEMON = 30, V_ENDURANCE = 15, V_HAND = 40, V_HP = 30, V_IMMUNITY = 40, V_INT = 35, V_PERCEPT = 20, V_REGENERATE = 1, V_STR = 35, V_WIS = 30 }
+spells = ["weapon_spell_53", "armor_spell_53", "light_spell_32"]

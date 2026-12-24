@@ -1,7 +1,7 @@
-//! Authentic Astonia 3 `.itm` and `.chr` zone template loader.
-//! Reads Latin-1 template files from `zones/generic/` and `zones/<zone_id>/`.
+//! Astonia 3 TOML zone template loader (`items.toml` and `chars.toml`).
+//! Reads UTF-8 TOML files from `data/zones/generic/` and `data/zones/<zone_id>/`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::Path;
 
@@ -21,6 +21,7 @@ use astonia_proto::{
     V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_ARMS, WN_BELT,
     WN_BODY, WN_CLOAK, WN_FEET, WN_HEAD, WN_LEGS, WN_LHAND, WN_LRING, WN_NECK, WN_RHAND, WN_RRING,
 };
+use serde::Deserialize;
 
 #[derive(Clone, Debug, Default)]
 pub struct ItemTemplate {
@@ -54,6 +55,7 @@ pub struct CharTemplate {
     pub spells: Vec<String>,
     pub driver: u16,
     pub arg: String,
+    #[allow(dead_code)]
     pub group: u32,
     pub respawn: u32,
 }
@@ -120,31 +122,82 @@ pub struct TemplateCatalog {
     pub chars: HashMap<String, CharTemplate>,
 }
 
-fn read_latin1_file(path: &Path) -> Result<String, String> {
-    let raw = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-    Ok(raw.into_iter().map(|b| b as char).collect())
+#[derive(Deserialize)]
+struct ModEntry {
+    key: String,
+    value: i16,
 }
 
-fn strip_comment(line: &str) -> &str {
-    let mut in_quotes = false;
-    let bytes = line.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        if b == b'"' {
-            in_quotes = !in_quotes;
-        } else if b == b'#' && !in_quotes {
-            return &line[..i];
-        }
-    }
-    line
+#[derive(Deserialize)]
+struct ItemToml {
+    name: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    value: u32,
+    #[serde(default)]
+    sprite: u32,
+    #[serde(default)]
+    flags: Vec<String>,
+    #[serde(default)]
+    min_level: u8,
+    #[serde(default)]
+    max_level: u8,
+    #[serde(default)]
+    needs_class: u8,
+    #[serde(default)]
+    mods: Vec<ModEntry>,
+    #[serde(default)]
+    reqs: Vec<ModEntry>,
+    #[serde(default)]
+    driver: u16,
+    #[serde(default)]
+    arg: String,
+    #[serde(default)]
+    id: String,
 }
 
-fn unquote(val: &str) -> String {
-    let t = val.trim();
-    if let Some(inner) = t.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
-        inner.to_string()
-    } else {
-        t.to_string()
-    }
+#[derive(Deserialize)]
+struct ItemsFile {
+    items: BTreeMap<String, ItemToml>,
+}
+
+#[derive(Deserialize)]
+struct WornEntry {
+    slot: String,
+    item: String,
+}
+
+#[derive(Deserialize)]
+struct CharToml {
+    name: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    sprite: u32,
+    #[serde(default)]
+    flags: Vec<String>,
+    #[serde(default)]
+    stats: BTreeMap<String, i16>,
+    #[serde(default)]
+    worn: Vec<WornEntry>,
+    #[serde(default)]
+    items: Vec<String>,
+    #[serde(default)]
+    spells: Vec<String>,
+    #[serde(default)]
+    driver: u16,
+    #[serde(default)]
+    arg: String,
+    #[serde(default)]
+    group: u32,
+    #[serde(default)]
+    respawn: u32,
+}
+
+#[derive(Deserialize)]
+struct CharsFile {
+    chars: BTreeMap<String, CharToml>,
 }
 
 fn decode_hex_bytes(hex: &str) -> Vec<u8> {
@@ -322,219 +375,105 @@ impl TemplateCatalog {
     }
 
     pub fn load_dir(&mut self, dir: &Path) -> Result<(), String> {
-        let mut entries: Vec<_> = fs::read_dir(dir)
-            .map_err(|e| format!("failed to read template dir {}: {e}", dir.display()))?
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .collect();
-        entries.sort();
+        let items_path = dir.join("items.toml");
+        if items_path.is_file() {
+            let text = fs::read_to_string(&items_path)
+                .map_err(|e| format!("failed to read {}: {e}", items_path.display()))?;
+            let parsed: ItemsFile = toml::from_str(&text)
+                .map_err(|e| format!("failed to parse {}: {e}", items_path.display()))?;
+            for (key, raw) in parsed.items {
+                let mut flags = 0u64;
+                for f in &raw.flags {
+                    flags |= parse_item_flag(f);
+                }
+                let mut mods = [(0i16, 0i16); MAXMOD];
+                let mut idx = 0usize;
+                for m in &raw.mods {
+                    if let Some(vi) = parse_v_name(&m.key) {
+                        if idx < MAXMOD {
+                            mods[idx] = (vi as i16, m.value);
+                            idx += 1;
+                        }
+                    }
+                }
+                for r in &raw.reqs {
+                    if let Some(vi) = parse_v_name(&r.key) {
+                        if idx < MAXMOD {
+                            mods[idx] = (-(vi as i16), r.value);
+                            idx += 1;
+                        }
+                    }
+                }
+                let id = if raw.id.is_empty() {
+                    0
+                } else {
+                    u32::from_str_radix(raw.id.trim_start_matches("0x"), 16).unwrap_or(0)
+                };
+                self.items.insert(
+                    key.clone(),
+                    ItemTemplate {
+                        key,
+                        name: raw.name,
+                        description: raw.description,
+                        value: raw.value,
+                        sprite: raw.sprite,
+                        flags,
+                        min_level: raw.min_level,
+                        max_level: raw.max_level,
+                        needs_class: raw.needs_class,
+                        mods,
+                        driver: raw.driver,
+                        drdata: decode_hex_bytes(&raw.arg),
+                        id,
+                    },
+                );
+            }
+        }
 
-        for path in entries {
-            let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
-            if ext.eq_ignore_ascii_case("itm") {
-                let text = read_latin1_file(&path)?;
-                self.parse_itm_str(&text);
-            } else if ext.eq_ignore_ascii_case("chr") {
-                let text = read_latin1_file(&path)?;
-                self.parse_chr_str(&text);
+        let chars_path = dir.join("chars.toml");
+        if chars_path.is_file() {
+            let text = fs::read_to_string(&chars_path)
+                .map_err(|e| format!("failed to read {}: {e}", chars_path.display()))?;
+            let parsed: CharsFile = toml::from_str(&text)
+                .map_err(|e| format!("failed to parse {}: {e}", chars_path.display()))?;
+            for (key, raw) in parsed.chars {
+                let mut flags = 0u64;
+                for f in &raw.flags {
+                    flags |= parse_char_flag(f);
+                }
+                let mut base_values = [0i16; V_MAX];
+                for (sk, sv) in raw.stats {
+                    if let Some(vi) = parse_v_name(&sk) {
+                        base_values[vi] = sv;
+                    }
+                }
+                let mut worn = Vec::with_capacity(raw.worn.len());
+                for w in raw.worn {
+                    if let Some(slot) = parse_wn_slot(&w.slot) {
+                        worn.push((slot, w.item));
+                    }
+                }
+                self.chars.insert(
+                    key.clone(),
+                    CharTemplate {
+                        key,
+                        name: raw.name,
+                        description: raw.description,
+                        sprite: raw.sprite,
+                        flags,
+                        base_values,
+                        worn,
+                        items: raw.items,
+                        spells: raw.spells,
+                        driver: raw.driver,
+                        arg: raw.arg,
+                        group: raw.group,
+                        respawn: raw.respawn,
+                    },
+                );
             }
         }
         Ok(())
-    }
-
-    pub fn parse_itm_str(&mut self, text: &str) {
-        let mut cur: Option<ItemTemplate> = None;
-        let mut mod_idx = 0usize;
-        let mut pending_mod_idx: Option<i16> = None;
-
-        for raw_line in text.lines() {
-            let line = strip_comment(raw_line).trim();
-            if line.is_empty() {
-                continue;
-            }
-            if line == ";" {
-                if let Some(mut tpl) = cur.take() {
-                    if let Some(mi) = pending_mod_idx.take() {
-                        if mod_idx < MAXMOD {
-                            tpl.mods[mod_idx] = (mi, 0);
-                        }
-                    }
-                    self.items.insert(tpl.key.clone(), tpl);
-                }
-                mod_idx = 0;
-                pending_mod_idx = None;
-                continue;
-            }
-            if cur.is_none() {
-                if let Some(key) = line.strip_suffix(':') {
-                    let k = key.trim().to_string();
-                    if !k.is_empty() {
-                        cur = Some(ItemTemplate { key: k, ..ItemTemplate::default() });
-                        mod_idx = 0;
-                        pending_mod_idx = None;
-                    }
-                }
-                continue;
-            }
-            let Some((k, v)) = line.split_once('=') else {
-                continue;
-            };
-            let key = k.trim();
-            let val = v.trim();
-            let Some(tpl) = cur.as_mut() else { continue };
-            match key {
-                "name" => tpl.name = unquote(val),
-                "description" => tpl.description = unquote(val),
-                "value" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        tpl.value = n;
-                    }
-                }
-                "sprite" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        tpl.sprite = n;
-                    }
-                }
-                "flag" => tpl.flags |= parse_item_flag(val),
-                "min_level" => {
-                    if let Ok(n) = val.parse::<u8>() {
-                        tpl.min_level = n;
-                    }
-                }
-                "max_level" => {
-                    if let Ok(n) = val.parse::<u8>() {
-                        tpl.max_level = n;
-                    }
-                }
-                "needs_class" => {
-                    if let Ok(n) = val.parse::<u8>() {
-                        tpl.needs_class = n;
-                    }
-                }
-                "driver" => {
-                    if let Ok(n) = val.parse::<u16>() {
-                        tpl.driver = n;
-                    }
-                }
-                "ID" => {
-                    if let Ok(n) = u32::from_str_radix(val.trim_start_matches("0x"), 16) {
-                        tpl.id = n;
-                    }
-                }
-                "arg" => {
-                    tpl.drdata = decode_hex_bytes(&unquote(val));
-                }
-                "mod_index" => {
-                    if let Some(vi) = parse_v_name(val) {
-                        pending_mod_idx = Some(vi as i16);
-                    }
-                }
-                "req_index" => {
-                    if let Some(vi) = parse_v_name(val) {
-                        pending_mod_idx = Some(-(vi as i16));
-                    }
-                }
-                "mod_value" | "req_value" => {
-                    if let (Some(mi), Ok(mv)) = (pending_mod_idx.take(), val.parse::<i16>()) {
-                        if mod_idx < MAXMOD {
-                            tpl.mods[mod_idx] = (mi, mv);
-                            mod_idx += 1;
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        if let Some(tpl) = cur.take() {
-            self.items.insert(tpl.key.clone(), tpl);
-        }
-    }
-
-    pub fn parse_chr_str(&mut self, text: &str) {
-        let mut cur: Option<CharTemplate> = None;
-
-        for raw_line in text.lines() {
-            let line = strip_comment(raw_line).trim();
-            if line.is_empty() {
-                continue;
-            }
-            if line == ";" {
-                if let Some(tpl) = cur.take() {
-                    self.chars.insert(tpl.key.clone(), tpl);
-                }
-                continue;
-            }
-            if cur.is_none() {
-                if let Some(key) = line.strip_suffix(':') {
-                    let k = key.trim().to_string();
-                    if !k.is_empty() {
-                        cur = Some(CharTemplate { key: k, ..CharTemplate::default() });
-                    }
-                }
-                continue;
-            }
-            let Some((k, v)) = line.split_once('=') else {
-                continue;
-            };
-            let key = k.trim();
-            let val = v.trim();
-            let Some(tpl) = cur.as_mut() else { continue };
-            match key {
-                "name" => tpl.name = unquote(val),
-                "description" => tpl.description = unquote(val),
-                "sprite" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        tpl.sprite = n;
-                    }
-                }
-                "flag" => tpl.flags |= parse_char_flag(val),
-                "driver" => {
-                    if let Ok(n) = val.parse::<u16>() {
-                        tpl.driver = n;
-                    }
-                }
-                "arg" => tpl.arg = unquote(val),
-                "group" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        tpl.group = n;
-                    }
-                }
-                "respawn" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        tpl.respawn = n;
-                    }
-                }
-                "item" => {
-                    let item_key = unquote(val);
-                    if !item_key.is_empty() {
-                        tpl.items.push(item_key);
-                    }
-                }
-                "spell" => {
-                    let spell_key = unquote(val);
-                    if !spell_key.is_empty() {
-                        tpl.spells.push(spell_key);
-                    }
-                }
-                other if other.starts_with("V_") => {
-                    if let (Some(vi), Ok(n)) = (parse_v_name(other), val.parse::<i16>()) {
-                        tpl.base_values[vi] = n;
-                    }
-                }
-                other if other.starts_with("WN_") => {
-                    if let Some(slot) = parse_wn_slot(other) {
-                        let item_key = unquote(val);
-                        if !item_key.is_empty() {
-                            tpl.worn.push((slot, item_key));
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        if let Some(tpl) = cur.take() {
-            self.chars.insert(tpl.key.clone(), tpl);
-        }
     }
 }
 
@@ -544,11 +483,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_zones() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("Astonia_3_Server")
-            .join("zones")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("data").join("zones")
     }
 
     #[test]
@@ -582,5 +517,26 @@ mod tests {
         let sw = &cat.items["sword1q1"];
         assert!(sw.flags & IF_WNRHAND != 0);
         assert!(sw.mods.iter().any(|&(mi, mv)| mi == V_WEAPON as i16 && mv > 0));
+    }
+
+    #[test]
+    fn loads_all_repo_zone_toml_templates() {
+        let zones = repo_zones();
+        let mut dirs: Vec<_> =
+            fs::read_dir(&zones).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        dirs.sort();
+        let mut loaded_items = 0usize;
+        let mut loaded_chars = 0usize;
+        for dir in dirs {
+            if !dir.is_dir() {
+                continue;
+            }
+            let mut cat = TemplateCatalog::default();
+            cat.load_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            loaded_items += cat.items.len();
+            loaded_chars += cat.chars.len();
+        }
+        assert_eq!(loaded_items, 4210);
+        assert_eq!(loaded_chars, 1282);
     }
 }

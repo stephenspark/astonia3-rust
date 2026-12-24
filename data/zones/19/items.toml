@@ -1,0 +1,198 @@
+[items.dice0]
+name = "Dice"
+description = "Three simple dice made of bone."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "00"
+
+[items.dice1]
+name = "Dice"
+description = "Three dice made of bone."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "01"
+
+[items.dice2]
+name = "Dice"
+description = "Three intricate dice made of bone."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "02"
+
+[items.dice3]
+name = "Dice"
+description = "Three simple dice made of ivory."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "03"
+
+[items.dice4]
+name = "Dice"
+description = "Three dice made of ivory."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "04"
+
+[items.dice5]
+name = "Dice"
+description = "Three intricate dice made of ivory."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "05"
+
+[items.dice6]
+name = "Dice"
+description = "Three beautiful dice made of ivory."
+value = 100
+sprite = 13207
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 95
+arg = "06"
+
+[items.gate_to_mountain]
+name = ""
+sprite = 23138
+flags = ["IF_USE"]
+driver = 10
+arg = "53004b00000001"
+
+[items.gate_to_underground]
+name = ""
+sprite = 23138
+flags = ["IF_USE"]
+driver = 10
+arg = "60008700000001"
+
+[items.golem_immuntiy_spell]
+name = ""
+mods = [{ key = "V_IMMUNITY", value = 30 }]
+
+[items.kir_chest66]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "428e0000011800"
+
+[items.kir_key]
+name = "Kir-Key"
+description = "A key from the underground Kir temple."
+value = 25
+sprite = 23273
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100008e"
+
+[items.kir_statue]
+name = "Golden Statue"
+description = "A golden statue of Kir, the founder of the Monastery of Kir."
+value = 1000
+sprite = 23267
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0100008d"
+
+[items.link_to_exkordon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "0d007d00110001"
+
+[items.monk_door1a]
+name = "Door"
+description = "A door."
+sprite = 23140
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 187
+
+[items.monk_door1b]
+name = "Door"
+description = "A door."
+sprite = 23142
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 187
+
+[items.monk_door2a]
+name = "Door"
+description = "A door."
+sprite = 23144
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 187
+
+[items.monk_door2b]
+name = "Door"
+description = "A door."
+sprite = 23146
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 187
+
+[items.next_sign]
+name = "Sign"
+description = "The area will continue here in a week or so."
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.salt100]
+name = "Salt"
+description = "100 ounces of Salt."
+value = 1000
+sprite = 13210
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 96
+arg = "64000000"
+id = "0x0100008b"
+
+[items.salt1000]
+name = "Salt"
+description = "1000 ounces of Salt."
+value = 10000
+sprite = 13211
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 96
+arg = "e8030000"
+id = "0x0100008b"
+
+[items.saltmine_door]
+name = "Door"
+description = "A door leading somewhere thou canst not go."
+sprite = 23163
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 188
+arg = "03"
+
+[items.saltmine_ladder]
+name = "Ladder"
+description = "A wooden ladder leading down to the salt."
+sprite = 50332
+flags = ["IF_USE"]
+driver = 188
+arg = "01"
+
+[items.saltmine_saltbag]
+name = "Saltbag"
+description = "A bag filled with Salt."
+sprite = 16174
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 188
+arg = "02"
+
+[items.treasure_66]
+name = "Letter"
+description = "USE to read."
+value = 5
+sprite = 50011
+flags = ["IF_USE", "IF_TAKE", "IF_QUEST"]
+driver = 16
+arg = "29"
+id = "0x0100008f"

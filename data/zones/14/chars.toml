@@ -1,0 +1,28 @@
+[chars.enemy]
+name = "Dark Skeleton"
+description = "Dark, greenish bones animated by the Wizard of Yendor."
+sprite = 299
+flags = ["CF_INFRARED", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=80;"
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+
+[chars.master]
+name = "Apprentice"
+description = "The apprentice of the Wizard of Yendor."
+sprite = 13
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_NOGIVE", "CF_ALIVE"]
+driver = 53
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 20, V_BODYCONTROL = 1, V_DAGGER = 20, V_ENDURANCE = 20, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 20, V_IMMUNITY = 20, V_INT = 20, V_MAGICSHIELD = 20, V_MANA = 20, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 20, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 20 }
+
+[chars.wizard]
+name = "Wizard of Yendor"
+description = "Some demonic might destroyed this man and re-animated his body."
+sprite = 324
+flags = ["CF_INFRARED", "CF_UNDEAD", "CF_RESPAWN", "CF_DEMON"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=80;"
+stats = { V_AGI = 115, V_BARTER = 1, V_BLESS = 115, V_DAGGER = 115, V_ENDURANCE = 60, V_FIREBALL = 115, V_FREEZE = 115, V_HP = 100, V_IMMUNITY = 115, V_INT = 115, V_MAGICSHIELD = 115, V_MANA = 115, V_MEDITATE = 20, V_PERCEPT = 100, V_REGENERATE = 20, V_STEALTH = 1, V_STR = 115, V_WIS = 115 }
+worn = [{ slot = "WN_RHAND", item = "dagger10q1" }]
+items = ["rd100_key"]
+spells = ["mage_fire60", "base_spell50"]

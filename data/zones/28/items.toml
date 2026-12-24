@@ -1,0 +1,1119 @@
+[items.PressurePlate_1a]
+name = "Pressure Plate"
+flags = ["IF_STEPACTION"]
+driver = 6
+arg = "f8ec"
+
+[items.WS_Bear_Head]
+name = "Bear Head"
+description = "A Head, clearly belonging to an Ex-Bear"
+sprite = 11171
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000010"
+
+[items.WS_Hunter_Belt]
+name = "Belt of the Hunter"
+description = "A strong yet magical belt."
+sprite = 10452
+flags = ["IF_TAKE", "IF_WNBELT", "IF_QUEST", "IF_NOENHANCE"]
+min_level = 46
+mods = [{ key = "V_STEALTH", value = 15 }, { key = "V_PERCEPT", value = 15 }, { key = "V_SPEEDSKILL", value = 15 }]
+
+[items.WS_Lake_Lord_Chest_ID94]
+name = "Large Chest"
+description = "A magical chest, you need a magical item to open this chest."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5e0e0000080000"
+
+[items.WS_Lake_Lord_Key]
+name = "Magical Lake Stone"
+description = "You feel magic in this item, you wonder what it could be used for."
+sprite = 15133
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000e"
+
+[items.WS_Pier_Climb_1]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8400c900000001"
+
+[items.WS_Pier_Climb_10]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8500c100000001"
+
+[items.WS_Pier_Climb_2]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8400c700000001"
+
+[items.WS_Pier_Climb_3]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8400c500000001"
+
+[items.WS_Pier_Climb_4]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8400c300000001"
+
+[items.WS_Pier_Climb_5]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8400c100000001"
+
+[items.WS_Pier_Climb_6]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8500c900000001"
+
+[items.WS_Pier_Climb_7]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8500c700000001"
+
+[items.WS_Pier_Climb_8]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8500c500000001"
+
+[items.WS_Pier_Climb_9]
+name = "Pier Stand"
+description = "This Pier leg looks climbable"
+sprite = 15054
+flags = ["IF_USE"]
+driver = 10
+arg = "8500c300000001"
+
+[items.WS_Pier_Fall_1]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005500000001"
+
+[items.WS_Pier_Fall_10]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005500000001"
+
+[items.WS_Pier_Fall_11]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005400000001"
+
+[items.WS_Pier_Fall_12]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005300000001"
+
+[items.WS_Pier_Fall_13]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005200000001"
+
+[items.WS_Pier_Fall_14]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005100000001"
+
+[items.WS_Pier_Fall_15]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1005000000001"
+
+[items.WS_Pier_Fall_16]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1004f00000001"
+
+[items.WS_Pier_Fall_17]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1004e00000001"
+
+[items.WS_Pier_Fall_18]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d1004d00000001"
+
+[items.WS_Pier_Fall_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "d0004c00000001"
+
+[items.WS_Pier_Fall_2]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005400000001"
+
+[items.WS_Pier_Fall_20]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "cf004c00000001"
+
+[items.WS_Pier_Fall_3]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005300000001"
+
+[items.WS_Pier_Fall_4]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005200000001"
+
+[items.WS_Pier_Fall_5]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005100000001"
+
+[items.WS_Pier_Fall_6]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce005000000001"
+
+[items.WS_Pier_Fall_7]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce004f00000001"
+
+[items.WS_Pier_Fall_8]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce004e00000001"
+
+[items.WS_Pier_Fall_9]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "ce004d00000001"
+
+[items.WS_Pier_Lake_Light]
+name = ""
+sprite = 22063
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 60 }]
+
+[items.WS_Robber_Boss_Lair_Door]
+name = ""
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000b000008"
+
+[items.WS_Robber_Boss_Lair_Key]
+name = "Boss Lair Key"
+description = "Robber Quest Boss Lair Key"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000b"
+
+[items.WS_Robber_Boss_Master_Door]
+name = ""
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000c000008"
+
+[items.WS_Robber_Boss_Master_Key]
+name = "Boss Master Key"
+description = "Robber Quest Boss Master Key"
+sprite = 11019
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000c"
+
+[items.WS_Robber_Key_Area1]
+name = "Robber Key Area 1"
+description = "Key for Robbers Area 1 in Brannington"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000001"
+
+[items.WS_Robber_Key_Area2]
+name = "Robber Key Area 2"
+description = "Key for Robbers Area 2 in Brannington"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000002"
+
+[items.WS_Robber_Quest_Key_1]
+name = "Robber Quest Key 1"
+description = "Robber Quest Key 1"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000003"
+
+[items.WS_Robber_Quest_Key_2]
+name = "Robber Quest Key 2"
+description = "Robber Quest Key 2"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000004"
+
+[items.WS_Robber_Quest_Key_3]
+name = "Robber Quest Key 3"
+description = "Robber Quest Key 3"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000005"
+
+[items.WS_Robber_Quest_Key_4]
+name = "Robber Quest Key 4"
+description = "Robber Quest Key 4"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000006"
+
+[items.WS_Robber_Quest_Key_5]
+name = "Robber Quest Key 5"
+description = "Robber Quest Key 5"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000007"
+
+[items.WS_Robber_Quest_Key_6]
+name = "Robber Quest Key 6"
+description = "Robber Quest Key 6"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000008"
+
+[items.WS_Robber_Quest_Key_7]
+name = "Robber Quest Key 7"
+description = "Robber Quest Key 7"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000009"
+
+[items.WS_Robber_Quest_Key_8]
+name = "Robber Quest Key 8"
+description = "Robber Quest Key 8"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000a"
+
+[items.WS_sewer_door1]
+name = ""
+sprite = 22487
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0002000008"
+
+[items.WS_wood_door_ds]
+name = ""
+sprite = 20154
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0001000008"
+
+[items.WS_wood_door_ls]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0001000008"
+
+[items.gold_2000]
+name = "Pile of Gold"
+description = "2000 units of Gold"
+value = 50000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02d0070000"
+
+[items.mr_wood_door_ds1]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0003000008"
+
+[items.mr_wood_door_ds2]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0004000008"
+
+[items.mr_wood_door_ds3]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0005000008"
+
+[items.mr_wood_door_ds4]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0006000008"
+
+[items.mr_wood_door_ds5]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0007000008"
+
+[items.mr_wood_door_ds6]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0008000008"
+
+[items.mr_wood_door_ds7]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0009000008"
+
+[items.mr_wood_door_ds8]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000a000008"
+
+[items.robber_teleport10a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fc00b600000001"
+
+[items.robber_teleport10b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "f9009800000001"
+
+[items.robber_teleport11a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fc00dc00000001"
+
+[items.robber_teleport11b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "fd00e600000001"
+
+[items.robber_teleport1a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "e800e600000001"
+
+[items.robber_teleport1b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "aa00be001d0001"
+
+[items.robber_teleport2a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "cc009900000001"
+
+[items.robber_teleport2b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "bc00cc00000001"
+
+[items.robber_teleport3a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "d5009900000001"
+
+[items.robber_teleport3b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "bd00ca00000001"
+
+[items.robber_teleport4a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "ea009800000001"
+
+[items.robber_teleport4b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "c000c400000001"
+
+[items.robber_teleport5a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "f8008900000001"
+
+[items.robber_teleport5b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "be00ba00000001"
+
+[items.robber_teleport6a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "eb007e00000001"
+
+[items.robber_teleport6b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "c900cc00000001"
+
+[items.robber_teleport7a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fc006800000001"
+
+[items.robber_teleport7b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "cd00ca00000001"
+
+[items.robber_teleport8a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "cc007100000001"
+
+[items.robber_teleport8b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "c900c400000001"
+
+[items.robber_teleport9a]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "c2007300000001"
+
+[items.robber_teleport9b]
+name = "Ladder"
+description = "A Ladder, you look up and see light"
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "cd00ba00000001"
+
+[items.sewer_door2]
+name = ""
+sprite = 22489
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.to_brannington]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "c300fa001d0001"
+
+[items.to_exkordon]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "46000400110001"
+
+[items.to_ws_robber]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "e800e6001c0001"
+
+[items.treasure_85]
+name = "Broklin's Pickaxe"
+description = "The favourite Pickaxe of Branningtons Chief Miner."
+sprite = 15107
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000d"
+
+[items.treasure_86]
+name = "Boss Lair Key"
+description = "Robber Quest Boss Lair Key"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000b"
+
+[items.treasure_87]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_88]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_89]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_90]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_91]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_92]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_93]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_94]
+name = "The Aristocrat's Amulet"
+description = "An amulet belonging to an Aristocrat."
+sprite = 10436
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0800000f"
+
+[items.underwater_potion]
+name = "Potion"
+description = "A flask containing air bubbles."
+sprite = 11188
+flags = ["IF_USE", "IF_LABITEM", "IF_TAKE", "IF_QUEST"]
+driver = 123
+arg = "01"
+
+[items.walldoor_1a]
+name = ""
+sprite = 59193
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ws_robber_chest_ID85]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21301
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "55000000080000"
+
+[items.ws_robber_chest_ID86]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "560a0000080000"
+
+[items.ws_robber_chest_ID87]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "570a0000081800"
+
+[items.ws_robber_chest_ID88]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "580a0000081800"
+
+[items.ws_robber_chest_ID89]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "590a0000081800"
+
+[items.ws_robber_chest_ID90]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5a0a0000081800"
+
+[items.ws_robber_chest_ID91]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5b0a0000081800"
+
+[items.ws_robber_chest_ID92]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5c0a0000081800"
+
+[items.ws_robber_chest_ID93]
+name = "Large Chest"
+description = "A solid Chest, it looks unbreakable"
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5d0a0000081800"
+
+[items.ws_robber_chest_rand_1]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21320
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_10]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21322
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_11]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21322
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_12]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21322
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_13]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21323
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_14]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21323
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_15]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21323
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_16]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21323
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_17]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21324
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_18]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21324
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_19]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21324
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_2]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21320
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_20]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21324
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_21]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_22]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_23]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_24]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_25]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_26]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21326
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_27]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21326
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_28]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21326
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_29]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21326
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_3]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21320
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_30]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21327
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_31]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21327
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_32]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21327
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_33]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21327
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_34]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21321
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_35]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21325
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_36]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21298
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_37]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21299
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_38]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21300
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_39]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21298
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_4]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21320
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_40]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21299
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_41]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21300
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_42]
+name = "Workbench"
+description = "A solid workbench, no doubt used to sort out the swag bags."
+sprite = 21301
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_5]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21321
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_6]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21321
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_7]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21321
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_8]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21321
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"
+
+[items.ws_robber_chest_rand_9]
+name = "Shelves"
+description = "Rickety shelves containing all manner of items."
+sprite = 21322
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 34
+arg = "5005"

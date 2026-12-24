@@ -1,0 +1,850 @@
+[chars.city_asturin]
+name = "Asturin"
+description = "A young man with dark brown eyes."
+sprite = 208
+flags = ["CF_RESPAWN", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 19
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.city_dolf]
+name = "Dolf"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 203
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["staff1q1", "staff1q2", "staff1q3", "staff2q1", "staff2q2", "staff2q3", "dagger1q1", "dagger1q2", "dagger1q3", "dagger2q1", "dagger2q2", "dagger2q3", "sword1q1", "sword1q2", "sword1q3", "sword2q1", "sword2q2", "sword2q3", "twohanded1q1", "twohanded1q2", "twohanded1q3", "twohanded2q1", "twohanded2q2", "twohanded2q3"]
+
+[chars.city_egbert]
+name = "Egbert"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 202
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["armor1q1", "armor1q2", "armor1q3", "armor2q1", "armor2q2", "armor2q3", "helmet1q1", "helmet1q2", "helmet1q3", "helmet2q1", "helmet2q2", "helmet2q3", "sleeves1q1", "sleeves1q2", "sleeves1q3", "sleeves2q1", "sleeves2q2", "sleeves2q3", "leggings1q1", "leggings1q2", "leggings1q3", "leggings2q1", "leggings2q2", "leggings2q3"]
+
+[chars.city_fred]
+name = "Fred"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 200
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["village_apple", "healing_potion1", "healing_potion2", "mana_potion1", "mana_potion2", "recall_scroll1", "recall_scroll2", "recall_scroll3", "recall_scroll4", "brown_hat", "brown_cape", "boots", "vest", "trousers", "torch"]
+
+[chars.city_reskin]
+name = "Reskin"
+description = "A man of middle age, middle stature and average looks."
+sprite = 205
+flags = ["CF_MALE", "CF_HASNAME", "CF_NOATTACK", "CF_IMMORTAL", "CF_ALIVE"]
+driver = 20
+group = 1
+stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 15, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 20, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 15, V_PERCEPT = 13, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 20, V_SWORD = 15, V_TACTICS = 13, V_TWOHAND = 1, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }]
+
+[chars.city_thief_guard]
+name = "Thief Guard"
+description = "A guard, belonging to the Thieves Guild."
+sprite = 209
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "helpid=3;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.direwolf]
+name = "Dire Wolf"
+description = "A fierce looking dire wolf."
+sprite = 550
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=20;startdist=0;chardist=24;stopdist=40;"
+group = 2
+stats = { V_AGI = 85, V_ATTACK = 90, V_BODYCONTROL = 60, V_ENDURANCE = 70, V_HAND = 90, V_HP = 80, V_IMMUNITY = 90, V_INT = 85, V_PARRY = 90, V_PERCEPT = 70, V_SPEEDSKILL = 60, V_STR = 85, V_TACTICS = 85, V_WARCRY = 90, V_WIS = 85 }
+spells = ["weapon_spell_103", "armor_spell_103", "base_spell35", "warrior_hand35", "warcry_spell35"]
+
+[chars.exp2_skelly_fire]
+name = "Fire Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 173
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 7, V_BODYCONTROL = 4, V_ENDURANCE = 10, V_FIREBALL = 7, V_HAND = 2, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 7, V_PERCEPT = 4, V_REGENERATE = 1, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 10, V_TACTICS = 4, V_TWOHAND = 7, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.exp2_skelly_high]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 123
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 9, V_BODYCONTROL = 6, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 9, V_INT = 10, V_PARRY = 9, V_PERCEPT = 2, V_SPEEDSKILL = 6, V_STEALTH = 2, V_STR = 13, V_TACTICS = 6, V_TWOHAND = 9, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+
+[chars.exp2_skelly_ice]
+name = "Ice Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 174
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 7, V_BODYCONTROL = 4, V_ENDURANCE = 10, V_FREEZE = 7, V_HAND = 2, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 7, V_PERCEPT = 4, V_REGENERATE = 1, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 10, V_TACTICS = 4, V_TWOHAND = 7, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.exp2_skelly_low]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 121
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 7, V_BODYCONTROL = 4, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_PARRY = 7, V_PERCEPT = 4, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 10, V_TACTICS = 4, V_TWOHAND = 7, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.exp2_skelly_med]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 122
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 45
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 8, V_BODYCONTROL = 5, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 8, V_INT = 10, V_PARRY = 8, V_PERCEPT = 4, V_SPEEDSKILL = 5, V_STEALTH = 4, V_STR = 10, V_TACTICS = 5, V_TWOHAND = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }]
+
+[chars.exp_skelly_high]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 123
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 8, V_BODYCONTROL = 4, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 8, V_INT = 10, V_PARRY = 8, V_PERCEPT = 2, V_SPEEDSKILL = 4, V_STEALTH = 2, V_STR = 10, V_TACTICS = 6, V_TWOHAND = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }]
+
+[chars.exp_skelly_low]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 121
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 60
+stats = { V_AGI = 10, V_ARMORSKILL = 2, V_ATTACK = 6, V_BODYCONTROL = 2, V_ENDURANCE = 10, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_PARRY = 6, V_PERCEPT = 2, V_SPEEDSKILL = 2, V_STEALTH = 2, V_STR = 10, V_SWORD = 6, V_TACTICS = 4, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.exp_skelly_med]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 122
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 90
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 7, V_BODYCONTROL = 2, V_ENDURANCE = 10, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_PARRY = 7, V_PERCEPT = 2, V_SPEEDSKILL = 2, V_STEALTH = 2, V_STR = 10, V_TACTICS = 4, V_TWOHAND = 7, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }]
+
+[chars.guild_assassin]
+name = "Guild Assassin"
+description = "A certified Guild Assassin."
+sprite = 213
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 10, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 13, V_SWORD = 1, V_TACTICS = 7, V_TWOHAND = 10, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.guild_assassin2]
+name = "Guild Assassin"
+description = "A certified Guild Assassin."
+sprite = 214
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 10, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 10, V_PERCEPT = 5, V_REGENERATE = 1, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 13, V_SWORD = 1, V_TACTICS = 7, V_TWOHAND = 10, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }]
+
+[chars.guild_master]
+name = "Guild Master"
+description = "A certified Guild Master."
+sprite = 215
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 11, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 12, V_INT = 10, V_PARRY = 11, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 13, V_SWORD = 11, V_TACTICS = 8, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["guild_key1"]
+
+[chars.guild_thief]
+name = "Guild Thief"
+description = "A certified Guild Thief."
+sprite = 210
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 9, V_BARTER = 1, V_BODYCONTROL = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 9, V_INT = 10, V_PARRY = 9, V_PERCEPT = 4, V_REGENERATE = 1, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 13, V_SWORD = 9, V_TACTICS = 6, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.guild_thief2]
+name = "Guild Thief"
+description = "A certified Guild Thief."
+sprite = 211
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 9, V_BARTER = 1, V_BODYCONTROL = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 9, V_INT = 10, V_PARRY = 9, V_PERCEPT = 4, V_REGENERATE = 1, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 13, V_SWORD = 9, V_TACTICS = 6, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.guild_thief3]
+name = "Guild Thief"
+description = "A certified Guild Thief."
+sprite = 212
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 9, V_BARTER = 1, V_BODYCONTROL = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 9, V_INT = 10, V_PARRY = 9, V_PERCEPT = 4, V_REGENERATE = 1, V_SPEEDSKILL = 4, V_STEALTH = 4, V_STR = 13, V_SWORD = 9, V_TACTICS = 6, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.knight_castle_fighter]
+name = "Yoakin"
+description = "A huge man wearing bulky armor."
+sprite = 6
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 9
+group = 1
+stats = { V_AGI = 99, V_ARMORSKILL = 99, V_ATTACK = 99, V_BARTER = 25, V_BODYCONTROL = 75, V_DAGGER = 50, V_ENDURANCE = 99, V_HAND = 25, V_HP = 99, V_IMMUNITY = 99, V_INT = 30, V_PARRY = 99, V_PERCEPT = 75, V_REGENERATE = 99, V_SPEEDSKILL = 75, V_STEALTH = 25, V_STR = 99, V_SURROUND = 75, V_SWORD = 75, V_TACTICS = 75, V_TWOHAND = 99, V_WARCRY = 75, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "twohanded10q3" }, { slot = "WN_HEAD", item = "helmet10q3" }, { slot = "WN_BODY", item = "armor10q3" }, { slot = "WN_LEGS", item = "leggings10q3" }, { slot = "WN_ARMS", item = "sleeves10q3" }]
+
+[chars.knight_castle_james]
+name = "James"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 12
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.knight_castle_lydia]
+name = "Lydia"
+description = "A young woman with beautiful blue eyes."
+sprite = 148
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_FEMALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 16
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+
+[chars.knight_castle_mage]
+name = "Gwendylon"
+description = "An old man in white, flowing robes. He seems to be very, very old, and very wise."
+sprite = 13
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 8
+group = 1
+stats = { V_AGI = 30, V_BARTER = 25, V_BLESS = 99, V_DAGGER = 50, V_ENDURANCE = 25, V_FIREBALL = 99, V_FLASH = 99, V_FREEZE = 99, V_HAND = 25, V_HEAL = 99, V_HP = 25, V_IMMUNITY = 99, V_INT = 99, V_MAGICSHIELD = 99, V_MANA = 99, V_MEDITATE = 99, V_PERCEPT = 75, V_STAFF = 50, V_STEALTH = 25, V_STR = 30, V_WIS = 99 }
+worn = [{ slot = "WN_RHAND", item = "staff6q3" }]
+
+[chars.knight_castle_nook]
+name = "Nook"
+description = "Nook grins at you."
+sprite = 204
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_QUESTITEM", "CF_ALIVE"]
+driver = 15
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+
+[chars.knight_castle_talaman]
+name = "Talaman"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 201
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 22
+arg = "dir=5;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.mad_guiwynn]
+name = "Guiwynn"
+description = "A lady of maybe forty years."
+sprite = 150
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_FEMALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 21
+group = 1
+stats = { V_AGI = 12, V_BARTER = 5, V_BLESS = 12, V_DAGGER = 12, V_ENDURANCE = 12, V_FIREBALL = 10, V_FLASH = 12, V_FREEZE = 10, V_HAND = 5, V_HEAL = 10, V_HP = 12, V_IMMUNITY = 12, V_INT = 15, V_MAGICSHIELD = 12, V_MANA = 15, V_MEDITATE = 5, V_PERCEPT = 15, V_STAFF = 12, V_STEALTH = 5, V_STR = 13, V_WIS = 15 }
+worn = [{ slot = "WN_RHAND", item = "staff2q3" }]
+
+[chars.mad_knight]
+name = "Mad Knight"
+description = "A drooling fool with wild eyes."
+sprite = 15
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=60;"
+group = 2
+respawn = 180
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 8, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 8, V_INT = 10, V_MEDITATE = 1, V_PARRY = 8, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STAFF = 1, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_SWORD = 5, V_TACTICS = 5, V_TWOHAND = 8, V_WARCRY = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+items = ["empty_mad_potion"]
+
+[chars.mad_knight_key7]
+name = "Mad Knight"
+description = "A drooling fool with wild eyes."
+sprite = 15
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=60;"
+group = 2
+respawn = 180
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 8, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 8, V_INT = 10, V_MEDITATE = 1, V_PARRY = 8, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STAFF = 1, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_SWORD = 5, V_TACTICS = 5, V_TWOHAND = 8, V_WARCRY = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+items = ["empty_mad_potion", "mad_key7"]
+
+[chars.mad_knight_key8]
+name = "Mad Knight"
+description = "A drooling fool with wild eyes."
+sprite = 15
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=60;"
+group = 2
+respawn = 180
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 8, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 8, V_INT = 10, V_MEDITATE = 1, V_PARRY = 8, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STAFF = 1, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_SWORD = 5, V_TACTICS = 5, V_TWOHAND = 8, V_WARCRY = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+items = ["empty_mad_potion", "mad_key8"]
+
+[chars.mad_knight_note2]
+name = "Mad Knight"
+description = "A drooling fool with wild eyes."
+sprite = 15
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=60;"
+group = 2
+respawn = 180
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 8, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 8, V_INT = 10, V_MEDITATE = 1, V_PARRY = 8, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STAFF = 1, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_SWORD = 5, V_TACTICS = 5, V_TWOHAND = 8, V_WARCRY = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+items = ["empty_mad_potion", "mad_note2"]
+
+[chars.mad_knight_nowarcry]
+name = "Mad Knight"
+description = "A drooling fool with wild eyes."
+sprite = 15
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=60;"
+group = 2
+respawn = 180
+stats = { V_AGI = 12, V_ARMORSKILL = 1, V_ATTACK = 8, V_BARTER = 1, V_BODYCONTROL = 5, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 15, V_IMMUNITY = 8, V_INT = 10, V_MEDITATE = 1, V_PARRY = 8, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STAFF = 1, V_STEALTH = 1, V_STR = 13, V_SURROUND = 5, V_SWORD = 5, V_TACTICS = 5, V_TWOHAND = 8, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }]
+items = ["empty_mad_potion"]
+
+[chars.mad_logain]
+name = "Logain"
+description = "A battle hardened old man."
+sprite = 206
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 23
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 12, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 12, V_INT = 13, V_PARRY = 12, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 15, V_SURROUND = 5, V_SWORD = 12, V_TACTICS = 5, V_TWOHAND = 12, V_WARCRY = 5, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.mad_mage]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion"]
+
+[chars.mad_mage_key2]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion", "mad_key2"]
+
+[chars.mad_mage_key3]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion", "mad_key3"]
+
+[chars.mad_mage_key4]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion", "mad_key4"]
+
+[chars.mad_mage_key5]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion", "mad_key5"]
+
+[chars.mad_mage_note]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["empty_mad_potion", "mad_note"]
+
+[chars.mad_mage_potion]
+name = "Mad Mage"
+description = "A drooling fool with wild eyes."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=60;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 4, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 2, V_FLASH = 1, V_FREEZE = 4, V_HAND = 1, V_HEAL = 4, V_HP = 10, V_IMMUNITY = 6, V_INT = 10, V_MAGICSHIELD = 4, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 4, V_STAFF = 4, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+items = ["mad_potion"]
+
+[chars.mad_skelly]
+name = "Mad Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 124
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 12, V_ARMORSKILL = 10, V_ATTACK = 7, V_BODYCONTROL = 5, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 10, V_INT = 10, V_PARRY = 7, V_PERCEPT = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 13, V_TACTICS = 5, V_TWOHAND = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q1" }, { slot = "WN_BODY", item = "armor2q1" }, { slot = "WN_HEAD", item = "helmet2q1" }, { slot = "WN_ARMS", item = "sleeves2q1" }, { slot = "WN_LEGS", item = "leggings2q1" }]
+
+[chars.mad_skelly_speller]
+name = "Mad Skeleton Speller"
+description = "Bones. Just bones. No Flesh."
+sprite = 124
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 10, V_ENDURANCE = 10, V_FIREBALL = 7, V_FLASH = 7, V_FREEZE = 7, V_HAND = 1, V_HP = 10, V_IMMUNITY = 10, V_INT = 13, V_MAGICSHIELD = 7, V_MANA = 12, V_MEDITATE = 1, V_PERCEPT = 5, V_STAFF = 8, V_STEALTH = 5, V_STR = 10, V_TWOHAND = 1, V_WIS = 12 }
+worn = [{ slot = "WN_RHAND", item = "staff1q1" }]
+
+[chars.mage_castle_skelly]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 121
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 180
+stats = { V_AGI = 10, V_ARMORSKILL = 2, V_ATTACK = 2, V_BODYCONTROL = 2, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 2, V_INT = 10, V_PARRY = 2, V_PERCEPT = 2, V_SPEEDSKILL = 2, V_STEALTH = 2, V_STR = 10, V_SWORD = 2, V_TACTICS = 2, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.mage_castle_skelly_skull]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 121
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 180
+stats = { V_AGI = 10, V_ARMORSKILL = 2, V_ATTACK = 2, V_BODYCONTROL = 2, V_ENDURANCE = 10, V_HAND = 2, V_HP = 10, V_IMMUNITY = 2, V_INT = 10, V_PARRY = 2, V_PERCEPT = 2, V_SPEEDSKILL = 2, V_STEALTH = 2, V_STR = 10, V_SWORD = 2, V_TACTICS = 2, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["mage_skull"]
+
+[chars.robber_robber]
+name = "Robber"
+description = "A novice robber. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.robber_robber_key1]
+name = "Robber"
+description = "A novice robber. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["robber_key1"]
+
+[chars.robber_robber_note]
+name = "Robber"
+description = "A novice robber. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["fool_cap"]
+
+[chars.skeleton_maze_skelly_]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.skeleton_maze_skelly_key1]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["skel_key"]
+
+[chars.skeleton_maze_skelly_key2]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["skel_key2"]
+
+[chars.skeleton_maze_skelly_key3]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["skel_key3"]
+
+[chars.skeleton_maze_skelly_respawn]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.skeleton_maze_skelly_skull]
+name = "Skeleton Speller"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+respawn = 120
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_FREEZE = 1, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_MANA = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["skel_skull"]
+
+[chars.south_wood_baby_bear]
+name = "Baby Bear"
+description = "A young bear."
+sprite = 20
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=20;startdist=0;chardist=24;stopdist=40;"
+group = 2
+stats = { V_AGI = 9, V_ATTACK = 1, V_ENDURANCE = 8, V_HAND = 1, V_HP = 8, V_IMMUNITY = 1, V_INT = 5, V_PARRY = 1, V_PERCEPT = 1, V_STR = 9, V_TACTICS = 1, V_WIS = 5 }
+items = ["wood_small_tooth"]
+spells = ["weapon_spell_8", "armor_spell_8"]
+
+[chars.south_wood_mama_bear]
+name = "Mama Bear"
+description = "A huge bear with blood on its fangs."
+sprite = 12
+flags = ["CF_RESPAWN", "CF_HASNAME", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=10;startdist=0;chardist=12;stopdist=20;"
+group = 2
+stats = { V_AGI = 10, V_ATTACK = 13, V_BODYCONTROL = 5, V_ENDURANCE = 12, V_HAND = 13, V_HP = 14, V_IMMUNITY = 13, V_INT = 10, V_PARRY = 8, V_PERCEPT = 10, V_STR = 15, V_WARCRY = 13, V_WIS = 10 }
+items = ["wood_big_tooth"]
+spells = ["weapon_spell_23", "armor_spell_23"]
+
+[chars.south_wood_wolf]
+name = "Wolf"
+description = "A fierce looking wolf."
+sprite = 19
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=20;startdist=0;chardist=24;stopdist=40;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_STR = 8, V_TACTICS = 1, V_WIS = 8 }
+spells = ["weapon_spell_8", "armor_spell_8"]
+
+[chars.trader]
+name = "Trader"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 230
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 72
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.village_darkin]
+name = "Darkin"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 145
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 13
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.village_terion]
+name = "Terion"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 207
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 11
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.warlock_fighter]
+name = "Dorugin"
+description = "An old man in white, flowing robes. He seems to be very, very old, and very wise."
+sprite = 6
+flags = ["CF_RESPAWN", "CF_HASNAME", "CF_MALE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=30;chardist=0;stopdist=50;"
+group = 2
+respawn = 300
+stats = { V_AGI = 10, V_ATTACK = 5, V_BODYCONTROL = 3, V_DAGGER = 3, V_ENDURANCE = 10, V_HAND = 3, V_HP = 12, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SURROUND = 3, V_SWORD = 5, V_TACTICS = 3, V_TWOHAND = 5, V_WARCRY = 5, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q2" }, { slot = "WN_BODY", item = "armor1q2" }, { slot = "WN_LEGS", item = "leggings1q2" }, { slot = "WN_ARMS", item = "sleeves1q2" }, { slot = "WN_HEAD", item = "helmet1q2" }]
+
+[chars.warlock_guard]
+name = "Guard"
+description = "An old man in white, flowing robes. He seems to be very, very old, and very wise."
+sprite = 6
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=60;chardist=0;stopdist=120;"
+group = 2
+respawn = 180
+stats = { V_AGI = 10, V_ATTACK = 3, V_BODYCONTROL = 2, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 12, V_IMMUNITY = 3, V_INT = 10, V_PARRY = 3, V_PERCEPT = 1, V_SPEEDSKILL = 2, V_STEALTH = 1, V_STR = 10, V_SURROUND = 2, V_SWORD = 3, V_TACTICS = 2, V_TWOHAND = 3, V_WARCRY = 2, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.warlock_mage]
+name = "Moakin"
+description = "An old man in white, flowing robes. He seems to be very, very old, and very wise."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_HASNAME", "CF_MALE", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=0;scavenger=0;startdist=60;chardist=0;stopdist=120;"
+group = 2
+respawn = 300
+stats = { V_AGI = 10, V_BLESS = 5, V_DAGGER = 3, V_ENDURANCE = 10, V_FIREBALL = 3, V_FLASH = 3, V_FREEZE = 5, V_HAND = 3, V_HP = 10, V_IMMUNITY = 7, V_INT = 10, V_MAGICSHIELD = 5, V_MANA = 10, V_MEDITATE = 5, V_PERCEPT = 5, V_STAFF = 3, V_STEALTH = 3, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "staff1q3" }]
+items = ["warlock_skull", "warlock_key"]
+
+[chars.werewolf]
+name = "Werewolf"
+description = "Half man, half wolf. A horrible sight."
+sprite = 551
+flags = ["CF_RESPAWN", "CF_ALIVE", "CF_INFRARED"]
+driver = 86
+arg = "aggressive=1;helper=0;scavenger=20;startdist=0;chardist=48;stopdist=60;"
+group = 2
+stats = { V_AGI = 90, V_ATTACK = 95, V_BODYCONTROL = 70, V_ENDURANCE = 70, V_HAND = 95, V_HP = 80, V_IMMUNITY = 95, V_INT = 90, V_PARRY = 95, V_PERCEPT = 80, V_SPEEDSKILL = 70, V_STR = 90, V_TACTICS = 90, V_WARCRY = 95, V_WIS = 90 }
+items = ["wood_big_tooth"]
+spells = ["weapon_spell_113", "armor_spell_113", "base_spell35", "warrior_hand35", "warcry_spell35"]
+
+[chars.wood_robber_meeting]
+name = "Robber"
+description = "A novice robber. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 17
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 5, V_BARTER = 1, V_BODYCONTROL = 3, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 5, V_INT = 10, V_PARRY = 5, V_PERCEPT = 3, V_REGENERATE = 1, V_SPEEDSKILL = 3, V_STEALTH = 3, V_STR = 10, V_SWORD = 5, V_TACTICS = 1, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+
+[chars.wood_skelly]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=0;chardist=20;stopdist=50;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.wood_skelly_balltrap]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 10
+group = 2
+respawn = 300
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+
+[chars.wood_skelly_key1]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "dayx=85;dayy=84;daydir=3;nightx=95;nighty=84;nightdir=6;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["wood_key"]
+
+[chars.wood_skelly_skull]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_RESPAWN", "CF_UNDEAD"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=0;chardist=20;stopdist=50;"
+group = 2
+stats = { V_AGI = 8, V_ATTACK = 1, V_BODYCONTROL = 1, V_ENDURANCE = 8, V_HP = 8, V_IMMUNITY = 1, V_INT = 8, V_PARRY = 1, V_PERCEPT = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 8, V_SWORD = 1, V_TACTICS = 1, V_WIS = 8 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }]
+items = ["wood_skull"]
+
+[chars.wood_thief]
+name = "Thief"
+description = "A novice thief. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=50;"
+group = 2
+respawn = 90
+stats = { V_AGI = 5, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 5, V_IMMUNITY = 1, V_INT = 5, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 5, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WIS = 5 }
+worn = [{ slot = "WN_RHAND", item = "dagger1q1" }]
+
+[chars.wood_thief_key]
+name = "Thief"
+description = "A novice thief. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=50;"
+group = 2
+respawn = 90
+stats = { V_AGI = 5, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 5, V_IMMUNITY = 1, V_INT = 5, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 5, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WIS = 5 }
+worn = [{ slot = "WN_RHAND", item = "dagger1q1" }, { slot = "WN_BODY", item = "armor1q1" }]
+items = ["wood_key2"]
+
+[chars.wood_thief_note]
+name = "Thief"
+description = "A novice thief. Doesn't look too dangerous."
+sprite = 146
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=50;"
+group = 2
+respawn = 90
+stats = { V_AGI = 5, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 5, V_IMMUNITY = 1, V_INT = 5, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 5, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WIS = 5 }
+worn = [{ slot = "WN_RHAND", item = "dagger1q1" }, { slot = "WN_BODY", item = "armor1q1" }]
+items = ["wood_note"]

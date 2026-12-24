@@ -1,0 +1,1760 @@
+[items.WS_Robber_Key_Area2]
+name = "Robber Key Area 2"
+description = "Key for Robbers Area 2 in Brannington"
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x08000002"
+
+[items.abandoned_halls_stair_down]
+name = "Stair"
+description = "A flight of stairs leading down to the abandoned halls."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "33001400000001"
+
+[items.abandoned_halls_stair_up]
+name = "Stair"
+description = "A flight of stairs leading out of the abandoned halls."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "c400a000000001"
+
+[items.boulder_a]
+name = "Boulder"
+description = "The boulder has the word 'Aghnafei' written on it."
+sprite = 15327
+flags = ["IF_USE"]
+
+[items.boulder_b]
+name = "Boulder"
+description = "The boulder has the word 'Beranog' written on it."
+sprite = 15328
+flags = ["IF_USE"]
+
+[items.boulder_c]
+name = "Boulder"
+description = "The boulder has the word 'Croudenach' written on it."
+sprite = 15329
+flags = ["IF_USE"]
+
+[items.boulder_d]
+name = "Boulder"
+description = "The boulder has the word 'Deanoth' written on it."
+sprite = 15327
+flags = ["IF_USE"]
+
+[items.boulder_e]
+name = "Boulder"
+description = "The boulder has the word 'Efferan' written on it."
+sprite = 15328
+flags = ["IF_USE"]
+
+[items.brannington_chest_necromancer_83]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "532d000006a800"
+
+[items.brannington_chest_necromancer_84]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "542d0000060000"
+
+[items.brannington_chest_thief_mage1_77]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4d2a0000060000"
+
+[items.brannington_chest_thief_mage1_78]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4e2a0000060000"
+
+[items.brannington_chest_thief_mage2_79]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4f2b000006a800"
+
+[items.brannington_chest_thief_mage2_80]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "502b0000060000"
+
+[items.brannington_chest_thief_mage3_81]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "512c000006a800"
+
+[items.brannington_chest_thief_mage3_82]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "522c0000060000"
+
+[items.chili]
+name = "Chili"
+description = "A steaming bowl of chili."
+value = 38
+sprite = 15222
+flags = ["IF_TAKE", "IF_USE"]
+driver = 64
+arg = "01"
+
+[items.drink_apple_juice]
+name = "Apple Juice"
+description = "Fresh from the tree!"
+value = 500
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE"]
+driver = 88
+arg = "0c"
+
+[items.drink_brannington_ale]
+name = "Brannington Ale"
+description = "A locally brewed ale. Beginner beer drinkers start here."
+value = 500
+sprite = 10002
+flags = ["IF_TAKE", "IF_USE"]
+min_level = 42
+driver = 88
+arg = "0b"
+
+[items.drink_dragons_breath]
+name = "Dragon's Breath"
+description = "A black strong smelling brew... Dare you taste it?"
+value = 500
+sprite = 10002
+flags = ["IF_TAKE", "IF_USE"]
+min_level = 42
+driver = 88
+arg = "08"
+
+[items.drink_mages_flash]
+name = "Mage's Flash"
+description = "A dazzling sensation... certainly a must for mages!"
+value = 500
+sprite = 10299
+flags = ["IF_TAKE", "IF_USE"]
+min_level = 42
+driver = 88
+arg = "0a"
+
+[items.drink_milk]
+name = "Milk"
+description = "Drink milk!"
+value = 500
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE"]
+driver = 88
+arg = "0e"
+
+[items.drink_orange_juice]
+name = "Orange Juice"
+description = "Sweet and refreshing!"
+value = 500
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE"]
+driver = 88
+arg = "0d"
+
+[items.drink_seyans_honor]
+name = "Seyan's Honor"
+description = "Brewed to please a seyan... A strong drink."
+value = 500
+sprite = 10301
+flags = ["IF_TAKE", "IF_USE"]
+min_level = 42
+driver = 88
+arg = "09"
+
+[items.drink_warriors_rage]
+name = "Warrior's Rage"
+description = "Red, hot, and furious! This ale will make warriors froth at the mouth!"
+value = 500
+sprite = 10300
+flags = ["IF_TAKE", "IF_USE"]
+min_level = 42
+driver = 88
+arg = "0f"
+
+[items.floor1_hole_down_bl]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "3e00b400000001"
+
+[items.floor1_hole_down_br]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "4500ad00000001"
+
+[items.floor1_hole_down_lb]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "2e00b400000001"
+
+[items.floor1_hole_down_lt]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "2700ad00000001"
+
+[items.floor1_hole_down_rb]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "45009d00000001"
+
+[items.floor1_hole_down_rt]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "3e009600000001"
+
+[items.floor1_hole_down_tl]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "27009d00000001"
+
+[items.floor1_hole_down_tr]
+name = "hole"
+description = "A hole leading down into the tower..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "2e009600000001"
+
+[items.floor2_ladder_up_bl]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "3e009000000001"
+
+[items.floor2_ladder_up_br]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "45008900000001"
+
+[items.floor2_ladder_up_lb]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "2e009000000001"
+
+[items.floor2_ladder_up_lt]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "27008900000001"
+
+[items.floor2_ladder_up_rb]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "45007900000001"
+
+[items.floor2_ladder_up_rt]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "3e007200000001"
+
+[items.floor2_ladder_up_tl]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "27007900000001"
+
+[items.floor2_ladder_up_tr]
+name = "ladder"
+description = "A ladder leading up to the top..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "2e007200000001"
+
+[items.floor2_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the third floor"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "3600c900000001"
+
+[items.floor3_door1]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0055000006"
+
+[items.floor3_door2]
+name = ""
+sprite = 20154
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0056000006"
+
+[items.floor3_door3]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0057000006"
+
+[items.floor3_door4]
+name = ""
+sprite = 20154
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0058000006"
+
+[items.floor3_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the fourth floor"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "4500fc00000001"
+
+[items.floor3_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the second floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "3600a500000001"
+
+[items.floor4_column1]
+name = "Column"
+description = "A column that seems to be light enough to be moved"
+sprite = 21203
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 121
+arg = "03"
+
+[items.floor4_column2]
+name = "Column"
+description = "A column that seems to be light enough to be moved"
+sprite = 21203
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 121
+arg = "03"
+
+[items.floor4_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the fifth floor"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "0400ed00000001"
+
+[items.floor4_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the third floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "4500d800000001"
+
+[items.floor5_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the sixth floor"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "2000c900000001"
+
+[items.floor5_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the fourth floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "2800ed00000001"
+
+[items.floor5_teleport_1_10]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "0900ed00000001"
+
+[items.floor5_teleport_a_7_9]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1200f600000001"
+
+[items.floor5_teleport_b_3_6_8]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1200e400000001"
+
+[items.floor5_teleport_c]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "0500e100000001"
+
+[items.floor5_teleport_d_2_5]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "0500f900000001"
+
+[items.floor5_teleport_e]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1200de00000001"
+
+[items.floor5_teleport_f_4]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1200e900000001"
+
+[items.floor5_teleport_g]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1200fc00000001"
+
+[items.floor5_teleport_h]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1f00f900000001"
+
+[items.floor5_teleport_i]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1f00e100000001"
+
+[items.floor5_teleport_j]
+name = "Teleporter"
+description = "A strange magical teleportation device"
+sprite = 11139
+flags = ["IF_USE"]
+driver = 10
+arg = "1b00ed00000001"
+
+[items.floor6_door1]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0059000006"
+
+[items.floor6_door2]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "005a000006"
+
+[items.floor6_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the seventh floor"
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "1200a500000001"
+
+[items.floor6_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the fifth floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "2000ed00000001"
+
+[items.floor7_door_ne_in]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20157
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1200a000000001"
+
+[items.floor7_door_ne_out]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20157
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1200a300000001"
+
+[items.floor7_door_nw_in]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20156
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0d00a500000001"
+
+[items.floor7_door_nw_out]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20156
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1000a500000001"
+
+[items.floor7_door_se_in]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20156
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1700a500000001"
+
+[items.floor7_door_se_out]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20156
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1400a500000001"
+
+[items.floor7_door_sw_in]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20157
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1200aa00000001"
+
+[items.floor7_door_sw_out]
+name = "Door"
+description = "A door leading to another area..."
+sprite = 20157
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "1200a700000001"
+
+[items.floor7_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the sixth floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "1200c900000001"
+
+[items.floor9_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the eighth floor."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "19007200000001"
+
+[items.gold_1000]
+name = "Pile of Gold"
+description = "1000 units of Gold"
+value = 25000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02e803000"
+
+[items.gold_2000]
+name = "Pile of Gold"
+description = "2000 units of Gold"
+value = 50000
+sprite = 51053
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "02d0070000"
+
+[items.grimoire_of_animation]
+name = "Grimoire of Animation"
+description = "A large grimoire, filled with the secret arts of the magic of animation."
+sprite = 15528
+flags = ["IF_USE"]
+driver = 122
+arg = "06"
+
+[items.grolmtrap1]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "28001e00000001"
+
+[items.grolmtrap1_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "dc001e00000001"
+
+[items.grolmtrap2]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "1e001500000001"
+
+[items.grolmtrap2_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "9e002800000001"
+
+[items.grolmtrap3]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "1f000f00000001"
+
+[items.grolmtrap3_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "db004f00000001"
+
+[items.grolmtrap4]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "2a000800000001"
+
+[items.grolmtrap4_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "b9007200000001"
+
+[items.grolmtrap5]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "2d000300000001"
+
+[items.grolmtrap5_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "7a006500000001"
+
+[items.grolmtrap6]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "3a000300000001"
+
+[items.grolmtrap6_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "93008c00000001"
+
+[items.grolmtrap7]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "44001f00000001"
+
+[items.grolmtrap7_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "71008b00000001"
+
+[items.grolmtrap8]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "53001e00000001"
+
+[items.grolmtrap8_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "5e00c000000001"
+
+[items.grolmtrap9]
+name = "grolmtrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "5f001b00000001"
+
+[items.grolmtrap9_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "6b00ed00000001"
+
+[items.hamburger]
+name = "Hamburger"
+description = "A meaty, juicy hamburger."
+value = 18
+sprite = 15220
+flags = ["IF_TAKE", "IF_USE"]
+driver = 64
+arg = "00"
+
+[items.link_arkhata]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "fa006400250001"
+
+[items.link_fpents3_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 55 to 62."
+sprite = 20666
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "05008600070001"
+
+[items.link_fpents4_below]
+name = "Door"
+description = "Written on it is: Fire Pents, Level 63 to 70."
+sprite = 20666
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0400c400070001"
+
+[items.link_hpents_below]
+name = "Door"
+description = "Written on it is: Hell Pents, Level 103 to 118."
+sprite = 20666
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "35000300190001"
+
+[items.link_ice_below]
+name = "Transport"
+description = "Written on it is: Ice Underground, Level 45 and better!"
+sprite = 20666
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "060007000a0001"
+
+[items.link_ipents1_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 71 to 78."
+sprite = 20664
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "04000200090001"
+
+[items.link_ipents2_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 79 to 86."
+sprite = 20664
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "06004200090001"
+
+[items.link_ipents3_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 87 to 94."
+sprite = 20664
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "06008300090001"
+
+[items.link_ipents4_below]
+name = "Door"
+description = "Written on it is: Ice Pents, Level 95 to 102."
+sprite = 20664
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "0600c200090001"
+
+[items.link_mine]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "e8009d000c0001"
+
+[items.link_random]
+name = ""
+sprite = 15541
+flags = ["IF_USE", "IF_SIGHTBLOCK", "IF_MOVEBLOCK"]
+driver = 10
+arg = "e500fb000e0001"
+
+[items.mansion_stair_down]
+name = "Stair"
+description = "A flight of stairs leading to the lower part of the mansion."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "c200b000000001"
+
+[items.mansion_stair_up]
+name = "Stair"
+description = "A flight of stairs leading to the upper part of the mansion."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "0d002400000001"
+
+[items.mausoleum_stair_down]
+name = "Stair"
+description = "A flight of stairs leading down to the mausoleum."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "5e005e00000001"
+
+[items.mausoleum_stair_up]
+name = "Stair"
+description = "A flight of stairs leading out of the mausoleum."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "27001300000001"
+
+[items.mine_wall]
+name = ""
+sprite = 15070
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_USE"]
+driver = 122
+arg = "020010"
+
+[items.moving_pillar]
+name = ""
+sprite = 21203
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 122
+arg = "03"
+
+[items.necromancer_key]
+name = "Necromancer Key"
+description = "A key from the Necromancer"
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600002d"
+
+[items.necromancer_opentrap]
+name = "opentrap"
+flags = ["IF_STEPACTION"]
+driver = 6
+arg = "420f"
+
+[items.necromancer_stair_down]
+name = "Stair"
+description = "A flight of stairs leading down to the necromancer's hideout."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "41000700000001"
+
+[items.necromancer_stair_up]
+name = "Stair"
+description = "A flight of stairs leading out of the necromancer's hideout."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "9a004800000001"
+
+[items.pents_steps_down1]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e000a800000001"
+
+[items.pents_steps_down2]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e000a900000001"
+
+[items.pents_steps_down3]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50332
+flags = ["IF_USE"]
+driver = 10
+arg = "e000aa00000001"
+
+[items.pents_steps_up1]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "da00a500000001"
+
+[items.pents_steps_up2]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "da00a600000001"
+
+[items.pents_steps_up3]
+name = "Steps"
+description = "A set of steps leading down."
+sprite = 50334
+flags = ["IF_USE"]
+driver = 10
+arg = "da00a700000001"
+
+[items.puzzletrap_83_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "48000800000001"
+
+[items.puzzletrap_83_21]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "48000a00000001"
+
+[items.puzzletrap_83_22]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "48000b00000001"
+
+[items.puzzletrap_83_23]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "48000c00000001"
+
+[items.puzzletrap_84_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "49000800000001"
+
+[items.puzzletrap_84_20]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "49000900000001"
+
+[items.puzzletrap_84_22]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "49000b00000001"
+
+[items.puzzletrap_84_23]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "49000c00000001"
+
+[items.puzzletrap_85_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4a000800000001"
+
+[items.puzzletrap_85_20]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4a000900000001"
+
+[items.puzzletrap_85_22]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4a000b00000001"
+
+[items.puzzletrap_85_23]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4a000c00000001"
+
+[items.puzzletrap_86_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4b000800000001"
+
+[items.puzzletrap_86_20]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4b000900000001"
+
+[items.puzzletrap_86_21]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4b000a00000001"
+
+[items.puzzletrap_86_23]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4b000c00000001"
+
+[items.puzzletrap_87_19]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4c000800000001"
+
+[items.puzzletrap_87_20]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4c000900000001"
+
+[items.puzzletrap_87_22]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4c000b00000001"
+
+[items.puzzletrap_87_23]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "4c000c00000001"
+
+[items.puzzletrap_hint]
+name = "Hint"
+description = "You used your brawns now use your brain. Cross left & right with up & down."
+sprite = 50477
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.puzzletrap_ladder_up]
+name = "Ladder"
+description = "The way out of this trap..."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "5d001500000001"
+
+[items.silver_4000]
+name = "Pile of Silver"
+description = "4000 units of Silver"
+value = 40000
+sprite = 51054
+flags = ["IF_TAKE", "IF_USE"]
+driver = 61
+arg = "01a00f0000"
+
+[items.spade]
+name = "Spade"
+description = "A stick of wood with a handle on one end and a metal blade on the other."
+value = 25
+sprite = 51069
+flags = ["IF_TAKE", "IF_USE"]
+driver = 77
+
+[items.spec_door1]
+name = ""
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 122
+arg = "04"
+
+[items.spec_door2]
+name = ""
+sprite = 21151
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 122
+arg = "05"
+
+[items.sunken_tower_chest_100]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "64000000000100"
+
+[items.sunken_tower_chest_95]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "5f000000000100"
+
+[items.sunken_tower_chest_96]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "60000000000100"
+
+[items.sunken_tower_chest_97]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "61000000000100"
+
+[items.sunken_tower_chest_98]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "62000000000100"
+
+[items.sunken_tower_chest_99]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "63000000000100"
+
+[items.tavern_stair2_down_1]
+name = "Stair"
+description = "A flight of stairs leading to the lower part of the tavern."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "7a000300000001"
+
+[items.tavern_stair2_down_2]
+name = "Stair"
+description = "A flight of stairs leading to the lower part of the tavern."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "7a001c00000001"
+
+[items.tavern_stair2_up_1]
+name = "Stair"
+description = "A flight of stairs leading to the upper part of the tavern."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "df00c100000001"
+
+[items.tavern_stair2_up_2]
+name = "Stair"
+description = "A flight of stairs leading to the upper part of the tavern."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "df00d500000001"
+
+[items.tavern_stair_down_1]
+name = "Stair"
+description = "A flight of stairs leading to the lower part of the tavern."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "df00c100000001"
+
+[items.tavern_stair_down_2]
+name = "Stair"
+description = "A flight of stairs leading to the lower part of the tavern."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 10
+arg = "df00d500000001"
+
+[items.tavern_stair_up_1]
+name = "Stair"
+description = "A flight of stairs leading to the upper part of the tavern."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "0b000500000001"
+
+[items.tavern_stair_up_2]
+name = "Stair"
+description = "A flight of stairs leading to the upper part of the tavern."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "0b001900000001"
+
+[items.teleport_trap]
+name = ""
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 10
+arg = "21008f00000001000000000001"
+
+[items.thief_mage_hidden_door]
+name = "Hidden door"
+description = "A door that blends in with the walls around it."
+sprite = 20195
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.thiefmage_key1]
+name = "Thief mage key 1"
+description = "A key from one of the thief mages."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600002a"
+
+[items.thiefmage_key2]
+name = "Thief mage key 2"
+description = "A key from one of the thief mages."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600002b"
+
+[items.thiefmage_key3]
+name = "Thief mage key 3"
+description = "A key from one of the thief mages."
+value = 18
+sprite = 11019
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600002c"
+
+[items.to_forest]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "060006001c0001"
+
+[items.to_ws_robber]
+name = "Hole"
+description = "A hole in the ground leading... down..."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "e800e6001c0001"
+
+[items.treasure_100]
+name = "The Sunken Tower key 6"
+description = "The second key to the 6th floor of the sunken tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600005a"
+
+[items.treasure_77]
+name = "Brenneth's Potion"
+description = "Brenneth's symbol is engraved on this potion flask."
+value = 18
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000027"
+
+[items.treasure_78]
+name = "The Jewel of Count Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10344
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600001f"
+
+[items.treasure_79]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_80]
+name = "The Jewel of Countess Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10345
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000020"
+
+[items.treasure_81]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_82]
+name = "The Jewel of Rina Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10346
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000021"
+
+[items.treasure_83]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 10000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_84]
+name = "Holy Relic"
+description = "The Brannington Holy Relic, used to guide spirits to the world beyond."
+value = 18
+sprite = 10436
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000025"
+
+[items.treasure_95]
+name = "The Sunken Tower key 1"
+description = "The first of four keys for the third floor of the Sunken Tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000055"
+
+[items.treasure_96]
+name = "The Sunken Tower key 2"
+description = "The second of four keys for the third floor of the Sunken Tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000056"
+
+[items.treasure_97]
+name = "The Sunken Tower key 3"
+description = "The third of four keys for the third floor of the Sunken Tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000057"
+
+[items.treasure_98]
+name = "The Sunken Tower key 4"
+description = "The fourth of four keys for the third floor of the Sunken Tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000058"
+
+[items.treasure_99]
+name = "The Sunken Tower key 5"
+description = "The first key to the 6th floor of the sunken tower."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000059"
+
+[items.walldoor]
+name = ""
+sprite = 22027
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.warr_blue_door]
+name = ""
+sprite = 20154
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0010000006"
+
+[items.warr_bluekey1]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51120
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000a"
+
+[items.warr_bluekey12]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51123
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000d"
+
+[items.warr_bluekey123]
+name = "Blue Key"
+description = "A blue key."
+value = 750
+sprite = 51126
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000010"
+
+[items.warr_bluekey13]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51124
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000e"
+
+[items.warr_bluekey2]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51121
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000b"
+
+[items.warr_bluekey23]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51125
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000f"
+
+[items.warr_bluekey3]
+name = "Part of Blue Key"
+description = "One part of a blue key."
+value = 500
+sprite = 51122
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600000c"
+
+[items.warr_brennethdagger]
+name = "Brenneth's Dagger"
+description = "A Dagger with the name Brenneth and a strange symbol inscribed upon it."
+value = 18
+sprite = 10391
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000026"
+
+[items.warr_brennethjournal]
+name = "Necromancer's Journal"
+description = "The Journal of the Necromancer, filled with information on his actions."
+value = 18
+sprite = 15531
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 122
+arg = "01"
+id = "0x06000028"
+
+[items.warr_brennethpotion]
+name = "Brenneth's Potion"
+description = "Brenneth's symbol is engraved on this potion flask."
+value = 18
+sprite = 10429
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000027"
+
+[items.warr_countessajewel]
+name = "The Jewel of Countess Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10345
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000020"
+
+[items.warr_countjewel]
+name = "The Jewel of Count Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10344
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x0600001f"
+
+[items.warr_daughterjewel]
+name = "The Jewel of Rina Brannington"
+description = "One of three heirlooms of the Brannington family."
+value = 18
+sprite = 10346
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000021"
+
+[items.warr_forestmap]
+name = "Forest Map"
+description = "A map written in a strange language; perhaps one day someone could translate it."
+value = 18
+sprite = 21098
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000029"
+
+[items.warr_green_door]
+name = ""
+sprite = 20154
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0017000006"
+
+[items.warr_greenkey1]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51130
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000011"
+
+[items.warr_greenkey12]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51133
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000014"
+
+[items.warr_greenkey123]
+name = "Green Key"
+description = "A green key."
+value = 750
+sprite = 51136
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000017"
+
+[items.warr_greenkey13]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51134
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000015"
+
+[items.warr_greenkey2]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51131
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000012"
+
+[items.warr_greenkey23]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51135
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000016"
+
+[items.warr_greenkey3]
+name = "Part of Green Key"
+description = "One part of a green key."
+value = 500
+sprite = 51132
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000013"
+
+[items.warr_holyrelic]
+name = "Holy Relic"
+description = "The Brannington Holy Relic, used to guide spirits to the world beyond."
+value = 18
+sprite = 10436
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000025"
+
+[items.warr_mausoleumdoor1]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0022000006"
+
+[items.warr_mausoleumdoor2]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0023000006"
+
+[items.warr_mausoleumdoor3]
+name = "a door"
+description = "a door."
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0024000006"
+
+[items.warr_mausoleumkey1]
+name = "Mausoleum Key 1"
+description = "The first of three keys to the Brannington Mausoleum."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000022"
+
+[items.warr_mausoleumkey2]
+name = "Mausoleum Key 2"
+description = "The second of three keys to the Brannington Mausoleum."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000023"
+
+[items.warr_mausoleumkey3]
+name = "Mausoleum Key 3"
+description = "The third of three keys to the Brannington Mausoleum."
+value = 18
+sprite = 11103
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+id = "0x06000024"
+
+[items.warr_red_door]
+name = ""
+sprite = 20156
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001e000006"
+
+[items.warr_redkey1]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51140
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000018"
+
+[items.warr_redkey12]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51143
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600001b"
+
+[items.warr_redkey123]
+name = "Red Key"
+description = "A red key."
+value = 750
+sprite = 51146
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0600001e"
+
+[items.warr_redkey13]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51144
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600001c"
+
+[items.warr_redkey2]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51141
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x06000019"
+
+[items.warr_redkey23]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51145
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600001d"
+
+[items.warr_redkey3]
+name = "Part of Red Key"
+description = "One part of a red key."
+value = 500
+sprite = 51142
+flags = ["IF_TAKE", "IF_USE", "IF_QUEST"]
+driver = 29
+id = "0x0600001a"

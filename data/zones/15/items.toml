@@ -1,0 +1,116 @@
+[items.arm1]
+name = ""
+sprite = 20950
+driver = 73
+
+[items.arm2]
+name = ""
+sprite = 20966
+driver = 73
+
+[items.hardsword]
+name = "Sword"
+description = "An excellent Sword."
+value = 32000
+sprite = 10227
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_SWORD"]
+mods = [{ key = "V_WEAPON", value = 84 }]
+reqs = [{ key = "V_SWORD", value = 70 }]
+arg = "24"
+id = "0x0100005d"
+
+[items.head25]
+name = "Beast Head"
+description = "The head of a swamp beast"
+value = 5
+sprite = 59468
+flags = ["IF_TAKE"]
+arg = "01"
+id = "0x0100005c"
+
+[items.head27]
+name = "Beast Head"
+description = "The head of a swamp beast"
+value = 5
+sprite = 59469
+flags = ["IF_TAKE"]
+arg = "02"
+id = "0x0100005c"
+
+[items.head29]
+name = "Beast Head"
+description = "The head of a swamp beast"
+value = 5
+sprite = 59470
+flags = ["IF_TAKE"]
+arg = "03"
+id = "0x0100005c"
+
+[items.head31]
+name = "Beast Head"
+description = "The head of a swamp beast"
+value = 5
+sprite = 59471
+flags = ["IF_TAKE"]
+arg = "04"
+id = "0x0100005c"
+
+[items.headking]
+name = "Beast Head"
+description = "The head of a swamp beast"
+value = 5
+sprite = 59472
+flags = ["IF_TAKE"]
+arg = "10"
+id = "0x0100005c"
+
+[items.link_to_aston]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "c6005700030001"
+
+[items.link_to_forest]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "f700f000100001"
+
+[items.spawn1]
+name = ""
+sprite = 59440
+driver = 75
+arg = "00"
+
+[items.spawn2]
+name = ""
+sprite = 59449
+driver = 75
+arg = "01"
+
+[items.spawn3]
+name = ""
+sprite = 59458
+driver = 75
+arg = "02"
+
+[items.spawn4]
+name = ""
+sprite = 59467
+driver = 75
+arg = "03"
+
+[items.swamp_book1]
+name = "Book"
+description = "A huge leather-bound book."
+sprite = 50118
+flags = ["IF_USE"]
+driver = 16
+arg = "1b"
+
+[items.whisp]
+name = ""
+sprite = 20934
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 100 }]
+driver = 74

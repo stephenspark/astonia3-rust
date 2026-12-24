@@ -1,0 +1,1115 @@
+[items.balltrap]
+name = "Ball Trap"
+description = "A strange magical artifact"
+sprite = 15542
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 3
+arg = "708040"
+
+[items.brotherhood_sign]
+name = "Sign"
+description = "The Brotherhood of the Knights"
+sprite = 50480
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.city_door4]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001200000101"
+
+[items.city_door5]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001300000101"
+
+[items.city_door6]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001400000101"
+
+[items.city_door7]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001500000101"
+
+[items.city_door9]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "002400000101"
+
+[items.city_exit]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "05000500020001"
+
+[items.city_exit2]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "f900f100030001"
+
+[items.city_key4]
+name = "City-Key-4"
+description = "The key to Sanoa's house."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000012"
+
+[items.city_key5]
+name = "City-Key-5"
+description = "The key to Gunther's store."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000013"
+
+[items.city_key6]
+name = "City-Key-6"
+description = "The key to Heinrich's store."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000014"
+
+[items.city_key7]
+name = "City-Key-7"
+description = "The key to Ingo's store."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000015"
+
+[items.city_key9]
+name = "City-Key-9"
+description = "The key to Serejey's house."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000024"
+
+[items.city_teleport1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "d300ad00000001"
+
+[items.city_teleport2]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "0c001f00000001"
+
+[items.city_teleport3]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "d300c500000001"
+
+[items.city_teleport4]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "0d004000000001"
+
+[items.city_teleport5]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "a000d400000001"
+
+[items.city_teleport6]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "6c005c00000001"
+
+[items.city_teleport7]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fc009900000001"
+
+[items.city_teleport8]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "36005800000001"
+
+[items.empty_mad_potion]
+name = "Used Potion"
+description = "A used potion. It has been spoiled by the liquid it contained."
+value = 50
+sprite = 10298
+flags = ["IF_TAKE"]
+
+[items.exp_teleport1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "fa005600000001"
+
+[items.exp_teleport2]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "9000b500000001"
+
+[items.fool_cap]
+name = "Fool's Cap"
+description = "A red-green fool's cap."
+value = 10
+sprite = 50481
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNHEAD"]
+id = "0x0100004c"
+
+[items.guild_chest15]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0f16000001a800"
+
+[items.guild_chest16]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1016000001a800"
+
+[items.guild_chest17]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "1116000001a800"
+
+[items.guild_door1]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001600000100"
+
+[items.guild_key1]
+name = "Guild-Key-1"
+description = "The key to Thieves Guild Master's quarters in Cameron."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000016"
+
+[items.gwendy_sign]
+name = "Sign"
+description = "Gwendylon the Mage"
+sprite = 50477
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.knight_chest10]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0a00000000a800"
+
+[items.knight_chest4]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0400000000010001"
+
+[items.knight_chest5]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0500000000010001"
+
+[items.knight_chest6]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0600000000010001"
+
+[items.knight_chest7]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0700000000010001"
+
+[items.knight_chest8]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0800000000010001"
+
+[items.knight_chest9]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0900000000a800"
+
+[items.knight_opentorch]
+name = "Torch"
+description = "A torch that looks almost like all the other torches."
+sprite = 20074
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "59d7"
+
+[items.knight_teleport]
+name = "Magic Teleport"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "2400dd00000001"
+
+[items.knight_teleport2]
+name = "Magic Teleport"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "70006b00000001"
+
+[items.link_pents1_below]
+name = "Hole"
+description = "A hole in the ground leading... somewhere far far away."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "04000700040001"
+
+[items.mad_chest18]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "121b000001a800"
+
+[items.mad_chest19]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "131b000001a800"
+
+[items.mad_door1]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0017000001"
+
+[items.mad_door10]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.mad_door2]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0018000001"
+
+[items.mad_door3]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0019000001"
+
+[items.mad_door4]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001a000001"
+
+[items.mad_door5]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001b000001"
+
+[items.mad_door6]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "001f000001"
+
+[items.mad_door7]
+name = ""
+sprite = 16051
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0020000001"
+
+[items.mad_door8]
+name = ""
+sprite = 16053
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0021000001"
+
+[items.mad_door9]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0023000001"
+
+[items.mad_key1]
+name = "Mad-Key-1"
+description = "Key 1 from the Brotherhood in Cameron."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000017"
+
+[items.mad_key2]
+name = "Mad-Key-2"
+description = "Key 2 from the Brotherhood in Cameron."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000018"
+
+[items.mad_key3]
+name = "Mad-Key-3"
+description = "Key 3 from the Brotherhood in Cameron."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000019"
+
+[items.mad_key4]
+name = "Mad-Key-4"
+description = "Key 4 from the Brotherhood in Cameron."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100001a"
+
+[items.mad_key5]
+name = "Mad-Key-5"
+description = "Key 5 from the Brotherhood in Cameron."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100001b"
+
+[items.mad_key6]
+name = "Mad-Key-6"
+description = "Key 1 from the Knights in Cameron."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100001f"
+
+[items.mad_key7]
+name = "Mad-Key-7"
+description = "Key 2 from the Knights in Cameron."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000020"
+
+[items.mad_key8]
+name = "Mad-Key-8"
+description = "Key 3 from the Knights in Cameron."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000021"
+
+[items.mad_key9]
+name = "Mad-Key-9"
+description = "The key to Loisan's house in Cameron."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000023"
+
+[items.mad_note]
+name = "Note"
+description = "This note contains the recipe for Happiness potions."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100001d"
+
+[items.mad_note2]
+name = "Note"
+description = "These potions should increase the strength of your Knights. Signed: Loisan."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000022"
+
+[items.mad_opentrap]
+name = "opentrap"
+flags = ["IF_STEPACTION"]
+driver = 6
+arg = "362b"
+
+[items.mad_potion]
+name = "Potion of Happiness"
+description = "A potion of happiness."
+value = 50
+sprite = 10301
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100001c"
+
+[items.mage_skull]
+name = "Skull"
+description = "A magical skull from the mage castle."
+value = 25
+sprite = 50016
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000008"
+
+[items.mage_teleport]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "b800e200000001"
+
+[items.mage_teleport3]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "8a008800000001"
+
+[items.mage_teleport5]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "6500d300000001"
+
+[items.mage_teleport6]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "8e008a00000001"
+
+[items.opentrap]
+name = "opentrap"
+flags = ["IF_STEPACTION"]
+driver = 6
+arg = "706e"
+
+[items.order_sign]
+name = "Sign"
+description = "The Order of the Mages"
+sprite = 50121
+flags = ["IF_USE"]
+
+[items.papa_bear_head]
+name = "Bear Head"
+description = "'The toughest bear I ever met!'"
+sprite = 50479
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.papa_bear_sign]
+name = "Sign"
+description = "Papa Bear's Tavern"
+sprite = 50478
+flags = ["IF_USE", "IF_FRONTWALL"]
+
+[items.robber_chest12]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0c0e0000011800"
+
+[items.robber_chest13]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0d0e000001a800"
+
+[items.robber_chest14]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0e0e000001a800"
+
+[items.robber_door1]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000e000001"
+
+[items.robber_key1]
+name = "Robber-Key-1"
+description = "Key 1 from the robber place."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100000e"
+
+[items.robber_note]
+name = "Note"
+description = "Meet me in market street to discuss your admission to the Thieves Guild. Sanoa."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.robber_openlight]
+name = ""
+sprite = 20026
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+driver = 6
+arg = "09f8"
+
+[items.robber_teleport1]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+driver = 10
+arg = "1f00ed00000001"
+
+[items.robber_teleport2]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "f3004e00000001"
+
+[items.shrike_amulet1]
+name = "Crystal"
+description = "A light blue crystal."
+value = 5
+sprite = 51618
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 118
+arg = "01"
+
+[items.shrike_amulet2]
+name = "Silver Chain"
+description = "A small silver chain."
+value = 5
+sprite = 51619
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 118
+arg = "02"
+
+[items.shrike_amulet3]
+name = "Crescent Charm"
+description = "A silver ornament looking like a quarter moon."
+value = 5
+sprite = 51621
+flags = ["IF_TAKE", "IF_QUEST", "IF_USE"]
+driver = 118
+arg = "04"
+
+[items.shrike_amulet_crystal]
+name = "Pedestal"
+description = "A crystal is floating above a pedestal of stone."
+sprite = 51636
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 119
+arg = "06"
+
+[items.shrike_amulet_rock]
+name = "Rock"
+description = "A piece of silver seems to be stuck below this rock."
+sprite = 51632
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 119
+arg = "02"
+
+[items.shrike_amulet_tree]
+name = "Dead Tree"
+description = "A silver chain is hanging from one twig of this three."
+sprite = 51631
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 119
+arg = "01"
+
+[items.shrike_body]
+name = "Dead Body"
+description = "A dead body."
+sprite = 51633
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "43000000000100"
+
+[items.shrike_cube]
+name = "Cube"
+description = "A stone cube."
+sprite = 51634
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 119
+arg = "05"
+
+[items.shrike_pool]
+name = "Pool of the Moon"
+description = "An eerie, glowing pool of water."
+sprite = 51630
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 119
+arg = "04"
+
+[items.shrike_teleport_door]
+name = "Steel Door"
+description = "A door made of steel. There's something peculiar about it."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 119
+arg = "03"
+
+[items.shrike_teleport_door2]
+name = ""
+sprite = 20122
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "c200f600000001"
+
+[items.skel_chest0]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "00000000001800"
+
+[items.skel_chest3]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "03000000001800"
+
+[items.skel_door]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0002000001"
+
+[items.skel_door2]
+name = ""
+sprite = 20038
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0003000001"
+
+[items.skel_door3]
+name = ""
+sprite = 20040
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0004000001"
+
+[items.skel_key]
+name = "Skel-Key-1"
+description = "Key 1 from the skeleton place."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000002"
+
+[items.skel_key2]
+name = "Skel-Key-2"
+description = "Key 2 from the skeleton place."
+value = 25
+sprite = 50005
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000003"
+
+[items.skel_key3]
+name = "Skel-Key-3"
+description = "Key 3 from the skeleton place."
+value = 25
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000004"
+
+[items.skel_skull]
+name = "Skull"
+description = "A magical skull from the skeleton place."
+value = 25
+sprite = 50007
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000005"
+
+[items.treasure_0]
+name = "Healing Potion"
+description = "A small healing potion."
+value = 100
+sprite = 10292
+flags = ["IF_TAKE", "IF_USE"]
+driver = 1
+arg = "01080000"
+
+[items.treasure_1]
+name = "Two-Handed Sword of Minor Fighting"
+description = "A two-handed sword of minor fighting."
+value = 525
+sprite = 10280
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_TWOHAND"]
+mods = [{ key = "V_WEAPON", value = 17 }, { key = "V_TWOHAND", value = 1 }]
+reqs = [{ key = "V_TWOHAND", value = 1 }]
+
+[items.treasure_10]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 1500
+sprite = 104
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_11]
+name = "Cure Minor Disease"
+description = "A potion of cure minor disease."
+value = 1
+sprite = 10301
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100000d"
+
+[items.treasure_12]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 300
+sprite = 104
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_13]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 900
+sprite = 104
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_14]
+name = "Leggings of Minor Stealth"
+description = "Light chain mail leggings of minor stealth."
+value = 225
+sprite = 10100
+flags = ["IF_TAKE", "IF_WNLEGS"]
+mods = [{ key = "V_ARMOR", value = 30 }, { key = "V_STEALTH", value = 1 }]
+reqs = [{ key = "V_ARMORSKILL", value = 1 }]
+
+[items.treasure_15]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 1300
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_16]
+name = "Dagger of Minor Flash"
+description = "A dagger of minor flash."
+value = 425
+sprite = 10191
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER"]
+mods = [{ key = "V_WEAPON", value = 21 }, { key = "V_FLASH", value = 2 }]
+reqs = [{ key = "V_DAGGER", value = 10 }]
+
+[items.treasure_17]
+name = "Armor of Minor Defense"
+description = "Light chain mail armor made of minor defense."
+value = 750
+sprite = 10141
+flags = ["IF_TAKE", "IF_WNBODY"]
+mods = [{ key = "V_ARMOR", value = 240 }, { key = "V_PARRY", value = 2 }]
+reqs = [{ key = "V_ARMORSKILL", value = 10 }]
+
+[items.treasure_18]
+name = "Ring of Minor Shield"
+description = "A golden ring of minor shield."
+value = 225
+sprite = 50025
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_MAGICSHIELD", value = 2 }]
+reqs = [{ key = "V_MAGICSHIELD", value = 1 }]
+
+[items.treasure_19]
+name = "Ring of Minor Defense"
+description = "A golden ring of minor defense."
+value = 225
+sprite = 50026
+flags = ["IF_TAKE", "IF_WNRRING", "IF_WNLRING"]
+mods = [{ key = "V_PARRY", value = 2 }]
+reqs = [{ key = "V_PARRY", value = 1 }]
+
+[items.treasure_2]
+name = "Staff of Minor Flash"
+description = "A staff of minor flash."
+value = 375
+sprite = 10250
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_WNTWOHANDED", "IF_STAFF"]
+mods = [{ key = "V_WEAPON", value = 12 }, { key = "V_FLASH", value = 1 }]
+reqs = [{ key = "V_STAFF", value = 1 }]
+
+[items.treasure_3]
+name = "Healing Potion"
+description = "A small healing potion."
+value = 100
+sprite = 10292
+flags = ["IF_TAKE", "IF_USE"]
+driver = 1
+arg = "01080000"
+
+[items.treasure_4]
+name = "Dagger I"
+description = "A heavily used Dagger I."
+value = 5
+sprite = 10170
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_DAGGER"]
+mods = [{ key = "V_WEAPON", value = 5 }]
+reqs = [{ key = "V_DAGGER", value = 1 }]
+
+[items.treasure_5]
+name = "Sword I"
+description = "A heavily used Sword I."
+value = 10
+sprite = 10200
+flags = ["IF_TAKE", "IF_WNRHAND", "IF_SWORD"]
+mods = [{ key = "V_WEAPON", value = 8 }]
+reqs = [{ key = "V_SWORD", value = 1 }]
+
+[items.treasure_6]
+name = "Armor I"
+description = "Light chain mail armor made of iron."
+value = 10
+sprite = 10040
+flags = ["IF_TAKE", "IF_WNBODY"]
+mods = [{ key = "V_ARMOR", value = 80 }]
+reqs = [{ key = "V_ARMORSKILL", value = 1 }]
+
+[items.treasure_67]
+name = "Note"
+description = "A note - use to read."
+value = 5
+sprite = 50011
+flags = ["IF_USE", "IF_QUEST", "IF_TAKE"]
+driver = 16
+arg = "2a"
+
+[items.treasure_7]
+name = "Helmet I"
+description = "Light chain mail helmet made of iron."
+value = 7
+sprite = 10030
+flags = ["IF_TAKE", "IF_WNHEAD"]
+mods = [{ key = "V_ARMOR", value = 32 }]
+reqs = [{ key = "V_ARMORSKILL", value = 1 }]
+
+[items.treasure_8]
+name = "Torch"
+description = "A torch."
+value = 10
+sprite = 50023
+flags = ["IF_TAKE", "IF_WNLHAND", "IF_USE"]
+mods = [{ key = "V_LIGHT", value = 1 }]
+driver = 12
+arg = "00007878"
+
+[items.treasure_9]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 750
+sprite = 104
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.village_apple]
+name = "Apple"
+description = "A beautiful, juicy, appetizing apple."
+value = 5
+sprite = 50024
+flags = ["IF_TAKE"]
+id = "0x0100000b"
+
+[items.walldoor]
+name = ""
+sprite = 59193
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_DOOR"]
+driver = 2
+
+[items.warlock_chest1]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "010a000001a800"
+
+[items.warlock_chest2]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "020a000001a800"
+
+[items.warlock_key]
+name = "Warlock-Key-1"
+description = "A key from the evil magician's hideout."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100000a"
+
+[items.warlock_skull]
+name = "Warlock-Skull"
+description = "The warlock's skull."
+value = 25
+sprite = 50020
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000009"
+
+[items.wood_big_tooth]
+name = "Tooth"
+description = "A huge tooth from a huge bear."
+value = 10
+sprite = 50003
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000001"
+
+[items.wood_chest11]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20086
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "0b0c00000100"
+
+[items.wood_door]
+name = ""
+sprite = 16057
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0006000001"
+
+[items.wood_key]
+name = "Wood-Key-1"
+description = "Key 1 from the wood place."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000006"
+
+[items.wood_key2]
+name = "Wood-Key-2"
+description = "Key from the thieves place."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0100000c"
+
+[items.wood_note]
+name = "Note"
+description = "Meet me at midnight behind Darkin's house."
+value = 5
+sprite = 50011
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.wood_skull]
+name = "Wood-Skull"
+description = "A magical skull from the wood place."
+value = 25
+sprite = 50008
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000007"
+
+[items.wood_small_tooth]
+name = "Tooth"
+description = "A small tooth from a small bear."
+value = 10
+sprite = 50002
+flags = ["IF_TAKE"]
+
+[items.wood_teleport]
+name = "Hole"
+description = "A hole in the ground leading... somewhere."
+sprite = 50017
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 120 }]
+driver = 10
+arg = "2600e800000001"
+
+[items.wood_teleport2]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 120 }]
+driver = 10
+arg = "55005300000001"

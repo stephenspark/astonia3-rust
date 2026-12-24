@@ -1,0 +1,130 @@
+//! Door switches, step actions, ball traps, world item expiry, and key checks.
+
+use super::*;
+impl World {
+    pub(super) fn open_door_at(&mut self, tx: i32, ty: i32, tick: u32) -> bool {
+        let Some(wi) = self.items.get_mut(&(tx, ty)) else {
+            return false;
+        };
+        if wi.item.driver != 2 && (wi.item.flags & IF_DOOR) == 0 {
+            return false;
+        }
+        if wi.is_door_open && (wi.item.flags & IF_MOVEBLOCK) == 0 {
+            return false;
+        }
+        wi.is_door_open = true;
+        wi.item.sprite = wi.closed_sprite.saturating_add(1);
+        wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+        wi.auto_close_at_tick = Some(tick + 15 * TICKS);
+        true
+    }
+
+    /// Trigger an `IF_STEPACTION` floor item when a player steps onto `(x, y)`.
+    pub fn trigger_step_action(&mut self, x: i32, y: i32, tick: u32) -> Option<StepActionOutcome> {
+        let (flags, driver, drdata) = {
+            let wi = self.items.get(&(x, y))?;
+            (wi.item.flags, wi.item.driver, wi.item.drdata.clone())
+        };
+        if (flags & IF_STEPACTION) == 0 {
+            return None;
+        }
+        if driver == 6 && drdata.len() >= 2 {
+            let tx = drdata[0] as i32;
+            let ty = drdata[1] as i32;
+            if self.open_door_at(tx, ty, tick) {
+                return Some(StepActionOutcome::Message(
+                    "You hear a heavy mechanism click open nearby.".into(),
+                ));
+            }
+            return None;
+        }
+        if driver == 10 && drdata.len() >= 4 {
+            let tx = u16::from_le_bytes([drdata[0], drdata[1]]) as i32;
+            let ty = u16::from_le_bytes([drdata[2], drdata[3]]) as i32;
+            let area =
+                if drdata.len() >= 6 { u16::from_le_bytes([drdata[4], drdata[5]]) } else { 0 };
+            if (1..255).contains(&tx) && (1..255).contains(&ty) {
+                return Some(StepActionOutcome::Teleport { area, x: tx, y: ty });
+            }
+        }
+        None
+    }
+
+    /// Periodically fire `driver == 3` ball traps at players standing along their firing line.
+    /// Returns `(player_cn, damage)` pairs for hits.
+    pub fn tick_balltraps(&mut self, tick: u32, targets: &[(u16, i32, i32)]) -> Vec<(u16, i32)> {
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let mut trap_hits: Vec<(u16, i32, i32, i32)> = Vec::new();
+        for (&(ix, iy), wi) in &self.items {
+            if wi.item.driver != 3 || wi.item.drdata.len() < 3 {
+                continue;
+            }
+            let dx = wi.item.drdata[0] as i32 - 128;
+            let dy = wi.item.drdata[1] as i32 - 128;
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let power = (wi.item.drdata[2] as i32).max(12);
+            let ex = ix + dx;
+            let ey = iy + dy;
+            let min_x = ix.min(ex) - 1;
+            let max_x = ix.max(ex) + 1;
+            let min_y = iy.min(ey) - 1;
+            let max_y = iy.max(ey) + 1;
+            let seg_len_sq = (dx * dx + dy * dy) as f32;
+
+            for &(cn, px, py) in targets {
+                if px < min_x || px > max_x || py < min_y || py > max_y {
+                    continue;
+                }
+                let t = (((px - ix) * dx + (py - iy) * dy) as f32 / seg_len_sq).clamp(0.0, 1.0);
+                let proj_x = ix as f32 + t * dx as f32;
+                let proj_y = iy as f32 + t * dy as f32;
+                let dist_sq = (px as f32 - proj_x).powi(2) + (py as f32 - proj_y).powi(2);
+                if dist_sq <= 1.25 {
+                    let dmg = (power / 2).clamp(8, 120);
+                    trap_hits.push((cn, px, py, dmg));
+                    break;
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(trap_hits.len());
+        for (cn, px, py, dmg) in trap_hits {
+            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            out.push((cn, dmg));
+        }
+        out
+    }
+
+    /// Auto-close expired doors and regrow harvested herbs/berries/mushrooms.
+    pub fn tick_world_items(&mut self, tick: u32) {
+        for wi in self.items.values_mut() {
+            if let Some(close_at) = wi.auto_close_at_tick {
+                if tick >= close_at && wi.is_door_open {
+                    wi.is_door_open = false;
+                    wi.item.sprite = wi.closed_sprite;
+                    wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
+                    wi.auto_close_at_tick = None;
+                }
+            }
+            if let Some(respawn_at) = wi.respawn_at_tick {
+                if tick >= respawn_at {
+                    wi.item.sprite = wi.closed_sprite;
+                    wi.respawn_at_tick = None;
+                }
+            }
+        }
+    }
+
+    pub fn has_key(ch: &CharacterRecord, key_id: u32) -> bool {
+        if key_id == 0 {
+            return true;
+        }
+        if ch.citem.as_ref().map(|i| i.id == key_id).unwrap_or(false) {
+            return true;
+        }
+        ch.inventory.iter().any(|o| o.as_ref().map(|i| i.id == key_id).unwrap_or(false))
+    }
+}

@@ -1,0 +1,83 @@
+[items.link_aston]
+name = "Ladder"
+description = "A ladder leading... somewhere far far away."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "a300b500030001"
+
+[items.sewer_amulet]
+name = "Amulet"
+description = "A pearl amulet with green stones. Engraved on it is: 'Rodney'"
+sprite = 10359
+flags = ["IF_NOENHANCE", "IF_QUEST", "IF_WNNECK"]
+
+[items.sewer_crate1a]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22495
+flags = ["IF_USE"]
+driver = 111
+arg = "0a"
+
+[items.sewer_crate1b]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22498
+flags = ["IF_USE"]
+driver = 111
+arg = "0a"
+
+[items.sewer_crate2a]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22495
+flags = ["IF_USE"]
+driver = 111
+arg = "14"
+
+[items.sewer_crate2b]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22498
+flags = ["IF_USE"]
+driver = 111
+arg = "14"
+
+[items.sewer_crate3a]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22495
+flags = ["IF_USE"]
+driver = 111
+arg = "1e"
+
+[items.sewer_crate3b]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22498
+flags = ["IF_USE"]
+driver = 111
+arg = "1e"
+
+[items.sewer_crate4a]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22495
+flags = ["IF_USE"]
+driver = 111
+arg = "28"
+
+[items.sewer_crate4b]
+name = "Grate"
+description = "A grate in the ground."
+sprite = 22498
+flags = ["IF_USE"]
+driver = 111
+arg = "28"
+
+[items.sewer_ring]
+name = "Ring"
+description = "A golden ring with green stones. Engraved on it is: 'Rodney'"
+sprite = 10341
+flags = ["IF_NOENHANCE", "IF_QUEST", "IF_WNLRING", "IF_WNRRING"]

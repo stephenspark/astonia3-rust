@@ -1,0 +1,635 @@
+//! Modern ARPG HUD chrome (top strip, chat chronicle, globes, combat dock, nav strip).
+
+use super::*;
+
+impl WgpuRenderer {
+    pub(in crate::renderer) unsafe fn render_modern_hud(&mut self, sc: [u32; 4]) {
+        if crate::render_cfg().modern_hud == 0 || self.world_batch_end == 0 {
+            return;
+        }
+        self.sync_fkey_textures();
+        self.ensure_login_assets();
+        let (top_strip, chat_box, action_bar, _) = self.modern_hud_rects();
+        let st = self.hud_state.clone();
+
+        // 1. Top-Left Illustrated Carved-Stone Character Strip
+        if self.ui_top_strip.is_some() {
+            self.draw_horiz_three_slice(
+                TexKey::UiTopStrip,
+                top_strip[0] - 10.0,
+                top_strip[1] - 4.0,
+                top_strip[2] + 20.0,
+                top_strip[3] + 8.0,
+                64.0 / 1024.0,
+                64.0 / 165.0,
+                [1.0, 1.0, 1.0, 0.98],
+                sc,
+            );
+        } else {
+            self.draw_ornate_frame(
+                [top_strip[0], top_strip[1], top_strip[2], top_strip[3]],
+                [0.038, 0.036, 0.038, 0.84],
+                [0.48, 0.41, 0.30, 0.68],
+                sc,
+            );
+        }
+        // Forged gilded level badge
+        let lv_lbl = format!("Lv.{}", st.level);
+        if self.ui_button_iron.is_some() {
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonIron,
+                top_strip[0] + 5.0,
+                top_strip[1] + 4.5,
+                38.0,
+                17.0,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                [1.16, 1.04, 0.78, 1.0],
+                sc,
+            );
+        } else {
+            self.draw_ui_box(
+                [top_strip[0] + 5.0, top_strip[1] + 5.0, 38.0, 16.0],
+                [0.18, 0.14, 0.08, 0.92],
+                [0.68, 0.55, 0.30, 0.78],
+                sc,
+            );
+        }
+        self.draw_overlay_text_centered(
+            0,
+            top_strip[0] + 24.0,
+            top_strip[1] + 7.5,
+            [0.98, 0.88, 0.62, 1.0],
+            sc,
+            &lv_lbl,
+        );
+
+        let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" {
+            "Adventurer"
+        } else {
+            st.rank_name.as_str()
+        };
+        let phase = if self.is_night { "Night" } else { "Day" };
+        let gold_str = if st.gold > 99 {
+            format!("{}.{:02}G", st.gold / 100, st.gold % 100)
+        } else {
+            format!("{}s", st.gold)
+        };
+        let qx = top_strip[0] + top_strip[2] - 48.0;
+        let hx = qx - 42.0;
+        let max_top_w = (hx - (top_strip[0] + 50.0) - 8.0).max(80.0);
+        let mut top_txt =
+            format!("{}  |  {} {}  |  {}", rank_short, phase, st.clock_text, gold_str);
+        if self.measure_ttf_text(0, &top_txt) > max_top_w {
+            while top_txt.len() > 6
+                && self.measure_ttf_text(0, &format!("{top_txt}...")) > max_top_w
+            {
+                top_txt.pop();
+            }
+            top_txt.push_str("...");
+        }
+        self.draw_overlay_text(
+            0,
+            top_strip[0] + 50.0,
+            top_strip[1] + 7.5,
+            [0.90, 0.85, 0.74, 0.98],
+            sc,
+            &top_txt,
+        );
+
+        // Compact understated [Help] and [Quest] buttons with comfortable border padding
+        self.draw_ornate_button(
+            hx,
+            top_strip[1] + 4.5,
+            38.0,
+            17.0,
+            false,
+            [0.46, 0.42, 0.36, 0.65],
+            None,
+            "Help",
+            sc,
+        );
+        self.draw_ornate_button(
+            qx,
+            top_strip[1] + 4.5,
+            41.0,
+            17.0,
+            false,
+            [0.60, 0.50, 0.34, 0.70],
+            None,
+            "Quest",
+            sc,
+        );
+
+        // 2. Bottom-Left Atmospheric Chat Chronicle
+        let mut sig: u64 = self.hud_chat_lines.len() as u64;
+        for (line, _) in &self.hud_chat_lines {
+            for b in line.bytes() {
+                sig = sig.wrapping_mul(131).wrapping_add(b as u64);
+            }
+        }
+        if sig != self.hud_last_chat_sig {
+            self.hud_last_chat_sig = sig;
+            self.hud_last_chat_time = Instant::now();
+        }
+        let chat_hov = Self::point_in_rect(self.hover_mx, self.hover_my, chat_box);
+        let chat_typing = crate::render_cfg().chat_focused != 0 || !st.cmdline.is_empty();
+        let idle_sec = self.hud_last_chat_time.elapsed().as_secs_f32();
+        let chat_alpha = if chat_hov || chat_typing {
+            0.96f32
+        } else if idle_sec < 8.0 {
+            0.88f32
+        } else {
+            (0.88 - (idle_sec - 8.0) * 0.08).max(0.58)
+        };
+
+        if self.ui_chat_frame.is_some() {
+            let fx = chat_box[0] - 6.0;
+            let fy = chat_box[1] - 6.0;
+            let fw = chat_box[2] + 12.0;
+            let fh = chat_box[3] + 12.0;
+            self.push_quad_px(
+                TexKey::UiChatFrame,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(fx),
+                self.map_raw_ly(fy),
+                self.map_raw_lx(fx + fw),
+                self.map_raw_ly(fy + fh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 1.0, 1.0, (0.76 + 0.24 * chat_alpha).min(0.98)],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ornate_frame(
+                [chat_box[0], chat_box[1], chat_box[2], chat_box[3]],
+                [0.032, 0.031, 0.033, 0.72 * chat_alpha],
+                [0.44, 0.38, 0.28, 0.58 * chat_alpha],
+                sc,
+            );
+        }
+
+        let max_px = chat_box[2] - 28.0;
+        let mut wrapped: Vec<(String, [f32; 4])> =
+            Vec::with_capacity(self.hud_chat_lines.len() + 4);
+        for (line, mut col) in self.hud_chat_lines.iter().cloned() {
+            col[3] = (0.72 + 0.28 * chat_alpha).min(1.0);
+            if self.measure_ttf_text(0, &line) <= max_px {
+                wrapped.push((line, col));
+                continue;
+            }
+            let mut cur = String::new();
+            for word in line.split_whitespace() {
+                let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+                if !cur.is_empty() && self.measure_ttf_text(0, &cand) > max_px {
+                    wrapped.push((cur, col));
+                    cur = word.to_string();
+                } else {
+                    cur = cand;
+                }
+            }
+            if !cur.is_empty() {
+                wrapped.push((cur, col));
+            }
+        }
+        let line_count = wrapped.len().min(7);
+        let skip_n = wrapped.len().saturating_sub(line_count);
+        let start_y = chat_box[1] + 14.0;
+        for (i, (line, col)) in wrapped.into_iter().skip(skip_n).enumerate() {
+            let ly = start_y + i as f32 * 14.0;
+            self.draw_overlay_text(0, chat_box[0] + 15.0, ly, col, sc, line.trim_start());
+        }
+
+        // Subtle input well along bottom of chat
+        let inp_y = chat_box[1] + chat_box[3] - 31.0;
+        let inp_bdr = if chat_typing {
+            [0.78, 0.64, 0.36, 0.88]
+        } else {
+            [0.34, 0.30, 0.26, 0.48 * chat_alpha]
+        };
+        self.draw_ui_box(
+            [chat_box[0] + 13.0, inp_y, chat_box[2] - 26.0, 18.0],
+            [0.020, 0.020, 0.022, 0.78 * chat_alpha],
+            inp_bdr,
+            sc,
+        );
+        let blink = ((self.start_time.elapsed().as_millis() / 480) & 1) == 0;
+        let prompt = if !st.cmdline.is_empty() || chat_typing {
+            let max_c = ((chat_box[2] - 28.0) / 6.2).max(18.0) as usize;
+            let tail: String = if st.cmdline.len() > max_c {
+                st.cmdline.chars().skip(st.cmdline.len() - max_c).collect()
+            } else {
+                st.cmdline.clone()
+            };
+            format!("> {}{}", tail, if blink { "_" } else { "" })
+        } else if crate::render_cfg().action_keys != 0 {
+            "Enter to chat  |  E Use  |  I Bag  |  K Skills".to_string()
+        } else {
+            "Press Enter to chat".to_string()
+        };
+        let p_col = if chat_typing {
+            [0.98, 0.94, 0.84, 1.0]
+        } else {
+            [0.62, 0.59, 0.54, 0.72 * chat_alpha]
+        };
+        self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
+
+        // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the 17px top rail of ui_action_bar.png
+        let buff_y = action_bar[1] - 43.0;
+        let buffs: [(&str, f32, i32, [f32; 4]); 4] = [
+            ("Bless", st.bless_pct, st.bless_sec, [0.90, 0.72, 0.30, 0.92]),
+            ("Potion", st.potion_pct, st.potion_sec, [0.34, 0.84, 0.52, 0.92]),
+            ("Freeze", st.freeze_pct, st.freeze_sec, [0.44, 0.80, 0.98, 0.92]),
+            ("Rage", (st.rage as f32 / 100.0).clamp(0.0, 1.0), st.rage, [0.92, 0.36, 0.30, 0.92]),
+        ];
+        type ActiveBuffPill<'a> = (&'a str, f32, i32, [f32; 4], f32, String);
+        let active_buffs: Vec<ActiveBuffPill<'_>> = buffs
+            .into_iter()
+            .filter(|b| b.2 > 0)
+            .map(|(name, pct, sec, col)| {
+                let txt =
+                    if name == "Rage" { format!("Rage {sec}") } else { format!("{name}  {sec}s") };
+                let bw = (self.measure_ttf_text(0, &txt) + 26.0).clamp(66.0, 108.0);
+                (name, pct, sec, col, bw, txt)
+            })
+            .collect();
+        let has_active_buff = !active_buffs.is_empty();
+        if has_active_buff {
+            let total_bw: f32 = active_buffs.iter().map(|b| b.4).sum::<f32>()
+                + 6.0 * (active_buffs.len().saturating_sub(1) as f32);
+            let mut bx = (action_bar[0] + (action_bar[2] - total_bw) * 0.5).floor();
+            for (_, pct, _, col, bw, txt) in active_buffs {
+                self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 20.0, [0.0, 0.0, 0.0, 0.48], sc);
+                self.draw_ui_box(
+                    [bx, buff_y, bw, 20.0],
+                    [0.032, 0.028, 0.030, 0.92],
+                    [0.64, 0.52, 0.30, 0.78],
+                    sc,
+                );
+                // Category-tinted left pip emblem
+                self.draw_hud_fill(bx + 5.0, buff_y + 6.5, 5.0, 5.0, col, sc);
+                // Duration bar along bottom edge
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    buff_y + 18.0,
+                    bw - 2.0,
+                    1.5,
+                    [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.55],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    buff_y + 18.0,
+                    (bw - 2.0) * pct.clamp(0.0, 1.0),
+                    1.5,
+                    col,
+                    sc,
+                );
+                self.draw_overlay_text_centered(
+                    0,
+                    bx + bw * 0.5 + 3.0,
+                    buff_y + 4.5,
+                    [0.96, 0.92, 0.84, 0.98],
+                    sc,
+                    &txt,
+                );
+                bx += bw + 6.0;
+            }
+        }
+
+        // 4. Option A — Classic ARPG Refractive Glass Globes (HP left | Focused Combat Dock | MP right) + Bottom-Right Nav
+        let (ax, ay, aw, ah) = (action_bar[0], action_bar[1], action_bar[2], action_bar[3]);
+        let globe_sz = 108.0f32;
+        let globe_cy = ay + ah * 0.5;
+        let hp_cx = ax - 60.0;
+        let mp_cx = ax + aw + 60.0;
+
+        if self.ui_action_bar.is_some() {
+            self.draw_action_bar_nine_slice(ax, ay, aw, ah, sc);
+        } else {
+            self.draw_ornate_frame(
+                [ax, ay, aw, ah],
+                [0.038, 0.036, 0.038, 0.90],
+                [0.52, 0.44, 0.32, 0.72],
+                sc,
+            );
+        }
+
+        self.render_hotkey_bar(sc, chat_box, action_bar, has_active_buff, buff_y);
+        let dock_tip_y = if has_active_buff { buff_y - 24.0 } else { ay - 43.0 };
+
+        // Hover tooltip tracking: (label, anchor_center_x, anchor_top_y)
+        let mut tip: Option<(&str, f32, f32)> = None;
+        let hm = (self.hover_mx, self.hover_my);
+        if Self::point_in_rect(hm.0, hm.1, [hx, top_strip[1] + 4.5, 38.0, 17.0]) {
+            tip = Some(("Help & Controls [F11]", hx + 19.0, top_strip[1] + 30.0));
+        } else if Self::point_in_rect(hm.0, hm.1, [qx, top_strip[1] + 4.5, 41.0, 17.0]) {
+            tip = Some(("Quest Log", qx + 20.5, top_strip[1] + 30.0));
+        } else if (hm.0 - hp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.32 {
+            tip = Some((
+                if st.shield > 0 { "Health & Magic Shield" } else { "Health (HP)" },
+                hp_cx,
+                globe_cy - globe_sz * 0.5 - 12.0,
+            ));
+        } else if (hm.0 - mp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.32 {
+            tip = Some(("Mana (MP) — Used for spells", mp_cx, globe_cy - globe_sz * 0.5 - 12.0));
+        }
+
+        // Row 1: Recessed Quickslots (F1-F4) | Stance (Walk/Fast/Sneak) | Interact [E]
+        let r1_y = ay + 7.0;
+        let slot_h = 26.0;
+        let slot_w = 34.0;
+        let mut px = ax + 10.0;
+        for i in 0..4 {
+            let has_item = st.fkey_items[i] != 0;
+            let slot_rect = [px, r1_y, slot_w, slot_h];
+            let hov = Self::point_in_rect(hm.0, hm.1, slot_rect);
+            if hov {
+                tip = Some((
+                    if has_item {
+                        "Quick Slot — Click or press F-key to use"
+                    } else {
+                        "Empty Quick Slot — Bind an item for F-key use"
+                    },
+                    px + slot_w * 0.5,
+                    dock_tip_y,
+                ));
+            }
+            if self.ui_button_iron.is_some() {
+                let tint = if has_item {
+                    if hov {
+                        [1.22, 1.12, 0.90, 1.0]
+                    } else {
+                        [1.06, 0.96, 0.78, 1.0]
+                    }
+                } else if hov {
+                    [1.08, 1.02, 0.94, 1.0]
+                } else {
+                    [0.78, 0.76, 0.72, 0.95]
+                };
+                self.draw_horiz_three_slice(
+                    TexKey::UiButtonIron,
+                    px,
+                    r1_y,
+                    slot_w,
+                    slot_h,
+                    32.0 / 384.0,
+                    32.0 / 138.0,
+                    tint,
+                    sc,
+                );
+            } else {
+                self.draw_ui_box(
+                    [px, r1_y, slot_w, slot_h],
+                    [0.05, 0.048, 0.046, 0.92],
+                    [0.46, 0.38, 0.26, 0.72],
+                    sc,
+                );
+            }
+            if has_item {
+                if self.fkey_tex[i].1.is_some() {
+                    let isz = 18.0f32;
+                    let ix = px + slot_w - isz - 1.5;
+                    let iy = r1_y + 4.0;
+                    self.push_quad_px(
+                        TexKey::FkeyIcon(i),
+                        BlendKind::Alpha,
+                        sc,
+                        self.map_raw_lx(ix),
+                        self.map_raw_ly(iy),
+                        self.map_raw_lx(ix + isz),
+                        self.map_raw_ly(iy + isz),
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        [1.0, 1.0, 1.0, 1.0],
+                        [0.0, 0.0, 0.0, 0.0],
+                    );
+                } else {
+                    self.draw_hud_fill(
+                        px + slot_w - 11.0,
+                        r1_y + 12.0,
+                        6.0,
+                        6.0,
+                        [0.92, 0.68, 0.24, 0.94],
+                        sc,
+                    );
+                }
+                self.draw_hud_fill(
+                    px + 4.0,
+                    r1_y + slot_h - 2.0,
+                    slot_w - 8.0,
+                    1.5,
+                    [0.95, 0.74, 0.32, 0.96],
+                    sc,
+                );
+            } else {
+                self.draw_overlay_text_centered(
+                    0,
+                    px + slot_w * 0.5,
+                    r1_y + 11.5,
+                    [0.48, 0.44, 0.40, 0.65],
+                    sc,
+                    "-",
+                );
+            }
+            let fk = format!("F{}", i + 1);
+            self.draw_overlay_text(0, px + 3.0, r1_y + 2.5, [0.96, 0.84, 0.52, 1.0], sc, &fk);
+            px += 37.0;
+        }
+
+        // Subtle engraved vertical divider separating Quickslots from Actions
+        self.draw_hud_fill(px + 3.0, r1_y + 3.0, 1.0, slot_h - 6.0, [0.58, 0.48, 0.32, 0.55], sc);
+        px += 10.0;
+
+        let (spd_lbl, spd_pip) = match st.pspeed {
+            1 => ("Fast", [0.95, 0.76, 0.28, 1.0]),
+            2 => ("Sneak", [0.44, 0.78, 0.98, 1.0]),
+            _ => ("Walk", [0.50, 0.82, 0.54, 1.0]),
+        };
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 66.0, slot_h]) {
+            tip = Some((
+                "Movement Stance — Click to cycle Walk / Fast / Sneak",
+                px + 33.0,
+                dock_tip_y,
+            ));
+        }
+        self.draw_ornate_button(
+            px,
+            r1_y,
+            66.0,
+            slot_h,
+            false,
+            [0.52, 0.45, 0.34, 0.78],
+            Some(spd_pip),
+            spd_lbl,
+            sc,
+        );
+        px += 70.0;
+
+        let act_w = (ax + aw - 10.0 - px).max(62.0);
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
+            tip = Some((
+                "Interact [E] — Loot, open doors, or talk nearby",
+                px + act_w * 0.5,
+                dock_tip_y,
+            ));
+        }
+        self.draw_ornate_button(
+            px,
+            r1_y,
+            act_w,
+            slot_h,
+            false,
+            [0.42, 0.72, 0.50, 0.82],
+            Some([0.38, 0.86, 0.54, 1.0]),
+            "Interact",
+            sc,
+        );
+
+        // Row 2: Full-width Endurance (EN) Bar + slim golden XP hairline
+        let en_x = ax + 10.0;
+        let en_y = ay + 38.0;
+        let en_w = aw - 20.0;
+        let en_h = 14.0;
+        if Self::point_in_rect(hm.0, hm.1, [en_x, en_y, en_w, en_h]) {
+            tip = Some((
+                "Endurance (EN) — Used for running & attacks",
+                en_x + en_w * 0.5,
+                dock_tip_y,
+            ));
+        }
+        let en_frac = (st.endurance as f32 / st.max_endurance.max(1) as f32).clamp(0.0, 1.0);
+        let en_lbl = format!("EN  {} / {}", st.endurance, st.max_endurance);
+        self.draw_vital_bar(
+            en_x,
+            en_y,
+            en_w,
+            en_h,
+            en_frac,
+            0.0,
+            [0.035, 0.075, 0.048, 0.94],
+            [0.18, 0.56, 0.32, 0.96],
+            [0.36, 0.58, 0.42, 0.85],
+            &en_lbl,
+            sc,
+        );
+
+        let xp_y = ay + ah - 7.0;
+        self.draw_hud_fill(en_x, xp_y, en_w, 3.0, [0.02, 0.02, 0.02, 0.88], sc);
+        let xp_fw = en_w * st.exp_pct;
+        if xp_fw > 0.5 {
+            self.draw_hud_fill(en_x, xp_y, xp_fw, 3.0, [0.82, 0.64, 0.22, 0.96], sc);
+            self.draw_hud_fill(en_x, xp_y, xp_fw, 1.0, [1.0, 0.88, 0.52, 0.78], sc);
+        }
+
+        // Flanking Ruby HP Globe (left) & Sapphire MP Globe (right)
+        let hp_frac = (st.hp as f32 / st.max_hp.max(1) as f32).clamp(0.0, 1.0);
+        let sh_frac = if st.max_shield > 0 {
+            (st.shield as f32 / st.max_shield as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let hp_val = format!("{}/{}", st.hp, st.max_hp);
+        self.draw_vital_globe(
+            hp_cx,
+            globe_cy,
+            globe_sz,
+            hp_frac,
+            sh_frac,
+            [0.86, 0.14, 0.18],
+            0.0,
+            "HP",
+            &hp_val,
+            sc,
+        );
+
+        let mn_frac = (st.mana as f32 / st.max_mana.max(1) as f32).clamp(0.0, 1.0);
+        let mn_val = format!("{}/{}", st.mana, st.max_mana);
+        self.draw_vital_globe(
+            mp_cx,
+            globe_cy,
+            globe_sz,
+            mn_frac,
+            0.0,
+            [0.16, 0.48, 0.96],
+            1.0,
+            "MP",
+            &mn_val,
+            sc,
+        );
+
+        // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Menu
+        let nav = self.nav_strip_rect();
+        let bag_on = crate::render_cfg().drawer_mode == 1 || st.con_cnt > 0;
+        let skl_on = crate::render_cfg().drawer_mode == 2;
+        let f12_on = crate::render_cfg().show_overlay != 0;
+        if Self::point_in_rect(hm.0, hm.1, [nav[0], nav[1], 60.0, nav[3]]) {
+            tip = Some(("Inventory & Equipment [I]", nav[0] + 30.0, nav[1] - 24.0));
+        } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 64.0, nav[1], 60.0, nav[3]]) {
+            tip = Some(("Character Skills [K]", nav[0] + 94.0, nav[1] - 24.0));
+        } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 128.0, nav[1], 60.0, nav[3]]) {
+            tip = Some(("Engine & Graphics Settings [F12]", nav[0] + 158.0, nav[1] - 24.0));
+        }
+        self.draw_ornate_button(
+            nav[0],
+            nav[1],
+            60.0,
+            nav[3],
+            bag_on,
+            [0.64, 0.52, 0.32, 0.82],
+            None,
+            "Bag",
+            sc,
+        );
+        self.draw_ornate_button(
+            nav[0] + 64.0,
+            nav[1],
+            60.0,
+            nav[3],
+            skl_on,
+            [0.46, 0.58, 0.74, 0.82],
+            None,
+            "Skills",
+            sc,
+        );
+        self.draw_ornate_button(
+            nav[0] + 128.0,
+            nav[1],
+            60.0,
+            nav[3],
+            f12_on,
+            [0.54, 0.48, 0.38, 0.82],
+            None,
+            "Menu",
+            sc,
+        );
+
+        // Contextual hover tooltip anchored over the hovered element (clamped to screen bounds)
+        if let Some((txt, anchor_cx, anchor_y)) = tip {
+            let tw = self.measure_ttf_text(0, txt) + 20.0;
+            let tx =
+                (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
+            let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
+            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
+            self.draw_ui_box(
+                [tx, ty, tw, 18.0],
+                [0.032, 0.028, 0.030, 0.94],
+                [0.66, 0.54, 0.34, 0.84],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                0,
+                tx + tw * 0.5,
+                ty + 4.0,
+                [0.97, 0.91, 0.76, 1.0],
+                sc,
+                txt,
+            );
+        }
+    }
+}

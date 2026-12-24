@@ -1,0 +1,76 @@
+[items.dungeon_door]
+name = "Dungeon Door"
+sprite = 19
+flags = ["IF_USE"]
+driver = 67
+
+[items.equip1]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_TACTICS", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip1b]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_MAGICSHIELD", value = 1 }, { key = "V_FLASH", value = 1 }, { key = "V_FREEZE", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip1c]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_TACTICS", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip2]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_WIS", value = 1 }, { key = "V_INT", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }]
+
+[items.equip2b]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_MANA", value = 1 }, { key = "V_HP", value = 1 }, { key = "V_BLESS", value = 1 }, { key = "V_INT", value = 1 }]
+
+[items.equip2c]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_WIS", value = 1 }, { key = "V_INT", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }, { key = "V_FREEZE", value = 1 }]
+
+[items.fake_wall]
+name = "Fake Wall"
+sprite = 59172
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 66
+
+[items.link_aston]
+name = "Door"
+description = "A steel door."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 10
+arg = "7b00bc00030001"
+
+[items.maze_key1]
+name = "Maze-Key-1"
+description = "A small key from one of the catacombs."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.maze_key2]
+name = "Maze-Key-2"
+description = "A small key from one of the catacombs."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.maze_key_spawn]
+name = "Key"
+description = "A small key from one of the catacombs."
+sprite = 50004
+flags = ["IF_USE"]
+driver = 68
+
+[items.teleport_trap]
+name = "Teleport Trap"
+flags = ["IF_STEPACTION"]
+driver = 65
+arg = "f000f0000000"

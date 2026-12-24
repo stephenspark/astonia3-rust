@@ -1,0 +1,34 @@
+[chars.mage]
+name = "Mage"
+description = "This is, quite obviously, a newbie."
+sprite = 51
+flags = ["CF_MALE", "CF_INFRARED", "CF_MAGE", "CF_ALIVE"]
+driver = 52
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=80;"
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PERCEPT = 1, V_PROFESSION = 1, V_STAFF = 1, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+
+[chars.master]
+name = "Master"
+description = "The Master."
+sprite = 147
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_NOGIVE", "CF_ALIVE"]
+driver = 51
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+
+[chars.seyan]
+name = "Seyan"
+description = "This is, quite obviously, a newbie."
+sprite = 50
+flags = ["CF_INFRARED", "CF_MALE", "CF_MAGE", "CF_WARRIOR", "CF_ALIVE"]
+driver = 52
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=80;"
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 1, V_PROFESSION = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+
+[chars.warrior]
+name = "Warrior"
+description = "This is, quite obviously, a newbie."
+sprite = 50
+flags = ["CF_MALE", "CF_INFRARED", "CF_WARRIOR", "CF_ALIVE"]
+driver = 52
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=80;"
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_PARRY = 1, V_PERCEPT = 1, V_PROFESSION = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }

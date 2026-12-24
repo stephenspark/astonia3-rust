@@ -1,0 +1,29 @@
+[chars.lq_mage]
+name = "Mage"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_UNDEAD", "CF_MAGE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 80, V_BLESS = 100, V_DAGGER = 100, V_ENDURANCE = 20, V_FIREBALL = 110, V_FLASH = 110, V_FREEZE = 100, V_HEAL = 20, V_HP = 60, V_IMMUNITY = 110, V_INT = 125, V_MAGICSHIELD = 110, V_MANA = 80, V_MEDITATE = 5, V_PERCEPT = 70, V_STEALTH = 20, V_STR = 85, V_WIS = 100 }
+
+[chars.lq_seyan]
+name = "Seyan"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_UNDEAD", "CF_WARRIOR", "CF_MAGE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 95, V_ARMORSKILL = 100, V_ATTACK = 100, V_BLESS = 100, V_BODYCONTROL = 20, V_ENDURANCE = 20, V_FIREBALL = 100, V_FLASH = 100, V_FREEZE = 100, V_HEAL = 20, V_HP = 60, V_IMMUNITY = 100, V_INT = 105, V_MAGICSHIELD = 70, V_MANA = 60, V_MEDITATE = 5, V_PARRY = 100, V_PERCEPT = 70, V_SPEEDSKILL = 20, V_STEALTH = 20, V_STR = 100, V_SWORD = 100, V_TACTICS = 90, V_WIS = 100 }
+
+[chars.lq_warrior]
+name = "Skeleton"
+description = "Bones. Just bones. No Flesh."
+sprite = 8
+flags = ["CF_UNDEAD", "CF_WARRIOR"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=10;chardist=0;stopdist=30;"
+group = 2
+stats = { V_AGI = 90, V_ARMORSKILL = 100, V_ATTACK = 110, V_BODYCONTROL = 20, V_ENDURANCE = 20, V_HP = 75, V_IMMUNITY = 110, V_INT = 125, V_PARRY = 110, V_PERCEPT = 70, V_REGENERATE = 5, V_SPEEDSKILL = 20, V_STEALTH = 20, V_STR = 105, V_SWORD = 110, V_TACTICS = 100, V_WARCRY = 90, V_WIS = 70 }

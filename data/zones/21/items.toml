@@ -1,0 +1,1164 @@
+[items.fire_pentlvl10a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1a"
+
+[items.fire_pentlvl10b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1a"
+
+[items.fire_pentlvl10c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1a"
+
+[items.fire_pentlvl11a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1b"
+
+[items.fire_pentlvl11b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1b"
+
+[items.fire_pentlvl11c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1b"
+
+[items.fire_pentlvl12a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1c"
+
+[items.fire_pentlvl12b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1c"
+
+[items.fire_pentlvl12c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1c"
+
+[items.fire_pentlvl13a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1d"
+
+[items.fire_pentlvl13b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1d"
+
+[items.fire_pentlvl13c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1d"
+
+[items.fire_pentlvl14a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1e"
+
+[items.fire_pentlvl14b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1e"
+
+[items.fire_pentlvl14c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1e"
+
+[items.fire_pentlvl15a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1f"
+
+[items.fire_pentlvl15b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1f"
+
+[items.fire_pentlvl15c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "1f"
+
+[items.fire_pentlvl16a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "20"
+
+[items.fire_pentlvl16b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "20"
+
+[items.fire_pentlvl16c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "20"
+
+[items.fire_pentlvl1a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "11"
+
+[items.fire_pentlvl1b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "11"
+
+[items.fire_pentlvl1c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "11"
+
+[items.fire_pentlvl2a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "12"
+
+[items.fire_pentlvl2b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "12"
+
+[items.fire_pentlvl2c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "12"
+
+[items.fire_pentlvl3a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "13"
+
+[items.fire_pentlvl3b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "13"
+
+[items.fire_pentlvl3c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "13"
+
+[items.fire_pentlvl4a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "14"
+
+[items.fire_pentlvl4b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "14"
+
+[items.fire_pentlvl4c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "14"
+
+[items.fire_pentlvl5a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "15"
+
+[items.fire_pentlvl5b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "15"
+
+[items.fire_pentlvl5c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "15"
+
+[items.fire_pentlvl6a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "16"
+
+[items.fire_pentlvl6b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "16"
+
+[items.fire_pentlvl6c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "16"
+
+[items.fire_pentlvl7a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "17"
+
+[items.fire_pentlvl7b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "17"
+
+[items.fire_pentlvl7c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "17"
+
+[items.fire_pentlvl8a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "18"
+
+[items.fire_pentlvl8b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "18"
+
+[items.fire_pentlvl8c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "18"
+
+[items.fire_pentlvl9a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "19"
+
+[items.fire_pentlvl9b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "19"
+
+[items.fire_pentlvl9c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "19"
+
+[items.hidden_door1]
+name = ""
+sprite = 51005
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.ice_pentlvl10a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2a"
+
+[items.ice_pentlvl10b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2a"
+
+[items.ice_pentlvl10c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2a"
+
+[items.ice_pentlvl11a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2b"
+
+[items.ice_pentlvl11b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2b"
+
+[items.ice_pentlvl11c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2b"
+
+[items.ice_pentlvl12a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2c"
+
+[items.ice_pentlvl12b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2c"
+
+[items.ice_pentlvl12c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2c"
+
+[items.ice_pentlvl13a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2d"
+
+[items.ice_pentlvl13b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2d"
+
+[items.ice_pentlvl13c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2d"
+
+[items.ice_pentlvl14a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2e"
+
+[items.ice_pentlvl14b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2e"
+
+[items.ice_pentlvl14c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2e"
+
+[items.ice_pentlvl15a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2f"
+
+[items.ice_pentlvl15b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2f"
+
+[items.ice_pentlvl15c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "2f"
+
+[items.ice_pentlvl16a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "30"
+
+[items.ice_pentlvl16b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "30"
+
+[items.ice_pentlvl16c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "30"
+
+[items.ice_pentlvl1a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "21"
+
+[items.ice_pentlvl1b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "21"
+
+[items.ice_pentlvl1c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "21"
+
+[items.ice_pentlvl2a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "22"
+
+[items.ice_pentlvl2b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "22"
+
+[items.ice_pentlvl2c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "22"
+
+[items.ice_pentlvl3a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "23"
+
+[items.ice_pentlvl3b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "23"
+
+[items.ice_pentlvl3c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "23"
+
+[items.ice_pentlvl4a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "24"
+
+[items.ice_pentlvl4b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "24"
+
+[items.ice_pentlvl4c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "24"
+
+[items.ice_pentlvl5a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "25"
+
+[items.ice_pentlvl5b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "25"
+
+[items.ice_pentlvl5c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "25"
+
+[items.ice_pentlvl6a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "26"
+
+[items.ice_pentlvl6b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "26"
+
+[items.ice_pentlvl6c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "26"
+
+[items.ice_pentlvl7a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "27"
+
+[items.ice_pentlvl7b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "27"
+
+[items.ice_pentlvl7c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "27"
+
+[items.ice_pentlvl8a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "28"
+
+[items.ice_pentlvl8b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "28"
+
+[items.ice_pentlvl8c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "28"
+
+[items.ice_pentlvl9a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "29"
+
+[items.ice_pentlvl9b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "29"
+
+[items.ice_pentlvl9c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "29"
+
+[items.pent_exit_aston]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.pentlvl10a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0a"
+
+[items.pentlvl10b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0a"
+
+[items.pentlvl10c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0a"
+
+[items.pentlvl11a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0b"
+
+[items.pentlvl11b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0b"
+
+[items.pentlvl11c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0b"
+
+[items.pentlvl12a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0c"
+
+[items.pentlvl12b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0c"
+
+[items.pentlvl12c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0c"
+
+[items.pentlvl13a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0d"
+
+[items.pentlvl13b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0d"
+
+[items.pentlvl13c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0d"
+
+[items.pentlvl14a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0e"
+
+[items.pentlvl14b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0e"
+
+[items.pentlvl14c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0e"
+
+[items.pentlvl15a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0f"
+
+[items.pentlvl15b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0f"
+
+[items.pentlvl15c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "0f"
+
+[items.pentlvl16a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "10"
+
+[items.pentlvl16b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "10"
+
+[items.pentlvl16c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "10"
+
+[items.pentlvl1a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "01"
+
+[items.pentlvl1b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "01"
+
+[items.pentlvl1c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "01"
+
+[items.pentlvl2a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "02"
+
+[items.pentlvl2b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "02"
+
+[items.pentlvl2c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "02"
+
+[items.pentlvl3a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "03"
+
+[items.pentlvl3b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "03"
+
+[items.pentlvl3c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "03"
+
+[items.pentlvl4a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "04"
+
+[items.pentlvl4b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "04"
+
+[items.pentlvl4c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "04"
+
+[items.pentlvl5a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "05"
+
+[items.pentlvl5b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "05"
+
+[items.pentlvl5c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "05"
+
+[items.pentlvl6a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "06"
+
+[items.pentlvl6b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "06"
+
+[items.pentlvl6c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "06"
+
+[items.pentlvl7a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "07"
+
+[items.pentlvl7b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "07"
+
+[items.pentlvl7c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "07"
+
+[items.pentlvl8a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "08"
+
+[items.pentlvl8b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "08"
+
+[items.pentlvl8c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "08"
+
+[items.pentlvl9a]
+name = ""
+sprite = 22042
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "09"
+
+[items.pentlvl9b]
+name = ""
+sprite = 22046
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "09"
+
+[items.pentlvl9c]
+name = ""
+sprite = 22050
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "09"

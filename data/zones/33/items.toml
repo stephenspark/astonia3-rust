@@ -1,0 +1,81 @@
+[items.block_marker1]
+name = "Block Marker 1"
+sprite = 19
+id = "0x010000a2"
+
+[items.block_marker2]
+name = "Block Marker 2"
+sprite = 19
+id = "0x010000a3"
+
+[items.creeper_door]
+name = "Door to next level"
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 134
+arg = "01"
+
+[items.creeper_entrance]
+name = "Tunnel Entrance"
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 134
+arg = "00"
+
+[items.creeper_marker1]
+name = "Creeper Marker 1"
+sprite = 10304
+id = "0x010000a4"
+
+[items.creeper_marker2]
+name = "Creeper Marker 2"
+sprite = 10296
+id = "0x010000a5"
+
+[items.creeper_marker3]
+name = "Creeper Marker 3"
+sprite = 10292
+id = "0x010000a6"
+
+[items.creeper_markerall]
+name = "Creeper Marker All"
+sprite = 36
+id = "0x010000a7"
+
+[items.creeper_mean]
+name = "Door to next level"
+sprite = 20124
+driver = 135
+
+[items.creeper_out]
+name = "Teleport out"
+description = "This magic column will teleport you out of the tunnel and give you experience."
+sprite = 20284
+flags = ["IF_USE"]
+driver = 134
+arg = "02"
+
+[items.creeper_out2]
+name = "Teleport out"
+description = "This magic column will teleport you out of the tunnel and give you rank."
+sprite = 20283
+flags = ["IF_USE"]
+driver = 134
+arg = "03"
+
+[items.equip1]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_TACTICS", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip2]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_WIS", value = 1 }, { key = "V_INT", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }, { key = "V_FREEZE", value = 1 }]
+
+[items.link_aston]
+name = ""
+sprite = 15540
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "d200f900030001"

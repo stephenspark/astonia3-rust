@@ -1,0 +1,109 @@
+[chars.clara]
+name = "Clara"
+description = "A tough looking young woman."
+sprite = 152
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 54
+group = 1
+stats = { V_AGI = 16, V_ARMORSKILL = 10, V_ATTACK = 15, V_BARTER = 5, V_BODYCONTROL = 5, V_DAGGER = 5, V_ENDURANCE = 12, V_HAND = 5, V_HP = 15, V_IMMUNITY = 15, V_INT = 17, V_PARRY = 15, V_PERCEPT = 5, V_REGENERATE = 5, V_SPEEDSKILL = 5, V_STEALTH = 5, V_STR = 17, V_SURROUND = 5, V_SWORD = 15, V_TACTICS = 5, V_TWOHAND = 15, V_WARCRY = 5, V_WIS = 11 }
+worn = [{ slot = "WN_RHAND", item = "twohanded2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.swamp25]
+name = "Swamp Beastling"
+description = "A small, almost cute swamp beast with sharp claws and teeth."
+sprite = 300
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 27, V_ARMORSKILL = 1, V_ATTACK = 32, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 32, V_HP = 12, V_IMMUNITY = 32, V_INT = 27, V_PARRY = 32, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 27, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 27, V_TWOHAND = 1, V_WIS = 10 }
+items = ["head25"]
+spells = ["weapon_spell_43", "armor_spell_43"]
+
+[chars.swamp25n]
+name = "Swamp Beastling"
+description = "A small, almost cute swamp beast with sharp claws and teeth."
+sprite = 300
+flags = ["CF_INFRARED", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 27, V_ARMORSKILL = 1, V_ATTACK = 32, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 32, V_HP = 12, V_IMMUNITY = 32, V_INT = 27, V_PARRY = 32, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 27, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 27, V_TWOHAND = 1, V_WIS = 10 }
+items = ["head25"]
+spells = ["weapon_spell_43", "armor_spell_43"]
+
+[chars.swamp27]
+name = "Brown Swamp Beast"
+description = "A huge beast with brown hide."
+sprite = 301
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 33, V_ARMORSKILL = 1, V_ATTACK = 38, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 38, V_HP = 18, V_IMMUNITY = 38, V_INT = 33, V_PARRY = 38, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 33, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 33, V_TWOHAND = 1, V_WIS = 13 }
+items = ["head27"]
+spells = ["weapon_spell_43", "armor_spell_43"]
+
+[chars.swamp27n]
+name = "Brown Swamp Beast"
+description = "A huge beast with brown hide."
+sprite = 301
+flags = ["CF_INFRARED", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 33, V_ARMORSKILL = 1, V_ATTACK = 38, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 38, V_HP = 18, V_IMMUNITY = 38, V_INT = 33, V_PARRY = 38, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 33, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 33, V_TWOHAND = 1, V_WIS = 13 }
+items = ["head27"]
+spells = ["weapon_spell_43", "armor_spell_43"]
+
+[chars.swamp29]
+name = "White Swamp Beast"
+description = "A huge beast with white hide."
+sprite = 302
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 35, V_ARMORSKILL = 1, V_ATTACK = 40, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 40, V_HP = 20, V_IMMUNITY = 40, V_INT = 35, V_PARRY = 40, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 35, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 35, V_TWOHAND = 1, V_WIS = 15 }
+items = ["head29"]
+spells = ["weapon_spell_53", "armor_spell_53"]
+
+[chars.swamp29n]
+name = "White Swamp Beast"
+description = "A huge beast with white hide."
+sprite = 302
+flags = ["CF_INFRARED", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 35, V_ARMORSKILL = 1, V_ATTACK = 40, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 40, V_HP = 20, V_IMMUNITY = 40, V_INT = 35, V_PARRY = 40, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 35, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 35, V_TWOHAND = 1, V_WIS = 15 }
+items = ["head29"]
+spells = ["weapon_spell_53", "armor_spell_53"]
+
+[chars.swamp31]
+name = "Green Swamp Beast"
+description = "A huge beast with green hide."
+sprite = 303
+flags = ["CF_INFRARED", "CF_RESPAWN", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 38, V_ARMORSKILL = 1, V_ATTACK = 43, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 43, V_HP = 23, V_IMMUNITY = 43, V_INT = 38, V_PARRY = 43, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 38, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 38, V_TWOHAND = 1, V_WIS = 18 }
+items = ["head31"]
+spells = ["weapon_spell_53", "armor_spell_53"]
+
+[chars.swamp31n]
+name = "Green Swamp Beast"
+description = "A huge beast with green hide."
+sprite = 303
+flags = ["CF_INFRARED", "CF_ALIVE"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+stats = { V_AGI = 38, V_ARMORSKILL = 1, V_ATTACK = 43, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 43, V_HP = 23, V_IMMUNITY = 43, V_INT = 38, V_PARRY = 43, V_PERCEPT = 20, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 38, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 38, V_TWOHAND = 1, V_WIS = 18 }
+items = ["head31"]
+spells = ["weapon_spell_53", "armor_spell_53"]
+
+[chars.swamp_king]
+name = "Swamp Beast King"
+description = "A huge beast with green hide."
+sprite = 303
+flags = ["CF_INFRARED", "CF_ALIVE", "CF_HARDKILL", "CF_RESPAWN"]
+driver = 56
+arg = "aggressive=1;helper=0;scavenger=0;startdist=40;chardist=0;stopdist=60;"
+respawn = 300
+stats = { V_AGI = 40, V_ARMORSKILL = 1, V_ATTACK = 45, V_BARTER = 1, V_BODYCONTROL = 20, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 45, V_HP = 23, V_IMMUNITY = 45, V_INT = 40, V_PARRY = 45, V_PERCEPT = 30, V_REGENERATE = 1, V_SPEEDSKILL = 20, V_STEALTH = 1, V_STR = 40, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 40, V_TWOHAND = 1, V_WIS = 20 }
+items = ["headking"]
+spells = ["weapon_spell_53", "armor_spell_53"]

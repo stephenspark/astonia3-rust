@@ -1,0 +1,490 @@
+[items.Contraband_large]
+name = "Large Contraband"
+description = "Large amounts of contraband. The Commander will reward very well for this."
+sprite = 16169
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.Contraband_medium]
+name = "Medium Contraband"
+description = "Medium amounts of contraband. The Commander will reward modestly for this."
+sprite = 16168
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.Contraband_small]
+name = "Small Contraband"
+description = "Small amounts of contraband. The Commander will reward well for this."
+sprite = 16167
+flags = ["IF_TAKE", "IF_QUEST"]
+
+[items.book_sign]
+name = "Accounting Book"
+description = "A book full of numbers. You feel yourself dozing off..."
+sprite = 15528
+flags = ["IF_USE"]
+
+[items.dragon_door_a_ds]
+name = ""
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.dragon_door_b_ls]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.dragon_door_c_ls]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0001000007"
+
+[items.dragon_door_d_ds]
+name = ""
+sprite = 20468
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.dragon_door_e_ds]
+name = ""
+sprite = 20476
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+
+[items.dragon_door_key2_ls]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0002000007"
+
+[items.dragon_door_key3_ls]
+name = ""
+sprite = 20666
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0003000007"
+
+[items.dragon_door_key4_ls]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "0004000007"
+
+[items.dragon_door_key_1]
+name = "Dragon-key-1"
+description = "Key 1 from the Dragon of Death."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x07000001"
+
+[items.dragon_door_key_2]
+name = "Dragon-key-2"
+description = "Key 2 from the Dragon of Death."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x07000002"
+
+[items.dragon_door_key_3]
+name = "Dragon-key-3"
+description = "Key 3 from the Dragon of Death."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x07000003"
+
+[items.dragon_door_key_4]
+name = "Dragon-key-4"
+description = "Key 4 from the Dragon of Death."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x07000004"
+
+[items.dragon_sign_1]
+name = "page from a diary"
+description = "I heard a noise and went in further to investigate..."
+sprite = 50118
+flags = ["IF_USE"]
+
+[items.dragon_sign_2]
+name = "Warning sign"
+description = "Watch your feet, Use your head, don't run, Walk! or you are dead! ;o)"
+sprite = 16272
+flags = ["IF_USE"]
+
+[items.dragon_sign_3]
+name = "testing sign"
+description = "This quest is for level 30 touch the teleport to go to the start"
+sprite = 15154
+flags = ["IF_USE"]
+
+[items.dragon_sign_4]
+name = "page from a diary"
+description = "I managed to get this teleport to work..."
+sprite = 50118
+flags = ["IF_USE"]
+
+[items.dragon_sign_5]
+name = "page from a diary"
+description = "Interesting... found a key on a Dragon... wonder what its for..."
+sprite = 50118
+flags = ["IF_USE"]
+
+[items.dragon_staff]
+name = "Staff"
+description = "Breath of Death's staff"
+value = 25
+sprite = 10249
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x07000010"
+
+[items.dragon_teleport]
+name = "Teleport"
+description = "Must go somehwere."
+sprite = 20283
+flags = ["IF_USE"]
+driver = 10
+arg = "45002a00000001"
+
+[items.dragon_teleport_2]
+name = "Teleport"
+description = "Must go somehwere."
+sprite = 20283
+flags = ["IF_USE"]
+driver = 10
+arg = "8c003200000001"
+
+[items.dragon_teleport_3]
+name = "Teleport"
+description = "Must go somehwere."
+sprite = 20283
+flags = ["IF_USE"]
+driver = 10
+arg = "96000700000001"
+
+[items.dragon_teleport_start]
+name = "Teleport"
+description = "Must go somehwere."
+sprite = 20283
+flags = ["IF_USE"]
+driver = 10
+arg = "0e001100000001"
+
+[items.guild_chest68]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4401000006a800"
+
+[items.guild_chest69]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4502000006a800"
+
+[items.guild_chest70]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4603000006a800"
+
+[items.guild_chest71]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "4704000006a800"
+
+[items.guild_chest72]
+name = "Contraband Book"
+description = "A book containing information about important contraband."
+sprite = 15538
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "48000000000000"
+
+[items.link_crypt]
+name = "Ladder"
+description = "A ladder leading... somewhere far far away."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "e6000300020001"
+
+[items.skull_light]
+name = ""
+sprite = 13095
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.smuggle_cont1]
+name = "Rainbow Pearls"
+description = "The most beautiful pearls ever seen. It's one of the important contrabands."
+sprite = 10360
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNNECK"]
+id = "0x06000006"
+
+[items.smuggle_cont2]
+name = "Crimson Ring"
+description = "A ring as crimson as blood. It's one of the important contrabands."
+sprite = 10343
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNRRING", "IF_WNLRING"]
+id = "0x06000007"
+
+[items.smuggle_cont3]
+name = "Leopard Cloak"
+description = "A masterpiece of weaving. It's one of the important contrabands."
+sprite = 10455
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNCLOAK"]
+id = "0x06000008"
+
+[items.smuggle_cont4]
+name = "Emerald Necklace"
+description = "Some of the largest emeralds ever seen. It's one of the important contrabands."
+sprite = 10364
+flags = ["IF_TAKE", "IF_QUEST", "IF_WNNECK"]
+id = "0x06000009"
+
+[items.smuggler_key1]
+name = "Smuggler-Key-1"
+description = "Key 1 from the smugglers."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000001"
+
+[items.smuggler_key2]
+name = "Smuggler-Key-2"
+description = "Key 2 from the smugglers."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000002"
+
+[items.smuggler_key3]
+name = "Smuggler-Key-3"
+description = "Key 3 from the smugglers."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000003"
+
+[items.smuggler_key4]
+name = "Smuggler-Key-4"
+description = "Key 4 from the smugglers."
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000004"
+
+[items.smuggler_teleport1]
+name = "Barrel"
+description = "There is something odd about the barrel..."
+sprite = 21115
+flags = ["IF_USE"]
+driver = 10
+arg = "7d003d00000001"
+
+[items.smuggler_teleport2]
+name = "Barrel"
+description = "There is something odd about the barrel..."
+sprite = 21115
+flags = ["IF_USE"]
+driver = 10
+arg = "04006200000001"
+
+[items.smuggler_teleport3]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 50019
+flags = ["IF_USE"]
+driver = 10
+arg = "8a00fa00030001"
+
+[items.spiketrap1]
+name = ""
+sprite = 20739
+flags = ["IF_STEPACTION"]
+driver = 121
+arg = "010014"
+
+[items.spiketrap2]
+name = ""
+sprite = 20741
+flags = ["IF_STEPACTION"]
+driver = 121
+arg = "010014"
+
+[items.spiketrap3]
+name = ""
+sprite = 20743
+flags = ["IF_STEPACTION"]
+driver = 121
+arg = "010040"
+
+[items.treasure_68]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 2000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_69]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 2000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_70]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 2000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_71]
+name = "Pile of Coins"
+description = "A small pile of coins."
+value = 2000
+sprite = 105
+flags = ["IF_TAKE", "IF_MONEY"]
+
+[items.treasure_72]
+name = "Contraband Book"
+description = "A book containing information about important contraband."
+sprite = 15538
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x06000005"
+
+[items.vault_door1]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000100000e"
+
+[items.vault_door2]
+name = ""
+sprite = 20664
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
+driver = 2
+arg = "000200000e"
+
+[items.vault_journal]
+name = "Journal of Seyan I"
+description = "The title reads: Chronicles of Seyan I."
+sprite = 15535
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0e000003"
+
+[items.vault_key1]
+name = "Vault Key 1"
+description = "Key 1 to the Imperial Vault."
+value = 5
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0e000001"
+
+[items.vault_key2]
+name = "Vault Key 2"
+description = "Key 2 to the Imperial Vault."
+sprite = 50006
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0e000002"
+
+[items.vault_light]
+name = ""
+sprite = 20026
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 350 }]
+
+[items.vault_ritual]
+name = "Magic Ritual"
+description = "A magical scroll with an imperial seal."
+sprite = 11202
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x0e000004"
+
+[items.vault_shelf]
+name = "Shelf"
+description = "A huge shelf, containing many, many books"
+sprite = 15450
+flags = ["IF_USE"]
+driver = 121
+arg = "0500"
+
+[items.vault_shelf2]
+name = "Shelf"
+description = "A huge shelf, containing many, many books"
+sprite = 15450
+flags = ["IF_USE"]
+driver = 121
+arg = "0501"
+
+[items.vault_shelf3]
+name = "Shelf"
+description = "A huge shelf, containing many, many books"
+sprite = 15450
+flags = ["IF_USE"]
+driver = 121
+arg = "0502"
+
+[items.vault_sign1]
+name = "Sign"
+description = "Armory"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.vault_sign2]
+name = "Sign"
+description = "Treasury - Authorized Personnel Only"
+sprite = 50283
+flags = ["IF_USE"]
+
+[items.vault_sign3]
+name = "Sign"
+description = "Archives"
+sprite = 50263
+flags = ["IF_USE"]
+
+[items.vault_skulls]
+name = "Burning Skulls"
+description = "A pile of skulls is burning here. It looks... magical. Evil."
+sprite = 59528
+flags = ["IF_USE"]
+driver = 121
+arg = "04"
+
+[items.vault_teleport2]
+name = "Staircase"
+description = "A stairway leading up to the city."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 10
+arg = "8e00ab00030001"
+
+[items.vault_teleport3]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "71009500000001"
+
+[items.vault_teleport4]
+name = "steptrap"
+flags = ["IF_STEPACTION"]
+driver = 10
+arg = "19009100000001"

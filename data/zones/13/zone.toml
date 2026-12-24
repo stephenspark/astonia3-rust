@@ -1,0 +1,31 @@
+name = "dungeon"
+width = 256
+height = 256
+
+char_spawns = [
+  { x = 250, y = 250, template = "master" },
+]
+
+item_spawns = [
+  { x = 166, y = 161, template = "mr_candle1" },
+  { x = 161, y = 166, template = "mr_old_light_on" },
+  { x = 248, y = 226, template = "mr_walltorch_on_ls" },
+  { x = 251, y = 226, template = "mr_walltorch_on_ls" },
+  { x = 245, y = 228, template = "mr_walltorch_on_ds" },
+  { x = 245, y = 231, template = "mr_walltorch_on_ds" },
+  { x = 245, y = 234, template = "mr_walltorch_on_ds" },
+  { x = 245, y = 237, template = "mr_walltorch_on_ds" },
+  { x = 245, y = 240, template = "mr_walltorch_on_ds" },
+  { x = 245, y = 243, template = "mr_walltorch_on_ds" },
+  { x = 228, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 231, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 234, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 237, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 240, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 243, y = 245, template = "mr_walltorch_on_ls" },
+  { x = 226, y = 248, template = "mr_walltorch_on_ds" },
+  { x = 226, y = 251, template = "mr_walltorch_on_ds" },
+  { x = 249, y = 253, template = "mr_standing_light_on" },
+  { x = 253, y = 253, template = "mr_standing_light_on" },
+  { x = 252, y = 254, template = "link_aston" },
+]

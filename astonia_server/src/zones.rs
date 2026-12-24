@@ -1,8 +1,7 @@
 //! Multi-zone world manager and Astonia 3 Teleport Network registry.
-//! Lazily loads any zone under `Astonia_3_Server/zones/<area_id>/` in-process.
+//! Lazily loads any zone under `data/zones/<area_id>/` in-process.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::map::WorldMap;
@@ -58,25 +57,15 @@ pub fn teleport_unlock_mask() -> [u8; 12] {
     mask
 }
 
-/// Find the first sorted `.map` file inside `<zones_root>/<area_id>/`.
+/// Return `<zones_root>/<area_id>/zone.toml` if the zone manifest and tile grid exist.
 pub fn find_zone_map(zones_root: &Path, area_id: u16) -> Option<PathBuf> {
     let dir = zones_root.join(area_id.to_string());
-    if !dir.is_dir() {
-        return None;
+    let manifest = dir.join("zone.toml");
+    if manifest.is_file() && dir.join("tiles.bin.z").is_file() {
+        Some(manifest)
+    } else {
+        None
     }
-    let mut maps: Vec<PathBuf> = fs::read_dir(dir)
-        .ok()?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .and_then(|s| s.to_str())
-                .map(|ext| ext.eq_ignore_ascii_case("map"))
-                .unwrap_or(false)
-        })
-        .collect();
-    maps.sort();
-    maps.into_iter().next()
 }
 
 pub struct ZoneManager {
@@ -119,14 +108,13 @@ impl ZoneManager {
                     eprintln!("warning: zone {area_id} template load error: {e}");
                 }
             }
-            let map = WorldMap::load_astonia_map(&map_path, 256, 256).unwrap_or_else(|e| {
+            let map = WorldMap::load_zone_file(&map_path).unwrap_or_else(|e| {
                 eprintln!("warning: {e} (falling back to empty map)");
                 WorldMap::empty(256, 256)
             });
             let world = World::from_map_and_templates(map, templates);
-            let map_name = map_path.file_name().and_then(|s| s.to_str()).unwrap_or("zone.map");
             println!(
-                "Loaded zone {area_id} ({map_name}): {} NPCs, {} items",
+                "Loaded zone {area_id}: {} NPCs, {} items",
                 world.npcs.len(),
                 world.items.len()
             );
@@ -155,17 +143,13 @@ mod tests {
     use super::*;
 
     fn repo_zones() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("Astonia_3_Server")
-            .join("zones")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("data").join("zones")
     }
 
     #[test]
     fn zone_manager_loads_zone1_and_lazy_loads_aston() {
         let zones_root = repo_zones();
-        let primary = zones_root.join("1").join("above1.map");
+        let primary = zones_root.join("1").join("zone.toml");
         let mut mgr = ZoneManager::new(zones_root, primary);
 
         assert!(mgr.zone(1).is_some());
@@ -182,5 +166,25 @@ mod tests {
         let mask = teleport_unlock_mask();
         assert_ne!(mask[0] & (1 << 2), 0); // Aston unlocked
         assert_eq!(mask[1] & (1 << 2), 0); // Slot 10 (*empty*) locked
+    }
+
+    #[test]
+    fn all_36_zones_load_cleanly() {
+        let zones_root = repo_zones();
+        let mut count = 0usize;
+        for entry in std::fs::read_dir(&zones_root).unwrap().filter_map(|e| e.ok()) {
+            let name = entry.file_name();
+            let Some(area_id) = name.to_str().and_then(|s| s.parse::<u16>().ok()) else {
+                continue;
+            };
+            let manifest = find_zone_map(&zones_root, area_id)
+                .unwrap_or_else(|| panic!("missing zone.toml/tiles.bin.z for zone {area_id}"));
+            let map = WorldMap::load_zone_file(&manifest)
+                .unwrap_or_else(|e| panic!("zone {area_id} failed: {e}"));
+            assert_eq!((map.width, map.height), (256, 256));
+            assert_eq!(map.tiles.len(), 256 * 256);
+            count += 1;
+        }
+        assert_eq!(count, 36);
     }
 }

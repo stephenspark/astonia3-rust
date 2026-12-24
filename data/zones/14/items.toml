@@ -1,0 +1,132 @@
+[items.equip1]
+name = "Equip1"
+description = "A Spell of Equipment."
+mods = [{ key = "V_HAND", value = 1 }, { key = "V_ATTACK", value = 1 }, { key = "V_PARRY", value = 1 }, { key = "V_TACTICS", value = 1 }, { key = "V_IMMUNITY", value = 1 }]
+
+[items.equip2]
+name = "Equip2"
+description = "A Spell of Equipment."
+mods = [{ key = "V_WIS", value = 1 }, { key = "V_INT", value = 1 }, { key = "V_AGI", value = 1 }, { key = "V_STR", value = 1 }]
+
+[items.gastrap]
+name = "Gas Trap"
+flags = ["IF_STEPACTION"]
+driver = 72
+arg = "10"
+
+[items.junk]
+name = "Junk"
+description = "A pile of old bones and shattered weapons."
+sprite = 15281
+flags = ["IF_USE"]
+driver = 71
+arg = "10"
+
+[items.link_aston]
+name = ""
+sprite = 15540
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 10
+arg = "42007500030001"
+
+[items.link_bran]
+name = ""
+sprite = 15540
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "9900f1001d00010000000001"
+
+[items.link_master]
+name = "Door"
+description = "A steel door."
+sprite = 20124
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK"]
+driver = 10
+arg = "fa00fa00000001"
+
+[items.link_warped]
+name = ""
+sprite = 15541
+flags = ["IF_MOVEBLOCK", "IF_USE"]
+driver = 10
+arg = "f900f900190001"
+
+[items.random_chest_64]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "40700000013822"
+
+[items.random_chest_65]
+name = "Chest"
+description = "A wooden chest with iron bands."
+sprite = 20088
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 5
+arg = "41700000013822"
+
+[items.rd100_key]
+name = "Random-Key-1"
+description = "A key belonging to the Wizard of Yendor"
+value = 25
+sprite = 50004
+flags = ["IF_TAKE", "IF_QUEST"]
+id = "0x01000070"
+
+[items.shrine]
+name = "Unnamed Shrine"
+description = "An ancient altar, fulfilling some purpose only known to the Wizard of Yendor"
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 69
+arg = "0000"
+
+[items.shrinekey]
+name = "Jewel of Yendor"
+description = "A small glowing jewel, made by the Wizard of Yendor."
+value = 5
+sprite = 51056
+flags = ["IF_TAKE", "IF_QUEST"]
+arg = "0a"
+id = "0x0100005b"
+
+[items.steelbar]
+name = "Steel Bar"
+description = "A steel bar."
+value = 5
+sprite = 15278
+flags = ["IF_TAKE"]
+id = "0x0100005a"
+
+[items.trapdoor]
+name = "Trapdoor"
+description = "A big wooden trapdoor."
+sprite = 15272
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 70
+
+[items.trapdoor2]
+name = "Trapdoor"
+description = "A big wooden trapdoor."
+sprite = 15275
+flags = ["IF_USE", "IF_STEPACTION"]
+driver = 70
+
+[items.treasure_64]
+name = "Orb of 5 Tactics"
+description = "A glowing orb, used to enhance items."
+value = 5000
+sprite = 51086
+flags = ["IF_TAKE", "IF_USE"]
+driver = 83
+arg = "1505"
+
+[items.treasure_65]
+name = "Orb of 5 Lightning Flash"
+description = "A glowing orb, used to enhance items."
+value = 5000
+sprite = 51086
+flags = ["IF_TAKE", "IF_USE"]
+driver = 83
+arg = "2005"

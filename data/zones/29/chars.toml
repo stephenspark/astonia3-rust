@@ -1,0 +1,491 @@
+[chars.WS_Broklin]
+name = "Broklin"
+description = "You see a short, very strong and quite angry dwarf, you supress the urge to make short jokes."
+sprite = 339
+flags = ["CF_IMMORTAL", "CF_NOATTACK", "CF_QUESTITEM", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 99
+group = 2
+stats = { V_AGI = 50, V_ARMORSKILL = 60, V_ATTACK = 70, V_BARTER = 70, V_BODYCONTROL = 30, V_ENDURANCE = 40, V_HP = 40, V_IMMUNITY = 100, V_INT = 60, V_LIGHT = 50, V_PARRY = 70, V_PERCEPT = 70, V_RAGE = 40, V_SPEEDSKILL = 30, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 60, V_WARCRY = 70, V_WIS = 20 }
+worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }]
+spells = ["speed_spell_100", "base_spell30", "warrior_spell20", "warcry_spell35"]
+
+[chars.ancestral_spirit]
+name = "Ancestral Spirit"
+description = "The spirit of one of the ancestors of the Branningtons"
+sprite = 17
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_QUESTITEM"]
+driver = 94
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.bear]
+name = "Bear"
+description = "A large bear with a crushing grip"
+sprite = 12
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=20;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand10"]
+
+[chars.brenneth]
+name = "Brenneth"
+description = "A friendly man who for some reason sends shivers down your spine..."
+sprite = 6
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_QUESTITEM"]
+driver = 96
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.centinel]
+name = "Sentinel"
+description = "A wooden marionet, animated to guard the tower."
+sprite = 41
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+respawn = 30
+stats = { V_AGI = 66, V_ARMORSKILL = 66, V_ATTACK = 66, V_BODYCONTROL = 66, V_ENDURANCE = 66, V_HAND = 66, V_HP = 66, V_IMMUNITY = 66, V_INT = 66, V_PARRY = 66, V_PERCEPT = 66, V_REGENERATE = 66, V_SPEEDSKILL = 66, V_STR = 66, V_SURROUND = 66, V_TACTICS = 66, V_WIS = 66 }
+spells = ["weapon_spell_93", "armor_spell_93", "speed_spell_50", "warrior_hand60", "base_spell50"]
+
+[chars.centinel_count]
+name = "Sentinel"
+description = "A wooden marionet, animated to guard the tower."
+sprite = 41
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 106
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+respawn = 30
+stats = { V_AGI = 66, V_ARMORSKILL = 66, V_ATTACK = 66, V_BODYCONTROL = 66, V_ENDURANCE = 66, V_HAND = 66, V_HP = 66, V_IMMUNITY = 66, V_INT = 66, V_PARRY = 66, V_PERCEPT = 66, V_REGENERATE = 66, V_SPEEDSKILL = 66, V_STR = 66, V_SURROUND = 66, V_TACTICS = 66, V_WIS = 66 }
+spells = ["weapon_spell_93", "armor_spell_93", "speed_spell_50", "warrior_hand60", "base_spell50"]
+
+[chars.count_brannington]
+name = "Count Brannington"
+description = "A man whose nobility is only surpassed by his humble nature."
+sprite = 23
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_QUESTITEM"]
+driver = 91
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.countessa_brannington]
+name = "Countess Brannington"
+description = "The Countess' brilliant mind is one to be reckoned with."
+sprite = 25
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_NOGIVE"]
+driver = 92
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.forester]
+name = "Forester"
+description = "A friendly man who for some reason sends shivers down your spine..."
+sprite = 231
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_QUESTITEM"]
+driver = 97
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.golem]
+name = "Golem"
+description = "A creature made from earth, animated by ancient magics."
+sprite = 412
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=20;startdist=20;chardist=20;stopdist=30;"
+group = 2
+stats = { V_AGI = 50, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 50, V_HAND = 70, V_HP = 50, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand10"]
+
+[chars.grinnich_the_hermit]
+name = "Grinnich the Hermit"
+description = "You notice cobwebs and spiders in the hermit's beard."
+sprite = 314
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 104
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.grolm]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key1_part1]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_bluekey1", "warr_brennethdagger"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key1_part2]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_bluekey2"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key1_part3]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_bluekey3"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key2_part1]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_redkey1"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key2_part2]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_redkey2"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key2_part3]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_redkey3"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key3_part1]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_greenkey1"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key3_part2]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_greenkey2"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.grolm_key3_part3]
+name = "Grolm"
+description = "An ancient enemy of Astonia..."
+sprite = 7
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+items = ["warr_greenkey3"]
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand15"]
+
+[chars.guard]
+name = "Guard"
+description = "The longtime guard and friend of the Brannington family."
+sprite = 6
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_NOGIVE"]
+driver = 95
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.military_advisor1]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=31;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_advisor2]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=32;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_advisor3]
+name = "Advisor"
+description = "An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 43
+arg = "storage=33;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.military_master]
+name = "Governor"
+description = "The military governor of Brannington."
+sprite = 147
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_NOGIVE", "CF_ALIVE"]
+driver = 42
+arg = "storage=30;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.necromancer]
+name = "Necromancer"
+description = "A mage practicing the long forgotten arts of necromancy..."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;dir=1;"
+group = 2
+respawn = 120
+stats = { V_AGI = 60, V_BARTER = 1, V_BLESS = 70, V_DAGGER = 1, V_ENDURANCE = 60, V_FIREBALL = 60, V_FLASH = 60, V_FREEZE = 70, V_HAND = 1, V_HEAL = 60, V_HP = 60, V_IMMUNITY = 70, V_INT = 60, V_MAGICSHIELD = 70, V_MANA = 60, V_MEDITATE = 60, V_PERCEPT = 60, V_STAFF = 70, V_STEALTH = 1, V_STR = 60, V_WIS = 60 }
+worn = [{ slot = "WN_RHAND", item = "staff8q2" }]
+items = ["warr_brennethjournal", "necromancer_key"]
+spells = ["weapon_spell_43", "armor_spell_43", "mage_spell30"]
+
+[chars.ratling]
+name = "Ratling"
+description = "A large ratlike creature... it smells disgusting..."
+sprite = 30
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=20;startdist=20;chardist=20;stopdist=30;"
+group = 2
+stats = { V_AGI = 50, V_ATTACK = 55, V_BLESS = 50, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 60, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 65, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 55, V_PERCEPT = 55, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STR = 50, V_TACTICS = 55, V_WARCRY = 50, V_WIS = 50 }
+spells = ["weapon_spell_43", "armor_spell_43", "warrior_hand10"]
+
+[chars.rina_brannington]
+name = "Rina Brannington"
+description = "A young child, with the brilliant mind of her mother and the humblenes of her father."
+sprite = 26
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_NOGIVE"]
+driver = 93
+arg = "dir=5;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.shanra_the_mage]
+name = "Shanra the Mage"
+description = "A mage powerful in the art of the magics of animation."
+sprite = 77
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 105
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 50, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 50, V_BLESS = 50, V_BODYCONTROL = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STAFF = 50, V_STEALTH = 50, V_STR = 50, V_SURROUND = 50, V_SWORD = 50, V_TACTICS = 50, V_TWOHAND = 50, V_WARCRY = 50, V_WIS = 50 }
+
+[chars.thief_mage_key4]
+name = "Thief Mage"
+description = "A thief trained in the power of the mages."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;dir=7;"
+group = 2
+respawn = 120
+stats = { V_AGI = 50, V_BARTER = 1, V_BLESS = 60, V_DAGGER = 1, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 60, V_HAND = 1, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 60, V_INT = 50, V_MAGICSHIELD = 60, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_STAFF = 60, V_STEALTH = 1, V_STR = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "staff7q2" }]
+items = ["thiefmage_key1"]
+spells = ["weapon_spell_43", "armor_spell_43", "mage_spell30"]
+
+[chars.thief_mage_key5]
+name = "Thief Mage"
+description = "A thief trained in the power of the mages."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;dir=3;"
+group = 2
+respawn = 120
+stats = { V_AGI = 50, V_BARTER = 1, V_BLESS = 60, V_DAGGER = 1, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 60, V_HAND = 1, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 60, V_INT = 50, V_MAGICSHIELD = 60, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_STAFF = 60, V_STEALTH = 1, V_STR = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "staff7q2" }]
+items = ["thiefmage_key2"]
+spells = ["weapon_spell_43", "armor_spell_43", "mage_spell30"]
+
+[chars.thief_mage_key6]
+name = "Thief Mage"
+description = "A thief trained in the power of the mages."
+sprite = 13
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=20;stopdist=30;dir=1;"
+group = 2
+respawn = 120
+stats = { V_AGI = 50, V_BARTER = 1, V_BLESS = 60, V_DAGGER = 1, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 60, V_HAND = 1, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 60, V_INT = 50, V_MAGICSHIELD = 60, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_STAFF = 60, V_STEALTH = 1, V_STR = 50, V_WIS = 50 }
+worn = [{ slot = "WN_RHAND", item = "staff7q2" }]
+items = ["thiefmage_key3"]
+spells = ["weapon_spell_43", "armor_spell_43", "mage_spell30"]
+
+[chars.town_armor_helmet_merchant_draynd]
+name = "Draynd"
+description = "Draynd has been in the family business for years, selling armors and helmets all his life."
+sprite = 202
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["armor1q1", "armor1q2", "armor1q3", "armor2q1", "armor2q2", "armor2q3", "armor3q1", "armor3q2", "armor3q3", "armor4q1", "armor4q2", "armor4q3", "armor5q1", "armor5q2", "armor5q3", "armor6q1", "armor6q2", "armor6q3", "armor7q1", "armor7q2", "armor7q3", "armor8q1", "armor8q2", "armor8q3", "armor9q1", "armor9q2", "armor9q3", "armor10q1", "armor10q2", "armor10q3", "helmet1q1", "helmet1q2", "helmet1q3", "helmet2q1", "helmet2q2", "helmet2q3", "helmet3q1", "helmet3q2", "helmet3q3", "helmet4q1", "helmet4q2", "helmet4q3", "helmet5q1", "helmet5q2", "helmet5q3", "helmet6q1", "helmet6q2", "helmet6q3", "helmet7q1", "helmet7q2", "helmet7q3", "helmet8q1", "helmet8q2", "helmet8q3", "helmet9q1", "helmet9q2", "helmet9q3", "helmet10q1", "helmet10q2", "helmet10q3"]
+
+[chars.town_banker_keramond]
+name = "Keramond"
+description = "His eyes sparkle as he looks at the money in his bank."
+sprite = 201
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 22
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.town_bartender_grundich]
+name = "Grundich"
+description = "Grundich the Bartender looks strong and muscular; certainly not one to pick a fight with."
+sprite = 200
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=1;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["drink_dragons_breath", "drink_seyans_honor", "drink_mages_flash", "drink_warriors_rage", "drink_brannington_ale", "drink_apple_juice", "drink_orange_juice", "drink_milk", "hamburger", "chili"]
+
+[chars.town_mage_weapon_crale]
+name = "Crale"
+description = "Crale knows that even mages need weapons to fend off enemies, so therefore he sells all kinds."
+sprite = 203
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["staff1q1", "staff1q2", "staff1q3", "staff2q1", "staff2q2", "staff2q3", "staff3q1", "staff3q2", "staff3q3", "staff4q1", "staff4q2", "staff4q3", "staff5q1", "staff5q2", "staff5q3", "staff6q1", "staff6q2", "staff6q3", "staff7q1", "staff7q2", "staff7q3", "staff8q1", "staff8q2", "staff8q3", "staff9q1", "staff9q2", "staff9q3", "staff10q1", "staff10q2", "staff10q3", "dagger1q1", "dagger1q2", "dagger1q3", "dagger2q1", "dagger2q2", "dagger2q3", "dagger3q1", "dagger3q2", "dagger3q3", "dagger4q1", "dagger4q2", "dagger4q3", "dagger5q1", "dagger5q2", "dagger5q3", "dagger6q1", "dagger6q2", "dagger6q3", "dagger7q1", "dagger7q2", "dagger7q3", "dagger8q1", "dagger8q2", "dagger8q3", "dagger9q1", "dagger9q2", "dagger9q3", "dagger10q1", "dagger10q2", "dagger10q3"]
+
+[chars.town_misc_merchant_lari]
+name = "Trenen"
+description = "Trenen has a fast tongue, ready to talk you into buying his merchandise."
+sprite = 200
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["empty_potion1", "empty_potion2", "empty_potion3", "healing_potion1", "healing_potion2", "healing_potion3", "mana_potion1", "mana_potion2", "mana_potion3", "combo_potion1", "combo_potion2", "combo_potion3", "recall_scroll1", "recall_scroll2", "recall_scroll3", "recall_scroll4", "recall_scroll5", "recall_scroll6", "recall_scroll7", "recall_scroll8", "recall_scroll9", "recall_scroll10", "recall_scroll11", "recall_scroll12", "recall_scroll13", "recall_scroll14", "recall_scroll15", "recall_scroll16", "recall_scroll17", "recall_scroll18", "recall_scroll19", "recall_scroll20", "recall_scroll21", "recall_scroll22", "recall_scroll23", "recall_scroll24", "recall_scroll25", "recall_scroll26", "recall_scroll27", "recall_scroll28", "brown_hat", "green_hat", "brown_cape", "blue_cape", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves", "ad_bracelet1", "ad_bracelet2", "ad_ring1", "ad_ring2", "ad_ring3", "ad_ring4", "ad_ring5", "ad_necklace1", "ad_necklace2", "spade", "torch"]
+
+[chars.town_sleeves_leggings_merchant_riel]
+name = "Riel"
+description = "The sleeves and leggings Riel sells may seem standard, but he is proud to sell them."
+sprite = 202
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=3;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sleeves1q1", "sleeves1q2", "sleeves1q3", "sleeves2q1", "sleeves2q2", "sleeves2q3", "sleeves3q1", "sleeves3q2", "sleeves3q3", "sleeves4q1", "sleeves4q2", "sleeves4q3", "sleeves5q1", "sleeves5q2", "sleeves5q3", "sleeves6q1", "sleeves6q2", "sleeves6q3", "sleeves7q1", "sleeves7q2", "sleeves7q3", "sleeves8q1", "sleeves8q2", "sleeves8q3", "sleeves9q1", "sleeves9q2", "sleeves9q3", "sleeves10q1", "sleeves10q2", "sleeves10q3", "leggings1q1", "leggings1q2", "leggings1q3", "leggings2q1", "leggings2q2", "leggings2q3", "leggings3q1", "leggings3q2", "leggings3q3", "leggings4q1", "leggings4q2", "leggings4q3", "leggings5q1", "leggings5q2", "leggings5q3", "leggings6q1", "leggings6q2", "leggings6q3", "leggings7q1", "leggings7q2", "leggings7q3", "leggings8q1", "leggings8q2", "leggings8q3", "leggings9q1", "leggings9q2", "leggings9q3", "leggings10q1", "leggings10q2", "leggings10q3"]
+
+[chars.town_warrior_weapon_oluwin]
+name = "Oluwin"
+description = "Oluwin sharpens his swords."
+sprite = 203
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_NOGIVE", "CF_ALIVE"]
+driver = 6
+arg = "dir=7;"
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+items = ["sword1q1", "sword1q2", "sword1q3", "sword2q1", "sword2q2", "sword2q3", "sword3q1", "sword3q2", "sword3q3", "sword4q1", "sword4q2", "sword4q3", "sword5q1", "sword5q2", "sword5q3", "sword6q1", "sword6q2", "sword6q3", "sword7q1", "sword7q2", "sword7q3", "sword8q1", "sword8q2", "sword8q3", "sword9q1", "sword9q2", "sword9q3", "sword10q1", "sword10q2", "sword10q3", "twohanded1q1", "twohanded1q2", "twohanded1q3", "twohanded2q1", "twohanded2q2", "twohanded2q3", "twohanded3q1", "twohanded3q2", "twohanded3q3", "twohanded4q1", "twohanded4q2", "twohanded4q3", "twohanded5q1", "twohanded5q2", "twohanded5q3", "twohanded6q1", "twohanded6q2", "twohanded6q3", "twohanded7q1", "twohanded7q2", "twohanded7q3", "twohanded8q1", "twohanded8q2", "twohanded8q3", "twohanded9q1", "twohanded9q2", "twohanded9q3", "twohanded10q1", "twohanded10q2", "twohanded10q3"]
+
+[chars.trader]
+name = "Trader"
+description = "A man who can be trusted."
+sprite = 230
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_HASNAME", "CF_ALIVE"]
+driver = 72
+group = 1
+stats = { V_AGI = 15, V_ARMORSKILL = 10, V_ATTACK = 10, V_BARTER = 35, V_BODYCONTROL = 5, V_DAGGER = 15, V_ENDURANCE = 15, V_HAND = 10, V_HP = 15, V_IMMUNITY = 15, V_INT = 30, V_PARRY = 20, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 5, V_STR = 15, V_TACTICS = 10, V_WIS = 30 }
+worn = [{ slot = "WN_RHAND", item = "dagger2q2" }, { slot = "WN_HEAD", item = "helmet2q2" }, { slot = "WN_BODY", item = "armor2q2" }, { slot = "WN_LEGS", item = "leggings2q2" }, { slot = "WN_ARMS", item = "sleeves2q2" }]
+
+[chars.wolf]
+name = "Wolf"
+description = "A large wolf with a menacing howl"
+sprite = 19
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=20;startdist=20;chardist=20;stopdist=30;"
+group = 3
+stats = { V_AGI = 45, V_ATTACK = 65, V_BODYCONTROL = 60, V_ENDURANCE = 45, V_HAND = 65, V_HP = 45, V_IMMUNITY = 65, V_INT = 45, V_PARRY = 65, V_PERCEPT = 55, V_REGENERATE = 55, V_SPEEDSKILL = 55, V_STR = 50, V_TACTICS = 60, V_WARCRY = 60, V_WIS = 45 }
+spells = ["weapon_spell_53", "armor_spell_53", "warrior_hand10"]
+
+[chars.zombie]
+name = "Zombie"
+description = "The stench of death surrounds this foul creature..."
+sprite = 43
+flags = ["CF_RESPAWN", "CF_ALIVE"]
+driver = 7
+arg = "aggressive=1;helper=1;scavenger=20;startdist=20;chardist=20;stopdist=30;"
+group = 2
+stats = { V_AGI = 50, V_ATTACK = 55, V_BLESS = 50, V_BODYCONTROL = 50, V_ENDURANCE = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 60, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 65, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PARRY = 55, V_PERCEPT = 55, V_REGENERATE = 50, V_SPEEDSKILL = 50, V_STR = 50, V_TACTICS = 55, V_WARCRY = 50, V_WIS = 50 }
+spells = ["weapon_spell_43", "armor_spell_43", "warrior_hand10"]

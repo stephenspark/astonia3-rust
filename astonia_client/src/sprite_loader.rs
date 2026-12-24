@@ -11,7 +11,7 @@ use std::sync::Mutex;
 
 use flate2::{Decompress, FlushDecompress, Status};
 
-const GFXPATH: &str = "../gfx/";
+const GFXPATH: &str = "assets/gfx/";
 const MAXSPRITE: i32 = 250_000;
 const MAX_PAKCACHE: usize = (MAXSPRITE as usize) / 1000; // 250
 const MAX_OPEN_PAK: usize = 10;

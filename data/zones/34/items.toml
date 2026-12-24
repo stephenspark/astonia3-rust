@@ -1,0 +1,346 @@
+[items.entrance_door]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 137
+arg = "01"
+
+[items.entrance_door2]
+name = "steel door"
+description = "a door made of steel."
+sprite = 14177
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 137
+arg = "02"
+
+[items.entrance_door3]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 137
+arg = "03"
+
+[items.fire_rat_door]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "0046"
+
+[items.fire_rat_spawner]
+name = "Rat Nest"
+description = "An Ice Rat nest. You could destroy it..."
+sprite = 15281
+flags = ["IF_USE"]
+driver = 140
+arg = "0000000000"
+
+[items.from_arena1]
+name = "Arena Exit"
+description = "A stair, leading up."
+sprite = 15540
+flags = ["IF_USE"]
+driver = 141
+arg = "01"
+
+[items.hell_pentlvl1a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl1b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl1c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "31"
+
+[items.hell_pentlvl2a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl2b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl2c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "32"
+
+[items.hell_pentlvl3a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl3b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl3c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "33"
+
+[items.hell_pentlvl4a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl4b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl4c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "34"
+
+[items.hell_pentlvl5a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl5b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl5c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "35"
+
+[items.hell_pentlvl6a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl6b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl6c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "36"
+
+[items.hell_pentlvl7a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl7b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl7c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "37"
+
+[items.hell_pentlvl8a]
+name = ""
+sprite = 50482
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.hell_pentlvl8b]
+name = ""
+sprite = 50486
+flags = ["IF_USE", "IF_FRONTWALL"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.hell_pentlvl8c]
+name = ""
+sprite = 50490
+flags = ["IF_USE"]
+mods = [{ key = "V_LIGHT", value = 10 }]
+driver = 30
+arg = "38"
+
+[items.hell_rat_door]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "00c8"
+
+[items.hell_rat_spawner]
+name = "Rat Nest"
+description = "An Ice Rat nest. You could destroy it..."
+sprite = 15281
+flags = ["IF_USE"]
+driver = 140
+arg = "0000000002"
+
+[items.ice_pent_light]
+name = ""
+sprite = 21660
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.ice_rat_door]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+arg = "0066"
+
+[items.light_krystalA]
+name = ""
+sprite = 22063
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.light_krystalB]
+name = ""
+sprite = 22066
+flags = ["IF_MOVEBLOCK"]
+mods = [{ key = "V_LIGHT", value = 200 }]
+
+[items.pent_exit_aston]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "e900ba00030001"
+
+[items.pent_exit_bran]
+name = "Door"
+sprite = 14175
+flags = ["IF_USE", "IF_MOVEBLOCK", "IF_SIGHTBLOCK"]
+driver = 10
+arg = "d800a4001d0001"
+
+[items.pentboss_door1]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20122
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 81
+
+[items.pentboss_door2]
+name = "Steel Door"
+description = "A door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 81
+
+[items.rat_spawner]
+name = "Rat Nest"
+description = "An Ice Rat nest. You could destroy it..."
+sprite = 15281
+flags = ["IF_USE"]
+driver = 140
+arg = "0000000001"
+
+[items.teleport_steel_door]
+name = "steel door"
+description = "a door made of steel."
+sprite = 20124
+flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE"]
+driver = 31
+
+[items.to_arena1]
+name = "Arena Entry"
+description = "You can lose equipped items if you climb the stairs."
+sprite = 15541
+flags = ["IF_USE"]
+driver = 139
+arg = "01"
+
+[items.to_epents]
+name = ""
+sprite = 50018
+flags = ["IF_USE"]
+driver = 10
+arg = "e700d300040001"
+
+[items.to_exit]
+name = ""
+sprite = 19
+flags = ["IF_USE"]
+driver = 10
+arg = "5800f300190001"

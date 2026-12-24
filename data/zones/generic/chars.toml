@@ -1,0 +1,312 @@
+[chars.a1]
+name = ""
+sprite = 1
+
+[chars.a10]
+name = ""
+sprite = 10
+
+[chars.a11]
+name = ""
+sprite = 11
+
+[chars.a12]
+name = ""
+sprite = 12
+
+[chars.a13]
+name = ""
+sprite = 13
+
+[chars.a14]
+name = ""
+sprite = 14
+
+[chars.a15]
+name = ""
+sprite = 15
+
+[chars.a16]
+name = ""
+sprite = 16
+
+[chars.a17]
+name = ""
+sprite = 17
+
+[chars.a18]
+name = ""
+sprite = 18
+
+[chars.a19]
+name = ""
+sprite = 19
+
+[chars.a2]
+name = ""
+sprite = 2
+
+[chars.a20]
+name = ""
+sprite = 20
+
+[chars.a21]
+name = ""
+sprite = 21
+
+[chars.a22]
+name = ""
+sprite = 22
+
+[chars.a23]
+name = ""
+sprite = 23
+
+[chars.a24]
+name = ""
+sprite = 24
+
+[chars.a25]
+name = ""
+sprite = 25
+
+[chars.a26]
+name = ""
+sprite = 26
+
+[chars.a27]
+name = ""
+sprite = 27
+
+[chars.a28]
+name = ""
+sprite = 28
+
+[chars.a29]
+name = ""
+sprite = 29
+
+[chars.a3]
+name = ""
+sprite = 3
+
+[chars.a30]
+name = ""
+sprite = 30
+
+[chars.a31]
+name = ""
+sprite = 31
+
+[chars.a32]
+name = ""
+sprite = 32
+
+[chars.a33]
+name = ""
+sprite = 33
+
+[chars.a34]
+name = ""
+sprite = 34
+
+[chars.a35]
+name = ""
+sprite = 35
+
+[chars.a36]
+name = ""
+sprite = 36
+
+[chars.a37]
+name = ""
+sprite = 37
+
+[chars.a38]
+name = ""
+sprite = 38
+
+[chars.a39]
+name = ""
+sprite = 39
+
+[chars.a4]
+name = ""
+sprite = 4
+
+[chars.a40]
+name = ""
+sprite = 40
+
+[chars.a41]
+name = ""
+sprite = 41
+
+[chars.a42]
+name = ""
+sprite = 42
+
+[chars.a43]
+name = ""
+sprite = 43
+
+[chars.a44]
+name = ""
+sprite = 44
+
+[chars.a45]
+name = ""
+sprite = 45
+
+[chars.a46]
+name = ""
+sprite = 46
+
+[chars.a47]
+name = ""
+sprite = 47
+
+[chars.a48]
+name = ""
+sprite = 48
+
+[chars.a49]
+name = ""
+sprite = 49
+
+[chars.a5]
+name = ""
+sprite = 5
+
+[chars.a50]
+name = ""
+sprite = 50
+
+[chars.a51]
+name = ""
+sprite = 51
+
+[chars.a52]
+name = ""
+sprite = 52
+
+[chars.a53]
+name = ""
+sprite = 53
+
+[chars.a54]
+name = ""
+sprite = 54
+
+[chars.a55]
+name = ""
+sprite = 55
+
+[chars.a56]
+name = ""
+sprite = 56
+
+[chars.a57]
+name = ""
+sprite = 57
+
+[chars.a58]
+name = ""
+sprite = 58
+
+[chars.a59]
+name = ""
+sprite = 59
+
+[chars.a6]
+name = ""
+sprite = 6
+
+[chars.a7]
+name = ""
+sprite = 7
+
+[chars.a8]
+name = ""
+sprite = 8
+
+[chars.a9]
+name = ""
+sprite = 9
+
+[chars.macro_daemon]
+name = "Macro Daemon"
+description = "Your friendly Macro Daemon"
+sprite = 161
+flags = ["CF_NOATTACK", "CF_IMMORTAL", "CF_MALE", "CF_INFRARED", "CF_DEMON"]
+driver = 37
+group = 1
+stats = { V_AGI = 120, V_ARMORSKILL = 50, V_ATTACK = 50, V_BARTER = 30, V_BLESS = 50, V_BODYCONTROL = 30, V_DAGGER = 30, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HAND = 30, V_HEAL = 30, V_HP = 50, V_IMMUNITY = 50, V_INT = 120, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 30, V_PARRY = 50, V_PERCEPT = 120, V_REGENERATE = 30, V_SPEEDSKILL = 30, V_STEALTH = 30, V_STR = 120, V_SURROUND = 30, V_SWORD = 30, V_TACTICS = 30, V_TWOHAND = 50, V_WARCRY = 30, V_WIS = 120 }
+worn = [{ slot = "WN_RHAND", item = "twohanded6q2" }, { slot = "WN_HEAD", item = "helmet6q2" }, { slot = "WN_BODY", item = "armor6q2" }, { slot = "WN_LEGS", item = "leggings6q2" }, { slot = "WN_ARMS", item = "sleeves6q2" }]
+spells = ["percept_spell_40"]
+
+[chars.new_mage_f]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 3
+flags = ["CF_PLAYER", "CF_FEMALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PERCEPT = 1, V_PULSE = 1, V_STAFF = 1, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "dagger1q1" }, { slot = "WN_LHAND", item = "torch" }]
+items = ["torch", "torch", "mana_potion1", "recall_scroll2"]
+
+[chars.new_mage_m]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 4
+flags = ["CF_PLAYER", "CF_MALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_BARTER = 1, V_BLESS = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PERCEPT = 1, V_PULSE = 1, V_STAFF = 1, V_STEALTH = 1, V_STR = 10, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "dagger1q1" }, { slot = "WN_LHAND", item = "torch" }]
+items = ["torch", "torch", "mana_potion1", "recall_scroll2"]
+
+[chars.new_warrior_f]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 1
+flags = ["CF_PLAYER", "CF_FEMALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["torch", "torch", "healing_potion1", "recall_scroll2"]
+
+[chars.new_warrior_m]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 2
+flags = ["CF_PLAYER", "CF_MALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_PARRY = 1, V_PERCEPT = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_LHAND", item = "torch" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["torch", "torch", "healing_potion1", "recall_scroll2"]
+
+[chars.seyan_f]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 1
+flags = ["CF_PLAYER", "CF_FEMALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 1, V_PULSE = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["torch", "torch", "healing_potion1", "recall_scroll2"]
+
+[chars.seyan_m]
+name = "Newbie"
+description = "This is, quite obviously, a newbie."
+sprite = 2
+flags = ["CF_PLAYER", "CF_MALE", "CF_ALIVE"]
+stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 1, V_BARTER = 1, V_BLESS = 1, V_BODYCONTROL = 1, V_DAGGER = 1, V_ENDURANCE = 10, V_FIREBALL = 1, V_FLASH = 1, V_FREEZE = 1, V_HAND = 1, V_HEAL = 1, V_HP = 10, V_IMMUNITY = 1, V_INT = 10, V_MAGICSHIELD = 1, V_MANA = 10, V_MEDITATE = 1, V_PARRY = 1, V_PERCEPT = 1, V_PULSE = 1, V_REGENERATE = 1, V_SPEEDSKILL = 1, V_STEALTH = 1, V_STR = 10, V_SURROUND = 1, V_SWORD = 1, V_TACTICS = 1, V_TWOHAND = 1, V_WARCRY = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword1q1" }, { slot = "WN_BODY", item = "armor1q1" }, { slot = "WN_LEGS", item = "leggings1q1" }, { slot = "WN_ARMS", item = "sleeves1q1" }, { slot = "WN_HEAD", item = "helmet1q1" }]
+items = ["torch", "torch", "healing_potion1", "recall_scroll2"]
+
+[chars.side_ruby]
+name = "Ruby"
+description = "A young woman with dark blue eyes."
+sprite = 360
+flags = ["CF_MALE", "CF_HASNAME", "CF_ALIVE", "CF_IMMORTAL", "CF_QUESTITEM", "CF_FEMALE", "CF_NOATTACK"]
+driver = 82
+group = 2
+respawn = 120
+stats = { V_AGI = 10, V_ARMORSKILL = 20, V_ATTACK = 25, V_BARTER = 1, V_BODYCONTROL = 15, V_DAGGER = 1, V_ENDURANCE = 10, V_HAND = 1, V_HP = 10, V_IMMUNITY = 25, V_INT = 10, V_PARRY = 25, V_PERCEPT = 20, V_REGENERATE = 10, V_SPEEDSKILL = 15, V_STEALTH = 1, V_STR = 10, V_SWORD = 25, V_TACTICS = 20, V_TWOHAND = 1, V_WIS = 10 }
+worn = [{ slot = "WN_RHAND", item = "sword3q1" }, { slot = "WN_BODY", item = "armor3q1" }, { slot = "WN_HEAD", item = "helmet3q1" }, { slot = "WN_LEGS", item = "leggings3q1" }, { slot = "WN_ARMS", item = "sleeves3q1" }]
+spells = ["light_spell_80"]

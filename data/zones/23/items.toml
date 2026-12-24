@@ -1,0 +1,263 @@
+[items.depot]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000001"
+
+[items.depot02]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000002"
+
+[items.depot03]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000003"
+
+[items.depot04]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000004"
+
+[items.depot05]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000005"
+
+[items.depot06]
+name = "Depot"
+description = "A depot to store gold temporarily."
+sprite = 15272
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 108
+arg = "000000000000000006"
+
+[items.evil_spawner]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000001"
+
+[items.evil_spawner02]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000002"
+
+[items.evil_spawner03]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000003"
+
+[items.evil_spawner04]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000004"
+
+[items.evil_spawner05]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000005"
+
+[items.evil_spawner06]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "00f0ffff0000000006"
+
+[items.goldmine]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000001"
+
+[items.goldmine02]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000002"
+
+[items.goldmine03]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000003"
+
+[items.goldmine04]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000004"
+
+[items.goldmine05]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000005"
+
+[items.goldmine06]
+name = "Platinum Mine"
+description = "A platinum mine."
+sprite = 15137
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 105
+arg = "000000000004000006"
+
+[items.link_to_exkordon]
+name = "Ladder"
+description = "A ladder leading up."
+sprite = 22492
+flags = ["IF_USE"]
+driver = 10
+arg = "07006a00110001"
+
+[items.link_to_ice]
+name = "Door"
+description = "A door leading to more Ice Caves."
+sprite = 16035
+flags = ["IF_USE"]
+driver = 10
+arg = "13000200180001"
+
+[items.nosnow]
+name = ""
+driver = 110
+
+[items.spawner]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000001"
+
+[items.spawner02]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000002"
+
+[items.spawner03]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000003"
+
+[items.spawner04]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000004"
+
+[items.spawner05]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000005"
+
+[items.spawner06]
+name = "Spawner"
+description = "The spawner is used to create new workers."
+sprite = 50015
+flags = ["IF_USE"]
+driver = 107
+arg = "000000000000000006"
+
+[items.storage]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000001"
+
+[items.storage02]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000002"
+
+[items.storage03]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000003"
+
+[items.storage04]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000004"
+
+[items.storage05]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000005"
+
+[items.storage06]
+name = "Storage"
+description = "The storage contains all gold collected so far."
+sprite = 15121
+flags = ["IF_USE", "IF_MOVEBLOCK"]
+driver = 106
+arg = "000000000002000006"
+
+[items.ticker]
+name = ""
+driver = 109
