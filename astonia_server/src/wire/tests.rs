@@ -44,6 +44,17 @@ fn viewport_scroll_shifts_cells_and_emits_clear() {
 }
 
 #[test]
+fn clear_cells_emits_zero_diffs_and_char_clears() {
+    let mut vp = ClientViewport::new();
+    let mut enc = FrameEncoder::new();
+    let cell = DIST + DIST * MAPDX;
+    vp.cells[cell].cn = 77;
+    vp.clear_cells(&mut enc);
+    assert_eq!(vp.cells[cell].cn, 0);
+    assert_eq!(enc.pending_bytes(), &[SV_MAP10 | SV_MAPPOS | 8, cell as u8, (cell >> 8) as u8]);
+}
+
+#[test]
 fn phase3_packet_lengths_match_client() {
     let mut enc = FrameEncoder::new();
     enc.push_teleport(&[0x05; 12]);

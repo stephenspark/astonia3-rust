@@ -9,7 +9,7 @@ description = "Defeat 5 Swamp Beastlings in the Swamp for Clara."
 npc = "Clara"
 trigger_words = ["hello", "quest", "swamp", "beast"]
 complete_words = ["done", "report", "finished"]
-target_npc = "Swamp Beastling"
+target_npc = "Swamp Beast"
 target_kills = 5
 requires_level = 23
 reward_exp = 22500
@@ -20,21 +20,37 @@ complete_text = "The swamp feels safer already. Thank you, brave adventurer!"
 already_done_text = "You have already cleared the beasts for me."
 
 [[quest]]
+id = "impish_bear_hunt"
+questlog_index = 22
+title = "Impish Bear Hunt"
+description = "Defeat 5 Bears in the Forest for William."
+npc = "William"
+trigger_words = ["bear", "imp", "hunt"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Bear"
+target_kills = 5
+requires_level = 20
+reward_exp = 12500
+reward_gold = 1000
+start_text = "That cheeky Imp wants bears cleared from the forest! Slay 5 Bears and report back."
+complete_text = "Hah! That should keep the Imp quiet for a while."
+already_done_text = "You have already cleared the forest bears."
+
+[[quest]]
 id = "praying_mantis_stew"
 questlog_index = 23
 title = "Praying Mantis Stew"
-description = "Hunt 4 Praying Mantises in the Forest for William."
+description = "Hunt a Praying Mantis in the Forest and Give its body to William."
 npc = "William"
 trigger_words = ["hello", "quest", "mantis", "stew"]
-complete_words = ["done", "report", "finished"]
-target_npc = "Praying Mantis"
-target_kills = 4
+complete_words = ["mantis", "done"]
+turnin_item = "mantiss_body"
 requires_level = 20
 reward_exp = 15000
 reward_gold = 1000
-start_text = "Nothing beats a bowl of Praying Mantis stew! Hunt 4 in the forest and report back."
+start_text = "Nothing beats a bowl of Praying Mantis stew! Bring me a mantis body and Give it to me."
 complete_text = "Splendid! Dinner is saved!"
-already_done_text = "Thanks again for the mantis legs!"
+already_done_text = "Thanks again for the mantis stew!"
 
 [[quest]]
 id = "the_spider_queen"

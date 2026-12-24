@@ -254,7 +254,8 @@ stats = { V_AGI = 10, V_ARMORSKILL = 1, V_ATTACK = 10, V_ENDURANCE = 12, V_HAND 
 spells = ["weapon_spell_23", "armor_spell_23", "warrior_spell5"]
 
 [chars.lab5_mage]
-name = "Mathor\" description=\"A Mage."
+name = "Mathor"
+description = "A Mage."
 sprite = 13
 flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL"]
 driver = 190
@@ -262,32 +263,37 @@ group = 2
 stats = { V_AGI = 50, V_BLESS = 50, V_DAGGER = 50, V_ENDURANCE = 50, V_FIREBALL = 50, V_FLASH = 50, V_FREEZE = 50, V_HEAL = 50, V_HP = 50, V_IMMUNITY = 50, V_INT = 50, V_MAGICSHIELD = 50, V_MANA = 50, V_MEDITATE = 50, V_PERCEPT = 50, V_REGENERATE = 50, V_STAFF = 50, V_STR = 50, V_WIS = 50 }
 
 [chars.lab5_one_gunned]
-name = "Asfaloth\" description=\"A demon with cripled wings."
+name = "Asfaloth"
+description = "A demon with cripled wings."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 15, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
 
 [chars.lab5_one_master]
-name = "Fao Thals\" description=\"A mighty Master Demon."
+name = "Fao Thals"
+description = "A mighty Master Demon."
 flags = ["CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 23, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
 items = ["lab5_head1"]
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
 
 [chars.lab5_one_normal]
-name = "Asfaloth\" description=\"A demon with cripled wings."
+name = "Asfaloth"
+description = "A demon with cripled wings."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
 
 [chars.lab5_one_servant]
-name = "Asfaloth\" description=\"A demon with cripled wings."
+name = "Asfaloth"
+description = "A demon with cripled wings."
 flags = ["CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 23, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 14, V_INT = 20, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 15, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell5"]
 
 [chars.lab5_seyan]
-name = "Laros\" description=\"A Seyan'Du."
+name = "Laros"
+description = "A Seyan'Du."
 sprite = 153
 flags = ["CF_ALIVE", "CF_NOATTACK", "CF_IMMORTAL", "CF_QUESTITEM"]
 driver = 191
@@ -295,88 +301,102 @@ group = 2
 stats = { V_AGI = 15, V_ARMORSKILL = 15, V_ATTACK = 15, V_ENDURANCE = 15, V_HP = 15, V_IMMUNITY = 15, V_INT = 15, V_PARRY = 15, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 15, V_SWORD = 15, V_TACTICS = 15, V_WARCRY = 15, V_WIS = 15 }
 
 [chars.lab5_spider]
-name = "Spider\" description=\"An ugly, white Spider."
+name = "Spider"
+description = "An ugly, white Spider."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 10, V_INT = 20, V_PARRY = 18, V_PERCEPT = 10, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
 spells = ["weapon_spell_23"]
 
 [chars.lab5_three_master]
-name = "Ch Dae Tyr\" description=\"A mighty, catlike Master Demon."
+name = "Ch Dae Tyr"
+description = "A mighty, catlike Master Demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
 items = ["lab5_head3"]
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_three_normal]
-name = "Cyradeth\" description=\"A catlike demon."
+name = "Cyradeth"
+description = "A catlike demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_three_servant]
-name = "Cyradeth\" description=\"A catlike demon."
+name = "Cyradeth"
+description = "A catlike demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 7, V_HAND = 19, V_HP = 15, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WARCRY = 5, V_WIS = 14 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_three_servant_mage]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 10, V_MEDITATE = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_13"]
 
 [chars.lab5_three_worker]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_13"]
 
 [chars.lab5_three_worker_mage]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 10, V_MEDITATE = 10, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_13"]
 
 [chars.lab5_two_master]
-name = "Breth Ona\" description=\"A winged Master Demon."
+name = "Breth Ona"
+description = "A winged Master Demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 21, V_HP = 10, V_IMMUNITY = 15, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
 items = ["lab5_head2"]
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_two_normal]
-name = "Beronath\" description=\"A winged demon."
+name = "Beronath"
+description = "A winged demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_two_servant]
-name = "Beronath\" description=\"A winged demon."
+name = "Beronath"
+description = "A winged demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_two_shortrange]
-name = "Beronath\" description=\"A winged demon."
+name = "Beronath"
+description = "A winged demon."
 flags = ["CF_RESPAWN", "CF_INFRARED"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 21, V_ENDURANCE = 5, V_HAND = 19, V_HP = 10, V_IMMUNITY = 13, V_INT = 20, V_PARRY = 21, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 20, V_WIS = 14 }
 spells = ["weapon_spell_33", "armor_spell_23", "warrior_spell10"]
 
 [chars.lab5_worker]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_13"]
 
 [chars.lab5_worker_key1]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_ARMORSKILL = 1, V_ATTACK = 18, V_ENDURANCE = 14, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_PARRY = 18, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_TACTICS = 14, V_WIS = 15 }
 items = ["lab5_key1"]
 spells = ["weapon_spell_33", "armor_spell_13"]
 
 [chars.lab5_worker_mage]
-name = "Worker\" description=\"A stupid looking little gnome."
+name = "Worker"
+description = "A stupid looking little gnome."
 flags = ["CF_ALIVE", "CF_INFRARED", "CF_RESPAWN"]
 stats = { V_AGI = 20, V_BLESS = 15, V_ENDURANCE = 10, V_FIREBALL = 15, V_HAND = 18, V_HP = 15, V_IMMUNITY = 12, V_INT = 20, V_MANA = 20, V_MEDITATE = 1, V_PERCEPT = 8, V_REGENERATE = 1, V_STR = 20, V_WIS = 15 }
 spells = ["weapon_spell_33", "armor_spell_13"]

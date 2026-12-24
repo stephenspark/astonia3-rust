@@ -65,6 +65,7 @@ pub struct WorldNpc {
     pub is_merchant: bool,
     pub wares: Vec<ItemInstance>,
     pub loot_templates: Vec<String>,
+    pub group: u32,
     pub aggro_dist: i32,
     pub stop_dist: i32,
     pub respawn_ticks: u32,
@@ -349,8 +350,9 @@ impl World {
         let level = ((max_hp + attack_skill + parry_skill) / 4).clamp(1, 120);
 
         let is_merchant = tpl.driver == 6;
-        let is_hostile =
-            tpl.is_aggressive() && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
+        let is_hostile = (tpl.is_aggressive() || tpl.driver == 26)
+            && !is_merchant
+            && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
         let is_helper = tpl.is_helper();
         let fireball_skill = tpl.base_values[V_FIREBALL] as i32;
         let flash_skill = tpl.base_values[V_FLASH] as i32;
@@ -403,6 +405,7 @@ impl World {
             is_merchant,
             wares,
             loot_templates,
+            group: tpl.group,
             aggro_dist: tpl.aggro_dist(),
             stop_dist: tpl.stop_dist(),
             respawn_ticks,

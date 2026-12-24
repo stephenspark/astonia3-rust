@@ -614,10 +614,50 @@ pub(crate) fn handle_command(
     };
     if let Some(o) = outcome {
         match o {
-            QuestOutcome::Started { quest_id, npc, text } => {
-                let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
-                let _ = store.set_quest_progress(cid, &quest_id, QuestState::Active, 0);
+            QuestOutcome::Started { quest_id, npc, text, start_items } => {
+                let area_id = sess.area_id();
+                let mut got_names = Vec::new();
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    let cid = ch.id;
+                    let _ = store.set_quest_progress(cid, &quest_id, QuestState::Active, 0);
+                    if !start_items.is_empty() {
+                        if let Some(world) = zones.zone(area_id) {
+                            for key in &start_items {
+                                let already_has = ch
+                                    .inventory
+                                    .iter()
+                                    .flatten()
+                                    .any(|it| it.template_key.eq_ignore_ascii_case(key))
+                                    || ch
+                                        .citem
+                                        .as_ref()
+                                        .map(|it| it.template_key.eq_ignore_ascii_case(key))
+                                        .unwrap_or(false);
+                                if already_has {
+                                    continue;
+                                }
+                                if let Some(tpl) = world.templates.items.get(key) {
+                                    let inst = ItemInstance::from_template(tpl);
+                                    let nm = inst.name.clone();
+                                    if let Some(slot) = World::find_free_bag_slot(ch) {
+                                        ch.inventory[slot] = Some(inst);
+                                        got_names.push(nm);
+                                    } else if ch.citem.is_none() {
+                                        ch.citem = Some(inst);
+                                        got_names.push(nm);
+                                    }
+                                }
+                            }
+                            if !got_names.is_empty() {
+                                let _ = store.save_character(ch);
+                            }
+                        }
+                    }
+                }
                 sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
+                if !got_names.is_empty() {
+                    sess.enc.push_text(&format!("\u{00B0}c2Received {}.", got_names.join(", ")));
+                }
                 send_questlog(sess, store, quests);
             }
             QuestOutcome::Progress { npc, text } => {

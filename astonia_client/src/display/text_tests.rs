@@ -85,3 +85,16 @@ fn dd_sync_window_includes_newest_line_after_scroll() {
         assert!(in_window, "newest line {newest} not inside window {start}..+{disp_lines}");
     });
 }
+
+#[test]
+fn recent_chat_lines_returns_chronological_text_and_colors() {
+    ensure_text_buf();
+    dd_add_text_bytes(b"\xB0c2Quest started!");
+    dd_add_text_bytes(b"\xB0c3Warning: \xB0c0Low HP");
+    let lines = recent_chat_lines(5);
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].0, "Quest started!");
+    assert_eq!(lines[0].1, vec![2]);
+    assert_eq!(lines[1].0, "Warning: Low HP");
+    assert_eq!(lines[1].1, vec![3, 0]);
+}

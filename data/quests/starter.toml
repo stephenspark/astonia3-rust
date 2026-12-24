@@ -3,7 +3,6 @@
 
 [[quest]]
 id = "courtyard_welcome"
-questlog_index = 0
 title = "Orientation in the Courtyard"
 description = "Speak with James near the arcane pad to complete your orientation and receive a small pouch of gold and experience."
 npc = "James"
@@ -20,7 +19,6 @@ already_done_text = "You have already completed your courtyard orientation. Safe
 
 [[quest]]
 id = "courtyard_scouts_report"
-questlog_index = 1
 title = "Scout the Courtyard"
 description = "Return to James after orienting yourself and mention the 'walls' to report the state of the ruined courtyard defenses."
 npc = "James"

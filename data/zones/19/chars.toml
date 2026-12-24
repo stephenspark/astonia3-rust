@@ -7,7 +7,7 @@ driver = 7
 arg = "aggressive=1;helper=0;scavenger=0;startdist=30;chardist=0;stopdist=50;"
 group = 10
 stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 105, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 85 }
-items = ["kir_key", "dice6"]
+items = ["kir_key", "kir_statue", "dice6"]
 spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
 
 [chars.evilmonk]
@@ -22,7 +22,8 @@ stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBA
 spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
 
 [chars.golem1]
-name = "Golem\" description=\"A huge and massive creature made of stone."
+name = "Golem"
+description = "A huge and massive creature made of stone."
 flags = ["CF_ALIVE", "CF_RESPAWN", "CF_INFRARED"]
 respawn = 60
 stats = { V_AGI = 69, V_ATTACK = 83, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 100, V_INT = 73, V_PARRY = 83, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 74, V_WIS = 50 }
@@ -72,19 +73,22 @@ stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBA
 spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
 
 [chars.monk_gatama]
-name = "Kir Gatama\" description=\"A bald man in flowing robes."
+name = "Kir Gatama"
+description = "A bald man in flowing robes."
 flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_NOPLRATT", "CF_HASNAME", "CF_MALE"]
 stats = { V_AGI = 50, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
 spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
 
 [chars.monk_govida]
-name = "Kir Govida\" description=\"A bald man in flowing robes."
+name = "Kir Govida"
+description = "A bald man in flowing robes."
 flags = ["CF_ALIVE", "CF_IMMORTAL", "CF_NOATTACK", "CF_HASNAME", "CF_MALE"]
 stats = { V_AGI = 50, V_BLESS = 100, V_DURATION = 50, V_ENDURANCE = 45, V_FIREBALL = 100, V_FREEZE = 100, V_HAND = 95, V_HEAL = 40, V_HP = 45, V_IMMUNITY = 102, V_INT = 95, V_MAGICSHIELD = 100, V_MANA = 50, V_MEDITATE = 40, V_PERCEPT = 70, V_STEALTH = 70, V_STR = 65, V_WIS = 80 }
 spells = ["weapon_spell_93", "mage_fire40", "base_spell30"]
 
 [chars.monk_worker]
-name = "Monk\" description=\"A young man in flowing robes."
+name = "Monk"
+description = "A young man in flowing robes."
 flags = ["CF_ALIVE", "CF_NOPLRATT", "CF_MALE", "CF_ALLOWSWAP"]
 stats = { V_AGI = 69, V_ATTACK = 43, V_BODYCONTROL = 25, V_ENDURANCE = 45, V_HAND = 83, V_HP = 55, V_IMMUNITY = 85, V_INT = 73, V_PARRY = 93, V_PERCEPT = 74, V_RAGE = 80, V_REGENERATE = 40, V_SPEEDSKILL = 25, V_STR = 73, V_TACTICS = 43, V_WIS = 50 }
 spells = ["weapon_spell_93", "armor_spell_93", "base_spell30", "warrior_hand30"]

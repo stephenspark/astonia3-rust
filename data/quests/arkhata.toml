@@ -1,0 +1,223 @@
+# Arkhata (Zone 37) quest chain.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "ishtars_bracelet"
+questlog_index = 66
+title = "Ishtar's Bracelet"
+description = "Recover Ishtar's Bracelet in Arkhata and Give it to Jaz."
+npc = "Jaz"
+trigger_words = ["hello", "quest", "bracelet", "ishtar"]
+complete_words = ["bracelet", "done"]
+turnin_item = "Ishatrs_Bracelet"
+turnin_item_id = 0x010000B6
+requires_level = 49
+reward_exp = 60000
+reward_gold = 5000
+start_text = "Recover the Bracelet of Ishtar and Give it back to me!"
+complete_text = "Ishtar's Bracelet! Thank you, brave soul."
+already_done_text = "The bracelet is safely back with me."
+
+[[quest]]
+id = "queen_fionas_ring"
+questlog_index = 67
+title = "Queen Fiona's Ring"
+description = "Recover Queen Fiona's stolen ring and Give it to her in Arkhata."
+npc = "Queen Fiona"
+trigger_words = ["hello", "quest", "ring", "fiona"]
+complete_words = ["ring", "done"]
+turnin_item = "Fiona_Ring"
+turnin_item_id = 0x010000B7
+requires_level = 50
+reward_exp = 60000
+reward_gold = 5000
+start_text = "My silver ring was stolen! Find it and Give it to me."
+complete_text = "My ring! The academy owes you a great debt."
+already_done_text = "You have already returned my ring."
+
+[[quest]]
+id = "a_shopkeepers_fright"
+questlog_index = 68
+title = "A Shopkeeper's Fright"
+description = "Calm Ramin's nerves by defeating 5 Bandits near his shop in Arkhata."
+npc = "Ramin"
+trigger_words = ["hello", "quest", "fright", "shop", "bandit"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Bandit"
+target_kills = 5
+requires_level = 51
+reward_exp = 60000
+reward_gold = 5000
+start_text = "Ruffians terrify my customers! Drive off 5 Bandits and report back."
+complete_text = "Oh thank goodness! Business can resume safely now."
+already_done_text = "The street outside my shop is peaceful again."
+
+[[quest]]
+id = "the_monks_request"
+questlog_index = 69
+title = "The Monks' Request"
+description = "Recover the broken key part for Johnatan in Arkhata."
+npc = "Johnatan"
+trigger_words = ["hello", "quest", "monk", "monks", "request"]
+complete_words = ["key", "part", "done"]
+turnin_item = "Key_Part1"
+turnin_item_id = 0x010000B8
+requires_level = 52
+reward_exp = 60000
+reward_gold = 5500
+start_text = "Our temple key was shattered into parts. Bring me a key part and Give it to me."
+complete_text = "The first piece of our key! May peace guide your path."
+already_done_text = "You have already helped the monastery."
+
+[[quest]]
+id = "the_book_eater"
+questlog_index = 70
+title = "The Book Eater"
+description = "Defeat 4 Baby Bookeaters menacing Tracy's library in Arkhata."
+npc = "Tracy"
+trigger_words = ["hello", "quest", "book", "eater", "library"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Baby Bookeater"
+target_kills = 4
+requires_level = 53
+reward_exp = 60000
+reward_gold = 5500
+start_text = "Monsters are devouring my precious books! Defeat 4 Baby Bookeaters and report back."
+complete_text = "My books are saved! Thank you so much."
+already_done_text = "The library is safe and quiet again."
+
+[[quest]]
+id = "entrance_passes"
+questlog_index = 71
+title = "Entrance Passes"
+description = "Bring the Letter to Ramin to secure fortress entrance passes from Rammy."
+npc = "Rammy"
+trigger_words = ["pass", "passes", "entrance", "fortress"]
+complete_words = ["pass", "done", "report"]
+start_items = ["key14_13_main"]
+reward_items = ["letter5"]
+requires_level = 54
+reward_exp = 90000
+reward_gold = 6000
+start_text = "Say 'done' when you are ready to receive your Pass to the Fortress."
+complete_text = "Take this Pass to Fortress. Tread carefully inside!"
+already_done_text = "You already hold your fortress pass."
+
+[[quest]]
+id = "the_source"
+questlog_index = 72
+title = "The Source"
+description = "Defeat 3 Elder Vampires threatening Arkhata for Jada."
+npc = "Jada"
+trigger_words = ["hello", "quest", "source", "vampire"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Elder Vampire"
+target_kills = 3
+requires_level = 60
+reward_exp = 120000
+reward_gold = 9000
+start_text = "Track down the source of the darkness! Slay 3 Elder Vampires and report back."
+complete_text = "You struck at the heart of the threat. Arkhata is saved!"
+already_done_text = "The source of the corruption has been sealed."
+
+[[quest]]
+id = "ceremonial_pot"
+questlog_index = 73
+title = "Ceremonial Pot"
+description = "Recover the Iron Pot in Arkhata and Give it to the Pot Maker."
+npc = "Pot Maker"
+trigger_words = ["hello", "quest", "pot", "ceremonial"]
+complete_words = ["pot", "done"]
+turnin_item = "Iron_Pot"
+turnin_item_id = 0x010000C1
+requires_level = 48
+reward_exp = 60000
+reward_gold = 4500
+start_text = "My ceremonial Iron Pot was stolen! Bring it back and Give it to me."
+complete_text = "My Iron Pot! Not even a dent on it."
+already_done_text = "The ceremonial pot sits safely on my shelf."
+
+[[quest]]
+id = "the_lost_secrets"
+questlog_index = 74
+title = "The Lost Secrets"
+description = "Recover the Grey Scroll in Arkhata and Give it to Thai Pan."
+npc = "Thai Pan"
+trigger_words = ["hello", "quest", "secret", "secrets", "scroll"]
+complete_words = ["scroll", "done"]
+turnin_item = "Grey_Scroll"
+turnin_item_id = 0x010000C2
+requires_level = 49
+reward_exp = 60000
+reward_gold = 5000
+start_text = "Find the lost Grey Scroll of ancient lore and Give it to me."
+complete_text = "The lost secrets are recovered! Wisdom triumphs."
+already_done_text = "Those ancient scrolls are safely archived."
+
+[[quest]]
+id = "a_kidnapped_student"
+questlog_index = 75
+title = "A Kidnapped Student"
+description = "Recover the Red Scroll from the kidnappers and Give it to the Trainer."
+npc = "Trainer"
+trigger_words = ["hello", "quest", "student", "kidnapped"]
+complete_words = ["scroll", "done"]
+turnin_item = "Red_Scroll"
+turnin_item_id = 0x010000C3
+requires_level = 53
+reward_exp = 60000
+reward_gold = 5500
+start_text = "Defeat the kidnappers, recover their Red Scroll, and Give it to me."
+complete_text = "We tracked down our student thanks to that scroll!"
+already_done_text = "The student is safely back in training."
+
+[[quest]]
+id = "the_traitors"
+questlog_index = 76
+title = "The Traitors"
+description = "Defeat 4 Frawds conspiring against Arkhata for the Clerk."
+npc = "Clerk"
+trigger_words = ["hello", "quest", "traitor", "traitors", "frawd"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Frawd"
+target_kills = 4
+requires_level = 53
+reward_exp = 60000
+reward_gold = 5500
+start_text = "Traitors undermine the city! Defeat 4 Frawds and report back."
+complete_text = "Justice is served. The ledger is balanced."
+already_done_text = "Those traitors will trouble Arkhata no more."
+
+[[quest]]
+id = "the_blue_harpy"
+questlog_index = 77
+title = "The Blue Harpy"
+description = "Hunt the rare Blue Harpy and Give its blue skin to the Hunter in Arkhata."
+npc = "Hunter"
+trigger_words = ["hello", "quest", "harpy", "blue"]
+complete_words = ["skin", "harpy", "done"]
+turnin_item = "Harpy_Cape"
+turnin_item_id = 0x010000C9
+requires_level = 58
+reward_exp = 60000
+reward_gold = 6500
+start_text = "A rare Blue Harpy flies near Arkhata. Bring me its skin and Give it to me!"
+complete_text = "What a trophy! Fine hunting, adventurer."
+already_done_text = "That blue harpy skin hangs proudly in my lodge."
+
+[[quest]]
+id = "the_mysterious_language"
+questlog_index = 78
+title = "The Mysterious Language"
+description = "Recover the Dictionary from Caligar and Give it to Johnatan in Arkhata."
+npc = "Johnatan"
+trigger_words = ["language", "dictionary", "mysterious"]
+complete_words = ["dictionary", "done"]
+turnin_item = "dictionary"
+turnin_item_id = 0x010000CA
+requires_level = 60
+reward_exp = 60000
+reward_gold = 7000
+start_text = "To translate the ancient texts, recover the old Dictionary from Caligar and Give it to me."
+complete_text = "With this dictionary, the ancient language is unlocked!"
+already_done_text = "We are already translating the ancient texts."

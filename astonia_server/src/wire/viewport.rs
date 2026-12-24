@@ -102,7 +102,26 @@ impl ClientViewport {
     }
 
     pub fn clear_cells(&mut self, enc: &mut FrameEncoder) {
-        self.cells.fill(ViewportCell::default());
+        let empty = ViewportCell::default();
+        for (idx, prev) in self.cells.iter().enumerate() {
+            if *prev == empty {
+                continue;
+            }
+            let dg = (prev.gsprite != 0 || prev.gsprite2 != 0).then_some((0, 0));
+            let df = (prev.fsprite != 0 || prev.fsprite2 != 0).then_some((0, 0));
+            let di = (prev.isprite != 0).then_some(0);
+            let dfl = (prev.flags != 0).then_some(0);
+            if dg.is_some() || df.is_some() || di.is_some() || dfl.is_some() {
+                enc.push_tile_diff(idx, dg, df, di, dfl);
+            }
+            if prev.ef0 != 0 {
+                enc.push_tile_ef0(idx, 0);
+            }
+            if prev.cn != 0 || prev.csprite != 0 {
+                enc.push_tile_char_clear(idx);
+            }
+        }
+        self.cells.fill(empty);
         self.initialized = false;
         if self.sent_ueffect != 0 {
             self.sent_ueffect = 0;
@@ -170,7 +189,8 @@ impl ClientViewport {
             enc.push_scroll(dx, dy);
             self.shift_cells(dx, dy);
         } else {
-            self.cells.fill(ViewportCell::default());
+            self.clear_cells(enc);
+            self.initialized = true;
         }
         self.origin_x = new_x;
         self.origin_y = new_y;

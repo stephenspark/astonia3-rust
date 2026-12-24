@@ -1,12 +1,24 @@
-//! Opt-in headless/scripted autotest harness controlled by `MOAC_AUTOTEST`.
+//! Opt-in headless/scripted autotest harness controlled by `MOAC_AUTOTEST`
+//! and/or an interactive localhost TCP control channel via `MOAC_AUTOTEST_ADDR`.
 //!
 //! Example:
 //!   MOAC_HIDDEN=1
 //!   MOAC_AUTOTEST="wait 2000; move -8 0; wait 2500; move 8 0; wait 2500; shot ../shot.png; stats; quit"
 //!
-//! Commands (semicolon-separated):
+//! Interactive mode:
+//!   MOAC_HIDDEN=1 MOAC_AUTOTEST_ADDR=127.0.0.1:0
+//!   Logs `autotest: listening on 127.0.0.1:<port>` to stdout and `autotest.log`.
+//!   Send newline-delimited commands (`state`, `ping`, or any command verb below).
+//!
+//! Commands (semicolon-separated in `MOAC_AUTOTEST`, or newline-delimited on TCP):
 //!   - `wait <ms>`        Wait `ms` milliseconds while pumping ticks & frames
 //!   - `move <dx> <dy>`   Walk relative to current `(originx, originy)`
+//!   - `attack <x> <y>`   Send `CL_KILL` for the character at world tile `(x, y)`
+//!   - `take <x> <y>`     Send `CL_TAKE` for world tile `(x, y)`
+//!   - `use <x> <y>`      Send `CL_USE` for world tile `(x, y)`
+//!   - `give <x> <y>`     Send `CL_GIVE` (cursor item) to the character at `(x, y)`
+//!   - `inv_use <slot>`   Send `CL_USE_INV` for inventory slot `slot`
+//!   - `swap <slot>`      Send `CL_SWAP` for inventory slot `slot`
 //!   - `zoom <f32>`       Set `render_cfg().zoom` (clamped `0.75..=2.0`)
 //!   - `say <text>`       Send chat/slash command via `cmd_text`
 //!   - `shot <path.png>`  Capture the next rendered frame to PNG
@@ -15,22 +27,31 @@
 
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::app::APP;
 use crate::net::protocol::{
-    cmd_getquestlog, cmd_move, cmd_raise, cmd_some_spell, cmd_text, CL_BLESS, CL_FIREBALL,
-    CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_WARCRY,
+    cmd_getquestlog, cmd_give, cmd_kill, cmd_move, cmd_raise, cmd_some_spell, cmd_swap, cmd_take,
+    cmd_text, cmd_use, cmd_use_inv, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL,
+    CL_MAGICSHIELD, CL_WARCRY,
 };
-use crate::net::{player_state, NET};
+use crate::net::server_map::{DIST, MAPDX, MAPDY};
+use crate::net::{player_state, NET, SYNC, WORLD};
 use crate::{render_cfg, with_render_cfg};
 
 #[derive(Debug, PartialEq)]
 enum Step {
     Wait(u64),
     Move(i32, i32),
+    Attack(i32, i32),
+    Take(i32, i32),
+    Use(i32, i32),
+    Give(i32, i32),
+    InvUse(i32),
+    Swap(i32),
     Zoom(f32),
     Say(String),
     Shot(String),
@@ -39,6 +60,7 @@ enum Step {
     Menu(i32),
     Help(i32),
     Quest(i32),
+    GetQuestLog,
     Alt(bool),
     Ctrl(bool),
     Trace(u64),
@@ -61,6 +83,9 @@ struct AutoTestState {
     force_ctrl: bool,
     trace_until: Option<Instant>,
     trace_lines: Vec<String>,
+    listener: Option<TcpListener>,
+    client: Option<TcpStream>,
+    rx_buf: Vec<u8>,
 }
 
 impl AutoTestState {
@@ -76,6 +101,9 @@ impl AutoTestState {
             force_ctrl: false,
             trace_until: None,
             trace_lines: Vec::new(),
+            listener: None,
+            client: None,
+            rx_buf: Vec::new(),
         }
     }
 }
@@ -109,6 +137,52 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
                     coords.next().and_then(|s| s.parse::<i32>().ok()),
                 ) {
                     out.push_back(Step::Move(dx, dy));
+                }
+            }
+            "attack" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Attack(x, y));
+                }
+            }
+            "take" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Take(x, y));
+                }
+            }
+            "use" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Use(x, y));
+                }
+            }
+            "give" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Give(x, y));
+                }
+            }
+            "inv_use" => {
+                if let Ok(slot) = rest.parse::<i32>() {
+                    out.push_back(Step::InvUse(slot));
+                }
+            }
+            "swap" => {
+                if let Ok(slot) = rest.parse::<i32>() {
+                    out.push_back(Step::Swap(slot));
                 }
             }
             "zoom" => {
@@ -147,6 +221,7 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
                     out.push_back(Step::Quest(v));
                 }
             }
+            "getquestlog" => out.push_back(Step::GetQuestLog),
             "alt" => {
                 if let Ok(v) = rest.parse::<i32>() {
                     out.push_back(Step::Alt(v != 0));
@@ -215,13 +290,38 @@ pub fn init_from_env() {
     st.hidden = std::env::var("MOAC_HIDDEN")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let mut cleared_log = false;
     if let Ok(spec) = std::env::var("MOAC_AUTOTEST") {
         let steps = parse_script(&spec);
         if !steps.is_empty() {
             st.enabled = true;
             st.steps = steps;
             let _ = std::fs::remove_file("autotest.log");
+            cleared_log = true;
             log_line(&format!("autotest: loaded {} steps (hidden={})", st.steps.len(), st.hidden));
+        }
+    }
+    if let Ok(addr) = std::env::var("MOAC_AUTOTEST_ADDR") {
+        let trimmed = addr.trim();
+        if !trimmed.is_empty() {
+            if !cleared_log {
+                let _ = std::fs::remove_file("autotest.log");
+            }
+            match TcpListener::bind(trimmed) {
+                Ok(listener) => {
+                    let _ = listener.set_nonblocking(true);
+                    let bound = listener
+                        .local_addr()
+                        .map(|a| a.to_string())
+                        .unwrap_or_else(|_| trimmed.to_string());
+                    st.listener = Some(listener);
+                    st.enabled = true;
+                    log_line(&format!("autotest: listening on {bound} (hidden={})", st.hidden));
+                }
+                Err(e) => {
+                    log_line(&format!("autotest: failed to bind '{trimmed}': {e}"));
+                }
+            }
         }
     }
 }
@@ -275,6 +375,203 @@ pub fn record_cam_sample(
     }
 }
 
+fn world_cn_at(wx: i32, wy: i32) -> i32 {
+    let ps = player_state();
+    let mx = wx - (ps.originx - DIST as i32);
+    let my = wy - (ps.originy - DIST as i32);
+    if mx < 0 || my < 0 || mx >= MAPDX as i32 || my >= MAPDY as i32 {
+        return 0;
+    }
+    let idx = my as usize * MAPDX + mx as usize;
+    WORLD.with_borrow(|w| w.map[idx].cn as i32)
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn cstr_bytes_to_latin1(buf: &[u8]) -> String {
+    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+    buf[..end].iter().map(|&b| b as char).collect()
+}
+
+pub(crate) fn build_state_json() -> String {
+    let (sockstate, target_port, change_area) =
+        NET.with_borrow(|n| (n.sockstate, n.target_port, n.change_area));
+    let mirror = SYNC.with_borrow(|s| s.mirror);
+    let tickrate = crate::net::current_tickrate();
+    let tick = SYNC.with_borrow(|s| s.tick);
+    let ps = player_state();
+    let v = crate::net::vitals();
+    let in_game = sockstate == 4;
+    let area = (target_port - 5555).max(0);
+    let z = render_cfg().zoom;
+
+    let mut inv_entries = Vec::new();
+    let mut qlog = String::with_capacity(200);
+    let mut vis_chars = Vec::new();
+    let mut vis_items = Vec::new();
+
+    WORLD.with_borrow(|w| {
+        for slot in 0..w.item.len() {
+            if w.item[slot] != 0 || w.item_flags[slot] != 0 {
+                inv_entries.push(format!(
+                    "{{\"slot\":{slot},\"sprite\":{},\"flags\":{}}}",
+                    w.item[slot], w.item_flags[slot]
+                ));
+            }
+        }
+        for (i, q) in w.quest.iter().enumerate() {
+            if i > 0 {
+                qlog.push(',');
+            }
+            qlog.push_str(&q.bits.to_string());
+        }
+        if in_game {
+            let ox0 = ps.originx - DIST as i32;
+            let oy0 = ps.originy - DIST as i32;
+            for my in 0..MAPDY {
+                let wy = oy0 + my as i32;
+                for mx in 0..MAPDX {
+                    let wx = ox0 + mx as i32;
+                    let cell = &w.map[my * MAPDX + mx];
+                    if cell.cn != 0 {
+                        let ci = cell.cn as usize;
+                        let (name, level, pk_status) = if ci < w.player.len() {
+                            let pl = &w.player[ci];
+                            (cstr_bytes_to_latin1(&pl.name), pl.level, pl.pk_status)
+                        } else {
+                            (String::new(), 0, 0)
+                        };
+                        vis_chars.push(format!(
+                            "{{\"cn\":{},\"x\":{wx},\"y\":{wy},\"name\":\"{}\",\"sprite\":{},\"level\":{level},\"hp_pct\":{},\"pk_status\":{pk_status}}}",
+                            cell.cn,
+                            json_escape(&name),
+                            cell.csprite,
+                            cell.health
+                        ));
+                    }
+                    if cell.isprite != 0
+                        && (wx - ps.originx).abs() <= 25
+                        && (wy - ps.originy).abs() <= 25
+                    {
+                        vis_items.push(format!(
+                            "{{\"x\":{wx},\"y\":{wy},\"sprite\":{},\"flags\":{}}}",
+                            cell.isprite, cell.flags
+                        ));
+                    }
+                }
+            }
+        }
+    });
+
+    let chat_entries: Vec<String> = crate::display::text::recent_chat_lines(32)
+        .into_iter()
+        .map(|(text, colors)| {
+            let cs = colors.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",");
+            format!("{{\"colors\":[{cs}],\"text\":\"{}\"}}", json_escape(&text))
+        })
+        .collect();
+
+    format!(
+        "{{\"in_game\":{in_game},\"sockstate\":{sockstate},\"area\":{area},\"mirror\":{mirror},\"change_area\":{change_area},\"tick\":{tick},\"tickrate\":{tickrate},\"x\":{},\"y\":{},\"zoom\":{z:.2},\"hp\":{},\"mana\":{},\"endurance\":{},\"lifeshield\":{},\"rage\":{},\"exp\":{},\"exp_used\":{},\"mil_exp\":{},\"gold\":{},\"citem\":{{\"sprite\":{},\"flags\":{}}},\"inventory\":[{}],\"questlog\":[{qlog}],\"visible_chars\":[{}],\"visible_items\":[{}],\"chat\":[{}]}}",
+        ps.originx,
+        ps.originy,
+        v.hp,
+        v.mana,
+        v.endurance,
+        v.lifeshield,
+        v.rage,
+        v.experience,
+        v.experience_used,
+        v.mil_exp,
+        v.gold,
+        ps.csprite,
+        ps.cflags,
+        inv_entries.join(","),
+        vis_chars.join(","),
+        vis_items.join(","),
+        chat_entries.join(","),
+    )
+}
+
+fn poll_control_channel(st: &mut AutoTestState) {
+    if let Some(ref listener) = st.listener {
+        if let Ok((stream, _addr)) = listener.accept() {
+            let _ = stream.set_nonblocking(true);
+            let _ = stream.set_nodelay(true);
+            st.client = Some(stream);
+            st.rx_buf.clear();
+        }
+    }
+
+    let mut lines = Vec::new();
+    let mut disconnected = false;
+    if let Some(ref mut stream) = st.client {
+        let mut tmp = [0u8; 4096];
+        loop {
+            match stream.read(&mut tmp) {
+                Ok(0) => {
+                    disconnected = true;
+                    break;
+                }
+                Ok(n) => st.rx_buf.extend_from_slice(&tmp[..n]),
+                Err(ref e) if e.kind() == ErrorKind::WouldBlock => break,
+                Err(_) => {
+                    disconnected = true;
+                    break;
+                }
+            }
+        }
+        while let Some(pos) = st.rx_buf.iter().position(|&b| b == b'\n') {
+            let raw = st.rx_buf.drain(..=pos).collect::<Vec<u8>>();
+            if let Ok(s) = std::str::from_utf8(&raw) {
+                let trimmed = s.trim();
+                if !trimmed.is_empty() {
+                    lines.push(trimmed.to_string());
+                }
+            }
+        }
+    }
+    if disconnected {
+        st.client = None;
+        st.rx_buf.clear();
+    }
+
+    for line in lines {
+        let reply = if line.eq_ignore_ascii_case("state") {
+            build_state_json()
+        } else if line.eq_ignore_ascii_case("ping") {
+            "{\"ok\":true,\"pong\":true}".to_string()
+        } else {
+            let parsed = parse_script(&line);
+            let count = parsed.len();
+            for s in parsed {
+                st.steps.push_back(s);
+            }
+            format!("{{\"ok\":true,\"queued\":{count}}}")
+        };
+        if let Some(ref mut stream) = st.client {
+            let _ = writeln!(stream, "{reply}");
+            let _ = stream.flush();
+        }
+    }
+}
+
 pub fn tick() {
     let Ok(mut st) = state().lock() else {
         return;
@@ -282,6 +579,7 @@ pub fn tick() {
     if !st.enabled || APP.with_borrow(|app| app.quit != 0) {
         return;
     }
+    poll_control_channel(&mut st);
     // Wait until the client is actually in-game before executing script steps.
     if NET.with_borrow(|n| n.sockstate != 4) {
         return;
@@ -312,6 +610,40 @@ pub fn tick() {
                 let ty = player_state().originy + dy;
                 log_line(&format!("autotest: move ({dx}, {dy}) -> ({tx}, {ty})"));
                 cmd_move(tx, ty);
+            }
+            Step::Attack(x, y) => {
+                let cn = world_cn_at(x, y);
+                if cn != 0 {
+                    log_line(&format!("autotest: attack ({x}, {y}) cn={cn}"));
+                    cmd_kill(cn);
+                } else {
+                    log_line(&format!("autotest: attack ({x}, {y}) -> no char at tile"));
+                }
+            }
+            Step::Take(x, y) => {
+                log_line(&format!("autotest: take ({x}, {y})"));
+                cmd_take(x, y);
+            }
+            Step::Use(x, y) => {
+                log_line(&format!("autotest: use ({x}, {y})"));
+                cmd_use(x, y);
+            }
+            Step::Give(x, y) => {
+                let cn = world_cn_at(x, y);
+                if cn != 0 {
+                    log_line(&format!("autotest: give ({x}, {y}) cn={cn}"));
+                    cmd_give(cn);
+                } else {
+                    log_line(&format!("autotest: give ({x}, {y}) -> no char at tile"));
+                }
+            }
+            Step::InvUse(slot) => {
+                log_line(&format!("autotest: inv_use {slot}"));
+                cmd_use_inv(slot);
+            }
+            Step::Swap(slot) => {
+                log_line(&format!("autotest: swap {slot}"));
+                cmd_swap(slot);
             }
             Step::Zoom(z) => {
                 with_render_cfg(|c| c.zoom = z);
@@ -365,6 +697,10 @@ pub fn tick() {
                 }
                 crate::gui::state::with_gui_panel(|p| p.display_quest = m);
                 log_line(&format!("autotest: quest {m}"));
+            }
+            Step::GetQuestLog => {
+                cmd_getquestlog();
+                log_line("autotest: getquestlog");
             }
             Step::Alt(on) => {
                 st.force_alt = on;

@@ -1,0 +1,90 @@
+# Caligar (Zone 36) quest chain.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "looking_for_caligar"
+questlog_index = 54
+title = "Looking for Caligar"
+description = "Speak with Kelly in Aston to report on the road to Caligar."
+npc = "Kelly"
+trigger_words = ["caligar", "looking", "expedition"]
+complete_words = ["done", "report", "found"]
+requires_level = 55
+reward_exp = 80000
+reward_gold = 5000
+start_text = "Rumors speak of the ancient city of Caligar. Say 'report' once you are ready to log the expedition."
+complete_text = "Caligar awaits! Speak with Glori once you arrive."
+already_done_text = "The expedition to Caligar is already logged."
+
+[[quest]]
+id = "fighting_styles"
+questlog_index = 55
+title = "Fighting Styles"
+description = "Prove your combat mastery in Caligar by defeating 5 Skeletons for Glori."
+npc = "Glori"
+trigger_words = ["fighting", "style", "styles"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Skeleton"
+target_kills = 5
+requires_level = 55
+grants_flags = ["caligar_styles_done"]
+reward_exp = 80000
+reward_gold = 5000
+start_text = "Master the old fighting styles by defeating 5 Caligar Skeletons and report back!"
+complete_text = "Impressive discipline! You fight like a true champion of Caligar."
+already_done_text = "You have already proved your fighting mastery."
+
+[[quest]]
+id = "obelisk_hunt"
+questlog_index = 56
+title = "Obelisk Hunt"
+description = "Recover the Obelisk of Bone in Caligar and Give it to Glori."
+npc = "Glori"
+trigger_words = ["obelisk", "hunt", "bone"]
+complete_words = ["obelisk", "done"]
+turnin_item = "caligar_skel_training_obelisk"
+turnin_item_id = 0x0A000011
+requires_level = 55
+requires_flags = ["caligar_styles_done"]
+grants_flags = ["caligar_obelisk_done"]
+reward_exp = 80000
+reward_gold = 6000
+start_text = "Bring me the Obelisk of Bone from the training grounds and Give it to me."
+complete_text = "The Obelisk of Bone! One step closer to the inner sanctum."
+already_done_text = "You have already delivered the obelisk."
+
+[[quest]]
+id = "find_the_keyparts"
+questlog_index = 57
+title = "Find the Keyparts"
+description = "Recover Key Part II from the Caligar skeleton dungeon and Give it to Glori."
+npc = "Glori"
+trigger_words = ["keypart", "keyparts", "part"]
+complete_words = ["key", "part", "done"]
+turnin_item = "caligar_skel_training_keyp"
+turnin_item_id = 0x010000B0
+requires_level = 55
+requires_flags = ["caligar_obelisk_done"]
+grants_flags = ["caligar_keyparts_done"]
+reward_exp = 80000
+reward_gold = 6000
+start_text = "Search the Caligar dungeons for a broken key part and Give it to me."
+complete_text = "Well found! Now we can forge the key to the depths."
+already_done_text = "You have already brought the key part."
+
+[[quest]]
+id = "assemble_the_key"
+questlog_index = 58
+title = "Assemble the Key"
+description = "Recover Homden's Ring of Magic inside the Caligar dungeon and Give it to Homden."
+npc = "Homden"
+trigger_words = ["hello", "quest", "key", "assemble", "ring"]
+complete_words = ["ring", "done"]
+turnin_item = "treasure_111"
+turnin_item_id = 0x010000B3
+requires_level = 55
+reward_exp = 80000
+reward_gold = 7000
+start_text = "My magical ring was lost in the dungeon! Recover it and Give it back to me."
+complete_text = "My ring! Thank you for returning it safely."
+already_done_text = "My ring shines safely on my hand again."

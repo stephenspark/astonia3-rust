@@ -1,0 +1,139 @@
+# Brannington (Zones 28 & 29) quest chains.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "the_family_heirloom"
+questlog_index = 38
+title = "The Family Heirloom"
+description = "Recover The Aristocrat's Amulet in Brannington Forest and Give it to the Aristocrat."
+npc = "Aristocrat"
+trigger_words = ["hello", "quest", "heirloom", "amulet"]
+complete_words = ["amulet", "done"]
+turnin_item = "treasure_94"
+turnin_item_id = 0x0800000F
+requires_level = 32
+reward_exp = 40000
+reward_gold = 3000
+start_text = "My family heirloom amulet was stolen! Recover it from the robbers and Give it to me."
+complete_text = "My family amulet! I am forever grateful."
+already_done_text = "The family heirloom rests safely with me."
+
+[[quest]]
+id = "jewels_of_brannington"
+questlog_index = 40
+title = "The Jewels of Brannington"
+description = "Recover the Jewel of Count Brannington from the thief mages and Give it to Count Brannington."
+npc = "Count Brannington"
+trigger_words = ["hello", "quest", "jewel", "jewels"]
+complete_words = ["jewel", "done"]
+turnin_item = "treasure_78"
+turnin_item_id = 0x0600001F
+requires_level = 34
+reward_exp = 45000
+reward_gold = 3500
+start_text = "Thief mages stole our family jewels! Bring back my jewel and Give it to me."
+complete_text = "The Brannington jewels are safe once more! Thank you."
+already_done_text = "Our family jewels remain safely guarded."
+
+[[quest]]
+id = "a_thiefs_loot"
+questlog_index = 42
+title = "A Thief's Loot"
+description = "Recover Brenneth's Dagger from the thief mages and Give it to Brenneth."
+npc = "Brenneth"
+trigger_words = ["thief", "loot", "dagger"]
+complete_words = ["dagger", "done"]
+turnin_item = "warr_brennethdagger"
+turnin_item_id = 0x06000026
+requires_level = 33
+reward_exp = 15000
+reward_gold = 2000
+start_text = "A thief stole my prized dagger. Retrieve it and Give it back to me!"
+complete_text = "My dagger! Good to have it back in my hands."
+already_done_text = "Thanks again for recovering my dagger."
+
+[[quest]]
+id = "a_necromancers_notes"
+questlog_index = 43
+title = "A Necromancer's Notes"
+description = "Defeat the Necromancer in Brannington and Give his journal to Brenneth."
+npc = "Brenneth"
+trigger_words = ["necromancer", "notes", "journal"]
+complete_words = ["journal", "done"]
+turnin_item = "warr_brennethjournal"
+turnin_item_id = 0x06000028
+requires_level = 33
+reward_exp = 15000
+reward_gold = 2500
+start_text = "A Necromancer lurks beneath Brannington. Slay him and bring me his journal!"
+complete_text = "Disturbing writings indeed. You have done us a great service."
+already_done_text = "The Necromancer's journal is locked away."
+
+[[quest]]
+id = "a_rest_disturbed"
+questlog_index = 44
+title = "A Rest Disturbed"
+description = "Recover the Holy Relic in Brannington and Give it to the Ancestral Spirit."
+npc = "Ancestral Spirit"
+trigger_words = ["hello", "quest", "rest", "relic", "spirit"]
+complete_words = ["relic", "done"]
+start_items = ["warr_mausoleumkey1", "warr_mausoleumkey2", "warr_mausoleumkey3"]
+turnin_item = "treasure_84"
+turnin_item_id = 0x06000025
+requires_level = 36
+reward_exp = 60000
+reward_gold = 4000
+start_text = "Our mausoleum has been defiled! Return our Holy Relic and give me peace."
+complete_text = "At last... we may rest in peace. Thank you, mortal."
+already_done_text = "The ancestors rest peacefully thanks to you."
+
+[[quest]]
+id = "searching_a_miners_tool"
+questlog_index = 45
+title = "Searching a Miner's Tool"
+description = "Recover Broklin's Pickaxe and Give it to Broklin in Brannington."
+npc = "Broklin"
+trigger_words = ["hello", "quest", "pickaxe", "tool", "miner"]
+complete_words = ["pickaxe", "done"]
+turnin_item = "treasure_85"
+turnin_item_id = 0x0800000D
+requires_level = 42
+grants_flags = ["broklin_pickaxe_done"]
+reward_exp = 60000
+reward_gold = 4500
+start_text = "I lost my lucky pickaxe in the robber mines! Bring it back and Give it to me."
+complete_text = "My pickaxe! I knew I couldn't mine without it."
+already_done_text = "My trusty pickaxe is right back where it belongs."
+
+[[quest]]
+id = "a_miners_vengeance"
+questlog_index = 46
+title = "A Miner's Vengeance"
+description = "Slay 6 Robbers in the Brannington robber mines and report back to Broklin."
+npc = "Broklin"
+trigger_words = ["vengeance", "robber", "robbers"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Robber"
+target_kills = 6
+requires_level = 44
+requires_flags = ["broklin_pickaxe_done"]
+reward_exp = 60000
+reward_gold = 5000
+start_text = "Make those robbers pay! Defeat 6 Robbers in the mines and report back."
+complete_text = "That will teach them to rob honest miners!"
+already_done_text = "The robber mines are quiet now thanks to you."
+
+[[quest]]
+id = "finding_arkhata"
+questlog_index = 64
+title = "Finding Arkhata"
+description = "Speak with the Guard near Brannington to learn of the road to Arkhata."
+npc = "Guard"
+trigger_words = ["arkhata", "road", "pass"]
+complete_words = ["report", "done", "ready"]
+requires_level = 47
+reward_exp = 60000
+reward_gold = 4000
+start_text = "The mountain pass to Arkhata is open once more. Say 'ready' to log your scout report."
+complete_text = "Safe travels to Arkhata, adventurer!"
+already_done_text = "The road to Arkhata is already marked on your map."

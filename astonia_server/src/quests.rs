@@ -39,11 +39,15 @@ pub struct QuestDef {
     #[serde(default)]
     pub reward_gold: u32,
     #[serde(default)]
+    pub start_items: Vec<String>,
+    #[serde(default)]
     pub reward_items: Vec<String>,
     #[serde(default)]
     pub target_npc: Option<String>,
     #[serde(default)]
     pub target_kills: u32,
+    #[serde(default)]
+    pub turnin_npc: Option<String>,
     #[serde(default)]
     pub turnin_item: Option<String>,
     #[serde(default)]
@@ -71,6 +75,7 @@ pub enum QuestOutcome {
         quest_id: String,
         npc: String,
         text: String,
+        start_items: Vec<String>,
     },
     Progress {
         npc: String,
@@ -202,6 +207,7 @@ impl QuestCatalog {
                         quest_id: q.id.clone(),
                         npc: q.npc.clone(),
                         text: q.start_text.clone(),
+                        start_items: q.start_items.clone(),
                     });
                 }
                 QuestState::Completed if !q.already_done_text.is_empty() => {
@@ -260,7 +266,8 @@ impl QuestCatalog {
         state_lookup: impl Fn(&str) -> QuestState,
     ) -> Option<QuestOutcome> {
         for q in &self.quests {
-            if !q.npc.eq_ignore_ascii_case(npc_name) {
+            let target_npc = q.turnin_npc.as_deref().unwrap_or(&q.npc);
+            if !target_npc.eq_ignore_ascii_case(npc_name) {
                 continue;
             }
             if q.turnin_item.is_none() && q.turnin_item_id.is_none() {
@@ -305,8 +312,8 @@ impl QuestCatalog {
     ) -> [u8; MAXQUEST] {
         let mut out = [0u8; MAXQUEST];
         let mut rank = [0u8; MAXQUEST];
-        for (pos, q) in self.quests.iter().enumerate() {
-            let slot = q.questlog_index.unwrap_or(pos);
+        for q in &self.quests {
+            let Some(slot) = q.questlog_index else { continue };
             if slot >= MAXQUEST {
                 continue;
             }
@@ -325,12 +332,7 @@ impl QuestCatalog {
 
     /// Find a quest ID mapped to a `SV_QUESTLOG` slot index.
     pub fn quest_id_by_slot(&self, slot: usize) -> Option<&str> {
-        for (pos, q) in self.quests.iter().enumerate() {
-            if q.questlog_index.unwrap_or(pos) == slot {
-                return Some(&q.id);
-            }
-        }
-        None
+        self.quests.iter().find(|q| q.questlog_index == Some(slot)).map(|q| q.id.as_str())
     }
 }
 
@@ -379,6 +381,7 @@ mod tests {
                 quest_id: "test_q".into(),
                 npc: "James".into(),
                 text: "Start!".into(),
+                start_items: vec![],
             }
         );
 
@@ -515,9 +518,11 @@ mod tests {
                     grants_flags: vec![],
                     reward_exp: 0,
                     reward_gold: 0,
+                    start_items: vec![],
                     reward_items: vec![],
                     target_npc: None,
                     target_kills: 0,
+                    turnin_npc: None,
                     turnin_item: None,
                     turnin_item_id: None,
                     start_text: "".into(),
@@ -537,9 +542,11 @@ mod tests {
                     grants_flags: vec![],
                     reward_exp: 0,
                     reward_gold: 0,
+                    start_items: vec![],
                     reward_items: vec![],
                     target_npc: None,
                     target_kills: 0,
+                    turnin_npc: None,
                     turnin_item: None,
                     turnin_item_id: None,
                     start_text: "".into(),

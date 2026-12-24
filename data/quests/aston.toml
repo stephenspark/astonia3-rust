@@ -1,37 +1,257 @@
-# Authentic Aston (Zone 3) quest chain.
+# Authentic Aston (Zone 3) and Imperial Vault (Zone 26) quest chains.
 # Hot-reload in game with: /reloadquests
 
 [[quest]]
 id = "loisans_house"
 questlog_index = 10
 title = "Loisan's House"
-description = "Defeat 4 Skeletons around Aston for Seymour."
+description = "Search Loisan's house in Aston and Give Seymour one of the strange zombie skulls."
 npc = "Seymour"
-trigger_words = ["hello", "quest", "loisan", "house"]
-complete_words = ["done", "report", "finished"]
-target_npc = "Skeleton"
-target_kills = 4
+trigger_words = ["hello", "quest", "loisan", "house", "skull"]
+complete_words = ["skull", "done"]
+turnin_item = "zombie_skull1"
+turnin_item_id = 0x01000025
 requires_level = 1
+grants_flags = ["loisans_house_done"]
 reward_exp = 850
 reward_gold = 350
-start_text = "Darkness stirs near Loisan's House. Clear 4 Skeletons and say 'report'."
-complete_text = "Good work! Aston is in your debt."
-already_done_text = "You have already cleared the skeletons for me."
+start_text = "Search Loisan's house and bring me one of the strange skulls he was using!"
+complete_text = "A strange skull indeed. Welcome to the Imperial Army!"
+already_done_text = "You have already brought me the first zombie skull."
+
+[[quest]]
+id = "the_silver_skull"
+questlog_index = 11
+title = "The Silver Skull"
+description = "Recover a Silver Skull from beneath Aston and Give it to Seymour."
+npc = "Seymour"
+trigger_words = ["hello", "quest", "silver", "skull"]
+complete_words = ["skull", "done"]
+turnin_item = "zombie_skull2"
+turnin_item_id = 0x01000026
+requires_level = 1
+requires_flags = ["loisans_house_done"]
+grants_flags = ["silver_skull_done"]
+reward_exp = 1000
+reward_gold = 500
+start_text = "As far as we know, Loisan was using silver skulls below Aston. Bring me one of those!"
+complete_text = "Ah. Well done! The Seyan'Du thank you."
+already_done_text = "You have already brought me the silver skull."
+
+[[quest]]
+id = "find_loisan"
+questlog_index = 12
+title = "Find Loisan"
+description = "Find proof of Loisan's fate in the underground passages and Give his note to Seymour."
+npc = "Seymour"
+trigger_words = ["hello", "quest", "loisan", "find", "note"]
+complete_words = ["note", "done"]
+turnin_item = "treasure_24"
+turnin_item_id = 0x01000028
+requires_level = 1
+requires_flags = ["silver_skull_done"]
+grants_flags = ["find_loisan_done"]
+reward_exp = 1500
+reward_gold = 750
+start_text = "Now that we have his skulls, find Loisan, his body, or proof of his whereabouts and bring it to me."
+complete_text = "So he is dead. Ah, well. Thank you!"
+already_done_text = "Kelly, my superior, mentioned that she needs some fighters."
 
 [[quest]]
 id = "jeepers_creepers"
 questlog_index = 13
 title = "Jeepers Creepers"
-description = "Defeat 6 undead foes (Skeletons/Zombies) for Kelly in Aston."
+description = "Slay the huge Creeper beneath Aston and Give its head to Kelly."
 npc = "Kelly"
-trigger_words = ["hello", "quest", "jeepers", "undead"]
-complete_words = ["done", "report", "finished"]
-target_npc = "Skeleton"
-target_kills = 6
+trigger_words = ["hello", "quest", "jeepers", "creeper", "head"]
+complete_words = ["head", "done"]
+turnin_item = "creeper_head"
+turnin_item_id = 0x01000036
 requires_level = 1
+requires_flags = ["find_loisan_done"]
+grants_flags = ["jeepers_creepers_done"]
 reward_exp = 1850
 reward_gold = 600
 reward_items = ["healing_potion3"]
-start_text = "The undead will not rest! Defeat 6 Skeletons and report back."
-complete_text = "Aston stands stronger thanks to you. Take this big Healing Potion!"
+start_text = "A huge creeper stalks the tunnels beneath Aston! Slay it and bring me its head."
+complete_text = "Ah. Well done! Take this big Healing Potion."
 already_done_text = "The city guard salutes your earlier victory."
+
+[[quest]]
+id = "underground_park_shrines"
+questlog_index = 14
+title = "Underground Park Shrines"
+description = "Explore the underground park beneath southern Aston and report your findings to Kelly."
+npc = "Kelly"
+trigger_words = ["park", "shrine", "shrines"]
+complete_words = ["report", "done", "found"]
+target_npc = "Skeleton"
+target_kills = 4
+requires_level = 15
+requires_flags = ["jeepers_creepers_done"]
+grants_flags = ["park_shrines_done"]
+reward_exp = 2000
+reward_gold = 750
+start_text = "Scouts found an underground park beneath southern Aston. Clear 4 Skeletons around the shrines and report back."
+complete_text = "Good work! I guess we have only scratched the surface of this underground world."
+already_done_text = "You have already scouted the underground park shrines."
+
+[[quest]]
+id = "in_search_of_clara"
+questlog_index = 15
+title = "In Search of Clara"
+description = "Check on Clara at the swamp outpost north of Aston and report back to Kelly."
+npc = "Kelly"
+trigger_words = ["clara", "swamp", "outpost"]
+complete_words = ["clara", "report", "done"]
+requires_level = 20
+requires_flags = ["park_shrines_done"]
+grants_flags = ["search_clara_done"]
+reward_exp = 2500
+reward_gold = 1000
+start_text = "We have lost contact with our outpost in the swamp north of Aston. Speak with Clara and report back to me."
+complete_text = "So Clara is well? 'Tis good to hear. I thank thee!"
+already_done_text = "Remember to check in with Clara in the swamp."
+
+[[quest]]
+id = "astronomers_notes"
+questlog_index = 16
+title = "The Astronomer's Notes"
+description = "Recover the stolen astronomer's notes from beneath Aston and Give them to Gerassimo."
+npc = "Gerassimo"
+trigger_words = ["hello", "quest", "notes", "astronomer", "moon"]
+complete_words = ["note", "notes", "done"]
+turnin_item = "astro_note"
+turnin_item_id = 0x01000038
+requires_level = 1
+reward_exp = 5000
+reward_gold = 1200
+start_text = "Strange creatures invaded our garden and we left our notes behind. Recover them and Give them to me!"
+complete_text = "My notes! I am forever in your debt!"
+already_done_text = "Thanks again for recovering our moon notes!"
+
+[[quest]]
+id = "the_toughest_monster"
+questlog_index = 18
+title = "The Toughest Monster"
+description = "Explore the crypt beneath the Aston graveyard and slay the Vampire Lord for Sir Jones."
+npc = "Sir Jones"
+trigger_words = ["hello", "quest", "crypt", "toughest", "aye"]
+complete_words = ["done", "report", "slain"]
+target_npc = "Vampire Lord"
+target_kills = 1
+requires_level = 20
+grants_flags = ["toughest_monster_done"]
+reward_exp = 7500
+reward_gold = 3000
+start_text = "A huge crypt lies below the Aston graveyard. Slay the toughest creature down there and report back!"
+complete_text = "It seems thou foundst quite a challenge down there. Well done!"
+already_done_text = "You have already proven your mettle in the crypt."
+
+[[quest]]
+id = "the_toughestest_monster"
+questlog_index = 19
+title = "The Toughestest Monster"
+description = "Return deep into the crypt beyond the Vampire Lord's room and defeat the stronger Lord for Sir Jones."
+npc = "Sir Jones"
+trigger_words = ["hello", "quest", "toughestest", "rumor", "vampire"]
+complete_words = ["done", "report", "slain"]
+target_npc = "Vampire Lord"
+target_kills = 2
+requires_level = 20
+requires_flags = ["toughest_monster_done"]
+reward_exp = 12000
+reward_gold = 4500
+start_text = "Rumors speak of an even tougher creature beyond the Vampire Lord's room. Defeat 2 Vampire Lords and report back!"
+complete_text = "Splendid! Few survive the deepest chamber of the crypt."
+already_done_text = "The crypt holds no more secrets for you."
+
+[[quest]]
+id = "wanted_occult_staff"
+questlog_index = 20
+title = "Wanted: Occult Staff"
+description = "Investigate below the crypt and Give the missing Dragon Staff to Carlos in Aston."
+npc = "Carlos"
+trigger_words = ["hello", "quest", "staff", "occult", "crypt"]
+complete_words = ["staff", "done"]
+turnin_item = "dragon_staff"
+turnin_item_id = 0x07000010
+requires_level = 26
+grants_flags = ["occult_staff_done"]
+reward_exp = 40000
+reward_gold = 5000
+start_text = "A magical staff went missing below the crypt. Recover it and Give it to me!"
+complete_text = "Well done, that is the staff I wanted."
+already_done_text = "The occult staff is safely locked away thanks to you."
+
+[[quest]]
+id = "emperors_plaque"
+questlog_index = 60
+title = "The Emperor's Plaque"
+description = "Recover the ancient Emperor's Plaque from Caligar and Give it to Kelly in Aston."
+npc = "Kelly"
+trigger_words = ["plaque", "emperor", "caligar"]
+complete_words = ["plaque", "done"]
+turnin_item = "treasure_112"
+turnin_item_id = 0x010000B4
+requires_level = 55
+reward_exp = 240000
+reward_gold = 5000
+start_text = "If you venture into Caligar, recover the Emperor's Plaque and Give it to me."
+complete_text = "Oh thank you so much! Take these 5,000 gold coins."
+already_done_text = "The Emperor's Plaque rests safely in Aston."
+
+[[quest]]
+id = "the_imperial_vault"
+questlog_index = 61
+title = "The Imperial Vault"
+description = "Recover the Magic Ritual scroll from the Imperial Vault and Give it to Carlos in Aston."
+npc = "Carlos"
+trigger_words = ["vault", "ritual", "scroll", "imperial"]
+complete_words = ["ritual", "scroll", "done"]
+turnin_item = "vault_ritual"
+turnin_item_id = 0x0E000004
+requires_level = 26
+reward_exp = 20000
+reward_gold = 3000
+start_text = "The only known copy of a protective ritual lies in the Imperial Vault. Speak to Rouven and bring the scroll to me."
+complete_text = "Well done, that is the ritual I wanted."
+already_done_text = "The ritual scroll is safe in our archives."
+
+[[quest]]
+id = "tunnel_magics"
+questlog_index = 62
+title = "Tunnel Magics"
+description = "Defeat 4 Vault Guards around the Imperial Vault entrance for Rouven."
+npc = "Rouven"
+trigger_words = ["hello", "quest", "tunnel", "magic", "vault"]
+complete_words = ["done", "report", "finished"]
+start_items = ["vault_key1"]
+target_npc = "Vault Guard"
+target_kills = 4
+requires_level = 26
+grants_flags = ["tunnel_magics_done"]
+reward_exp = 10000
+reward_gold = 1500
+start_text = "Strange magics stir inside the vault tunnels. Take this key, clear 4 Vault Guards, and report back!"
+complete_text = "The outer vault tunnels are calm once more. Well done!"
+already_done_text = "You have already secured the vault tunnels."
+
+[[quest]]
+id = "chronicles_of_seyan"
+questlog_index = 63
+title = "Chronicles of Seyan"
+description = "Enter the Imperial Vault and Give the Journal of Seyan I to Rouven."
+npc = "Rouven"
+trigger_words = ["chronicles", "journal", "seyan"]
+complete_words = ["journal", "done"]
+start_items = ["vault_key1"]
+turnin_item = "vault_journal"
+turnin_item_id = 0x0E000003
+requires_level = 26
+requires_flags = ["tunnel_magics_done"]
+reward_exp = 10000
+reward_gold = 2000
+start_text = "Take this Vault Key 1, retrieve the Journal of Seyan I from inside the vault, and Give it to me."
+complete_text = "The Journal of Seyan I! Thank you for preserving our history."
+already_done_text = "The chronicles are safely back in my hands."

@@ -437,6 +437,7 @@ arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=60;"
 group = 1
 stats = { V_AGI = 60, V_ARMORSKILL = 70, V_ATTACK = 70, V_BARTER = 1, V_BODYCONTROL = 60, V_DAGGER = 1, V_ENDURANCE = 25, V_HAND = 1, V_HP = 55, V_IMMUNITY = 70, V_INT = 60, V_MEDITATE = 1, V_PARRY = 70, V_PERCEPT = 60, V_PROFESSION = 30, V_REGENERATE = 1, V_SPEEDSKILL = 60, V_STEALTH = 1, V_STR = 60, V_SWORD = 70, V_TACTICS = 66, V_TWOHAND = 1, V_WIS = 55 }
 worn = [{ slot = "WN_RHAND", item = "sword8q1" }, { slot = "WN_HEAD", item = "helmet8q1" }, { slot = "WN_BODY", item = "armor8q1" }, { slot = "WN_LEGS", item = "leggings8q1" }, { slot = "WN_ARMS", item = "sleeves8q1" }]
+items = ["merchant_note1", "palace_note2"]
 spells = ["warrior_spell15"]
 
 [chars.robber_guard]
@@ -449,6 +450,7 @@ arg = "aggressive=1;helper=0;scavenger=0;startdist=20;chardist=0;stopdist=60;"
 group = 1
 stats = { V_AGI = 55, V_ARMORSKILL = 60, V_ATTACK = 65, V_BARTER = 1, V_BODYCONTROL = 55, V_DAGGER = 1, V_ENDURANCE = 25, V_HAND = 1, V_HP = 50, V_IMMUNITY = 65, V_INT = 55, V_MEDITATE = 1, V_PARRY = 65, V_PERCEPT = 55, V_PROFESSION = 30, V_REGENERATE = 1, V_SPEEDSKILL = 55, V_STEALTH = 1, V_STR = 55, V_SWORD = 65, V_TACTICS = 60, V_TWOHAND = 1, V_WIS = 50 }
 worn = [{ slot = "WN_RHAND", item = "sword7q1" }, { slot = "WN_HEAD", item = "helmet7q1" }, { slot = "WN_BODY", item = "armor7q1" }, { slot = "WN_LEGS", item = "leggings7q1" }, { slot = "WN_ARMS", item = "sleeves7q1" }]
+items = ["palace_note3"]
 spells = ["warrior_spell15"]
 
 [chars.sanwyn]

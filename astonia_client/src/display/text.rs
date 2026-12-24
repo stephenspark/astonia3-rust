@@ -993,6 +993,49 @@ pub fn dd_text_init_done() -> i32 {
     TEXT_STATE.with_borrow(|ts| (!ts.text_vec.is_empty()) as i32)
 }
 
+/// Snapshot up to `max_lines` most recent non-empty chat lines (oldest -> newest)
+/// with the distinct `CLetter.color` codes present on each line.
+pub fn recent_chat_lines(max_lines: usize) -> Vec<(String, Vec<u8>)> {
+    if max_lines == 0 {
+        return Vec::new();
+    }
+    TEXT_STATE.with_borrow(|ts| {
+        if ts.text_vec.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut line_idx = (ts.textnextline as usize + MAXTEXTLINES - 1) % MAXTEXTLINES;
+        for _ in 0..MAXTEXTLINES {
+            if out.len() >= max_lines {
+                break;
+            }
+            let base = line_idx * MAXTEXTLETTERS;
+            let mut text = String::new();
+            let mut colors = Vec::new();
+            for offset in 0..MAXTEXTLETTERS {
+                let cell = ts.text_vec[base + offset];
+                if cell.c == 0 {
+                    break;
+                }
+                let byte = cell.c as u8;
+                if byte >= 32 {
+                    text.push(byte as char);
+                    if !colors.contains(&cell.color) {
+                        colors.push(cell.color);
+                    }
+                }
+            }
+            if text.is_empty() {
+                break;
+            }
+            out.push((text, colors));
+            line_idx = (line_idx + MAXTEXTLINES - 1) % MAXTEXTLINES;
+        }
+        out.reverse();
+        out
+    })
+}
+
 pub fn dd_scantext(x: i32, y: i32, hit: *mut c_char) -> i32 {
     if hit.is_null() {
         return 0;

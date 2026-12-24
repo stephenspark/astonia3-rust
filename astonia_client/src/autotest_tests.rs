@@ -43,3 +43,78 @@ fn parse_script_handles_f12tab_cast_and_raise() {
     assert_eq!(steps[2], Step::Cast("bless".to_string(), 0, 0));
     assert_eq!(steps[3], Step::Raise(10));
 }
+
+#[test]
+fn parse_script_handles_interaction_verbs() {
+    let steps = parse_script(
+        "attack 120 84; take 121 85; use 122 86; give 123 87; inv_use 30; swap 31; getquestlog",
+    );
+    assert_eq!(steps.len(), 7);
+    assert_eq!(steps[0], Step::Attack(120, 84));
+    assert_eq!(steps[1], Step::Take(121, 85));
+    assert_eq!(steps[2], Step::Use(122, 86));
+    assert_eq!(steps[3], Step::Give(123, 87));
+    assert_eq!(steps[4], Step::InvUse(30));
+    assert_eq!(steps[5], Step::Swap(31));
+    assert_eq!(steps[6], Step::GetQuestLog);
+}
+
+#[test]
+fn json_escape_and_state_snapshot_format() {
+    assert_eq!(json_escape("a\"b\\c\nd\x01"), "a\\\"b\\\\c\\nd\\u0001");
+    let snap = build_state_json();
+    assert!(snap.starts_with('{') && snap.ends_with('}'));
+    for key in [
+        "\"in_game\":",
+        "\"x\":",
+        "\"y\":",
+        "\"hp\":",
+        "\"mana\":",
+        "\"citem\":",
+        "\"inventory\":[",
+        "\"questlog\":[",
+        "\"visible_chars\":[",
+        "\"visible_items\":[",
+        "\"chat\":[",
+    ] {
+        assert!(snap.contains(key), "missing key {key} in {snap}");
+    }
+}
+
+#[test]
+fn control_channel_serves_state_and_queues_commands() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+
+    let mut st = AutoTestState::new();
+    st.listener = Some(listener);
+
+    let mut client = TcpStream::connect(addr).unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    writeln!(client, "ping\nstate\nattack 10 20; inv_use 30").unwrap();
+    client.flush().unwrap();
+
+    let mut buf = [0u8; 4096];
+    let mut got = String::new();
+    for _ in 0..20 {
+        poll_control_channel(&mut st);
+        if let Ok(n) = client.read(&mut buf) {
+            if n > 0 {
+                got.push_str(&String::from_utf8_lossy(&buf[..n]));
+            }
+        }
+        if got.lines().count() >= 3 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let lines: Vec<&str> = got.lines().collect();
+    assert_eq!(lines.len(), 3, "expected 3 replies, got: {got:?}");
+    assert_eq!(lines[0], "{\"ok\":true,\"pong\":true}");
+    assert!(lines[1].contains("\"questlog\":["));
+    assert_eq!(lines[2], "{\"ok\":true,\"queued\":2}");
+    assert_eq!(st.steps.pop_front(), Some(Step::Attack(10, 20)));
+    assert_eq!(st.steps.pop_front(), Some(Step::InvUse(30)));
+}

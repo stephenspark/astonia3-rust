@@ -122,9 +122,35 @@ impl World {
         if key_id == 0 {
             return true;
         }
-        if ch.citem.as_ref().map(|i| i.id == key_id).unwrap_or(false) {
+        let has_exact = |id: u32| {
+            ch.citem.as_ref().map(|i| i.id == id).unwrap_or(false)
+                || ch.inventory.iter().any(|o| o.as_ref().map(|i| i.id == id).unwrap_or(false))
+        };
+        if has_exact(key_id) {
             return true;
         }
-        ch.inventory.iter().any(|o| o.as_ref().map(|i| i.id == key_id).unwrap_or(false))
+        // Canonical 3-part combined keys (Brannington blue/green/red + Arkhata Golem key).
+        let parts: Option<&[&str]> = match key_id {
+            0x0600_0010 => Some(&["warr_bluekey1", "warr_bluekey2", "warr_bluekey3"]),
+            0x0600_0017 => Some(&["warr_greenkey1", "warr_greenkey2", "warr_greenkey3"]),
+            0x0600_001E => Some(&["warr_redkey1", "warr_redkey2", "warr_redkey3"]),
+            0x1300_0089 => Some(&["Golem_key_part1", "Golem_key_part2", "Golem_key_part3"]),
+            _ => None,
+        };
+        if let Some(req) = parts {
+            let has_name = |want: &str| {
+                ch.citem
+                    .as_ref()
+                    .map(|i| i.template_key.eq_ignore_ascii_case(want))
+                    .unwrap_or(false)
+                    || ch.inventory.iter().any(|o| {
+                        o.as_ref()
+                            .map(|i| i.template_key.eq_ignore_ascii_case(want))
+                            .unwrap_or(false)
+                    })
+            };
+            return req.iter().all(|k| has_name(k));
+        }
+        false
     }
 }

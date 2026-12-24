@@ -7,6 +7,8 @@ mod db;
 mod items;
 mod map;
 mod packets;
+#[cfg(test)]
+mod playthrough_tests;
 mod quests;
 mod session;
 mod templates;
@@ -46,6 +48,12 @@ struct Config {
     grant_admins: Vec<String>,
     backup_interval_mins: u64,
     backup_on_start: bool,
+    tick_hz: u32,
+}
+
+fn parse_tick_hz(val: &str) -> Option<u32> {
+    let hz: u32 = val.parse().ok()?;
+    (1..=600).contains(&hz).then_some(hz)
 }
 
 impl Config {
@@ -59,6 +67,7 @@ impl Config {
             grant_admins: Vec::new(),
             backup_interval_mins: 60,
             backup_on_start: false,
+            tick_hz: TICKS,
         };
         let args: Vec<String> = env::args().collect();
         let mut i = 1;
@@ -98,6 +107,17 @@ impl Config {
                 }
                 "--backup-on-start" => {
                     cfg.backup_on_start = true;
+                }
+                "--tick-hz" if i + 1 < args.len() => {
+                    if let Some(hz) = parse_tick_hz(&args[i + 1]) {
+                        cfg.tick_hz = hz;
+                    } else {
+                        eprintln!(
+                            "warning: ignoring invalid --tick-hz '{}' (expected 1..=600)",
+                            args[i + 1]
+                        );
+                    }
+                    i += 1;
                 }
                 _ => {}
             }
@@ -213,14 +233,21 @@ fn main() {
     let listener = TcpListener::bind(("0.0.0.0", cfg.port))
         .unwrap_or_else(|e| panic!("failed to bind port {}: {e}", cfg.port));
     listener.set_nonblocking(true).expect("set_nonblocking failed");
-    println!("Listening on 0.0.0.0:{} ({} Hz)", cfg.port, TICKS);
+    if cfg.tick_hz != TICKS {
+        println!(
+            "Listening on 0.0.0.0:{} ({} Hz - dev/QA fast-tick; default is {} Hz)",
+            cfg.port, cfg.tick_hz, TICKS
+        );
+    } else {
+        println!("Listening on 0.0.0.0:{} ({} Hz)", cfg.port, cfg.tick_hz);
+    }
 
     let mut sessions: Vec<ClientSession> = Vec::new();
     let mut next_cn = PLAYER_CN_BASE;
     let mut next_comp_cn = COMP_CN_BASE;
     let mut tick: u32 = 0;
     let mut last_backup = Instant::now();
-    let tick_dur = Duration::from_secs_f64(1.0 / TICKS as f64);
+    let tick_dur = Duration::from_secs_f64(1.0 / cfg.tick_hz as f64);
     let mut next_tick = Instant::now() + tick_dur;
 
     loop {
@@ -331,7 +358,7 @@ fn main() {
                         sess.enc.push_mirror(0);
                         sess.enc.push_tick(tick);
                         sess.enc.push_logindone();
-                        sess.enc.push_tickrate(TICKS as u8);
+                        sess.enc.push_tickrate(cfg.tick_hz.clamp(12, 120) as u8);
                         sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
                         sess.vp.sync_stats_and_items(&mut sess.enc, &ch);
                         sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
@@ -569,18 +596,10 @@ fn main() {
                 for ev in npc_attacks {
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
                         if let Some(ch) = sess.char_rec.as_mut() {
-                            let mut rem = ev.dmg;
-                            if ch.lifeshield > 0 {
-                                let absorb = ch.lifeshield.min(rem);
-                                ch.lifeshield -= absorb;
-                                rem -= absorb;
-                            }
-                            if rem > 0 {
-                                ch.hp = (ch.hp - rem).max(0);
-                            }
+                            let dmg_dealt = World::apply_npc_attack(ch, ev.dmg);
                             sess.enc.push_text(&format!(
                                 "\u{00B0}c3{} hits you for {} damage.",
-                                ev.npc_name, ev.dmg
+                                ev.npc_name, dmg_dealt
                             ));
                             if ch.hp <= 0 {
                                 ch.area_id = 1;
@@ -808,5 +827,21 @@ fn main() {
         if next_tick + Duration::from_millis(250) < Instant::now() {
             next_tick = Instant::now() + tick_dur;
         }
+    }
+}
+
+#[cfg(test)]
+mod tick_hz_tests {
+    use super::parse_tick_hz;
+
+    #[test]
+    fn parse_tick_hz_validates_bounds() {
+        assert_eq!(parse_tick_hz("60"), Some(60));
+        assert_eq!(parse_tick_hz("1"), Some(1));
+        assert_eq!(parse_tick_hz("240"), Some(240));
+        assert_eq!(parse_tick_hz("600"), Some(600));
+        assert_eq!(parse_tick_hz("0"), None);
+        assert_eq!(parse_tick_hz("601"), None);
+        assert_eq!(parse_tick_hz("fast"), None);
     }
 }

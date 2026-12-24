@@ -1,0 +1,135 @@
+# Grimroot (Zone 31) dwarven mine quest chains.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "a_miners_bane"
+questlog_index = 48
+title = "A Miner's Bane"
+description = "Defeat 6 Strong Lizards in Grimroot for the Dwarven Chief."
+npc = "Dwarven Chief"
+trigger_words = ["bane", "strong", "lizard"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Strong Lizard"
+target_kills = 6
+requires_level = 95
+grants_flags = ["miners_bane_done"]
+reward_exp = 395000
+reward_gold = 16000
+start_text = "Strong Lizards push ever closer to our halls! Slay 6 of them and report back."
+complete_text = "Aye, that cleared the tunnel! Well fought."
+already_done_text = "The Strong Lizards have been driven back."
+
+[[quest]]
+id = "a_miners_anguish"
+questlog_index = 49
+title = "A Miner's Anguish"
+description = "Defeat 6 Lizard Guards deeper in Grimroot for the Dwarven Chief."
+npc = "Dwarven Chief"
+trigger_words = ["anguish", "guard", "deep"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Lizard Guard"
+target_kills = 6
+requires_level = 105
+requires_flags = ["miners_bane_done"]
+grants_flags = ["miners_anguish_done"]
+reward_exp = 525000
+reward_gold = 20000
+start_text = "The Lizard Guards hold the lower galleries! Slay 6 Lizard Guards and report back."
+complete_text = "Another victory for the clan! Take your bounty."
+already_done_text = "You have already broken the Lizard Guard line."
+
+[[quest]]
+id = "a_miner_lost"
+questlog_index = 50
+title = "A Miner Lost"
+description = "Defeat 3 Elite Lizards guarding the deepest veins for the Dwarven Chief."
+npc = "Dwarven Chief"
+trigger_words = ["lost", "miner", "elite"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Elite Lizard"
+target_kills = 3
+requires_level = 115
+requires_flags = ["miners_anguish_done"]
+reward_exp = 680000
+reward_gold = 25000
+start_text = "Our lost miners are trapped behind the Elite Lizards. Slay 3 Elite Lizards and report back!"
+complete_text = "You saved our kin! Grimroot will never forget your bravery."
+already_done_text = "The deep veins belong to the dwarves once more."
+
+[[quest]]
+id = "collecting_berries"
+questlog_index = 52
+title = "Collecting Berries"
+description = "Gather a Brown Berry from the Grimroot caverns and Give it to the Dwarven Shaman."
+npc = "Dwarven Shaman"
+trigger_words = ["berry", "berries", "collect"]
+complete_words = ["berry", "done"]
+turnin_item = "lizard_brown_berry"
+turnin_item_id = 0x0100009A
+requires_level = 100
+grants_flags = ["collecting_berries_done"]
+reward_exp = 455000
+reward_gold = 18000
+start_text = "Bring me a Brown Berry from the caverns and Give it to me for my healing brews."
+complete_text = "Fresh Brown Berries! My brews will save many miners."
+already_done_text = "You have already brought me the berries."
+
+[[quest]]
+id = "elitist_head"
+questlog_index = 53
+title = "Elitist Head"
+description = "Bring an Elite Lizard Head to the Dwarven Shaman."
+npc = "Dwarven Shaman"
+trigger_words = ["elite", "elitist", "head"]
+complete_words = ["head", "done"]
+turnin_item = "lizard_elite_head"
+turnin_item_id = 0x0100009B
+requires_level = 105
+requires_flags = ["collecting_berries_done"]
+reward_exp = 525000
+reward_gold = 22000
+start_text = "Bring me the head of an Elite Lizard to complete my greatest ritual!"
+complete_text = "Incredible power! Take this reward with the spirits' blessing."
+already_done_text = "The ritual is already complete."
+
+[[quest]]
+id = "forge_lizard_elite_key1"
+title = "Elite Lizard Key 1"
+description = "Bring Key Mold 1 to the Dwarven Blacksmith to forge Elite Lizard Key 1."
+npc = "Dwarven Blacksmith"
+trigger_words = []
+complete_words = []
+turnin_item = "lizard_mold1"
+requires_level = 100
+reward_items = ["lizard_elite_key1"]
+start_text = "Bring me a lizard key mold and I'll forge a key for the elite lizard's cage."
+complete_text = "There you go, one key for the adventurer!"
+already_done_text = "I've already forged your first Elite Lizard Key."
+
+[[quest]]
+id = "forge_lizard_elite_key2"
+title = "Elite Lizard Key 2"
+description = "Bring Key Mold 2 to the Dwarven Blacksmith to forge Elite Lizard Key 2."
+npc = "Dwarven Blacksmith"
+trigger_words = []
+complete_words = []
+turnin_item = "lizard_mold2"
+requires_level = 100
+reward_items = ["lizard_elite_key2"]
+start_text = "Bring me a second lizard key mold and I'll forge the second key."
+complete_text = "There you go, the second key for the adventurer!"
+already_done_text = "I've already forged your second Elite Lizard Key."
+
+[[quest]]
+id = "forge_lizard_elite_key3"
+title = "Elite Lizard Key 3"
+description = "Bring Key Mold 3 to the Dwarven Blacksmith to forge Elite Lizard Key 3."
+npc = "Dwarven Blacksmith"
+trigger_words = []
+complete_words = []
+turnin_item = "lizard_mold3"
+requires_level = 100
+reward_items = ["lizard_elite_key3"]
+start_text = "Bring me a third lizard key mold and I'll forge the third key."
+complete_text = "There you go, the third key for the adventurer!"
+already_done_text = "I've already forged your third Elite Lizard Key."

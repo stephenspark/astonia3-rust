@@ -1,0 +1,112 @@
+# Exkordon (Zone 17) quest chain.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "earning_the_lockpick"
+questlog_index = 25
+title = "Earning the Lockpick"
+description = "Prove yourself to the Exkordon Guild Master by defeating 5 Robbers."
+npc = "Guild Master"
+trigger_words = ["hello", "quest", "lockpick", "guild"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Robber"
+target_kills = 5
+requires_level = 25
+grants_flags = ["exkordon_lockpick_done"]
+reward_exp = 8000
+reward_gold = 1200
+reward_items = ["lockpick"]
+start_text = "If you want a lockpick, prove you belong. Defeat 5 rival Robbers and report back."
+complete_text = "Not bad. Here is your lockpick."
+already_done_text = "You have already earned your lockpick."
+
+[[quest]]
+id = "extortion"
+questlog_index = 26
+title = "Extortion"
+description = "Collect the Secret Trade Agreement in Exkordon and Give it to the Guild Master."
+npc = "Guild Master"
+trigger_words = ["extortion", "agreement", "trade"]
+complete_words = ["agreement", "done"]
+turnin_item = "merchant_note1"
+turnin_item_id = 0x01000069
+requires_level = 25
+requires_flags = ["exkordon_lockpick_done"]
+grants_flags = ["exkordon_extortion_done"]
+reward_exp = 10000
+reward_gold = 1500
+start_text = "Bring me the Secret Trade Agreement and Give it to me."
+complete_text = "Excellent leverage. Here is your cut."
+already_done_text = "That trade agreement paid off handsomely."
+
+[[quest]]
+id = "price_fix_exposed"
+questlog_index = 27
+title = "Price Fix Exposed"
+description = "Recover the Governor's Contract in Exkordon and Give it to the Guild Master."
+npc = "Guild Master"
+trigger_words = ["price", "contract", "fix"]
+complete_words = ["contract", "done"]
+turnin_item = "palace_note2"
+turnin_item_id = 0x01000067
+requires_level = 25
+requires_flags = ["exkordon_extortion_done"]
+grants_flags = ["exkordon_price_fix_done"]
+reward_exp = 15000
+reward_gold = 2000
+start_text = "Find the Contract between the Governor and the guild and Give it to me."
+complete_text = "Smart move keeping that quiet. Take your reward."
+already_done_text = "The price fix scandal is behind us."
+
+[[quest]]
+id = "the_golden_lockpick"
+questlog_index = 28
+title = "The Golden Lockpick"
+description = "Find the Golden Lockpick in Exkordon and Give it to the Guild Master."
+npc = "Guild Master"
+trigger_words = ["golden", "sewer"]
+complete_words = ["lockpick", "done"]
+start_items = ["sewer_key1", "sewer_key2"]
+turnin_item = "golden_lockpick"
+turnin_item_id = 0x0100006E
+requires_level = 26
+requires_flags = ["exkordon_price_fix_done"]
+reward_exp = 15000
+reward_gold = 2500
+start_text = "Bring me the Golden Lockpick hidden beneath Exkordon and Give it to me."
+complete_text = "Magnificent! A masterwork lockpick."
+already_done_text = "The Golden Lockpick is safe in our vault."
+
+[[quest]]
+id = "dirty_hands"
+questlog_index = 29
+title = "Dirty Hands"
+description = "Bring the Diary of Exkordon's Governor to Sanwyn."
+npc = "Sanwyn"
+trigger_words = ["hello", "quest", "dirty", "diary", "governor"]
+complete_words = ["diary", "done"]
+turnin_item = "palace_note3"
+turnin_item_id = 0x01000068
+requires_level = 26
+reward_exp = 18000
+reward_gold = 2200
+start_text = "The Governor hides terrible secrets. Bring me his diary and Give it to me."
+complete_text = "So it is true... Thank you for exposing him."
+already_done_text = "The truth is finally out thanks to you."
+
+[[quest]]
+id = "spider_poison"
+questlog_index = 31
+title = "Spider Poison"
+description = "Bring a Poison Leaf from beneath Exkordon to Cervik."
+npc = "Cervik"
+trigger_words = ["poison", "spider", "leaf"]
+complete_words = ["leaf", "poison", "done"]
+turnin_item = "poison_leaf"
+turnin_item_id = 0x01000075
+requires_level = 30
+reward_exp = 30000
+reward_gold = 3000
+start_text = "I need a rare Poison Leaf to brew an antidote. Find one and Give it to me."
+complete_text = "Just what I needed! Here is your reward."
+already_done_text = "The antidote is already brewing thanks to you."

@@ -98,7 +98,7 @@ fn melee_combat_kills_and_respawns_npc() {
     let mut killed = false;
     let mut rage = 0i32;
     for t in 1..40 {
-        let (msgs, _, ks) = world.player_melee_attack(&mut ch, cn, &mut rage, &rates, t);
+        let (msgs, _, ks) = world.player_melee_attack(&mut ch, 100, cn, &mut rage, &rates, t);
         if !ks.is_empty() || msgs.iter().any(|m| m.contains("defeated")) {
             killed = true;
             break;
@@ -549,4 +549,160 @@ fn spells_blocked_by_walls_and_cover_all_ten() {
     assert!(world.effects.iter().any(|e| e.words[1] == CEF_FLASH));
     assert!(world.effects.iter().any(|e| e.words[1] == CEF_PULSE));
     assert!(world.effects.iter().any(|e| e.words[1] == CEF_FIRERING));
+}
+
+#[test]
+fn faction_group_helper_aggro_and_target_tracking() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 10);
+    ch.x = 14;
+    ch.y = 15;
+    ch.base_values[V_ATTACK] = 100; // guarantee hit on first swing
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    let victim_cn = world.spawn_npc("baby_bear", 15, 15).unwrap();
+    let ally_cn = world.spawn_npc("baby_bear", 18, 15).unwrap();
+    let other_cn = world.spawn_npc("baby_bear", 17, 16).unwrap();
+
+    // Put victim + ally in faction 3 with short aggro_dist (so ally wouldn't aggro normally),
+    // and other in faction 4.
+    let v_idx = world.npc_idx_by_cn(victim_cn).unwrap();
+    let a_idx = world.npc_idx_by_cn(ally_cn).unwrap();
+    let o_idx = world.npc_idx_by_cn(other_cn).unwrap();
+    world.npcs[v_idx].group = 3;
+    world.npcs[v_idx].is_helper = true;
+    world.npcs[v_idx].hp = 200;
+    world.npcs[v_idx].max_hp = 200;
+    world.npcs[a_idx].group = 3;
+    world.npcs[a_idx].aggro_dist = 1;
+    world.npcs[a_idx].stop_dist = 10;
+    world.npcs[o_idx].group = 4;
+    world.npcs[o_idx].aggro_dist = 1;
+    world.npcs[o_idx].stop_dist = 10;
+
+    let mut rage = 0i32;
+    world.player_melee_attack(&mut ch, 105, victim_cn, &mut rage, &rates, 1);
+
+    assert_eq!(world.npcs[v_idx].target_player_cn, Some(105));
+    assert_eq!(world.npcs[a_idx].target_player_cn, Some(105));
+    assert_eq!(world.npcs[o_idx].target_player_cn, None);
+
+    // Tick NPCs with player 105 outside ally's aggro_dist (4 tiles > 1) but inside stop_dist (10):
+    // ally steps toward player 105 while other stays put.
+    let ally_start_x = world.npcs[a_idx].x;
+    let other_start = (world.npcs[o_idx].x, world.npcs[o_idx].y);
+    world.tick_npcs(10, &[(105, 14, 15)]);
+    assert!(world.npcs[a_idx].x < ally_start_x, "alerted ally should chase player 105");
+    assert_eq!((world.npcs[o_idx].x, world.npcs[o_idx].y), other_start);
+}
+
+#[test]
+fn kill_npc_drops_all_loot_templates_and_armor_mitigates() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let cn = world.spawn_npc("baby_bear", 15, 15).unwrap();
+    let idx = world.npc_idx_by_cn(cn).unwrap();
+    world.npcs[idx].loot_templates = vec!["healing_potion1".into(), "empty_potion1".into()];
+
+    let mut ch = make_test_char(1, 10);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    let _ = world.kill_npc(idx, &mut ch, &rates, 1);
+
+    let dropped_keys: Vec<String> =
+        world.items.values().map(|wi| wi.item.template_key.clone()).collect();
+    assert!(dropped_keys.contains(&"healing_potion1".into()));
+    assert!(dropped_keys.contains(&"empty_potion1".into()));
+
+    ch.hp = 50;
+    ch.lifeshield = 0;
+    ch.eff_values[V_ARMOR] = 200; // reduces raw dmg by 5
+    let dealt = World::apply_npc_attack(&mut ch, 12);
+    assert_eq!(dealt, 7);
+    assert_eq!(ch.hp, 43);
+
+    ch.eff_values[V_ARMOR] = 1000;
+    ch.lifeshield = 1;
+    let clamped = World::apply_npc_attack(&mut ch, 3);
+    assert_eq!(clamped, 1);
+    assert_eq!(ch.lifeshield, 0);
+    assert_eq!(ch.hp, 43);
+}
+
+#[test]
+fn driver_26_zombie_is_hostile_and_driver_129_berry_plant_gathers() {
+    let mut world = test_world();
+    world.templates.items.insert(
+        "lizard_brown_berry".into(),
+        ItemTemplate {
+            key: "lizard_brown_berry".into(),
+            name: "Brown berry".into(),
+            flags: IF_TAKE | IF_QUEST,
+            ..ItemTemplate::default()
+        },
+    );
+    world.templates.items.insert(
+        "lizard_brown_berry_plant".into(),
+        ItemTemplate {
+            key: "lizard_brown_berry_plant".into(),
+            name: "Brown berry plant".into(),
+            flags: IF_USE,
+            driver: 129,
+            ..ItemTemplate::default()
+        },
+    );
+    let mut z = CharTemplate {
+        key: "huge_baddy1".into(),
+        name: "Superior Zombie".into(),
+        flags: astonia_proto::CF_RESPAWN,
+        driver: 26,
+        arg: "1".into(),
+        ..CharTemplate::default()
+    };
+    z.base_values[V_HP] = 15;
+    let cn = world.spawn_npc_from_template(&z, 12, 12);
+    assert!(world.npc_by_cn(cn).unwrap().is_hostile);
+
+    let plant =
+        ItemInstance::from_template(world.templates.items.get("lizard_brown_berry_plant").unwrap());
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            closed_sprite: plant.sprite,
+            item: plant,
+            is_door_open: false,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let mut ch = make_test_char(1, 10);
+    let rates = WorldRates::default();
+    let out = world.use_world_item(&mut ch, 20, 20, &rates, 100);
+    assert!(matches!(out, WorldUseOutcome::Messages(m) if m[0].contains("Brown berry")));
+    assert!(ch.inventory.iter().flatten().any(|it| it.template_key == "lizard_brown_berry"));
+}
+
+#[test]
+fn has_key_combines_canonical_three_part_keys() {
+    let mut ch = make_test_char(1, 30);
+    assert!(!World::has_key(&ch, 0x0600_0010));
+    for (slot, k) in [(30, "warr_bluekey1"), (31, "warr_bluekey2"), (32, "warr_bluekey3")] {
+        ch.inventory[slot] = Some(ItemInstance {
+            template_key: k.into(),
+            name: k.into(),
+            ..ItemInstance::default()
+        });
+    }
+    assert!(World::has_key(&ch, 0x0600_0010));
+    assert!(!World::has_key(&ch, 0x1300_0089));
+    for (slot, k) in [(33, "Golem_key_part1"), (34, "Golem_key_part2"), (35, "Golem_key_part3")] {
+        ch.inventory[slot] = Some(ItemInstance {
+            template_key: k.into(),
+            name: k.into(),
+            ..ItemInstance::default()
+        });
+    }
+    assert!(World::has_key(&ch, 0x1300_0089));
 }

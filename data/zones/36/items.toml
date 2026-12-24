@@ -624,7 +624,7 @@ description = "A Door made of wood."
 sprite = 16051
 flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
 driver = 2
-arg = "009900000a"
+arg = "0000000000"
 
 [items.caligar_palace_fire_tile]
 name = "steptrap"
@@ -883,7 +883,7 @@ description = "A gate... how exciting!"
 sprite = 20593
 flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
 driver = 2
-arg = "001100000a"
+arg = "0000000000"
 
 [items.caligar_skel_training_keyp]
 name = "Key Part II"
@@ -943,7 +943,7 @@ description = "A door."
 sprite = 21151
 flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
 driver = 2
-arg = "001700000a"
+arg = "0000000000"
 
 [items.caligar_teleport_key]
 name = "Mysterious Key"
@@ -1051,7 +1051,7 @@ description = "A gate... how exciting!"
 sprite = 20593
 flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
 driver = 2
-arg = "001300000a"
+arg = "0000000000"
 
 [items.caligar_vamp_training_keyp]
 name = "Key Part III"
@@ -1110,7 +1110,7 @@ description = "A gate... how exciting!"
 sprite = 20593
 flags = ["IF_MOVEBLOCK", "IF_SIGHTBLOCK", "IF_SOUNDBLOCK", "IF_USE", "IF_DOOR"]
 driver = 2
-arg = "001200000a"
+arg = "0000000000"
 
 [items.caligar_zomb_training_keyp]
 name = "Key Part I"

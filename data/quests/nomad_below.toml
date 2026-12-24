@@ -1,0 +1,91 @@
+# Nomad Plains (Zone 19) and Below Aston 2 / Smugglers (Zone 26) quest chains.
+# Hot-reload in game with: /reloadquests
+
+[[quest]]
+id = "searching_sarkilar"
+questlog_index = 33
+title = "Searching Sarkilar"
+description = "Find the Letter concerning Sarkilar in the Nomad Plains and Give it to Kir Laas."
+npc = "Kir Laas"
+trigger_words = ["hello", "quest", "sarkilar", "letter"]
+complete_words = ["letter", "done"]
+turnin_item = "treasure_66"
+turnin_item_id = 0x0100008F
+requires_level = 63
+reward_exp = 450000
+reward_gold = 12000
+start_text = "Search for word of Sarkilar across the plains and bring me his letter!"
+complete_text = "At last we know his fate. May his spirit rest."
+already_done_text = "You have already brought news of Sarkilar."
+
+[[quest]]
+id = "a_golden_statue"
+questlog_index = 34
+title = "A Golden Statue"
+description = "Recover the Golden Statue in the Nomad Plains and Give it to Kir Garan."
+npc = "Kir Garan"
+trigger_words = ["hello", "quest", "statue", "golden"]
+complete_words = ["statue", "done"]
+turnin_item = "kir_statue"
+turnin_item_id = 0x0100008D
+requires_level = 72
+reward_exp = 280000
+reward_gold = 15000
+start_text = "Our sacred Golden Statue was stolen! Recover it and Give it to me."
+complete_text = "The Golden Statue returns to its temple! Thank you."
+already_done_text = "The Golden Statue shines safely in the temple."
+
+[[quest]]
+id = "smuggler_book"
+questlog_index = 35
+title = "Smuggler Book"
+description = "Recover the Contraband Book from the smugglers below Aston and Give it to the Imperial Commander."
+npc = "Imperial Commander"
+trigger_words = ["hello", "quest", "book", "smuggler"]
+complete_words = ["book", "done"]
+turnin_item = "treasure_72"
+turnin_item_id = 0x06000005
+requires_level = 10
+grants_flags = ["smuggler_book_done"]
+reward_exp = 1000
+reward_gold = 500
+start_text = "The smugglers keep a ledger of their operations. Recover their Contraband Book and Give it to me."
+complete_text = "This ledger exposes their entire network. Well done!"
+already_done_text = "We are already acting on that smuggler book."
+
+[[quest]]
+id = "contraband"
+questlog_index = 36
+title = "Contraband"
+description = "Recover the Rainbow Pearls from the smugglers and Give them to the Imperial Commander."
+npc = "Imperial Commander"
+trigger_words = ["contraband", "pearls"]
+complete_words = ["pearls", "done"]
+turnin_item = "smuggle_cont1"
+turnin_item_id = 0x06000006
+requires_level = 10
+requires_flags = ["smuggler_book_done"]
+grants_flags = ["contraband_done"]
+reward_exp = 1500
+reward_gold = 750
+start_text = "Seize the smugglers' contraband Rainbow Pearls and Give them to me."
+complete_text = "Fine work recovering the stolen goods."
+already_done_text = "The stolen contraband has been logged."
+
+[[quest]]
+id = "smuggler_leader"
+questlog_index = 37
+title = "Smuggler Leader"
+description = "Eliminate 5 Smugglers in the tunnels below Aston for the Imperial Commander."
+npc = "Imperial Commander"
+trigger_words = ["leader", "smuggler", "kill"]
+complete_words = ["done", "report", "finished"]
+target_npc = "Smuggler"
+target_kills = 5
+requires_level = 10
+requires_flags = ["contraband_done"]
+reward_exp = 2000
+reward_gold = 1000
+start_text = "Break the smugglers' ranks! Defeat 5 Smugglers and report back."
+complete_text = "The smuggling ring is crippled thanks to you!"
+already_done_text = "The tunnels below Aston are back under Imperial control."

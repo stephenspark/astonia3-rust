@@ -10,13 +10,13 @@ impl World {
         tick: u32,
     ) -> (Vec<String>, String, String) {
         let mut msgs = Vec::new();
-        let (x, y, name, tpl_key, lvl, respawn, loot_key) = {
+        let (x, y, name, tpl_key, lvl, respawn, loot_list) = {
             let npc = &mut self.npcs[idx];
             npc.hp = 0;
             npc.dead_until_tick = Some(tick + npc.respawn_ticks);
             npc.target_player_cn = None;
             npc.action = AC_IDLE;
-            let lk = npc.loot_templates.first().cloned();
+            let lk = npc.loot_templates.clone();
             (
                 npc.x,
                 npc.y,
@@ -45,56 +45,93 @@ impl World {
             msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
         }
 
-        if !self.items.contains_key(&(x, y)) {
-            let mut drop_key = loot_key;
-            if drop_key.is_none() && (self.next_rand() % 100) < 35 {
-                let pool: &[&str] = if lvl <= 5 {
-                    &["healing_potion1", "mana_potion1", "combo_potion1", "silver"]
-                } else if lvl <= 15 {
-                    &[
-                        "healing_potion2",
-                        "mana_potion2",
-                        "silver100",
-                        "sword2q2",
-                        "armor2q2",
-                        "hitpoint_orb5",
-                        "attack_orb5",
-                    ]
-                } else {
-                    &[
-                        "healing_potion3",
-                        "mana_potion3",
-                        "gold100",
-                        "bless_orb5",
-                        "parry_orb5",
-                        "tactics_orb5",
-                    ]
-                };
-                let pick = (self.next_rand() as usize) % pool.len();
-                drop_key = Some(pool[pick].to_string());
+        let mut drop_keys = loot_list;
+        if drop_keys.is_empty() && (self.next_rand() % 100) < 35 {
+            let pool: &[&str] = if lvl <= 5 {
+                &["healing_potion1", "mana_potion1", "combo_potion1", "silver"]
+            } else if lvl <= 15 {
+                &[
+                    "healing_potion2",
+                    "mana_potion2",
+                    "silver100",
+                    "sword2q2",
+                    "armor2q2",
+                    "hitpoint_orb5",
+                    "attack_orb5",
+                ]
+            } else {
+                &[
+                    "healing_potion3",
+                    "mana_potion3",
+                    "gold100",
+                    "bless_orb5",
+                    "parry_orb5",
+                    "tactics_orb5",
+                ]
+            };
+            let pick = (self.next_rand() as usize) % pool.len();
+            drop_keys.push(pool[pick].to_string());
+        }
+        for lk in drop_keys {
+            let Some(tpl) = self.templates.items.get(&lk) else { continue };
+            let inst = ItemInstance::from_template(tpl);
+            if (inst.flags & IF_TAKE) == 0 {
+                continue;
             }
-            if let Some(lk) = drop_key {
-                if let Some(tpl) = self.templates.items.get(&lk) {
-                    let inst = ItemInstance::from_template(tpl);
-                    if (inst.flags & IF_TAKE) != 0 {
-                        msgs.push(format!("{} dropped {}.", name, inst.name));
-                        self.items.insert(
-                            (x, y),
-                            WorldItem {
-                                closed_sprite: inst.sprite,
-                                item: inst,
-                                is_door_open: false,
-                                decay_at_tick: Some(tick + 5 * 60 * TICKS),
-                                chest_nr: None,
-                                auto_close_at_tick: None,
-                                respawn_at_tick: None,
-                            },
-                        );
+            let Some(drop_pos) = self.find_free_drop_tile(x, y) else { continue };
+            msgs.push(format!("{} dropped {}.", name, inst.name));
+            self.items.insert(
+                drop_pos,
+                WorldItem {
+                    closed_sprite: inst.sprite,
+                    item: inst,
+                    is_door_open: false,
+                    decay_at_tick: Some(tick + 5 * 60 * TICKS),
+                    chest_nr: None,
+                    auto_close_at_tick: None,
+                    respawn_at_tick: None,
+                },
+            );
+        }
+        (msgs, name, tpl_key)
+    }
+
+    fn find_free_drop_tile(&self, cx: i32, cy: i32) -> Option<(i32, i32)> {
+        for r in 0..=2i32 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let tx = cx + dx;
+                    let ty = cy + dy;
+                    if tx < 0 || ty < 0 || tx >= 256 || ty >= 256 {
+                        continue;
+                    }
+                    if !self.map.is_blocked(tx, ty) && !self.items.contains_key(&(tx, ty)) {
+                        return Some((tx, ty));
                     }
                 }
             }
         }
-        (msgs, name, tpl_key)
+        None
+    }
+
+    /// Apply incoming NPC attack damage honoring player `V_ARMOR` mitigation and `lifeshield`.
+    /// Returns the post-armor damage value for combat log display.
+    pub fn apply_npc_attack(ch: &mut CharacterRecord, raw_dmg: i32) -> i32 {
+        let armor = ch.eff_values[V_ARMOR].max(0) as i32;
+        let mitigated = (raw_dmg - armor / 40).max(1);
+        let mut rem = mitigated;
+        if ch.lifeshield > 0 {
+            let absorb = ch.lifeshield.min(rem);
+            ch.lifeshield -= absorb;
+            rem -= absorb;
+        }
+        if rem > 0 {
+            ch.hp = (ch.hp - rem).max(0);
+        }
+        mitigated
     }
 
     /// Compute effective weapon skill bonus from equipped weapon flags.
@@ -120,6 +157,7 @@ impl World {
     pub fn player_melee_attack(
         &mut self,
         ch: &mut CharacterRecord,
+        attacker_cn: u16,
         target_cn: u16,
         rage: &mut i32,
         rates: &WorldRates,
@@ -163,19 +201,24 @@ impl World {
                 + ch.eff_values[V_STR] as i32 / 5
                 + body_bonus
                 + rage_bonus / 2;
-            let mitigated = dmg_raw - self.npcs[idx].armor / 25;
+            // Astonia stores `V_ARMOR` scaled up (~20x display value), so divide by 80 for
+            // fair flat mitigation that never crushes equal-tier melee weapons down to 1 dmg.
+            let mitigated = dmg_raw - self.npcs[idx].armor / 80;
             let dmg = mitigated.max(1);
             self.npcs[idx].hp = (self.npcs[idx].hp - dmg).max(0);
-            self.npcs[idx].target_player_cn = Some(ch.id as u16);
+            self.npcs[idx].target_player_cn = Some(attacker_cn);
 
-            // Helper aggro: alert nearby friendly allies of the victim.
-            if self.npcs[idx].is_helper {
+            // Faction/helper aggro: alert nearby hostile allies in the same group.
+            let victim_group = self.npcs[idx].group;
+            if self.npcs[idx].is_helper || victim_group > 0 {
                 for other in &mut self.npcs {
+                    let same_faction = victim_group == 0 || other.group == victim_group;
                     if other.is_alive()
                         && other.is_hostile
+                        && same_faction
                         && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
                     {
-                        other.target_player_cn = Some(ch.id as u16);
+                        other.target_player_cn = Some(attacker_cn);
                     }
                 }
             }
@@ -298,19 +341,39 @@ impl World {
             let aggro = self.npcs[idx].aggro_dist;
             let stop_d = self.npcs[idx].stop_dist;
 
-            // Find closest player within aggro range (and within leash range from home).
-            let target = players
-                .iter()
-                .filter_map(|&(pcn, px, py)| {
+            // Prefer an explicitly alerted target (`target_player_cn`) within leash range,
+            // otherwise fall back to the closest player within `aggro_dist`.
+            let alerted = self.npcs[idx].target_player_cn.and_then(|tcn| {
+                players.iter().find_map(|&(pcn, px, py)| {
+                    if pcn != tcn {
+                        return None;
+                    }
                     let dist = (px - nx).abs().max((py - ny).abs());
                     let leash = (px - hx).abs().max((py - hy).abs());
-                    if dist <= aggro && leash <= stop_d {
+                    if leash <= stop_d {
                         Some((dist, pcn, px, py))
                     } else {
                         None
                     }
                 })
-                .min_by_key(|t| t.0);
+            });
+            if alerted.is_none() && self.npcs[idx].target_player_cn.is_some() {
+                self.npcs[idx].target_player_cn = None;
+            }
+            let target = alerted.or_else(|| {
+                players
+                    .iter()
+                    .filter_map(|&(pcn, px, py)| {
+                        let dist = (px - nx).abs().max((py - ny).abs());
+                        let leash = (px - hx).abs().max((py - hy).abs());
+                        if dist <= aggro && leash <= stop_d {
+                            Some((dist, pcn, px, py))
+                        } else {
+                            None
+                        }
+                    })
+                    .min_by_key(|t| t.0)
+            });
 
             if let Some((dist, pcn, px, py)) = target {
                 self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);

@@ -492,20 +492,27 @@ impl World {
             }
             return WorldUseOutcome::None;
         }
-        // Herbalist gathering: flowers, berries, mushrooms (`driver == 33`, `crt_*` -> `alc_*`).
-        if wi.item.driver == 33 {
+        // Herbalist gathering: flowers, berries, mushrooms (`driver == 33` `crt_*` -> `alc_*`,
+        // `driver == 129` `*_plant` -> `*` e.g. `lizard_brown_berry_plant` -> `lizard_brown_berry`).
+        if wi.item.driver == 33 || wi.item.driver == 129 {
             if wi.respawn_at_tick.is_some() {
                 return WorldUseOutcome::Messages(vec!["Nothing left to pick here yet.".into()]);
             }
-            let alc_key = wi.item.template_key.replacen("crt_", "alc_", 1);
-            let picked =
-                self.templates.items.get(&alc_key).map(ItemInstance::from_template).unwrap_or_else(
-                    || {
-                        let mut c = wi.item.clone();
-                        c.flags |= IF_TAKE;
-                        c
-                    },
-                );
+            let picked_key = if wi.item.driver == 129 {
+                wi.item.template_key.strip_suffix("_plant").unwrap_or(&wi.item.template_key).into()
+            } else {
+                wi.item.template_key.replacen("crt_", "alc_", 1)
+            };
+            let picked = self
+                .templates
+                .items
+                .get(&picked_key)
+                .map(ItemInstance::from_template)
+                .unwrap_or_else(|| {
+                    let mut c = wi.item.clone();
+                    c.flags |= IF_TAKE;
+                    c
+                });
             let name = picked.name.clone();
             if let Some(slot) = Self::find_free_bag_slot(ch) {
                 ch.inventory[slot] = Some(picked);

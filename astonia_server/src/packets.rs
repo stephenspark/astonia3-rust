@@ -595,7 +595,7 @@ pub(crate) fn step_player_intent(
                 PlayerIntent::AttackNpc(cn) => {
                     if sess.combat_cooldown == 0 {
                         let (msgs, anim, killed) =
-                            world.player_melee_attack(ch, cn, &mut sess.rage, rates, tick);
+                            world.player_melee_attack(ch, sess.cn, cn, &mut sess.rage, rates, tick);
                         for m in msgs {
                             sess.enc.push_text(&m);
                         }
