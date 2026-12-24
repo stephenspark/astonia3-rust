@@ -11,8 +11,8 @@ A pure-Rust 64-bit **`wgpu`** HD remaster client for **Astonia 3**, with an acti
 
 ## Highlights
 
-- **Pure-Rust Cross-Platform Client** (`Astonia_3_Client/render_rs/`): native **Vulkan / DirectX 12 / Metal** via `wgpu`, `winit 0.30` windowing/input, `fontdue` TrueType typography across every drawer & popup, `cargo xtask` builds, and headless QA tooling.
-- **HDR Rendering Pipeline** (`src/shaders.wgsl`): 2.5D tile-space ray-traced shadows, path-traced GI, 64 dynamic lights, planar water reflections, volumetric ground fog, 4,096-slot GPU compute particles & weather, Dual-Kawase bloom, AMD CAS sharpening, Tilt-Shift DoF, live WGSL hot-reload (`Ctrl+R`), and `0.75×–2.0×` camera zoom.
+- **Pure-Rust Cross-Platform Client** (`astonia_client/`): native **Vulkan / DirectX 12 / Metal** via `wgpu`, `winit 0.30` windowing/input, `fontdue` TrueType typography across every drawer & popup, `cargo xtask` builds, and headless QA tooling.
+- **HDR Rendering Pipeline** (`astonia_client/src/shaders.wgsl`): 2.5D tile-space ray-traced shadows, path-traced GI, 64 dynamic lights, planar water reflections, volumetric ground fog, 4,096-slot GPU compute particles & weather, Dual-Kawase bloom, AMD CAS sharpening, Tilt-Shift DoF, live WGSL hot-reload (`Ctrl+R`), and `0.75×–2.0×` camera zoom.
 - **Modern Dark-Fantasy ARPG UI**:
   - Painted UI suite (`24` assets in `Astonia_3_Client/moac/res/`) including 9-slice forged-iron & gold frames, gothic portrait niche, carved slot wells, dark cartography teleport map, and **refractive crystal HP & MP glass globes**.
   - **Silent FIFO item hover tooltips** on equipment, backpack, and container/shop items (zero chat spam; right-click still prints to chat).
@@ -21,7 +21,7 @@ A pure-Rust 64-bit **`wgpu`** HD remaster client for **Astonia 3**, with an acti
 - **687 Curated HD Art Assets** (`Astonia_3_Client/gfx_hd/`):
   - **100% `IF_TAKE` inventory icon coverage** across gear, consumables, quest items, and loot.
   - **Environment Passes 1 & 2:** lush meadow grass, dirt/gravel paths, **3×3 world-space seamless flagstones**, mossy woodland floor, **3×3 sapphire arcane teleporter circle**, stone pillars/curbs/arches, oak ramparts & ladders, blue knight chests, carts, crates, riveted barrels, oak & pine trees.
-- **Spatial Audio & Music** (`src/audio.rs`): 32-voice `cpal` mixer with acoustic wall occlusion, Schroeder stereo reverb, procedural crossfading chamber-string & Karplus-Strong harp score, and custom WAV overrides.
+- **Spatial Audio & Music** (`astonia_client/src/audio.rs`): 32-voice `cpal` mixer with acoustic wall occlusion, Schroeder stereo reverb, procedural crossfading chamber-string & Karplus-Strong harp score, and custom WAV overrides.
 - **Pure-Rust Server Rewrite (Phases 1–10)** (`astonia_proto/` + `astonia_server/`):
   - **Embedded SQLite** (WAL mode, zero Docker, zero MariaDB) behind a `Store` trait with automatic periodic rolling backups (`--backup-interval-mins`, `--backup-on-start`, `/backup`), legacy MySQL + `depot_ppd` import, and graceful `/shutdown`.
   - **Multi-zone 34-area world** (`ZoneManager` lazily loading zones in-process), full combat/spells/caster AI/weapon skills, `IF_STEPACTION` floor triggers, wall switches, `driver=3` ball traps, **optional Bresenham LOS & dynamic world lighting** (`no_fog_of_war` toggle in `WorldRates`), **AI Companion**, **80-slot persistent Depot**, **Banking**, **Professions & Herbalism**, **Alchemy brewing & Orb/Metal enhancement**, **World Shrines**, **Military Ranks**, **Clans**, and **Offline Mail**.
@@ -37,7 +37,8 @@ A pure-Rust 64-bit **`wgpu`** HD remaster client for **Astonia 3**, with an acti
 Requires **Rust** (plus VS Build Tools for `rc.exe` on Windows, auto-located by `xtask`):
 ```powershell
 cargo xtask build                     # Builds release Astonia3(.exe) and moac(.exe)
-cargo xtask test                      # Runs 59 client unit tests (--test-threads=1)
+cargo xtask test                      # Runs 66 client unit tests
+cargo xtask verify                    # Runs fmt --check, lint, test-server, and test
 cargo xtask play                      # Launches the client against 127.0.0.1:5556
 cargo xtask play -server host:port    # Connect to a custom server/port (e.g. 127.0.0.1:5557)
 cargo xtask qa [shot.png]             # Headless silent verification as QATest
@@ -45,9 +46,9 @@ cargo xtask qa [shot.png]             # Headless silent verification as QATest
 
 ### 2A. Run the Pure-Rust Server (SQLite, No Docker — Default Port 5556)
 ```powershell
-cargo xtask test-server               # Runs astonia_proto (7) + astonia_server (29) tests
+cargo xtask test-server               # Runs astonia_proto (7) + astonia_server (33) tests
 cargo xtask server-rs                 # Runs on 5556 (or pass --port 5557, --backup-on-start)
-docker compose up -d --build          # Optional: runs pure-Rust server in Docker on port 5556
+cargo xtask server                    # Optional: runs pure-Rust server in Docker (or: docker compose up -d --build)
 ```
 Creates `astonia.db` automatically, loads `Astonia_3_Server/zones/1/above1.map` (plus other zones lazily) and `data/quests/*.toml`, and seeds `QATest`/`qatest` and `QAMage`/`qamage`.
 
@@ -106,13 +107,13 @@ Stop cleanly: `docker compose down` · Logs: `docker compose logs -f server`
 <summary><b>Repository Layout</b></summary>
 
 - `astonia_proto/` — Shared wire-protocol constants, opcodes, password codec, and `WorldRates`
-- `astonia_server/` — Pure-Rust server (`db.rs` SQLite, `map.rs`, `quests.rs` TOML, `wire.rs` TCP/zlib)
-- `data/quests/` — Declarative TOML quest definitions (`starter.toml`)
-- `Astonia_3_Client/render_rs/` — Pure-Rust client (`display/`, `gui/`, `game/`, `net/`, `renderer/`, `sprite/`, `shaders.wgsl`)
+- `astonia_server/` — Pure-Rust server (`db.rs` SQLite, `world.rs`, `zones.rs`, `templates.rs`, `items.rs`, `companion.rs`, `quests.rs` TOML, `map.rs`, `wire.rs` TCP/zlib, `import.rs`)
+- `data/quests/` — Declarative TOML quest definitions (`starter.toml`, `cameron.toml`, `aston.toml`, `world_regions.toml` — 21 quests)
+- `astonia_client/` — Pure-Rust client (`display/`, `gui/`, `game/`, `net/`, `renderer/`, `sprite/`, `shaders.wgsl`)
 - `Astonia_3_Client/gfx_hd/` — 687 curated HD PNG sprite replacements (inventory + environment)
-- `Astonia_3_Client/moac/` — Embedded dark-fantasy UI assets (`res/`), `sound.pak`, and `pak_tool.c`
+- `Astonia_3_Client/moac/` — Embedded dark-fantasy UI assets (`res/`) and `sound.pak`
 - `Astonia_3_Server/` — Legacy C server built in Docker (`companion.c`, `disk32.h`, zone data & modules)
-- `xtask/` — Cross-platform build/test/play/qa/server runner
+- `xtask/` — Cross-platform build/check/fmt/lint/deny/test/verify/play/qa/server runner
 - More notes: [Astonia_3_Client/readme.md](Astonia_3_Client/readme.md) · [Astonia_3_Server/readme.md](Astonia_3_Server/readme.md)
 
 </details>

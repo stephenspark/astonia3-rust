@@ -2,13 +2,13 @@
 
 When working in Rust code in `astonia3-modded`, prefer the `rust-analyzer` MCP tools over text grep / `Select-String` for semantic navigation and metadata. For non-Rust text searches (`.wgsl`, `.toml`, `.md`, logs, legacy `Astonia_3_Server/*.c`), use `rg <pattern> <path>` (always passing an explicit path such as `.` so `rg` does not wait on stdin in non-TTY shells) instead of PowerShell `Select-String`.
 
-## Standalone Crates (No Root `Cargo.toml`)
+## Cargo Workspace
 
-Call `rust_analyzer_set_workspace` first with the target crate directory before querying symbols, hover, references, or diagnostics, and switch workspaces when moving to another crate:
+Call `rust_analyzer_set_workspace` with the repository root (`.`) so `rust-analyzer` loads all four workspace members at once:
 
 - `astonia_proto` — shared wire-protocol crate
 - `astonia_server` — pure-Rust SQLite game server
-- `Astonia_3_Client/render_rs` — pure-Rust `wgpu` client
+- `astonia_client` — pure-Rust `wgpu` client
 - `xtask` — repo build/test/QA task runner
 
 ## Available Tools

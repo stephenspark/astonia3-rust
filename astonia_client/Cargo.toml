@@ -1,0 +1,29 @@
+[package]
+name = "astonia_client"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Modern Rust wgpu + WGSL shader renderer and cpal audio engine for Astonia 3"
+
+[lib]
+name = "astonia_client"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "moac"
+path = "src/main.rs"
+
+[dependencies]
+wgpu = "24.0"
+pollster = "0.4"
+bytemuck = { version = "1.21", features = ["derive"] }
+flate2 = "1.0"
+png = "0.17"
+cpal = "0.15"
+hound = "3.5"
+fontdue = "0.9"
+winit = "0.30"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+
+[lints]
+workspace = true

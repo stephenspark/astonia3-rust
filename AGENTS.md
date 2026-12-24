@@ -7,7 +7,7 @@ Guidance for coding agents working in `astonia3-modded`.
 - **`astonia_proto/`** — Shared pure-Rust wire-protocol crate (`DIST = 60`, `MAPDX = 121`, `TICKS = 60`, `SV_TICKRATE = 54`, `ticks_from_legacy`, `CL_*`/`SV_*` opcodes, `MF_*` flags, `xor_password`, `WorldRates`).
 - **`astonia_server/`** — Pure-Rust server rewrite (Phases 1–10): embedded SQLite via `rusqlite` (`bundled`, WAL mode, rolling backups, no domains/shards/mirrors) behind a `Store` trait (`src/db.rs`), legacy MySQL + `depot_ppd` import (`src/import.rs`, `src/items.rs`), multi-zone 34-area world (`src/zones.rs`, `src/world.rs`), AI companion (`src/companion.rs`), declarative TOML quest engine (`src/quests.rs`), Astonia `.map` loader with A\* pathfinding & Bresenham LOS (`src/map.rs`), command-boundary-aligned TCP/zlib frame encoder with optional fog-of-war & dynamic lighting (`src/wire.rs`), and 24 Hz loop (`src/main.rs`).
 - **`data/quests/`** — Declarative TOML quest configs (`starter.toml`, `cameron.toml`, `aston.toml`, `world_regions.toml`), hot-reloadable with `/reloadquests`.
-- **`Astonia_3_Client/render_rs/`** — Pure Rust 64-bit cross-platform client (`Astonia3(.exe)` / `moac(.exe)`) with `winit 0.30`, `fontdue`, `wgpu` (`Backends::PRIMARY`: Vulkan/DX12/Metal) HDR rendering, and `cpal` audio. Zero C runtime files, zero SDL2, zero CMake.
+- **`astonia_client/`** — Pure Rust 64-bit cross-platform client (`Astonia3(.exe)` / `moac(.exe)`) with `winit 0.30`, `fontdue`, `wgpu` (`Backends::PRIMARY`: Vulkan/DX12/Metal) HDR rendering, and `cpal` audio. Zero C runtime files, zero SDL2, zero CMake.
   - `src/display/` — sprite/image cache (`cache.rs`), color blending (`color.rs`), bitmap text/chat buffer (`text.rs`), viewport/aspect/fullscreen bridge (`window.rs`).
   - `src/gui/` — actions (`actions.rs`), chat/slash commands (`cmd.rs`), platform-agnostic input handlers & `GameLoop` (`event_loop.rs`), per-frame draw & perf (`frame.rs`), HUD (`hud.rs`), layout (`layout.rs`), isometric math (`math.rs`), panels (`panels.rs`), picking (`pick.rs`), popups (`popups.rs`), state (`state.rs`), silent FIFO item hover tooltips (`tooltip.rs`, `tooltip_tests.rs`).
   - `src/game/` — display list (`display_list.rs`), help (`help.rs`), map/minimap (`map.rs`), speech bubbles/nameplates (`overlays.rs`), world scene builder (`scene_build.rs`).
@@ -16,7 +16,7 @@ Guidance for coding agents working in `astonia3-modded`.
   - `src/sprite/` — sprite transforms (`mod.rs`, `anim.rs`, `char_sprite.rs`).
   - Root core files: `app.rs` (`winit::application::ApplicationHandler`), `atlas.rs`, `audio.rs`, `autotest.rs`, `font.rs` (`fontdue`), `font_data.rs`, `lib.rs`, `log.rs`, `login.rs`, `main.rs`, `particles.rs`, `platform.rs` (`winit` window/input/modifier/cursor bridge), `questlog.rs`, `skill.rs`, `sprite_loader.rs`, `upscale.rs` (`gfx_hd/` loader & RGBA conversion only), `util.rs`.
 - **`Astonia_3_Client/gfx_hd/`** — 687 tracked HD PNG sprite replacements (100% `IF_TAKE` inventory icons + environment Passes 1 & 2).
-- **`Astonia_3_Client/moac/`** — Built `moac.exe`, Windows resources (`resource.rc`, `resource.h`), 24 painted UI PNGs in `res/`, `sound.pak`, and standalone tools (`pak_tool.c`).
+- **`Astonia_3_Client/moac/`** — Built `moac.exe`, Windows resources (`resource.rc`, `resource.h`), 24 painted UI PNGs in `res/`, and `sound.pak`.
 - **`Astonia_3_Server/`** — Legacy C game server built inside Docker with MariaDB 10.11. Leave untouched as the golden reference unless the task explicitly targets legacy server changes.
 
 ## Build, Test & Run
@@ -26,7 +26,7 @@ Always run from the repository root:
 ```powershell
 cargo xtask build [--dev]              # Compiles Astonia3(.exe) & moac(.exe) (release default; --dev for fast iteration)
 cargo xtask check                      # Fast `cargo check --all-targets` across all 4 crates (no linking)
-cargo xtask test [--release] [filter]  # Runs client unit tests (dev profile + opt-level=2 deps, --test-threads=1)
+cargo xtask test [--release] [filter]  # Runs client unit tests (dev profile + opt-level=2 deps)
 cargo xtask test-server                # Runs `astonia_proto` + `astonia_server` unit tests
 cargo xtask fmt [--check]            # Formats (or checks) all 4 Rust crates + TOML files via taplo
 cargo xtask lint                     # Runs clippy --all-targets -D warnings across all 4 crates + taplo check
@@ -39,7 +39,7 @@ cargo xtask server                     # Builds and starts the legacy C server +
 ```
 
 - **Close `moac.exe` / `Astonia3.exe` before running `cargo xtask build`**, or the final copy will fail with a file-in-use error.
-- **Run client tests with `--test-threads=1`** (already set in `cargo xtask test`) because modules share `static mut` state structs.
+- Client unit tests run in parallel by default (module state lives in `thread_local!` `Cell`/`RefCell` wrappers rather than `static mut`).
 - On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
 
 ## QA & Verification Workflow
@@ -66,14 +66,14 @@ Pop-Location
 
 ## Code & Architecture Conventions
 
-- **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, `astonia_render`, and `xtask` (`cargo xtask lint` enforces `-D warnings`, and `.agents/plugins/rust-analyzer/mcp_config.json` enables live `check.command=clippy`).
+- **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, `astonia_client`, and `xtask` (`cargo xtask lint` enforces `-D warnings`, and `.agents/plugins/rust-analyzer/mcp_config.json` enables live `check.command=clippy`).
 - **Formatting & TOML:** Stable `rustfmt.toml` (`newline_style = "Auto"` preserves CRLF/LF) and `.taplo.toml` govern `.rs` and `.toml` (including `data/quests/*.toml`). The one-time bulk reformat commit is recorded in `.git-blame-ignore-revs`.
 - **Dependency audit:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates.
 - **Code search & navigation:**
   - Prefer the repo-scoped `rust-analyzer` MCP tools (`rust-analyzer_lsp`) for Rust semantic navigation, hover types/docs, definitions, references, rename previews, and diagnostics (calling `rust_analyzer_set_workspace` for the target crate first).
   - Use `rg` (ripgrep) instead of PowerShell `Select-String` for fast text searches across non-Rust files (`.wgsl`, `.toml`, `.md`, logs, `Astonia_3_Server/*.c`). Always pass an explicit path (e.g., `rg <pattern> .` or `rg <pattern> Astonia_3_Server`) so `rg` never blocks waiting on stdin in non-interactive shells.
 - **Unit tests:** Use sibling test files (`foo_tests.rs` wired via `#[cfg(test)] #[path = "foo_tests.rs"] mod tests;`) matching `autotest_tests.rs`, `platform_tests.rs`, `display/text_tests.rs`, `display/window_tests.rs`, `gui/math_tests.rs`, `gui/cmd_tests.rs`, `gui/tooltip_tests.rs`, `net/protocol_tests.rs`, `net/server_state_tests.rs`, `net/unique_tests.rs`, `skill_tests.rs`, and `renderer/tests.rs`.
-- **State management:** Group globals into cohesive typed structs rather than adding loose `static mut` variables. Do not reintroduce mirror raw pointers alongside `Vec<T>` backing stores.
+- **State management:** Keep client globals in cohesive `thread_local!` `Cell`/`RefCell` structs (zero `static mut` across all 4 crates). Release `RefMut` borrows before calling functions that may touch the same global, and avoid assigning fields on `Copy` accessor return values (use `with_foo(|x| ...)`). Do not reintroduce mirror raw pointers alongside `Vec<T>` backing stores.
 - **Art / scaling:** Do not reintroduce AI/CPU/WGSL upscalers. Use native `wgpu` scaling; custom replacement art goes in `Astonia_3_Client/gfx_hd/<bucket>/<sprite_id>.png` (`bucket = floor(sprite_id / 1000)`).
   - **Check `sprite/anim.rs` before replacing `59xxx` map tiles!** Many `59xxx` IDs in `.map` files are virtual aliases remapped onto real `12xxx`/`14xxx`/`20xxx` `.pak` sprites (e.g., `59108..=59116` → `12090..=12098`, `59744..=59761` → `20797..=20814`).
   - **Atlas cap:** `ATLAS_MAX_SPRITE = 512` (`2048×2048` atlas pages). Keep HD ground tiles `<= 256px` and tall props `<= 512px`.
@@ -93,7 +93,7 @@ Pop-Location
 - **Zoom & mouse picking:** Default and reset zoom is `0.75×` (`0.75×`–`2.0×`). `hd_unproject_world` must stay the exact inverse of `renderer::scene::map_lx`/`map_ly` (`py = 270.0 - VIEW.y_offset as f32 * 0.5`), and `gui/pick.rs` functions (`get_near_ground`, `get_near_item`, `get_near_char`) must use their `(x, y)` args, not raw `INPUT.mousex/y`.
 - **Frame pacing:** Keep `LOOP_STATE.next_render_ms` continuous across server ticks in `gui/event_loop.rs`; `GameLoop::step()` returns the next wake `Instant` for `winit`'s `ControlFlow::WaitUntil`.
 - **Cross-platform parity:** Clipboard paste uses `arboard` via `platform::read_clipboard_text()`, and client unique-ID persistence uses `unique.dat` on all platforms (`windows-sys` and `raw-window-handle` are no longer direct dependencies). Keep any platform-specific `extern "system"` hooks (such as `app.rs` timer resolution/crash filter) strictly behind `#[cfg(windows)]`.
-- **`.gitignore`:** `/game/` is anchored to the repo root so `Astonia_3_Client/render_rs/src/game/mod.rs` remains tracked. `astonia_proto/target/`, `astonia_server/target/`, and `*.db*` are ignored.
+- **`.gitignore`:** `/game/` is anchored to the repo root so `astonia_client/src/game/mod.rs` remains tracked. `/target/` and `*.db*` are ignored.
 
 ## Git Workflow
 

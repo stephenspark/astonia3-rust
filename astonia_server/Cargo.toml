@@ -11,9 +11,5 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 
-[profile.dev.package."*"]
-opt-level = 2
-
-[lints.clippy]
-dbg_macro = "warn"
-todo = "warn"
+[lints]
+workspace = true

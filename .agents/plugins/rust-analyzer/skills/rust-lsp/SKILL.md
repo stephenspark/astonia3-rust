@@ -21,22 +21,20 @@ The repo-scoped `rust-analyzer` MCP server exposes 11 LSP-backed tools for `asto
 | `rust_analyzer_diagnostics` | `file_path` | Compiler diagnostics (errors, warnings, hints) for one file. |
 | `rust_analyzer_workspace_diagnostics` | *(none)* | All compiler diagnostics across the workspace. |
 
-## `astonia3-modded` Crate Roots
+## `astonia3-modded` Workspace Root
 
-This repo has no root `Cargo.toml`. Call `rust_analyzer_set_workspace` with one of:
+This repo uses a single root Cargo workspace (`Cargo.toml`). Call `rust_analyzer_set_workspace` with `.` (repo root) to cover all four members:
 
 - `astonia_proto`
 - `astonia_server`
-- `Astonia_3_Client/render_rs`
+- `astonia_client`
 - `xtask`
-
-Switch workspaces when moving between crates.
 
 ## Important Conventions
 
 1. **0-based coordinates:** Every `line` and `character` parameter is **0-based** (subtract 1 from 1-based editor/tool line numbers).
 2. **`file_path` format:** Accepts paths relative to the active crate root (e.g., `src/lib.rs`), absolute paths, or `file://` URIs.
-3. **Cold-start indexing:** Right after starting or switching workspaces, `rust-analyzer` indexes in the background (~10–20 s for small crates, longer for `Astonia_3_Client/render_rs`). During indexing, `rust_analyzer_hover` may return `null` and `rust_analyzer_references` may return `[]` or `null`; retry after a short pause rather than assuming the symbol has no info.
+3. **Cold-start indexing:** Right after starting or switching workspaces, `rust-analyzer` indexes in the background (~10–20 s for small crates, longer for `astonia_client`). During indexing, `rust_analyzer_hover` may return `null` and `rust_analyzer_references` may return `[]` or `null`; retry after a short pause rather than assuming the symbol has no info.
 4. **Non-Rust / raw text searches:** For `.wgsl`, `.toml`, `.md`, logs, legacy `Astonia_3_Server/*.c`, or raw literal string matches, use `rg <pattern> <path>` (always passing an explicit path such as `.` so `rg` never blocks waiting on stdin in non-interactive shells) instead of PowerShell `Select-String`.
 5. **Recommended workflow:**
    - Call `rust_analyzer_symbols` on the file to get exact 0-based symbol ranges.

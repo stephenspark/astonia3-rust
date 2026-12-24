@@ -1,0 +1,1010 @@
+//! Client network session, framing, zlib decompression, cross-platform unique-id persistence,
+//! and shared client globals.
+//! Replaces the remaining OS/Winsock/zlib code in `Astonia_3_Client/moac/client.c`.
+
+pub mod protocol;
+pub mod server_dispatch;
+pub mod server_effects;
+pub mod server_map;
+pub mod server_state;
+
+use crate::app::APP;
+use crate::gui::state::with_gui_panel;
+use std::cell::RefCell;
+use std::ffi::c_char;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use flate2::{Decompress, FlushDecompress, Status};
+
+use crate::net::protocol::decrypt;
+use crate::net::server_dispatch::{prefetch, CQueueSlot};
+use crate::net::server_effects::{CCeffectSlot, CPlayer};
+use crate::net::server_map::{auto_tick, CMap};
+use crate::questlog::{CQuest, CShrinePpd};
+use crate::skill::V_MAX;
+
+const DIST: usize = crate::net::server_map::DIST;
+const MAPDX: usize = DIST * 2 + 1;
+const MAPDY: usize = DIST * 2 + 1;
+const MAP_CELLS: usize = MAPDX * MAPDY;
+const MAXCHARS: usize = 2048;
+const MAXEF: usize = 64;
+const INVENTORYSIZE: usize = 110;
+const CONTAINERSIZE: usize = 110;
+const MAXQUEST: usize = 100;
+const MAXSHRINE: usize = 256;
+const Q_SIZE: usize = 16;
+const MAX_INBUF: usize = 0xFFFFF;
+const MAX_OUTBUF: usize = 0xFFFFF;
+
+const LOCALHOST_U32: i32 = ((127u32 << 24) | 1u32) as i32;
+
+const ZERO_COMPLEX: crate::net::server_map::CComplexSprite =
+    crate::net::server_map::CComplexSprite {
+        sprite: 0,
+        c1: 0,
+        c2: 0,
+        c3: 0,
+        shine: 0,
+        cr: 0,
+        cg: 0,
+        cb: 0,
+        light: 0,
+        sat: 0,
+        scale: 0,
+    };
+
+const ZERO_MAP: CMap = CMap {
+    gsprite: 0,
+    gsprite2: 0,
+    fsprite: 0,
+    fsprite2: 0,
+    isprite: 0,
+    ic1: 0,
+    ic2: 0,
+    ic3: 0,
+    flags: 0,
+    csprite: 0,
+    cn: 0,
+    cflags: 0,
+    action: 0,
+    duration: 0,
+    step: 0,
+    dir: 0,
+    health: 0,
+    mana: 0,
+    shield: 0,
+    ef: [0; 4],
+    sink: 0,
+    value: 0,
+    mmf: 0,
+    rlight: 0,
+    rc: ZERO_COMPLEX,
+    ri: ZERO_COMPLEX,
+    rf: ZERO_COMPLEX,
+    rf2: ZERO_COMPLEX,
+    rg: ZERO_COMPLEX,
+    rg2: ZERO_COMPLEX,
+    xadd: 0,
+    yadd: 0,
+    ex_flags: 0,
+    ex_map_flags: 0,
+    ex_chrname: std::ptr::null_mut(),
+    ex_itmname: std::ptr::null_mut(),
+    sec_nr: 0,
+    sec_line: 0,
+};
+
+const ZERO_PLAYER: CPlayer =
+    CPlayer { name: [0; 80], csprite: 0, level: 0, c1: 0, c2: 0, c3: 0, clan: 0, pk_status: 0 };
+
+// -------------------------------------------------------------------------
+// Exported client globals (ABI-identical to original `client.c`)
+// -------------------------------------------------------------------------
+
+/// Local player identity, action state, camera origin, and display flags.
+#[derive(Copy, Clone)]
+pub struct PlayerState {
+    pub display_gfx: i32,
+    pub display_time: i32,
+    pub username: [u8; 40],
+    pub password: [u8; 16],
+    pub act: i32,
+    pub actx: i32,
+    pub acty: i32,
+    pub cflags: u32,
+    pub csprite: u32,
+    pub originx: i32,
+    pub originy: i32,
+    pub pspeed: i32,
+    pub pcombat: i32,
+}
+
+impl PlayerState {
+    pub const fn new() -> Self {
+        Self {
+            display_gfx: 0,
+            display_time: 0,
+            username: [0; 40],
+            password: [0; 16],
+            act: 0,
+            actx: 0,
+            acty: 0,
+            cflags: 0,
+            csprite: 0,
+            originx: 0,
+            originy: 0,
+            pspeed: 0,
+            pcombat: 0,
+        }
+    }
+}
+
+thread_local! {
+    static PLAYER_STATE: RefCell<PlayerState> = const { RefCell::new(PlayerState::new()) };
+}
+
+#[inline]
+pub fn player_state() -> PlayerState {
+    PLAYER_STATE.with_borrow(|p| *p)
+}
+
+#[inline]
+pub fn with_player_state<R>(f: impl FnOnce(&mut PlayerState) -> R) -> R {
+    PLAYER_STATE.with_borrow_mut(f)
+}
+/// Network connection, socket state, and I/O buffers.
+pub struct NetConn {
+    pub rec_bytes: i32,
+    pub sent_bytes: i32,
+    pub sock: i32,
+    pub sockstate: i32,
+    pub socktime: u32,
+    pub socktimeout: i32,
+    pub change_area: i32,
+    pub kicked_out: i32,
+    pub target_port: i32,
+    pub backup_server: i32,
+    pub developer_server: i32,
+    pub unique: u32,
+    pub usum: u32,
+    pub sock_server: u32,
+    pub sock_port: u16,
+    pub sock_user: [u8; 80],
+    pub sock_done: i32,
+    pub target_server: i32,
+    pub base_server: i32,
+    pub zsinit: i32,
+    pub inused: i32,
+    pub indone: i32,
+    pub login_done: i32,
+    pub inbuf: [u8; MAX_INBUF],
+    pub outused: i32,
+    pub outbuf: [u8; MAX_OUTBUF],
+}
+
+impl NetConn {
+    pub const fn new() -> Self {
+        let mut sock_user = [0u8; 80];
+        sock_user[0] = b'a';
+        sock_user[1] = b's';
+        sock_user[2] = b't';
+        sock_user[3] = b'o';
+        sock_user[4] = b'n';
+        sock_user[5] = b'i';
+        sock_user[6] = b'a';
+        Self {
+            rec_bytes: 0,
+            sent_bytes: 0,
+            sock: -1,
+            sockstate: 0,
+            socktime: 0,
+            socktimeout: 0,
+            change_area: 0,
+            kicked_out: 0,
+            target_port: 5556,
+            backup_server: 0,
+            developer_server: 0,
+            unique: 0,
+            usum: 0,
+            sock_server: 0,
+            sock_port: 1080,
+            sock_user,
+            sock_done: 0,
+            // `DEVELOPER` + `DB` mode defaults to 127.0.0.1
+            target_server: LOCALHOST_U32,
+            base_server: LOCALHOST_U32,
+            zsinit: 0,
+            inused: 0,
+            indone: 0,
+            login_done: 0,
+            inbuf: [0; MAX_INBUF],
+            outused: 0,
+            outbuf: [0; MAX_OUTBUF],
+        }
+    }
+}
+
+/// Client-server tick synchronization and packet queue.
+pub struct TickSync {
+    pub tick: i32,
+    pub mirror: i32,
+    pub newmirror: i32,
+    pub lasttick: i32,
+    pub lastticksize: i32,
+    pub realtime: i32,
+    pub queue: [CQueueSlot; Q_SIZE],
+    pub q_in: i32,
+    pub q_out: i32,
+    pub q_size: i32,
+    pub server_cycles: i32,
+    pub ticksize: i32,
+    /// Server simulation rate in Hz (defaults to 24 for legacy C servers;
+    /// updated dynamically via `SV_TICKRATE`).
+    pub tickrate: i32,
+}
+
+impl TickSync {
+    pub const fn new() -> Self {
+        Self {
+            tick: 0,
+            mirror: 0,
+            newmirror: 0,
+            lasttick: 0,
+            lastticksize: 0,
+            realtime: 0,
+            queue: [const { CQueueSlot { buf: [0; 131_072], size: 0 } }; Q_SIZE],
+            q_in: 0,
+            q_out: 0,
+            q_size: 0,
+            server_cycles: 0,
+            ticksize: 0,
+            tickrate: 24,
+        }
+    }
+}
+
+#[inline]
+pub fn current_tickrate() -> i32 {
+    SYNC.with_borrow(|s| s.tickrate.clamp(12, 120))
+}
+
+thread_local! {
+    pub static NET: RefCell<NetConn> = const { RefCell::new(NetConn::new()) };
+    pub static SYNC: RefCell<TickSync> = const { RefCell::new(TickSync::new()) };
+    pub static WORLD: RefCell<WorldState> = const { RefCell::new(WorldState::new()) };
+}
+
+/// World tile grids, character/effect tables, inventory, skills, and quests.
+pub struct WorldState {
+    pub map: [CMap; MAP_CELLS],
+    pub map2: [CMap; MAP_CELLS],
+    pub value: [[i32; V_MAX]; 2],
+    pub item: [i32; INVENTORYSIZE],
+    pub item_flags: [i32; INVENTORYSIZE],
+    pub player: [CPlayer; MAXCHARS],
+    pub ceffect: [CCeffectSlot; MAXEF],
+    pub ueffect: [u8; MAXEF],
+    pub pent_str: [[u8; 80]; 7],
+    pub may_teleport: [i32; 64 + 32],
+    pub quest: [CQuest; MAXQUEST],
+    pub shrine: CShrinePpd,
+}
+
+impl WorldState {
+    pub const fn new() -> Self {
+        Self {
+            map: [ZERO_MAP; MAP_CELLS],
+            map2: [ZERO_MAP; MAP_CELLS],
+            value: [[0; V_MAX]; 2],
+            item: [0; INVENTORYSIZE],
+            item_flags: [0; INVENTORYSIZE],
+            player: [ZERO_PLAYER; MAXCHARS],
+            ceffect: [CCeffectSlot { words: [0; 8] }; MAXEF],
+            ueffect: [0; MAXEF],
+            pent_str: [[0; 80]; 7],
+            may_teleport: [0; 64 + 32],
+            quest: [CQuest { bits: 0 }; MAXQUEST],
+            shrine: CShrinePpd { used: [0; MAXSHRINE / 32], continuity: 0 },
+        }
+    }
+}
+
+// World state is declared alongside NET and SYNC in thread_local! above.
+
+/// Local player vitals, experience, and gold.
+#[derive(Copy, Clone)]
+pub struct PlayerVitals {
+    pub hp: i32,
+    pub mana: i32,
+    pub rage: i32,
+    pub endurance: i32,
+    pub lifeshield: i32,
+    pub experience: i32,
+    pub experience_used: i32,
+    pub mil_exp: i32,
+    pub gold: i32,
+}
+
+impl PlayerVitals {
+    pub const fn new() -> Self {
+        Self {
+            hp: 0,
+            mana: 0,
+            rage: 0,
+            endurance: 0,
+            lifeshield: 0,
+            experience: 0,
+            experience_used: 0,
+            mil_exp: 0,
+            gold: 0,
+        }
+    }
+}
+
+/// Active container / shop inventory state.
+#[derive(Copy, Clone)]
+pub struct ContainerState {
+    pub kind: i32,
+    pub name: [u8; 80],
+    pub cnt: i32,
+    pub items: [i32; CONTAINERSIZE],
+    pub price: [i32; CONTAINERSIZE],
+    pub itemprice: [i32; CONTAINERSIZE],
+    pub cprice: i32,
+}
+
+impl ContainerState {
+    pub const fn new() -> Self {
+        Self {
+            kind: 0,
+            name: [0; 80],
+            cnt: 0,
+            items: [0; CONTAINERSIZE],
+            price: [0; CONTAINERSIZE],
+            itemprice: [0; CONTAINERSIZE],
+            cprice: 0,
+        }
+    }
+}
+
+/// Currently inspected character/item state (`show_look` panel).
+#[derive(Copy, Clone)]
+pub struct LookState {
+    pub inv: [i32; 12],
+    pub sprite: i32,
+    pub c1: i32,
+    pub c2: i32,
+    pub c3: i32,
+    pub name: [u8; 80],
+    pub desc: [u8; 1024],
+}
+
+impl LookState {
+    pub const fn new() -> Self {
+        Self { inv: [0; 12], sprite: 0, c1: 0, c2: 0, c3: 0, name: [0; 80], desc: [0; 1024] }
+    }
+}
+
+thread_local! {
+    static VITALS: RefCell<PlayerVitals> = const { RefCell::new(PlayerVitals::new()) };
+    pub static CON: RefCell<ContainerState> = const { RefCell::new(ContainerState::new()) };
+    pub static LOOK: RefCell<LookState> = const { RefCell::new(LookState::new()) };
+}
+
+#[inline]
+pub fn vitals() -> PlayerVitals {
+    VITALS.with_borrow(|v| *v)
+}
+
+#[inline]
+pub fn with_vitals<R>(f: impl FnOnce(&mut PlayerVitals) -> R) -> R {
+    VITALS.with_borrow_mut(f)
+}
+
+// -------------------------------------------------------------------------
+// Internal Rust TCP & zlib state
+// -------------------------------------------------------------------------
+
+struct NetState {
+    stream: Option<TcpStream>,
+    decompress: Option<Decompress>,
+    sock_msg: [u8; 8],
+}
+
+static NET_LOCK: Mutex<NetState> =
+    Mutex::new(NetState { stream: None, decompress: None, sock_msg: [0; 8] });
+
+#[inline]
+fn unix_now() -> i32 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i32).unwrap_or(0)
+}
+
+#[inline]
+fn u32_to_ipv4(ip: u32) -> Ipv4Addr {
+    Ipv4Addr::new(
+        ((ip >> 24) & 0xFF) as u8,
+        ((ip >> 16) & 0xFF) as u8,
+        ((ip >> 8) & 0xFF) as u8,
+        (ip & 0xFF) as u8,
+    )
+}
+
+#[inline]
+fn ipv4_to_nbo_u32(addr: SocketAddr) -> u32 {
+    match addr {
+        SocketAddr::V4(v4) => u32::from_ne_bytes(v4.ip().octets()),
+        _ => 0,
+    }
+}
+
+#[inline]
+fn cstr_slice_len(buf: &[u8]) -> usize {
+    buf.iter().position(|&b| b == 0).unwrap_or(buf.len())
+}
+
+// -------------------------------------------------------------------------
+// Cross-platform client unique-id persistence (`unique.dat`)
+// -------------------------------------------------------------------------
+
+const UNIQUE_FILE: &str = "unique.dat";
+const UNIQUE_XOR: u32 = 0xFE2A_BC82;
+const UNIQUE_SUM_XOR: u32 = 0x3E5F_BA04;
+
+pub(crate) fn encode_unique(unique: u32) -> [u8; 8] {
+    let obf = unique ^ UNIQUE_XOR;
+    let sum = obf ^ UNIQUE_SUM_XOR;
+    let mut buf = [0u8; 8];
+    buf[..4].copy_from_slice(&obf.to_le_bytes());
+    buf[4..].copy_from_slice(&sum.to_le_bytes());
+    buf
+}
+
+pub(crate) fn decode_unique(buf: &[u8]) -> Option<u32> {
+    if buf.len() != 8 {
+        return None;
+    }
+    let obf = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
+    let sum = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
+    if (obf ^ UNIQUE_SUM_XOR) != sum {
+        return None;
+    }
+    Some(obf ^ UNIQUE_XOR)
+}
+
+pub(crate) fn save_unique_to(path: &std::path::Path, unique: u32) -> std::io::Result<()> {
+    std::fs::write(path, encode_unique(unique))
+}
+
+pub(crate) fn load_unique_from(path: &std::path::Path) -> u32 {
+    std::fs::read(path).ok().and_then(|buf| decode_unique(&buf)).unwrap_or(0)
+}
+
+fn save_unique() {
+    let unique = NET.with_borrow(|n| n.unique);
+    let _ = save_unique_to(std::path::Path::new(UNIQUE_FILE), unique);
+    NET.with_borrow_mut(|n| n.usum = (unique ^ UNIQUE_XOR) ^ UNIQUE_SUM_XOR);
+}
+
+fn load_unique() {
+    let val = load_unique_from(std::path::Path::new(UNIQUE_FILE));
+    NET.with_borrow_mut(|n| {
+        if val == 0 {
+            n.unique = 0;
+            n.usum = 0;
+        } else {
+            n.unique = val;
+            n.usum = (val ^ UNIQUE_XOR) ^ UNIQUE_SUM_XOR;
+        }
+    });
+}
+
+pub fn sv_unique(buf: *const u8) {
+    if buf.is_null() {
+        return;
+    }
+    let val = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
+    let changed = NET.with_borrow_mut(|n| {
+        if n.unique != val {
+            n.unique = val;
+            true
+        } else {
+            false
+        }
+    });
+    if changed {
+        save_unique();
+    }
+}
+
+// -------------------------------------------------------------------------
+// State reset (`bzero_client`) and session close (`close_client`)
+// -------------------------------------------------------------------------
+
+pub fn bzero_client(part: i32) {
+    if part == 0 {
+        SYNC.with_borrow_mut(|s| {
+            s.lasttick = 0;
+            s.lastticksize = 0;
+            for q in &mut s.queue {
+                q.buf.fill(0);
+                q.size = 0;
+            }
+            s.q_in = 0;
+            s.q_out = 0;
+            s.q_size = 0;
+            s.server_cycles = 0;
+            s.ticksize = 0;
+            s.tickrate = 24;
+        });
+        if let Ok(mut st) = NET_LOCK.lock() {
+            st.decompress = None;
+        }
+        NET.with_borrow_mut(|n| {
+            n.zsinit = 0;
+            n.inused = 0;
+            n.indone = 0;
+            n.login_done = 0;
+            n.sock_done = 0;
+            n.inbuf.fill(0);
+            n.outused = 0;
+            n.outbuf.fill(0);
+        });
+    }
+
+    if part == 1 {
+        with_player_state(|p| {
+            p.act = 0;
+            p.actx = 0;
+            p.acty = 0;
+            p.cflags = 0;
+            p.csprite = 0;
+            p.originx = 0;
+            p.originy = 0;
+            p.pspeed = 0;
+            p.pcombat = 0;
+        });
+        WORLD.with_borrow_mut(|w| {
+            w.map.fill(ZERO_MAP);
+            w.map2.fill(ZERO_MAP);
+            w.value = [[0; V_MAX]; 2];
+            w.item.fill(0);
+            w.item_flags.fill(0);
+            w.player.fill(ZERO_PLAYER);
+            w.ceffect.fill(CCeffectSlot { words: [0; 8] });
+            w.ueffect.fill(0);
+            for row in &mut w.pent_str {
+                row[0] = 0;
+            }
+            w.may_teleport.fill(0);
+        });
+        with_vitals(|v| {
+            v.hp = 0;
+            v.mana = 0;
+            v.endurance = 0;
+            v.lifeshield = 0;
+            v.experience = 0;
+            v.experience_used = 0;
+            v.mil_exp = 0;
+            v.gold = 0;
+        });
+        CON.with_borrow_mut(|c| {
+            c.cnt = 0;
+            c.items.fill(0);
+            c.price.fill(0);
+            c.itemprice.fill(0);
+            c.cprice = 0;
+        });
+        LOOK.with_borrow_mut(|l| l.inv.fill(0));
+        with_gui_panel(|p| p.show_look = 0);
+    }
+}
+
+pub fn close_client() -> i32 {
+    if let Ok(mut st) = NET_LOCK.lock() {
+        st.stream = None;
+        st.decompress = None;
+    }
+    NET.with_borrow_mut(|n| {
+        n.sock = -1;
+        n.zsinit = 0;
+        n.sockstate = 0;
+        n.socktime = 0;
+    });
+    bzero_client(0);
+    bzero_client(1);
+    0
+}
+
+fn send_login_info(stream: &mut TcpStream) {
+    let mut buf = [0u8; 12];
+    let local_ip = stream.local_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
+    let peer_ip = stream.peer_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
+    load_unique();
+    let u = NET.with_borrow(|n| n.unique);
+
+    buf[0..4].copy_from_slice(&local_ip.to_ne_bytes());
+    buf[4..8].copy_from_slice(&peer_ip.to_ne_bytes());
+    buf[8..12].copy_from_slice(&u.to_le_bytes());
+    let _ = stream.write_all(&buf);
+}
+
+// -------------------------------------------------------------------------
+// Non-blocking polling state machine (`poll_network`)
+// -------------------------------------------------------------------------
+
+pub fn poll_network() -> i32 {
+    let (sockstate, kicked_out, socktime) =
+        NET.with_borrow(|n| (n.sockstate, n.kicked_out, n.socktime));
+    if sockstate < 0 {
+        return -1;
+    }
+
+    // State 0: create socket and connect
+    if sockstate == 0 && kicked_out == 0 {
+        if crate::util::ticks_ms() < socktime {
+            return 0;
+        }
+
+        if let Ok(mut st) = NET_LOCK.lock() {
+            st.stream = None;
+            st.decompress = None;
+            st.sock_msg = [0; 8];
+        }
+        NET.with_borrow_mut(|n| {
+            n.sock = -1;
+            n.zsinit = 0;
+            n.change_area = 0;
+            n.kicked_out = 0;
+        });
+
+        bzero_client(0);
+
+        let (target_ip, port, sock_server, sock_port, sock_user) = NET.with_borrow_mut(|n| {
+            if n.socktimeout == 0 {
+                n.socktimeout = unix_now();
+            }
+            (n.target_server as u32, n.target_port as u16, n.sock_server, n.sock_port, n.sock_user)
+        });
+
+        let connect_addr = if sock_server != 0 {
+            let ip = u32_to_ipv4(sock_server);
+            let user_len = cstr_slice_len(&sock_user);
+            let user_str = std::str::from_utf8(&sock_user[..user_len]).unwrap_or("astonia");
+            let msg = format!(
+                "trying sock server at {}:{} as {}. will connect to {}:{}\0",
+                ip,
+                sock_port,
+                user_str,
+                u32_to_ipv4(target_ip),
+                port
+            );
+            crate::log::note_str(&msg);
+            SocketAddr::V4(SocketAddrV4::new(ip, sock_port))
+        } else {
+            let ip = u32_to_ipv4(target_ip);
+            let msg = format!("trying {ip}\0");
+            crate::log::note_str(&msg);
+            SocketAddr::V4(SocketAddrV4::new(ip, port))
+        };
+
+        match TcpStream::connect_timeout(&connect_addr, Duration::from_millis(750)) {
+            Ok(stream) => {
+                let _ = stream.set_nodelay(true);
+                let _ = stream.set_nonblocking(true);
+                if let Ok(mut st) = NET_LOCK.lock() {
+                    st.stream = Some(stream);
+                }
+                NET.with_borrow_mut(|n| {
+                    n.sock = 1;
+                    n.sockstate = 2;
+                });
+            }
+            Err(e) => {
+                let msg = format!("connect failed ({e})\0");
+                crate::log::note_str(&msg);
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+                });
+                return -1;
+            }
+        }
+    }
+
+    // State 2: initialize zlib decompressor and send login handshake
+    if NET.with_borrow(|n| n.sockstate) == 2 {
+        let mut st = NET_LOCK.lock().unwrap();
+        st.decompress = Some(Decompress::new(true));
+        NET.with_borrow_mut(|n| n.zsinit = 1);
+
+        if let Some(stream) = st.stream.as_mut() {
+            let (sock_server, target_port, target_server, sock_user) =
+                NET.with_borrow(|n| (n.sock_server, n.target_port, n.target_server, n.sock_user));
+            if sock_server != 0 {
+                let mut pkt = [0u8; 96];
+                pkt[0] = 4;
+                pkt[1] = 1;
+                pkt[2..4].copy_from_slice(&(target_port as u16).to_be_bytes());
+                pkt[4..8].copy_from_slice(&(target_server as u32).to_be_bytes());
+                let ulen = cstr_slice_len(&sock_user).min(79);
+                pkt[8..8 + ulen].copy_from_slice(&sock_user[..ulen]);
+                pkt[8 + ulen] = 0;
+                let _ = stream.write_all(&pkt[..8 + ulen + 1]);
+            }
+
+            // Send username (40 bytes)
+            let (uname, mut pw) = {
+                let ps = player_state();
+                (ps.username, ps.password)
+            };
+            let _ = stream.write_all(&uname);
+
+            // Send obfuscated password (16 bytes)
+            decrypt(uname.as_ptr() as *const c_char, pw.as_mut_ptr() as *mut c_char);
+            let _ = stream.write_all(&pw);
+
+            // Send vendor (4 bytes)
+            let vendor = APP.with_borrow(|app| app.vendor);
+            let _ = stream.write_all(&(vendor as u32).to_le_bytes());
+
+            // Send client local/peer IP + unique ID (12 bytes)
+            send_login_info(stream);
+            NET.with_borrow_mut(|n| n.sockstate = 3);
+        } else {
+            let _ = crate::log_fail!("stream missing in sockstate 2");
+            NET.with_borrow_mut(|n| n.sockstate = -5);
+            return -1;
+        }
+    }
+
+    // Wait for SOCKS4 reply if configured
+    let (sock_server, sock_done) = NET.with_borrow(|n| (n.sock_server, n.sock_done));
+    if sock_server != 0 && sock_done < 8 {
+        let mut st = NET_LOCK.lock().unwrap();
+        let NetState { stream, sock_msg, .. } = &mut *st;
+        if let Some(stream) = stream.as_mut() {
+            let done = sock_done.max(0) as usize;
+            match stream.read(&mut sock_msg[done..8]) {
+                Ok(0) => {
+                    crate::log_addline!("connection lost during read (EOF)\n");
+                    NET.with_borrow_mut(|n| {
+                        n.sockstate = 0;
+                        n.socktimeout = unix_now();
+                    });
+                    return -1;
+                }
+                Ok(nbytes) => {
+                    NET.with_borrow_mut(|n| n.sock_done += nbytes as i32);
+                    return 0;
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return 0,
+                Err(e) => {
+                    let msg = format!("connection lost during read ({e})\n\0");
+                    crate::log::addline_str(&msg);
+                    NET.with_borrow_mut(|n| {
+                        n.sockstate = 0;
+                        n.socktimeout = unix_now();
+                    });
+                    return -1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    let (change_area, kicked_out, sockstate, login_done) =
+        NET.with_borrow(|n| (n.change_area, n.kicked_out, n.sockstate, n.login_done));
+    if change_area != 0 {
+        NET.with_borrow_mut(|n| {
+            n.sockstate = 0;
+            n.socktimeout = unix_now();
+        });
+        return 0;
+    }
+
+    if kicked_out != 0 {
+        NET.with_borrow_mut(|n| n.sockstate = -6);
+        close_client();
+        return -1;
+    }
+
+    if sockstate == 3 && login_done != 0 {
+        NET.with_borrow_mut(|n| n.sockstate = 4);
+    }
+
+    let mut st = NET_LOCK.lock().unwrap();
+    let Some(stream) = st.stream.as_mut() else {
+        return 0;
+    };
+
+    // Send outgoing buffer when fully logged in
+    let (outused, sockstate) = NET.with_borrow(|n| (n.outused, n.sockstate));
+    if outused > 0 && sockstate == 4 {
+        let used = outused as usize;
+        let write_res = NET.with_borrow(|n| stream.write(&n.outbuf[..used]));
+        match write_res {
+            Ok(0) => {
+                crate::log_addline!("connection lost during write (EOF)\n");
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktimeout = unix_now();
+                });
+                return -1;
+            }
+            Ok(written) => {
+                NET.with_borrow_mut(|n| {
+                    if written < used {
+                        n.outbuf.copy_within(written..used, 0);
+                    }
+                    n.outused = (used - written) as i32;
+                    n.sent_bytes += written as i32;
+                });
+            }
+            Err(e) if e.kind() == ErrorKind::WouldBlock => {}
+            Err(e) => {
+                let msg = format!("connection lost during write ({e})\n\0");
+                crate::log::addline_str(&msg);
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktimeout = unix_now();
+                });
+                return -1;
+            }
+        }
+    }
+
+    // Receive incoming bytes into `inbuf`
+    let used = NET.with_borrow(|n| n.inused.max(0) as usize);
+    let avail = MAX_INBUF.saturating_sub(used);
+    if avail > 0 {
+        let read_res = NET.with_borrow_mut(|n| stream.read(&mut n.inbuf[used..used + avail]));
+        match read_res {
+            Ok(0) => {
+                crate::log_addline!("connection lost during read (EOF)\n");
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktimeout = unix_now();
+                });
+                return -1;
+            }
+            Ok(nread) => {
+                NET.with_borrow_mut(|n| {
+                    n.inused += nread as i32;
+                    n.rec_bytes += nread as i32;
+                });
+            }
+            Err(e) if e.kind() == ErrorKind::WouldBlock => return 0,
+            Err(e) => {
+                let msg = format!("connection lost during read ({e})\n\0");
+                crate::log::addline_str(&msg);
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktimeout = unix_now();
+                });
+                return -1;
+            }
+        }
+    } else {
+        return 0;
+    }
+
+    // Count complete ticks currently buffered in `inbuf`
+    NET.with_borrow(|n| {
+        let total = n.inused as usize;
+        SYNC.with_borrow_mut(|s| loop {
+            let cur = s.lastticksize as usize;
+            if total > cur && (n.inbuf[cur] & 0x40) != 0 {
+                s.lastticksize += 1 + (n.inbuf[cur] & 0x3F) as i32;
+            } else if total >= cur + 2 {
+                let hdr = u16::from_be_bytes([n.inbuf[cur], n.inbuf[cur + 1]]);
+                s.lastticksize += 2 + (hdr & 0x3FFF) as i32;
+            } else {
+                break;
+            }
+            s.lasttick += 1;
+        });
+    });
+
+    0
+}
+
+// -------------------------------------------------------------------------
+// Tick framing & zlib decompression (`next_tick`)
+// -------------------------------------------------------------------------
+
+pub fn next_tick() -> i32 {
+    if SYNC.with_borrow(|s| s.q_size == Q_SIZE as i32) {
+        return 0;
+    }
+
+    let (total, hdr_len, pkt_len, compressed) = NET.with_borrow(|n| {
+        let total = n.inused.max(0) as usize;
+        let (hdr_len, pkt_len) = if total >= 1 && (n.inbuf[0] & 0x40) != 0 {
+            (1usize, 1usize + (n.inbuf[0] & 0x3F) as usize)
+        } else if total >= 2 && (n.inbuf[0] & 0x40) == 0 {
+            let hdr = u16::from_be_bytes([n.inbuf[0], n.inbuf[1]]);
+            (2usize, 2usize + (hdr & 0x3FFF) as usize)
+        } else {
+            return (total, 0, 0, false);
+        };
+        (total, hdr_len, pkt_len, (n.inbuf[0] & 0x80) != 0)
+    });
+
+    if hdr_len == 0 || total < pkt_len {
+        return 0;
+    }
+    NET.with_borrow_mut(|n| n.indone = hdr_len as i32);
+
+    let qidx = SYNC.with_borrow(|s| (s.q_in.max(0) as usize) % Q_SIZE);
+    let decoded_size = NET.with_borrow(|n| {
+        let payload = &n.inbuf[hdr_len..pkt_len];
+        SYNC.with_borrow_mut(|s| {
+            let out_buf = &mut s.queue[qidx].buf;
+            if compressed {
+                let mut st = NET_LOCK.lock().unwrap();
+                let Some(dec) = st.decompress.as_mut() else {
+                    eprintln!("Compression error: decompressor not initialized");
+                    APP.with_borrow_mut(|app| app.quit = 1);
+                    return None;
+                };
+                let before_in = dec.total_in();
+                let before_out = dec.total_out();
+                match dec.decompress(payload, out_buf, FlushDecompress::Sync) {
+                    Ok(Status::Ok) | Ok(Status::BufError) | Ok(Status::StreamEnd) => {
+                        let consumed = (dec.total_in() - before_in) as usize;
+                        let produced = (dec.total_out() - before_out) as usize;
+                        if consumed != payload.len() {
+                            eprintln!("HELP ({})", payload.len() - consumed);
+                            return None;
+                        }
+                        Some(produced)
+                    }
+                    Err(e) => {
+                        eprintln!("Compression error: {e}");
+                        APP.with_borrow_mut(|app| app.quit = 1);
+                        None
+                    }
+                }
+            } else {
+                out_buf[..payload.len()].copy_from_slice(payload);
+                Some(payload.len())
+            }
+        })
+    });
+
+    let Some(decoded_size) = decoded_size else {
+        return 0;
+    };
+    SYNC.with_borrow_mut(|s| s.queue[qidx].size = decoded_size as i32);
+
+    WORLD.with_borrow_mut(|w| auto_tick(w.map2.as_mut_ptr()));
+    SYNC.with_borrow(|s| {
+        let slot = &s.queue[qidx];
+        prefetch(slot.buf.as_ptr(), slot.size);
+    });
+
+    SYNC.with_borrow_mut(|s| {
+        s.q_in = ((qidx + 1) % Q_SIZE) as i32;
+        s.q_size += 1;
+        s.lasttick -= 1;
+        s.lastticksize -= pkt_len as i32;
+    });
+
+    let rem = total.saturating_sub(pkt_len);
+    NET.with_borrow_mut(|n| {
+        if rem > 0 {
+            n.inbuf.copy_within(pkt_len..total, 0);
+        }
+        n.inused = rem as i32;
+    });
+
+    1
+}
+
+#[cfg(test)]
+#[path = "unique_tests.rs"]
+mod tests;

@@ -4,16 +4,21 @@
 FROM rust:1-bookworm AS builder
 
 WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
 COPY astonia_proto ./astonia_proto
 COPY astonia_server ./astonia_server
+COPY astonia_client/Cargo.toml ./astonia_client/Cargo.toml
+COPY xtask/Cargo.toml ./xtask/Cargo.toml
+RUN mkdir -p astonia_client/src xtask/src && \
+    touch astonia_client/src/lib.rs astonia_client/src/main.rs xtask/src/main.rs
 
 ARG BUILD_PROFILE=release
 RUN --mount=type=cache,id=astonia-cargo-reg,target=/usr/local/cargo/registry \
     --mount=type=cache,id=astonia-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=astonia-server-target,target=/src/astonia_server/target \
-    cargo build --profile "${BUILD_PROFILE}" --manifest-path astonia_server/Cargo.toml && \
+    --mount=type=cache,id=astonia-server-target,target=/src/target \
+    cargo build --profile "${BUILD_PROFILE}" -p astonia_server --locked && \
     OUT_DIR=$([ "${BUILD_PROFILE}" = "dev" ] && echo debug || echo "${BUILD_PROFILE}") && \
-    mkdir -p /out && cp "/src/astonia_server/target/${OUT_DIR}/astonia_server" /out/astonia_server
+    mkdir -p /out && cp "/src/target/${OUT_DIR}/astonia_server" /out/astonia_server
 
 FROM debian:bookworm-slim
 

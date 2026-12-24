@@ -223,7 +223,7 @@ pub const QUESTLOG_PKT_LEN: usize = 137; // 1 + 100 CQuest + 36 CShrinePpd (3 by
 pub const COMPANION_PKT_LEN: usize = 20;
 pub const TELEPORT_PKT_LEN: usize = 13; // 1 + 12 bytes (96 node bits)
 
-// Client `cef_*` effect type IDs (matching Astonia_3_Client/render_rs/src/net/server_effects.rs)
+// Client `cef_*` effect type IDs (matching astonia_client/src/net/server_effects.rs)
 pub const CEF_SHIELD: i32 = 1;
 pub const CEF_BALL: i32 = 2;
 pub const CEF_STRIKE: i32 = 3;
@@ -238,7 +238,7 @@ pub const CEF_PULSE: i32 = 21;
 pub const CEF_PULSEBACK: i32 = 22;
 pub const CEF_FIRERING: i32 = 23;
 
-// Player action states (`SV_ACT`) matching `Astonia_3_Client/render_rs/src/game/overlays.rs`.
+// Player action states (`SV_ACT`) matching `astonia_client/src/game/overlays.rs`.
 pub const PAC_IDLE: u16 = 0;
 pub const PAC_MOVE: u16 = 1;
 pub const PAC_TAKE: u16 = 2;
@@ -246,7 +246,7 @@ pub const PAC_DROP: u16 = 3;
 pub const PAC_KILL: u16 = 4;
 pub const PAC_USE: u16 = 5;
 
-// Companion protocol constants (matching Astonia_3_Client/render_rs/src/renderer/ui/companion.rs)
+// Companion protocol constants (matching astonia_client/src/renderer/ui/companion.rs)
 pub const COMP_STATE_DISMISSED: u8 = 0;
 pub const COMP_STATE_ALIVE: u8 = 1;
 pub const COMP_STATE_RALLYING: u8 = 2;

@@ -8,35 +8,23 @@ fn repo_root() -> PathBuf {
     manifest_dir.parent().expect("xtask must live under repo root").to_path_buf()
 }
 
-fn manifest_path(root: &Path) -> PathBuf {
-    root.join("Astonia_3_Client").join("render_rs").join("Cargo.toml")
-}
-
 fn run_cargo(args: &[String]) -> bool {
     Command::new("cargo").args(args).status().map(|s| s.success()).unwrap_or(false)
 }
 
 fn cmd_build(root: &Path, extra: &[String]) -> bool {
     let dev = extra.iter().any(|a| a == "--dev");
-    let manifest = manifest_path(root);
-    let mut args = vec!["build".to_string()];
+    let mut args = vec!["build".to_string(), "-p".to_string(), "astonia_client".to_string()];
     if !dev {
         args.push("--release".to_string());
     }
-    args.push("--manifest-path".to_string());
-    args.push(manifest.display().to_string());
     let profile = if dev { "debug" } else { "release" };
     println!("Building pure Rust Astonia 3 client ({profile})...");
     if !run_cargo(&args) {
         return false;
     }
     let ext = if cfg!(windows) { ".exe" } else { "" };
-    let built = root
-        .join("Astonia_3_Client")
-        .join("render_rs")
-        .join("target")
-        .join(profile)
-        .join(format!("moac{ext}"));
+    let built = root.join("target").join(profile).join(format!("moac{ext}"));
     let dst_moac = root.join("Astonia_3_Client").join("moac").join(format!("moac{ext}"));
     let dst_root = root.join(format!("Astonia3{ext}"));
     if let Err(e) = fs::copy(&built, &dst_moac) {
@@ -53,33 +41,23 @@ fn cmd_build(root: &Path, extra: &[String]) -> bool {
 }
 
 fn cmd_test(root: &Path, extra: &[String]) -> bool {
+    let _ = root;
     let release = extra.iter().any(|a| a == "--release");
     let filters: Vec<&String> = extra.iter().filter(|a| *a != "--release").collect();
-    let manifest = manifest_path(root);
-    let mut args = vec!["test".to_string()];
+    let mut args = vec!["test".to_string(), "-p".to_string(), "astonia_client".to_string()];
     if release {
         args.push("--release".to_string());
     }
-    args.push("--manifest-path".to_string());
-    args.push(manifest.display().to_string());
     args.push("--lib".to_string());
-    args.push("--".to_string());
-    args.push("--test-threads=1".to_string());
-    for f in filters {
-        args.push(f.clone());
+    if !filters.is_empty() {
+        args.push("--".to_string());
+        for f in filters {
+            args.push(f.clone());
+        }
     }
     let profile = if release { "release" } else { "dev" };
     println!("Running Astonia 3 Rust client unit tests ({profile})...");
     run_cargo(&args)
-}
-
-fn all_crates(root: &Path) -> [(&'static str, PathBuf); 4] {
-    [
-        ("astonia_proto", root.join("astonia_proto").join("Cargo.toml")),
-        ("astonia_server", root.join("astonia_server").join("Cargo.toml")),
-        ("astonia_render", manifest_path(root)),
-        ("xtask", root.join("xtask").join("Cargo.toml")),
-    ]
 }
 
 fn has_tool(name: &str, arg: &str) -> bool {
@@ -92,35 +70,21 @@ fn has_tool(name: &str, arg: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn cmd_check(root: &Path) -> bool {
-    for (name, manifest) in all_crates(root) {
-        println!("Checking {name}...");
-        let args = vec![
-            "check".to_string(),
-            "--all-targets".to_string(),
-            "--manifest-path".to_string(),
-            manifest.display().to_string(),
-        ];
-        if !run_cargo(&args) {
-            return false;
-        }
-    }
-    true
+fn cmd_check(_root: &Path) -> bool {
+    println!("Checking workspace...");
+    run_cargo(&["check".into(), "--workspace".into(), "--all-targets".into()])
 }
 
 fn cmd_fmt(root: &Path, extra: &[String]) -> bool {
     let check_only = extra.iter().any(|a| a == "--check");
-    for (name, manifest) in all_crates(root) {
-        println!("{} {name}...", if check_only { "Checking formatting of" } else { "Formatting" });
-        let mut args =
-            vec!["fmt".to_string(), "--manifest-path".to_string(), manifest.display().to_string()];
-        if check_only {
-            args.push("--".to_string());
-            args.push("--check".to_string());
-        }
-        if !run_cargo(&args) {
-            return false;
-        }
+    println!("{} workspace...", if check_only { "Checking formatting of" } else { "Formatting" });
+    let mut args = vec!["fmt".to_string(), "--all".to_string()];
+    if check_only {
+        args.push("--".to_string());
+        args.push("--check".to_string());
+    }
+    if !run_cargo(&args) {
+        return false;
     }
     if has_tool("taplo", "--version") {
         let mut cmd = Command::new("taplo");
@@ -139,20 +103,16 @@ fn cmd_fmt(root: &Path, extra: &[String]) -> bool {
 }
 
 fn cmd_lint(root: &Path) -> bool {
-    for (name, manifest) in all_crates(root) {
-        println!("Linting {name} (clippy -D warnings)...");
-        let args = vec![
-            "clippy".to_string(),
-            "--manifest-path".to_string(),
-            manifest.display().to_string(),
-            "--all-targets".to_string(),
-            "--".to_string(),
-            "-D".to_string(),
-            "warnings".to_string(),
-        ];
-        if !run_cargo(&args) {
-            return false;
-        }
+    println!("Linting workspace (clippy -D warnings)...");
+    if !run_cargo(&[
+        "clippy".into(),
+        "--workspace".into(),
+        "--all-targets".into(),
+        "--".into(),
+        "-D".into(),
+        "warnings".into(),
+    ]) {
+        return false;
     }
     if has_tool("taplo", "--version") {
         println!("Validating TOML files with taplo...");
@@ -179,22 +139,14 @@ fn cmd_deny(root: &Path) -> bool {
         return false;
     }
     let deny_cfg = root.join("deny.toml").display().to_string();
-    for (name, manifest) in all_crates(root) {
-        println!("Auditing {name} with cargo-deny...");
-        let args = vec![
-            "deny".to_string(),
-            "--manifest-path".to_string(),
-            manifest.display().to_string(),
-            "--config".to_string(),
-            deny_cfg.clone(),
-            "check".to_string(),
-            "--hide-inclusion-graph".to_string(),
-        ];
-        if !run_cargo(&args) {
-            return false;
-        }
-    }
-    true
+    println!("Auditing workspace with cargo-deny...");
+    run_cargo(&[
+        "deny".into(),
+        "--config".into(),
+        deny_cfg,
+        "check".into(),
+        "--hide-inclusion-graph".into(),
+    ])
 }
 
 fn cmd_verify(root: &Path, extra: &[String]) -> bool {
@@ -294,24 +246,17 @@ fn cmd_qa(root: &Path, extra: &[String]) -> bool {
 fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
     let dev = extra.iter().any(|a| a == "--dev");
     let srv_args: Vec<&String> = extra.iter().filter(|a| *a != "--dev").collect();
-    let manifest = root.join("astonia_server").join("Cargo.toml");
-    let mut build_args = vec!["build".to_string()];
+    let mut build_args = vec!["build".to_string(), "-p".to_string(), "astonia_server".to_string()];
     if !dev {
         build_args.push("--release".to_string());
     }
-    build_args.push("--manifest-path".to_string());
-    build_args.push(manifest.display().to_string());
     let profile = if dev { "debug" } else { "release" };
     println!("Building pure Rust Astonia 3 server ({profile}, SQLite)...");
     if !run_cargo(&build_args) {
         return false;
     }
     let ext = if cfg!(windows) { ".exe" } else { "" };
-    let exe = root
-        .join("astonia_server")
-        .join("target")
-        .join(profile)
-        .join(format!("astonia_server{ext}"));
+    let exe = root.join("target").join(profile).join(format!("astonia_server{ext}"));
     Command::new(exe)
         .current_dir(root)
         .args(srv_args)
@@ -320,17 +265,15 @@ fn cmd_server_rs(root: &Path, extra: &[String]) -> bool {
         .unwrap_or(false)
 }
 
-fn cmd_test_server(root: &Path) -> bool {
-    let proto_manifest = root.join("astonia_proto").join("Cargo.toml");
-    let srv_manifest = root.join("astonia_server").join("Cargo.toml");
-    println!("Running astonia_proto unit tests...");
-    let ok1 =
-        run_cargo(&["test".into(), "--manifest-path".into(), proto_manifest.display().to_string()]);
-    if !ok1 {
-        return false;
-    }
-    println!("Running astonia_server unit tests...");
-    run_cargo(&["test".into(), "--manifest-path".into(), srv_manifest.display().to_string()])
+fn cmd_test_server(_root: &Path) -> bool {
+    println!("Running astonia_proto and astonia_server unit tests...");
+    run_cargo(&[
+        "test".into(),
+        "-p".into(),
+        "astonia_proto".into(),
+        "-p".into(),
+        "astonia_server".into(),
+    ])
 }
 
 fn cmd_server(root: &Path, extra: &[String]) -> bool {
@@ -361,7 +304,7 @@ fn print_help() {
     println!("  fmt [--check]              Format (or check) Rust crates and TOML files");
     println!("  lint                       Run clippy --all-targets -- -D warnings + taplo check");
     println!("  deny                       Run cargo-deny audit across all 4 crates");
-    println!("  test [--release] [filter]  Run client unit tests (dev profile, --test-threads=1)");
+    println!("  test [--release] [filter]  Run client unit tests (dev profile)");
     println!("  test-server                Run astonia_proto and astonia_server unit tests");
     println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
     println!("  play [args...]             Launch Astonia3");

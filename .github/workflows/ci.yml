@@ -26,7 +26,6 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
-  MANIFEST: Astonia_3_Client/render_rs/Cargo.toml
 
 jobs:
   check:
@@ -48,8 +47,6 @@ jobs:
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: Astonia_3_Client/render_rs
 
       - name: Setup MSVC developer environment
         if: runner.os == 'Windows'
@@ -83,16 +80,16 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ inputs.profile }}" -eq "release") {
-            cargo build --release --manifest-path $env:MANIFEST
+            cargo build --release -p astonia_client
           } else {
-            cargo build --manifest-path $env:MANIFEST
+            cargo build -p astonia_client
           }
 
       - name: Run unit tests
         shell: pwsh
         run: |
           if ("${{ inputs.profile }}" -eq "release") {
-            cargo test --release --manifest-path $env:MANIFEST --lib -- --test-threads=1
+            cargo test --release -p astonia_client --lib
           } else {
-            cargo test --manifest-path $env:MANIFEST --lib -- --test-threads=1
+            cargo test -p astonia_client --lib
           }

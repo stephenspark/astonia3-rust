@@ -1,10 +1,4 @@
 {
   "editor.formatOnSave": true,
-  "rust-analyzer.check.command": "clippy",
-  "rust-analyzer.linkedProjects": [
-    "astonia_proto/Cargo.toml",
-    "astonia_server/Cargo.toml",
-    "Astonia_3_Client/render_rs/Cargo.toml",
-    "xtask/Cargo.toml"
-  ]
+  "rust-analyzer.check.command": "clippy"
 }

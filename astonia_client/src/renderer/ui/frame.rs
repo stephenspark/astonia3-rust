@@ -1,0 +1,943 @@
+//! Frame presentation, multi-pass wgpu submission, and headless screenshot capture.
+
+use crate::renderer::*;
+
+impl WgpuRenderer {
+    pub fn request_screenshot(&mut self, path: String) {
+        self.pending_shot = Some(path);
+    }
+
+    pub unsafe fn present(&mut self) {
+        self.update_fps();
+        self.render_popups_and_overlay();
+        self.submit_frame();
+    }
+
+    pub(super) unsafe fn submit_frame(&mut self) {
+        let now_inst = Instant::now();
+        let dt = now_inst.duration_since(self.last_particle_time).as_secs_f32().clamp(0.0001, 0.05);
+        self.last_particle_time = now_inst;
+        let time_sec = self.start_time.elapsed().as_secs_f32();
+        let has_world = self.world_batch_end > 0;
+        let shader_mode = crate::render_cfg().shader_mode;
+
+        // Decay micro camera shake
+        if self.shake_mag > 0.01 {
+            self.shake_mag *= (-14.0 * dt).exp();
+        } else {
+            self.shake_mag = 0.0;
+        }
+        let shake_px_x =
+            if self.shake_mag > 0.01 { (time_sec * 67.0).sin() * self.shake_mag } else { 0.0 };
+        let shake_px_y = if self.shake_mag > 0.01 {
+            (time_sec * 83.0 + 1.4).cos() * self.shake_mag * 0.75
+        } else {
+            0.0
+        };
+
+        // Compute 24-hour rotating sun / moon direction, color & outdoor time-of-day grading
+        let h = self.env_hour as f32;
+        let (sun_dir, sun_rgb, sun_str, tod_warmth, tod_night) =
+            if self.is_indoor || !self.tuning.sun_shadows {
+                ([0.7, 0.7], [1.0, 0.96, 0.88], 0.0f32, 0.0f32, 0.0f32)
+            } else if (5.0..=20.0).contains(&h) {
+                let frac = ((h - 5.0) / 15.0).clamp(0.0, 1.0);
+                let ang = frac * std::f32::consts::PI;
+                let dx = -ang.cos();
+                let dy = 0.35 + 0.65 * ang.sin();
+                let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                // Warm amber golden hour at dawn (5..8) and dusk (17..20)
+                let dawn = ((8.0 - h) / 3.0).clamp(0.0, 1.0);
+                let dusk = ((h - 17.0) / 3.0).clamp(0.0, 1.0);
+                let warm = dawn.max(dusk);
+                let rgb = [1.0, 0.96 - warm * 0.22, 0.90 - warm * 0.42];
+                let str_v = 0.55 + 0.30 * (1.0 - warm * 0.35);
+                ([dx / len, dy / len], rgb, str_v, warm, 0.0)
+            } else {
+                // Night moonlight rotating smoothly across the sky
+                let nh = if h > 20.0 { h - 20.0 } else { h + 4.0 }; // 0..9
+                let ang = (nh / 9.0) * std::f32::consts::PI;
+                let dx = -ang.cos();
+                let dy = 0.45 + 0.55 * ang.sin();
+                let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                ([dx / len, dy / len], [0.58, 0.74, 1.0], 0.48, 0.0, 0.85)
+            };
+
+        // Upload scene uniforms (time, dynamic lights, sun/moon, moonlit tint, FX controls)
+        let mut lights_arr = [PointLightGpu::zeroed(); MAX_POINT_LIGHTS];
+        let lcnt = self.frame_lights.len().min(MAX_POINT_LIGHTS);
+        lights_arr[..lcnt].copy_from_slice(&self.frame_lights[..lcnt]);
+
+        let nt = self.tuning.night_tint;
+        let ambient_rgb = if self.is_indoor {
+            [1.0 - 0.08 * nt, 1.0 - 0.10 * nt, 1.0 + 0.06 * nt]
+        } else {
+            [1.0 - 0.22 * nt, 1.0 - 0.10 * nt, 1.0 + 0.28 * nt]
+        };
+
+        let rt_active =
+            has_world && self.tuning.rtgi_enabled && shader_mode > 0 && self.rt_origin_init;
+        let rt_gi_str =
+            if rt_active { (0.95 * self.tuning.light_strength).clamp(0.0, 2.2) } else { 0.0 };
+        self.rt_frame_idx = self.rt_frame_idx.wrapping_add(1);
+
+        // Upload 73x73 tile-space occluder & emissive grid when updated
+        if self.rt_grid_dirty {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.rt_grid_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &self.rt_grid_cpu,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(RT_GRID_W * 4),
+                    rows_per_image: Some(RT_GRID_H),
+                },
+                wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
+            );
+            self.rt_grid_dirty = false;
+        }
+
+        let scene_u = SceneUniforms {
+            screen_size: [self.targets.width as f32, self.targets.height as f32],
+            time_sec,
+            light_count: lcnt as u32,
+            ambient_tint: [
+                ambient_rgb[0],
+                ambient_rgb[1],
+                ambient_rgb[2],
+                if shader_mode > 0 { self.tuning.light_strength } else { 0.0 },
+            ],
+            extra: [
+                (self.tuning.bloom_intensity * 1.4).clamp(0.0, 1.4),
+                if self.tuning.water_fx && shader_mode > 0 { 1.0 } else { 0.0 },
+                rt_gi_str,
+                (self.rt_frame_idx & 0xFFFF) as f32,
+            ],
+            vp_rect: [self.dst_x as f32, self.dst_y as f32, self.dst_w as f32, self.dst_h as f32],
+            cam_iso: [
+                self.log_w as f32,
+                self.log_h as f32,
+                self.world_x_offset as f32 + self.cam_sub_x,
+                self.world_y_offset as f32 + self.cam_sub_y,
+            ],
+            cam_zoom: [crate::render_cfg().zoom, self.zoom_pivot_x(), self.zoom_pivot_y(), 0.0],
+            map_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
+            rt_reproj: [
+                self.rt_tile_dx,
+                self.rt_tile_dy,
+                if rt_active { 0.85 } else { 0.0 },
+                if rt_active { 0.92 } else { 0.0 },
+            ],
+            env_sun: [
+                sun_dir[0],
+                sun_dir[1],
+                if shader_mode > 0 { sun_str } else { 0.0 },
+                if self.is_indoor { 1.0 } else { 0.0 },
+            ],
+            sun_color: [sun_rgb[0], sun_rgb[1], sun_rgb[2], h],
+            fx_ctrl: [
+                if shader_mode > 0 { self.tuning.normal_strength } else { 0.0 },
+                if shader_mode == 2 { self.tuning.fog_strength } else { 0.0 },
+                if shader_mode > 0 { self.tuning.gpu_upscale } else { 0.0 },
+                self.tuning.debug_view as f32,
+            ],
+            world_cam: [self.cam_world_x, self.cam_world_y, shake_px_x, shake_px_y],
+            lights: lights_arr,
+        };
+        self.queue.write_buffer(&self.u_scene, 0, bytemuck::bytes_of(&scene_u));
+
+        // Update GPU Compute Particle & Weather simulation uniforms + flush newly spawned bursts
+        let part_active = has_world
+            && shader_mode > 0
+            && (self.tuning.particles_enabled || self.tuning.weather_mode > 0);
+        if part_active {
+            self.particles.flush_to_gpu(&self.queue, &self.part_buf);
+            let wind = (time_sec * 0.45).sin() * 24.0;
+            let psim = ParticleSimUniforms {
+                cam_dt: [self.cam_world_x, self.cam_world_y, dt, time_sec],
+                view_env: [
+                    self.log_w as f32,
+                    self.log_h as f32,
+                    if self.is_indoor { 1.0 } else { 0.0 },
+                    if self.is_night { 1.0 } else { 0.0 },
+                ],
+                weather_cfg: [
+                    self.tuning.weather_mode as f32,
+                    self.tuning.weather_intensity,
+                    if self.tuning.particles_enabled { 1.0 } else { 0.0 },
+                    (self.rt_frame_idx & 0xFFFF) as f32,
+                ],
+                grid_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
+                cam_iso_zoom: [
+                    self.world_x_offset as f32 + self.cam_sub_x,
+                    self.world_y_offset as f32 + self.cam_sub_y,
+                    crate::render_cfg().zoom,
+                    self.zoom_pivot_x(),
+                ],
+                vp_rect: [
+                    self.dst_x as f32,
+                    self.dst_y as f32,
+                    self.dst_w as f32,
+                    self.dst_h as f32,
+                ],
+                extra: [
+                    self.zoom_pivot_y(),
+                    self.targets.width as f32,
+                    self.targets.height as f32,
+                    wind,
+                ],
+            };
+            self.queue.write_buffer(&self.u_part_sim, 0, bytemuck::bytes_of(&psim));
+        }
+
+        // Pack active expanding shockwaves & heat-haze zones into WorldPostParams
+        self.shockwaves.retain(|sw| (time_sec - sw.start_sec) < sw.duration);
+        let mut dist_arr = [DistortionZoneGpu::zeroed(); MAX_DISTORTIONS];
+        let mut dcnt = 0usize;
+        if self.tuning.distortion_fx && has_world && shader_mode == 2 {
+            let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
+            let piv_x = self.zoom_pivot_x();
+            let piv_y = self.zoom_pivot_y();
+            let z = crate::render_cfg().zoom;
+            let scale_x = self.dst_w as f32 / self.log_w.max(1) as f32;
+            let scale_y = self.dst_h as f32 / self.log_h.max(1) as f32;
+            for sw in &self.shockwaves {
+                if dcnt >= MAX_DISTORTIONS {
+                    break;
+                }
+                let prog = ((time_sec - sw.start_sec) / sw.duration).clamp(0.0, 1.0);
+                let lx = piv_x + (sw.wx - self.cam_world_x) * z;
+                let ly = piv_y + (sw.wy - self.cam_world_y) * z;
+                let px = self.dst_x as f32 + lx * scale_x;
+                let py = self.dst_y as f32 + ly * scale_y;
+                let uv_x = px / self.targets.width.max(1) as f32;
+                let uv_y = py / self.targets.height.max(1) as f32;
+                let rad_uv = (sw.radius_logical * scale_x * z) / self.targets.width.max(1) as f32;
+                dist_arr[dcnt] = DistortionZoneGpu {
+                    pos_rad_prog: [uv_x, uv_y, rad_uv, prog],
+                    str_kind: [sw.strength, 0.0, aspect, 0.0],
+                };
+                dcnt += 1;
+            }
+            for &(uv_x, uv_y, rad_uv, str_v) in &self.frame_heat_zones {
+                if dcnt >= MAX_DISTORTIONS {
+                    break;
+                }
+                dist_arr[dcnt] = DistortionZoneGpu {
+                    pos_rad_prog: [uv_x, uv_y, rad_uv, 0.0],
+                    str_kind: [str_v, 1.0, aspect, 0.0],
+                };
+                dcnt += 1;
+            }
+        }
+
+        let effective_dof = if self.tuning.photo_mode {
+            self.tuning.dof_strength.max(0.68)
+        } else if shader_mode == 2 {
+            self.tuning.dof_strength
+        } else {
+            0.0
+        };
+        let low_hp_pulse = if self.player_hp_pct < 0.28 {
+            ((0.28 - self.player_hp_pct) / 0.28).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let wp_u = WorldPostParams {
+            texel_time: [
+                1.0 / self.targets.width.max(1) as f32,
+                1.0 / self.targets.height.max(1) as f32,
+                time_sec,
+                dcnt as f32,
+            ],
+            dof_cfg: [
+                effective_dof,
+                (self.zoom_pivot_y() / self.log_h.max(1) as f32).clamp(0.25, 0.70),
+                0.14,
+                self.tuning.debug_view as f32,
+            ],
+            status_fx: [
+                low_hp_pulse,
+                if self.player_frozen { 0.85 } else { 0.0 },
+                tod_warmth,
+                tod_night,
+            ],
+            vp_rect: [self.dst_x as f32, self.dst_y as f32, self.dst_w as f32, self.dst_h as f32],
+            cam_iso: [
+                self.log_w as f32,
+                self.log_h as f32,
+                self.world_x_offset as f32 + self.cam_sub_x,
+                self.world_y_offset as f32 + self.cam_sub_y,
+            ],
+            cam_zoom: [
+                crate::render_cfg().zoom,
+                self.zoom_pivot_x(),
+                self.zoom_pivot_y(),
+                if self.is_indoor { 1.0 } else { 0.0 },
+            ],
+            map_origin: [self.rt_map_ox, self.rt_map_oy, RT_GRID_W as f32, RT_GRID_H as f32],
+            distortions: dist_arr,
+        };
+        self.queue.write_buffer(&self.targets.u_world_post, 0, bytemuck::bytes_of(&wp_u));
+
+        // Append crisp world-overlay unit bars to main vertex/batch lists so Pass 5 draws them seamlessly
+        let overlay_batch_start = self.batches.len();
+        if has_world && !self.overlay_batches.is_empty() && !self.tuning.photo_mode {
+            let base_v = self.verts.len() as u32;
+            self.verts.extend_from_slice(&self.overlay_verts);
+            for b in &self.overlay_batches {
+                self.batches.push(DrawBatch {
+                    tex_key: b.tex_key,
+                    blend: b.blend,
+                    scissor: b.scissor,
+                    start_vert: base_v + b.start_vert,
+                    vert_count: b.vert_count,
+                });
+            }
+        }
+        self.last_batch_count = self.batches.len();
+
+        // Grow GPU vertex buffers if needed
+        if self.verts.len() > self.vbuf_cap {
+            self.vbuf_cap = self.verts.len().next_power_of_two();
+            self.vbuf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("quad_vbuf"),
+                size: (self.vbuf_cap * std::mem::size_of::<QuadVertex>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+        }
+        if !self.verts.is_empty() {
+            self.queue.write_buffer(&self.vbuf, 0, bytemuck::cast_slice(&self.verts));
+        }
+
+        if self.water_verts.len() > self.water_vbuf_cap {
+            self.water_vbuf_cap = self.water_verts.len().next_power_of_two();
+            self.water_vbuf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("water_vbuf"),
+                size: (self.water_vbuf_cap * std::mem::size_of::<QuadVertex>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+        }
+        if !self.water_verts.is_empty() {
+            self.queue.write_buffer(&self.water_vbuf, 0, bytemuck::cast_slice(&self.water_verts));
+        }
+
+        let frame = match self.surface.get_current_texture() {
+            Ok(f) => f,
+            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                self.surface.configure(&self.device, &self.config);
+                self.clear_frame();
+                return;
+            }
+            Err(_) => {
+                self.clear_frame();
+                return;
+            }
+        };
+        let swap_view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        let use_bloom = shader_mode == 2 && self.tuning.bloom_intensity > 0.005;
+        let cas_sharp = if shader_mode >= 1 { self.tuning.cas_sharpness } else { 0.0 };
+        let bloom_int = if use_bloom { self.tuning.bloom_intensity } else { 0.0 };
+        let vig = if shader_mode == 2 { 0.14 } else { 0.0 };
+        let hdr_active =
+            if self.tuning.hdr_output && self.hdr_format_opt.is_some() { 1.0 } else { 0.0 };
+
+        let p_base = PostParams {
+            texel_size: [1.0 / self.targets.width as f32, 1.0 / self.targets.height as f32],
+            direction: [0.0, 0.0],
+            bloom_intensity: bloom_int,
+            cas_sharpness: cas_sharp,
+            vignette_strength: vig,
+            bloom_threshold: 1.18,
+            extra_flags: [1.0, self.tuning.debug_view as f32, hdr_active, time_sec],
+        };
+        self.queue.write_buffer(&self.targets.u_extract, 0, bytemuck::bytes_of(&p_base));
+        self.queue.write_buffer(&self.targets.u_composite, 0, bytemuck::bytes_of(&p_base));
+
+        for lvl in 0..3 {
+            let (sw, sh) = self.targets.mip_sizes[lvl];
+            let p_d = PostParams {
+                texel_size: [1.0 / sw.max(1) as f32, 1.0 / sh.max(1) as f32],
+                extra_flags: [1.0, 0.0, 0.0, time_sec],
+                ..p_base
+            };
+            self.queue.write_buffer(&self.targets.u_down[lvl], 0, bytemuck::bytes_of(&p_d));
+
+            let (uw, uh) = self.targets.mip_sizes[3 - lvl];
+            let p_u = PostParams {
+                texel_size: [1.0 / uw.max(1) as f32, 1.0 / uh.max(1) as f32],
+                extra_flags: [1.25, 0.0, 0.0, time_sec],
+                ..p_base
+            };
+            self.queue.write_buffer(&self.targets.u_up[lvl], 0, bytemuck::bytes_of(&p_u));
+        }
+
+        let p_frost = PostParams {
+            texel_size: [
+                2.5 / self.targets.width.max(1) as f32,
+                2.5 / self.targets.height.max(1) as f32,
+            ],
+            extra_flags: [1.8, 0.0, 0.0, time_sec],
+            ..p_base
+        };
+        self.queue.write_buffer(&self.targets.u_frost, 0, bytemuck::bytes_of(&p_frost));
+
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("astonia_frame"),
+        });
+
+        // Pass 0a: GPU Compute Particles & Roof-Aware Weather (4,096 slots)
+        if part_active {
+            let mut cp = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("cs_particles_pass"),
+                timestamp_writes: None,
+            });
+            cp.set_pipeline(&self.pipes.cs_particles);
+            cp.set_bind_group(0, &self.bg_part_cs, &[]);
+            cp.dispatch_workgroups((MAX_GPU_PARTICLES as u32) / 64, 1, 1);
+        }
+
+        // Pass 0b: 2.5D GPU Path-Traced Multi-Bounce Global Illumination (146x146 ping-pong HDR)
+        let write_a = self.rt_ping == 0;
+        if rt_active {
+            let (dst_view, src_bg) = if write_a {
+                (&self.rt_gi_a_view, &self.bg_rt_gi_from_b)
+            } else {
+                (&self.rt_gi_b_view, &self.bg_rt_gi_from_a)
+            };
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("rt_gi_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: dst_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            rp.set_pipeline(&self.pipes.rt_gi);
+            rp.set_bind_group(0, src_bg, &[]);
+            rp.draw(0..3, 0..1);
+            self.rt_ping = 1 - self.rt_ping;
+        }
+        let bg_scene_cur = if write_a { &self.bg_scene_a } else { &self.bg_scene_b };
+        let bg_water_cur = if write_a { &self.bg_water_a } else { &self.bg_water_b };
+        let bg_wp_cur =
+            if write_a { &self.targets.bg_world_post_a } else { &self.targets.bg_world_post_b };
+        let hd_linear = crate::render_cfg().sprites_enabled != 0;
+
+        let resolve_bg = |key: TexKey| -> Option<&wgpu::BindGroup> {
+            match key {
+                TexKey::White => Some(&self.white_tex.bg_nearest),
+                TexKey::Atlas(page) => self.atlas.pages.get(page).map(|p| {
+                    if hd_linear {
+                        &p.bg_linear
+                    } else {
+                        &p.bg_nearest
+                    }
+                }),
+                TexKey::Sprite(idx) => {
+                    self.sprites.get(idx).and_then(|s| s.tex.as_ref()).map(|t| {
+                        if hd_linear {
+                            &t.bg_linear
+                        } else {
+                            &t.bg_nearest
+                        }
+                    })
+                }
+                TexKey::BmpFont(idx) => self.bmp_fonts[idx].as_ref().map(|t| &t.bg_nearest),
+                TexKey::TtfFont(idx) => self.ttf_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
+                TexKey::LoginFont(idx) => self.login_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
+                TexKey::LoginBg => self.login_bg.as_ref().map(|t| &t.bg_linear),
+                TexKey::LoginBanner => self.login_banner.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiActionBar => self.ui_action_bar.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiLoginPanel => self.ui_login_panel.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiCrestAstonia => self.ui_crest_astonia.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiRadarFrame => self.ui_radar_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiTopStrip => self.ui_top_strip.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiChatFrame => self.ui_chat_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiButtonCrimson => self.ui_button_crimson.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiButtonIron => self.ui_button_iron.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiMoveTarget => self.ui_move_target.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiBarFrame => self.ui_bar_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiDrawerPanel => self.ui_drawer_panel.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassWarrior => self.ui_class_warrior.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassMage => self.ui_class_mage.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiWarningCrest => self.ui_warning_crest.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiCardBezel => self.ui_card_bezel.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiSlotWell => self.ui_slot_well.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiPortraitFrame => self.ui_portrait_frame.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiTeleportMap => self.ui_teleport_map.as_ref().map(|t| &t.bg_linear),
+                TexKey::FkeyIcon(i) => self.fkey_tex[i.min(3)].1.as_ref().map(|t| &t.bg_linear),
+                TexKey::Minimap => Some(&self.minimap_tex.bg_nearest),
+            }
+        };
+
+        let world_end = if has_world {
+            self.world_batch_end.min(overlay_batch_start)
+        } else {
+            self.batches.len()
+        };
+
+        // Pass 1: World (or Login Screen) -> HDR Offscreen Target
+        {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene_hdr_world"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.hdr_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+
+            if world_end > 0 {
+                rp.set_vertex_buffer(0, self.vbuf.slice(..));
+                let mut cur_blend: Option<BlendKind> = None;
+                for b in &self.batches[..world_end] {
+                    let Some(bg) = resolve_bg(b.tex_key) else {
+                        continue;
+                    };
+                    if cur_blend != Some(b.blend) {
+                        match b.blend {
+                            BlendKind::Alpha | BlendKind::Refract => {
+                                rp.set_pipeline(&self.pipes.alpha)
+                            }
+                            BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
+                            BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
+                        }
+                        rp.set_bind_group(1, bg_scene_cur, &[]);
+                        cur_blend = Some(b.blend);
+                    }
+                    rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
+                    rp.set_bind_group(0, bg, &[]);
+                    rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
+                }
+            }
+        }
+
+        // World-Only Post Passes (Planar Water Reflections, Volumetric Fog, Compute Particles, World Post)
+        if has_world {
+            let copy_size = wgpu::Extent3d {
+                width: self.targets.width,
+                height: self.targets.height,
+                depth_or_array_layers: 1,
+            };
+
+            // Copy 1: Snapshot clean lit world for real-time Planar Water Reflections
+            if self.tuning.water_reflections && !self.water_batches.is_empty() && shader_mode > 0 {
+                encoder.copy_texture_to_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &self.targets.hdr_tex,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &self.targets.world_snap_tex,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    copy_size,
+                );
+            }
+
+            // Pass 2: Planar Water Reflections + Volumetric Ground Fog + Instanced Compute Particles
+            let run_refl =
+                self.tuning.water_reflections && !self.water_batches.is_empty() && shader_mode > 0;
+            let run_fog =
+                self.tuning.fog_strength > 0.005 && shader_mode == 2 && self.rt_origin_init;
+            if run_refl || run_fog || part_active {
+                let vp_sc = self.full_viewport_scissor();
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("world_fx_pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.hdr_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+
+                // 2a. Real-Time Planar Water Reflections
+                if run_refl {
+                    rp.set_pipeline(&self.pipes.water_reflect);
+                    rp.set_vertex_buffer(0, self.water_vbuf.slice(..));
+                    rp.set_bind_group(1, bg_water_cur, &[]);
+                    for b in &self.water_batches {
+                        let Some(bg) = resolve_bg(b.tex_key) else {
+                            continue;
+                        };
+                        rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
+                        rp.set_bind_group(0, bg, &[]);
+                        rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
+                    }
+                }
+
+                // 2b. World-Space Volumetric Ground Fog & Light Shafts
+                if run_fog && vp_sc[2] > 0 && vp_sc[3] > 0 {
+                    rp.set_scissor_rect(vp_sc[0], vp_sc[1], vp_sc[2], vp_sc[3]);
+                    rp.set_pipeline(&self.pipes.volumetric_fog);
+                    rp.set_bind_group(0, bg_scene_cur, &[]);
+                    rp.draw(0..3, 0..1);
+                }
+
+                // 2c. Single-Draw Instanced 4,096 GPU Compute Particles & Roof-Aware Weather
+                if part_active && vp_sc[2] > 0 && vp_sc[3] > 0 {
+                    rp.set_scissor_rect(vp_sc[0], vp_sc[1], vp_sc[2], vp_sc[3]);
+                    rp.set_pipeline(&self.pipes.gpu_particles);
+                    rp.set_bind_group(0, &self.bg_part_draw, &[]);
+                    rp.draw(0..6, 0..MAX_GPU_PARTICLES as u32);
+                }
+            }
+
+            // Copy 2: Snapshot complete world for World Post (Distortion/Tilt-Shift DoF/Grading/Debug) + Frosted UI
+            encoder.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.targets.hdr_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.targets.world_snap_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                copy_size,
+            );
+
+            // Pass 3: World Post-Process (Shockwaves, Heat Haze, Tilt-Shift DoF, ToD Grading, Combat Status, Debug)
+            {
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("world_post_pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.hdr_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.world_post);
+                rp.set_bind_group(0, bg_wp_cur, &[]);
+                rp.draw(0..3, 0..1);
+            }
+
+            // Pass 4a: Frosted Glass UI Backdrop Blur (1/4-res Dual-Kawase downsample of world)
+            if self.tuning.frosted_ui
+                && (crate::render_cfg().show_overlay != 0 || self.tuning.show_minimap)
+            {
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("frosted_ui_blur"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.frosted_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.kawase_down);
+                rp.set_bind_group(0, &self.targets.bg_frost, &[]);
+                rp.draw(0..3, 0..1);
+            }
+        }
+
+        // Pass 4b: 4-Level Dual-Kawase HDR Bloom Pyramid (on world HDR before HUD so UI text stays razor-sharp!)
+        if use_bloom {
+            {
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("bloom_extract"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.bloom_view[0],
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.bloom_extract);
+                rp.set_bind_group(0, &self.targets.bg_extract, &[]);
+                rp.draw(0..3, 0..1);
+            }
+            // Downsample pyramid: mip0 -> mip1 -> mip2 -> mip3
+            for lvl in 0..3 {
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("bloom_kawase_down"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.bloom_view[lvl + 1],
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.kawase_down);
+                rp.set_bind_group(0, &self.targets.bg_down[lvl], &[]);
+                rp.draw(0..3, 0..1);
+            }
+            // Additive tent upsample pyramid: mip3 -> mip2 -> mip1 -> mip0
+            for step in 0..3 {
+                let dst_mip = 2 - step;
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("bloom_kawase_up"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.targets.bloom_view[dst_mip],
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.kawase_up);
+                rp.set_bind_group(0, &self.targets.bg_up[step], &[]);
+                rp.draw(0..3, 0..1);
+            }
+        }
+
+        // Pass 5: Crisp Native-Res World Unit Bars + Classic HUD + GPU Minimap + Frosted-Glass F12 Panel
+        if has_world && !self.tuning.photo_mode && world_end < self.batches.len() {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("hud_and_overlay"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.hdr_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            rp.set_vertex_buffer(0, self.vbuf.slice(..));
+            let mut cur_blend: Option<BlendKind> = None;
+
+            // Draw crisp native unit bars first (behind HUD/minimap/F12)
+            for b in &self.batches[overlay_batch_start..] {
+                let Some(bg) = resolve_bg(b.tex_key) else {
+                    continue;
+                };
+                if cur_blend != Some(b.blend) {
+                    match b.blend {
+                        BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
+                        BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
+                        BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
+                    }
+                    rp.set_bind_group(
+                        1,
+                        if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur },
+                        &[],
+                    );
+                    cur_blend = Some(b.blend);
+                }
+                rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
+                rp.set_bind_group(0, bg, &[]);
+                rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
+            }
+
+            // Draw HUD, Minimap, Popups, and Frosted-Glass F12 panel
+            for b in &self.batches[world_end..overlay_batch_start] {
+                let Some(bg) = resolve_bg(b.tex_key) else {
+                    continue;
+                };
+                if cur_blend != Some(b.blend) {
+                    match b.blend {
+                        BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
+                        BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
+                        BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
+                    }
+                    rp.set_bind_group(
+                        1,
+                        if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur },
+                        &[],
+                    );
+                    cur_blend = Some(b.blend);
+                }
+                rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
+                rp.set_bind_group(0, bg, &[]);
+                rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
+            }
+        }
+
+        // Pass 6: Final Composite (AMD CAS + Dual-Kawase Bloom + Vignette + Soft ACES / HDR10 -> Swapchain)
+        {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("final_composite"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &swap_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            rp.set_pipeline(&self.pipes.composite);
+            rp.set_bind_group(0, &self.targets.bg_composite, &[]);
+            rp.draw(0..3, 0..1);
+        }
+
+        self.queue.submit(std::iter::once(encoder.finish()));
+        frame.present();
+
+        if let Some(shot_path) = self.pending_shot.take() {
+            let w = self.config.width.max(1);
+            let h = self.config.height.max(1);
+            let fmt = self.config.format;
+            let shot_tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("autotest_shot_tex"),
+                size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: fmt,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+            });
+            let shot_view = shot_tex.create_view(&wgpu::TextureViewDescriptor::default());
+            let bpp = 4u32;
+            let unpadded_bpr = w * bpp;
+            let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let padded_bpr = (unpadded_bpr + align - 1) & !(align - 1);
+            let buf_size = (padded_bpr * h) as u64;
+            let staging = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("autotest_shot_staging"),
+                size: buf_size,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("autotest_shot_enc"),
+            });
+            {
+                let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("autotest_shot_composite"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &shot_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.pipes.composite);
+                rp.set_bind_group(0, &self.targets.bg_composite, &[]);
+                rp.draw(0..3, 0..1);
+            }
+            enc.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &shot_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &staging,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(padded_bpr),
+                        rows_per_image: Some(h),
+                    },
+                },
+                wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            );
+            self.queue.submit(std::iter::once(enc.finish()));
+            let slice = staging.slice(..);
+            let (tx, rx) = std::sync::mpsc::channel();
+            slice.map_async(wgpu::MapMode::Read, move |res| {
+                let _ = tx.send(res);
+            });
+            self.device.poll(wgpu::Maintain::Wait);
+            if matches!(rx.recv(), Ok(Ok(()))) {
+                let data = slice.get_mapped_range();
+                let is_bgra = matches!(
+                    fmt,
+                    wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+                );
+                let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+                for y in 0..h {
+                    let row =
+                        &data[(y * padded_bpr) as usize..(y * padded_bpr + unpadded_bpr) as usize];
+                    if is_bgra {
+                        for px in row.as_chunks::<4>().0 {
+                            rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
+                        }
+                    } else {
+                        for px in row.as_chunks::<4>().0 {
+                            rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                        }
+                    }
+                }
+                drop(data);
+                staging.unmap();
+                if let Some(parent) = std::path::Path::new(&shot_path).parent() {
+                    if !parent.as_os_str().is_empty() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                }
+                if let Ok(file) = std::fs::File::create(&shot_path) {
+                    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+                    encoder.set_color(png::ColorType::Rgba);
+                    encoder.set_depth(png::BitDepth::Eight);
+                    if let Ok(mut writer) = encoder.write_header() {
+                        let _ = writer.write_image_data(&rgba);
+                    }
+                }
+            }
+        }
+
+        self.in_game_frame = self.world_batch_end > 0;
+        self.clear_frame();
+    }
+}
