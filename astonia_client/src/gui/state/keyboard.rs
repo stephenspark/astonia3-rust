@@ -153,6 +153,9 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
                 return true;
             }
             cmd_proc(CMD_RETURN);
+            if render_cfg().action_keys != 0 {
+                with_render_cfg(|c| c.chat_focused = 0);
+            }
             true
         }
         VK_DELETE => {

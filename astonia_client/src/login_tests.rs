@@ -97,3 +97,35 @@ fn layouts_fit_within_safe_bounds_across_aspect_ratios() {
         assert!(dl.btn_cancel.x + dl.btn_cancel.w < dl.btn_confirm_delete.x);
     }
 }
+
+#[test]
+fn handle_key_consumes_only_control_keys_so_typing_reaches_handle_char() {
+    let mut st = LoginState {
+        username: "Ab".to_string(),
+        mode: LoginMode::Login,
+        focus: LoginField::Username,
+        ..Default::default()
+    };
+    // Printable character keys must return false so app.rs calls handle_char()
+    assert!(!st.handle_key(b'C' as u32, false, false));
+    assert!(!st.handle_key(b'1' as u32, false, false));
+    st.handle_char(b'c' as u32);
+    assert_eq!(st.username, "Abc");
+
+    // Control keys must return true and mutate state
+    assert!(st.handle_key(0x08, false, false)); // VK_BACK
+    assert_eq!(st.username, "Ab");
+    assert!(st.handle_key(0x09, false, false)); // VK_TAB
+    assert_eq!(st.focus, LoginField::Password);
+
+    // Same contract in CreateCharacter & DeleteCharacter modes
+    st.mode = LoginMode::CreateCharacter;
+    assert!(!st.handle_key(b'Z' as u32, false, false));
+    assert!(st.handle_key(0x25, false, false)); // VK_LEFT toggles class
+    assert!(st.handle_key(0x09, false, false)); // VK_TAB
+
+    st.mode = LoginMode::DeleteCharacter;
+    assert!(!st.handle_key(b'Z' as u32, false, false));
+    assert!(st.handle_key(0x1B, false, false)); // VK_ESCAPE returns to Login
+    assert_eq!(st.mode, LoginMode::Login);
+}

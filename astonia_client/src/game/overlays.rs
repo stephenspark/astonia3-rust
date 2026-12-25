@@ -399,7 +399,7 @@ pub fn display_game_names() {
                 let scrx = ms.mapaddx + q.cx;
                 let scry = ms.mapaddy + q.cy;
 
-                if cell.rlight == 0 || cell.rlight >= 14 {
+                if cell.rlight == 0 || cell.rlight <= 1 {
                     continue;
                 }
                 if cell.csprite == 0 {

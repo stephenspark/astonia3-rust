@@ -91,6 +91,25 @@ fn phase3_packet_lengths_match_client() {
     let mut enc = FrameEncoder::new();
     enc.push_tickrate(astonia_proto::TICKS as u8);
     assert_eq!(enc.pending_bytes(), &[SV_TICKRATE, 60]);
+
+    let mut enc = FrameEncoder::new();
+    enc.push_sound(SFX_CLASH1, -450, 760);
+    assert_eq!(enc.pending_bytes().len(), 13);
+    assert_eq!(enc.pending_bytes()[0], astonia_proto::SV_SPECIAL);
+    assert_eq!(u32::from_le_bytes(enc.pending_bytes()[1..5].try_into().unwrap()), SFX_CLASH1);
+    assert_eq!(i32::from_le_bytes(enc.pending_bytes()[5..9].try_into().unwrap()), -450);
+    assert_eq!(i32::from_le_bytes(enc.pending_bytes()[9..13].try_into().unwrap()), 760);
+}
+
+#[test]
+fn sound_vol_pan_attenuates_pans_isometrically_and_culls_far_sources() {
+    assert_eq!(sound_vol_pan(100, 100, 100, 100), Some((0, 0)));
+    let (v_right, p_right) = sound_vol_pan(100, 100, 105, 95).unwrap();
+    assert!(v_right < 0 && p_right > 0);
+    let (v_left, p_left) = sound_vol_pan(100, 100, 95, 105).unwrap();
+    assert_eq!(v_left, v_right);
+    assert_eq!(p_left, -p_right);
+    assert_eq!(sound_vol_pan(100, 100, 130, 100), None);
 }
 
 #[test]

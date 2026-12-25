@@ -18,13 +18,51 @@ use astonia_proto::{
     SV_MIL_EXP, SV_MIRROR, SV_NAME, SV_PING, SV_PRICE, SV_PROF, SV_QUESTLOG, SV_REALTIME,
     SV_SCROLL_DOWN, SV_SCROLL_LEFT, SV_SCROLL_LEFTDOWN, SV_SCROLL_LEFTUP, SV_SCROLL_RIGHT,
     SV_SCROLL_RIGHTDOWN, SV_SCROLL_RIGHTUP, SV_SCROLL_UP, SV_SETCITEM, SV_SETHP, SV_SETITEM,
-    SV_SETMANA, SV_SETORIGIN, SV_SETRAGE, SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SPEEDMODE,
-    SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT, V_LIGHT, V_MAX,
+    SV_SETMANA, SV_SETORIGIN, SV_SETRAGE, SV_SETTICK, SV_SETVAL0, SV_SETVAL1, SV_SPECIAL,
+    SV_SPEEDMODE, SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT, V_LIGHT, V_MAX,
 };
 use flate2::{Compress, Compression, FlushCompress, Status};
 
 use crate::db::CharacterRecord;
 use crate::world::{ActiveEffect, World};
+
+// Verified `assets/sound.pak` clip IDs (inspected directly from the original archive).
+pub const SFX_DOOR_CLOSE: u32 = 2;
+pub const SFX_DOOR_OPEN: u32 = 3;
+pub const SFX_DEATH_MALE: u32 = 4;
+pub const SFX_FIREBALL: u32 = 5;
+pub const SFX_EXPLODE: u32 = 6;
+pub const SFX_HIT: u32 = 7;
+pub const SFX_PARRY: u32 = 8;
+pub const SFX_HURT_MALE: u32 = 9;
+pub const SFX_TELEPORT: u32 = 10;
+pub const SFX_PICKUP1: u32 = 14;
+pub const SFX_BUFF: u32 = 29;
+pub const SFX_LIGHTNING: u32 = 30;
+pub const SFX_FREEZE: u32 = 31;
+pub const SFX_HURT_FEMALE: u32 = 32;
+pub const SFX_DEATH_FEMALE: u32 = 33;
+pub const SFX_CLASH1: u32 = 34;
+pub const SFX_CLASH2: u32 = 35;
+pub const SFX_WARCRY: u32 = 39;
+pub const SFX_CHIME: u32 = 41;
+pub const SFX_SWITCH: u32 = 42;
+pub const SFX_POTION1: u32 = 44;
+
+/// Compute DirectSound `(vol, pan)` from listener `(lx, ly)` to source `(sx, sy)`.
+/// Returns `None` if the sound is beyond earshot (22 tiles).
+pub fn sound_vol_pan(lx: i32, ly: i32, sx: i32, sy: i32) -> Option<(i32, i32)> {
+    let dx = sx - lx;
+    let dy = sy - ly;
+    let dist = ((dx * dx + dy * dy) as f32).sqrt();
+    if dist > 22.0 {
+        return None;
+    }
+    let vol = (-(dist * 130.0) as i32).clamp(-3200, 0);
+    // Isometric screen +X maps to (+1, -1) in tile space.
+    let pan = ((dx - dy) * 190).clamp(-3000, 3000);
+    Some((vol, pan))
+}
 
 pub struct FrameEncoder {
     zlib: Compress,
@@ -117,6 +155,15 @@ impl FrameEncoder {
         self.mark_cmd_boundary();
         self.pending.push(SV_PING);
         self.pending.extend_from_slice(&ts.to_le_bytes());
+    }
+
+    /// Trigger a `sound.pak` SFX via `[SV_SPECIAL, id, vol, pan]` (13 bytes).
+    pub fn push_sound(&mut self, sound_id: u32, vol: i32, pan: i32) {
+        self.mark_cmd_boundary();
+        self.pending.push(SV_SPECIAL);
+        self.pending.extend_from_slice(&sound_id.to_le_bytes());
+        self.pending.extend_from_slice(&vol.clamp(-9999, 0).to_le_bytes());
+        self.pending.extend_from_slice(&pan.clamp(-9999, 9999).to_le_bytes());
     }
 
     pub fn push_val(&mut self, which: u8, idx: u8, val: i16) {

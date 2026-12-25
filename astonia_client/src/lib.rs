@@ -1192,12 +1192,13 @@ pub fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     }
 }
 
-pub fn hd_login_key(vk: u32, shift: i32, ctrl: i32) {
+pub fn hd_login_key(vk: u32, shift: i32, ctrl: i32) -> bool {
     if let Ok(mut st) = login_cell().lock() {
         if st.active {
-            st.handle_key(vk, shift != 0, ctrl != 0);
+            return st.handle_key(vk, shift != 0, ctrl != 0);
         }
     }
+    false
 }
 
 pub fn hd_login_char(ch: u32) {

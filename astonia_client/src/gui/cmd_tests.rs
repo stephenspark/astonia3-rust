@@ -36,3 +36,19 @@ fn update_user_keys_propagates_to_all_three_modifier_groups() {
     APP.with_borrow_mut(|app| app.user_keys = saved);
     update_user_keys();
 }
+
+#[test]
+fn cmd_proc_return_submits_and_clears_cmdline() {
+    CMD_STATE.with_borrow_mut(|st| {
+        st.cmdline.fill(0);
+        st.cmdline[..5].copy_from_slice(b"hello");
+        st.cmdcursor = 5;
+        st.history.clear();
+    });
+    cmd_proc(CMD_RETURN);
+    CMD_STATE.with_borrow(|st| {
+        assert_eq!(st.cmdline[0], 0);
+        assert_eq!(st.cmdcursor, 0);
+        assert_eq!(st.history.first().map(Vec::as_slice), Some(&b"hello"[..]));
+    });
+}

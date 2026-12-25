@@ -24,6 +24,7 @@ const MAPDY: usize = DIST * 2 + 1;
 const MAXCMDLINE: usize = 199;
 const MAXHIST: usize = 20;
 
+const CMD_RETURN: i32 = 256;
 const CMD_DELETE: i32 = 257;
 const CMD_BACK: i32 = 258;
 const CMD_LEFT: i32 = 259;
@@ -331,7 +332,7 @@ unsafe fn cmd_end_pos(cl: &[u8; MAXCMDLINE + 1]) -> usize {
 
 pub fn cmd_proc(key: i32) {
     unsafe {
-        if key == 13 {
+        if key == 13 || key == CMD_RETURN {
             let mut cl_copy = CMD_STATE.with_borrow(|st| st.cmdline);
             if client_cmd(cl_copy.as_mut_ptr() as *mut c_char) == 0 && cl_copy[0] != 0 {
                 cmd_text(cl_copy.as_ptr() as *const c_char);

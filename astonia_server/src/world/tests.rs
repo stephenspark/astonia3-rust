@@ -552,6 +552,89 @@ fn spells_blocked_by_walls_and_cover_all_ten() {
 }
 
 #[test]
+fn spell_effect_durations_match_60hz_and_projectile_speed() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    let mut mage = make_test_char(2, 10);
+    mage.x = 10;
+    mage.y = 10;
+    World::recalc_char_stats(&mut mage, &rates, 0);
+    mage.mana = mage.max_mana;
+    let t0 = 1000u32;
+
+    // Ball traveling 10 tiles at step=128 (8 legacy ticks/tile) must live 80 legacy ticks = 200 @ 60 Hz.
+    world.cast_spell(
+        &mut mage,
+        100,
+        SpellCast::Ball { x: 20, y: 10, target_cn: None },
+        &rates,
+        t0,
+        &mut bless,
+    );
+    let ball = world.effects.iter().find(|e| e.words[1] == CEF_BALL).unwrap();
+    assert_eq!(ball.expires_at_tick, t0 + ticks_from_legacy(80));
+
+    // Flash orbiting orb must live 8 full seconds (not 0.75s).
+    world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0, &mut bless);
+    let flash = world.effects.iter().find(|e| e.words[1] == CEF_FLASH).unwrap();
+    assert_eq!(flash.expires_at_tick, t0 + 8 * TICKS);
+
+    // Warcry graphic must match its 3s stun duration.
+    let mut war = make_test_char(1, 10);
+    war.x = 10;
+    war.y = 10;
+    World::recalc_char_stats(&mut war, &rates, 0);
+    war.endurance = war.max_endurance;
+    world.cast_spell(&mut war, 101, SpellCast::Warcry, &rates, t0, &mut bless);
+    let wc = world.effects.iter().find(|e| e.words[1] == CEF_WARCRY).unwrap();
+    assert_eq!(wc.expires_at_tick, t0 + 3 * TICKS);
+}
+
+#[test]
+fn class_restrictions_block_mage_warcry_and_warrior_spells() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    let mut mage = make_test_char(2, 10);
+    World::recalc_char_stats(&mut mage, &rates, 0);
+    mage.endurance = mage.max_endurance;
+    let mage_end_before = mage.endurance;
+    assert_eq!(mage.eff_values[V_WARCRY], 0);
+    let (msgs, anim, _) =
+        world.cast_spell(&mut mage, 100, SpellCast::Warcry, &rates, 100, &mut bless);
+    assert_eq!(anim, AC_IDLE);
+    assert_eq!(mage.endurance, mage_end_before);
+    assert!(msgs[0].contains("do not know Warcry"));
+
+    let mut war = make_test_char(1, 10);
+    World::recalc_char_stats(&mut war, &rates, 0);
+    war.mana = 20;
+    war.max_mana = 20;
+    war.endurance = war.max_endurance;
+    let war_end_before = war.endurance;
+    for spell in [
+        SpellCast::Fireball { x: 12, y: 12, target_cn: None },
+        SpellCast::Ball { x: 12, y: 12, target_cn: None },
+        SpellCast::Flash,
+        SpellCast::Freeze,
+        SpellCast::Heal,
+        SpellCast::Bless,
+        SpellCast::MagicShield,
+        SpellCast::Pulse,
+        SpellCast::FireRing,
+    ] {
+        let (_, anim, _) = world.cast_spell(&mut war, 101, spell, &rates, 101, &mut bless);
+        assert_eq!(anim, AC_IDLE, "Warrior must not cast {spell:?}");
+    }
+    let (_, anim, _) = world.cast_spell(&mut war, 101, SpellCast::Warcry, &rates, 102, &mut bless);
+    assert_eq!(anim, AC_WARCRY);
+    assert_eq!(war.endurance, war_end_before - 4);
+}
+
+#[test]
 fn faction_group_helper_aggro_and_target_tracking() {
     let mut world = test_world();
     let rates = WorldRates::default();
@@ -682,6 +765,34 @@ fn driver_26_zombie_is_hostile_and_driver_129_berry_plant_gathers() {
     let out = world.use_world_item(&mut ch, 20, 20, &rates, 100);
     assert!(matches!(out, WorldUseOutcome::Messages(m) if m[0].contains("Brown berry")));
     assert!(ch.inventory.iter().flatten().any(|it| it.template_key == "lizard_brown_berry"));
+}
+
+#[test]
+fn hostile_npc_aggros_within_los_and_not_through_walls() {
+    let mut world = test_world();
+    let mut tpl = CharTemplate {
+        key: "wood_thief_test".into(),
+        name: "Thief".into(),
+        flags: astonia_proto::CF_RESPAWN,
+        driver: 7,
+        arg: "aggressive=1;helper=1;startdist=20;chardist=0;stopdist=50;".into(),
+        ..CharTemplate::default()
+    };
+    tpl.base_values[V_HP] = 10;
+    let cn = world.spawn_npc_from_template(&tpl, 10, 10);
+    let idx = world.npc_idx_by_cn(cn).unwrap();
+    assert_eq!(world.npcs[idx].aggro_dist, 20);
+
+    // Solid wall between NPC (10,10) and player (16,10) blocks aggro.
+    let w = world.map.width;
+    world.map.tiles[13 + 10 * w].flags |= astonia_proto::MF_SIGHTBLOCK;
+    world.tick_npcs(100, &[(101, 16, 10)]);
+    assert_eq!(world.npcs[idx].x, 10, "NPC must not aggro through sight-blocking wall");
+
+    // Once the wall is cleared and player is within startdist (6 <= 20), NPC chases.
+    world.map.tiles[13 + 10 * w].flags &= !astonia_proto::MF_SIGHTBLOCK;
+    world.tick_npcs(101, &[(101, 16, 10)]);
+    assert!(world.npcs[idx].x > 10, "NPC should chase player inside LOS and startdist");
 }
 
 #[test]

@@ -175,7 +175,9 @@ impl World {
                 ch.mana -= 3;
                 if (ix, iy) != (ch.x, ch.y) {
                     let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
-                    let flight = ticks_from_legacy((dist * 2).clamp(4, 24));
+                    // Client `trans_x/trans_y` advances `CEF_BALL` at `step = 128` (1/8 tile per
+                    // legacy 24 Hz tick), so full travel takes `dist * 8` legacy ticks.
+                    let flight = ticks_from_legacy((dist * 8).clamp(8, 128));
                     self.spawn_char_effect(
                         CEF_BALL,
                         &[tick as i32, ch.x, ch.y, ix, iy],
@@ -201,7 +203,7 @@ impl World {
                     self.spawn_char_effect(
                         CEF_STRIKE,
                         &[ncn as i32, ix, iy],
-                        tick + ticks_from_legacy(14),
+                        tick + ticks_from_legacy(24),
                     );
                     let (dmsgs, k) =
                         self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
@@ -227,11 +229,7 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 3;
-                self.spawn_char_effect(
-                    CEF_FLASH,
-                    &[caster_cn as i32],
-                    tick + ticks_from_legacy(18),
-                );
+                self.spawn_char_effect(CEF_FLASH, &[caster_cn as i32], tick + 8 * TICKS);
                 let dmg = 5 + ch.eff_values[V_FLASH] as i32;
                 let targets: Vec<(usize, u16)> = self
                     .npcs
@@ -251,7 +249,7 @@ impl World {
                     self.spawn_char_effect(
                         CEF_STRIKE,
                         &[ncn as i32, ch.x, ch.y],
-                        tick + ticks_from_legacy(14),
+                        tick + ticks_from_legacy(18),
                     );
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Lightning", rates, tick);
                     msgs.extend(dmsgs);
@@ -307,16 +305,15 @@ impl World {
                 (msgs, AC_FREEZE, kills)
             }
             SpellCast::Warcry => {
+                if ch.eff_values[V_WARCRY] <= 0 {
+                    return (vec!["You do not know Warcry.".into()], AC_IDLE, kills);
+                }
                 if ch.endurance < 4 {
                     return (vec!["Not enough endurance.".into()], AC_IDLE, kills);
                 }
                 ch.endurance -= 4;
                 let until = tick + 3 * TICKS;
-                self.spawn_char_effect(
-                    CEF_WARCRY,
-                    &[caster_cn as i32, until as i32],
-                    tick + ticks_from_legacy(36),
-                );
+                self.spawn_char_effect(CEF_WARCRY, &[caster_cn as i32, until as i32], until);
                 let mut stunned_cns = Vec::new();
                 for npc in &mut self.npcs {
                     if npc.is_alive()
@@ -339,11 +336,7 @@ impl World {
                 }
                 let count = stunned_cns.len();
                 for ncn in stunned_cns {
-                    self.spawn_char_effect(
-                        CEF_WARCRY,
-                        &[ncn as i32, until as i32],
-                        tick + ticks_from_legacy(36),
-                    );
+                    self.spawn_char_effect(CEF_WARCRY, &[ncn as i32, until as i32], until);
                 }
                 msgs.push(format!("\u{00B0}c5You roar a Warcry! {count} enemy(s) stunned."));
                 (msgs, AC_WARCRY, kills)

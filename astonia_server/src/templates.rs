@@ -108,7 +108,19 @@ impl CharTemplate {
     }
 
     pub fn aggro_dist(&self) -> i32 {
-        self.arg_int("chardist").unwrap_or(8).clamp(0, 24)
+        let chardist = self.arg_int("chardist").unwrap_or(0);
+        if chardist > 0 {
+            return chardist.clamp(0, 24);
+        }
+        let startdist = self.arg_int("startdist").unwrap_or(0);
+        if startdist > 0 {
+            return startdist.clamp(0, 24);
+        }
+        if self.arg_int("chardist").is_some() || self.arg_int("startdist").is_some() {
+            0
+        } else {
+            8
+        }
     }
 
     pub fn stop_dist(&self) -> i32 {
@@ -538,5 +550,33 @@ mod tests {
         }
         assert_eq!(loaded_items, 4210);
         assert_eq!(loaded_chars, 1282);
+    }
+
+    #[test]
+    fn aggro_dist_uses_startdist_when_chardist_is_zero() {
+        let thief = CharTemplate {
+            arg: "aggressive=1;helper=1;scavenger=0;startdist=20;chardist=0;stopdist=50;".into(),
+            ..CharTemplate::default()
+        };
+        assert_eq!(thief.aggro_dist(), 20);
+
+        let guard = CharTemplate {
+            arg: "aggressive=1;helper=0;scavenger=20;startdist=0;chardist=24;stopdist=40;".into(),
+            ..CharTemplate::default()
+        };
+        assert_eq!(guard.aggro_dist(), 24);
+
+        let far = CharTemplate {
+            arg: "aggressive=1;startdist=30;chardist=0;stopdist=60;".into(),
+            ..CharTemplate::default()
+        };
+        assert_eq!(far.aggro_dist(), 24);
+
+        let unset = CharTemplate::default();
+        assert_eq!(unset.aggro_dist(), 8);
+
+        let zero_both =
+            CharTemplate { arg: "startdist=0;chardist=0;".into(), ..CharTemplate::default() };
+        assert_eq!(zero_both.aggro_dist(), 0);
     }
 }

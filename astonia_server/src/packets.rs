@@ -7,6 +7,11 @@ use crate::db::{QuestState, SqliteStore, Store};
 use crate::items::format_item_look;
 use crate::quests::{QuestCatalog, QuestOutcome};
 use crate::session::*;
+use crate::wire::{
+    sound_vol_pan, SFX_BUFF, SFX_CHIME, SFX_CLASH1, SFX_CLASH2, SFX_DEATH_MALE, SFX_DOOR_CLOSE,
+    SFX_DOOR_OPEN, SFX_FIREBALL, SFX_FREEZE, SFX_HIT, SFX_LIGHTNING, SFX_PARRY, SFX_PICKUP1,
+    SFX_POTION1, SFX_SWITCH, SFX_TELEPORT, SFX_WARCRY,
+};
 use crate::world::{
     open_depot_window, open_merchant_store, PlayerIntent, SpellCast, StepActionOutcome, World,
     WorldUseOutcome, SPAWN_X, SPAWN_Y,
@@ -130,6 +135,7 @@ pub(crate) fn consume_client_commands(
                     match World::use_inventory_item(ch, slot, &world.templates) {
                         Ok((msg, teleported)) => {
                             sess.enc.push_text(&msg);
+                            sess.enc.push_sound(SFX_POTION1 + (tick % 3), -180, 0);
                             if teleported {
                                 transition_player_zone(
                                     sess, zones, store, 1, SPAWN_X, SPAWN_Y, None,
@@ -317,6 +323,16 @@ pub(crate) fn consume_client_commands(
                         sess.enc.push_text(&m);
                     }
                     if anim != AC_IDLE {
+                        let sid = match op {
+                            CL_HEAL => SFX_CHIME,
+                            CL_BLESS | CL_MAGICSHIELD | CL_PULSE => SFX_BUFF,
+                            CL_FIREBALL => SFX_FIREBALL,
+                            CL_BALL | CL_FLASH => SFX_LIGHTNING,
+                            CL_FREEZE => SFX_FREEZE,
+                            CL_WARCRY => SFX_WARCRY,
+                            _ => SFX_BUFF,
+                        };
+                        sess.enc.push_sound(sid, -150, 0);
                         let d = ticks_from_legacy(10);
                         sess.action = anim;
                         sess.duration = d as u8;
@@ -548,7 +564,16 @@ pub(crate) fn step_player_intent(
                 }
                 PlayerIntent::TakeItem(x, y) => {
                     match world.player_take_item(ch, x, y) {
-                        Ok(m) => sess.enc.push_text(&m),
+                        Ok(m) => {
+                            sess.enc.push_text(&m);
+                            if let Some((v, p)) = sound_vol_pan(ch.x, ch.y, x, y) {
+                                sess.enc.push_sound(
+                                    SFX_PICKUP1 + (tick % 3),
+                                    (v - 350).max(-3200),
+                                    p,
+                                );
+                            }
+                        }
                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                     }
                     sess.intent = PlayerIntent::Idle;
@@ -561,9 +586,45 @@ pub(crate) fn step_player_intent(
                     sess.intent = PlayerIntent::Idle;
                 }
                 PlayerIntent::UseItem(x, y) => {
+                    let prev_item_meta = world.items.get(&(x, y)).map(|wi| {
+                        (
+                            wi.item.driver,
+                            (wi.item.flags & astonia_proto::IF_DOOR) != 0,
+                            wi.is_door_open,
+                        )
+                    });
                     match world.use_world_item(ch, x, y, rates, tick) {
-                        WorldUseOutcome::None => {}
+                        WorldUseOutcome::None => {
+                            if let Some((drv, is_door, was_open)) = prev_item_meta {
+                                if drv == 2 || is_door {
+                                    let now_open = world
+                                        .items
+                                        .get(&(x, y))
+                                        .map(|wi| wi.is_door_open)
+                                        .unwrap_or(was_open);
+                                    if now_open != was_open {
+                                        let sid =
+                                            if now_open { SFX_DOOR_OPEN } else { SFX_DOOR_CLOSE };
+                                        if let Some((v, p)) = sound_vol_pan(ch.x, ch.y, x, y) {
+                                            sess.enc.push_sound(sid, v, p);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         WorldUseOutcome::Messages(msgs) => {
+                            if let Some((drv, _, _)) = prev_item_meta {
+                                let sid = match drv {
+                                    6 => Some(SFX_SWITCH),
+                                    5 => Some(SFX_DOOR_OPEN),
+                                    _ => None,
+                                };
+                                if let (Some(id), Some((v, p))) =
+                                    (sid, sound_vol_pan(ch.x, ch.y, x, y))
+                                {
+                                    sess.enc.push_sound(id, v, p);
+                                }
+                            }
                             for m in msgs {
                                 sess.enc.push_text(&m);
                             }
@@ -572,14 +633,17 @@ pub(crate) fn step_player_intent(
                             pending_tp = Some((area, x, y, msg));
                         }
                         WorldUseOutcome::OpenTeleportMap => {
+                            sess.enc.push_sound(SFX_TELEPORT, -350, 0);
                             let mask = teleport_unlock_mask();
                             sess.enc.push_teleport(&mask);
                         }
                         WorldUseOutcome::OpenDepot => {
+                            sess.enc.push_sound(SFX_DOOR_OPEN, -250, 0);
                             sess.container = OpenContainer::Depot;
                             open_depot_window(&mut sess.enc, ch);
                         }
                         WorldUseOutcome::ShrineUsed(msg) => {
+                            sess.enc.push_sound(SFX_BUFF, -150, 0);
                             sess.enc.push_text(&msg);
                             let _ = store.save_character(ch);
                             pending_shrine_refresh = true;
@@ -594,8 +658,26 @@ pub(crate) fn step_player_intent(
                 }
                 PlayerIntent::AttackNpc(cn) => {
                     if sess.combat_cooldown == 0 {
+                        let tpos = world.npc_by_cn(cn).map(|n| (n.x, n.y)).unwrap_or((ch.x, ch.y));
                         let (msgs, anim, killed) =
                             world.player_melee_attack(ch, sess.cn, cn, &mut sess.rage, rates, tick);
+                        if anim != AC_IDLE {
+                            let (v, p) =
+                                sound_vol_pan(ch.x, ch.y, tpos.0, tpos.1).unwrap_or((-200, 0));
+                            if !killed.is_empty() {
+                                sess.enc.push_sound(SFX_HIT, v, p);
+                                sess.enc.push_sound(SFX_DEATH_MALE, (v - 150).max(-3200), p);
+                            } else if !msgs.is_empty() {
+                                sess.enc.push_sound(SFX_HIT, v, p);
+                            } else {
+                                let sid = match tick % 3 {
+                                    0 => SFX_PARRY,
+                                    1 => SFX_CLASH1,
+                                    _ => SFX_CLASH2,
+                                };
+                                sess.enc.push_sound(sid, v, p);
+                            }
+                        }
                         for m in msgs {
                             sess.enc.push_text(&m);
                         }

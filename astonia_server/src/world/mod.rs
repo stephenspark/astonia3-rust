@@ -21,7 +21,7 @@ use astonia_proto::{
     V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_ENDURANCE, V_FIREBALL,
     V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE,
     V_PARRY, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_STAFF, V_STR, V_SURROUND, V_SWORD,
-    V_TACTICS, V_TWOHAND, V_WEAPON, V_WIS, WN_RHAND,
+    V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
 };
 
 use crate::db::CharacterRecord;
@@ -100,14 +100,14 @@ impl WorldNpc {
     }
 
     pub fn hp_pct(&self) -> u8 {
-        ((self.hp.max(0) * 255) / self.max_hp.max(1)).clamp(0, 255) as u8
+        ((self.hp.max(0) * 100) / self.max_hp.max(1)).clamp(0, 100) as u8
     }
 
     pub fn mana_pct(&self) -> u8 {
         if self.max_mana <= 0 {
             0
         } else {
-            ((self.mana.max(0) * 255) / self.max_mana.max(1)).clamp(0, 255) as u8
+            ((self.mana.max(0) * 100) / self.max_mana.max(1)).clamp(0, 100) as u8
         }
     }
 }

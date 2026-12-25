@@ -84,14 +84,14 @@ impl CompanionState {
     }
 
     pub fn hp_pct(&self) -> u8 {
-        ((self.hp.max(0) * 255) / self.max_hp.max(1)).clamp(0, 255) as u8
+        ((self.hp.max(0) * 100) / self.max_hp.max(1)).clamp(0, 100) as u8
     }
 
     pub fn mana_pct(&self) -> u8 {
         if self.max_mana <= 0 {
             0
         } else {
-            ((self.mana.max(0) * 255) / self.max_mana.max(1)).clamp(0, 255) as u8
+            ((self.mana.max(0) * 100) / self.max_mana.max(1)).clamp(0, 100) as u8
         }
     }
 
@@ -99,7 +99,7 @@ impl CompanionState {
         if self.max_shield <= 0 || self.shield <= 0 {
             0
         } else {
-            ((self.shield * 255) / self.max_shield.max(1)).clamp(0, 255) as u8
+            ((self.shield * 100) / self.max_shield.max(1)).clamp(0, 100) as u8
         }
     }
 

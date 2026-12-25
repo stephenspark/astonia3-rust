@@ -9,7 +9,7 @@ use crate::companion::CompanionState;
 use crate::db::{CharacterRecord, QuestState, SqliteStore, Store};
 use crate::items::ItemInstance;
 use crate::quests::QuestCatalog;
-use crate::wire::{ClientViewport, FrameEncoder};
+use crate::wire::{ClientViewport, FrameEncoder, SFX_CHIME, SFX_TELEPORT};
 use crate::world::{PlayerIntent, World};
 use crate::zones::ZoneManager;
 use astonia_proto::{
@@ -274,6 +274,7 @@ pub(crate) fn complete_quest_rewards(
     }
     reward_line.push('.');
     sess.enc.push_text(&reward_line);
+    sess.enc.push_sound(SFX_CHIME, -150, 0);
     send_questlog(sess, store, quests);
 }
 
@@ -308,6 +309,7 @@ pub(crate) fn transition_player_zone(
         let _ = store.save_character(ch);
     }
     sess.vp.clear_cells(&mut sess.enc);
+    sess.enc.push_sound(SFX_TELEPORT, -250, 0);
     if let Some(m) = msg {
         sess.enc.push_text(m);
     }

@@ -379,12 +379,11 @@ pub fn handle_key_down(vk: i32) -> bool {
             hd_login_sync_display(dd_cfg().windowed, render_cfg().widescreen);
             return true;
         }
-        hd_login_key(
+        return hd_login_key(
             vk as u32,
             if platform::shift_down() { 1 } else { 0 },
             if platform::ctrl_down() { 1 } else { 0 },
         );
-        return true;
     }
 
     if vk == VK_F5 {

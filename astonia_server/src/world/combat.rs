@@ -366,7 +366,12 @@ impl World {
                     .filter_map(|&(pcn, px, py)| {
                         let dist = (px - nx).abs().max((py - ny).abs());
                         let leash = (px - hx).abs().max((py - hy).abs());
-                        if dist <= aggro && leash <= stop_d {
+                        if dist <= aggro
+                            && leash <= stop_d
+                            && self
+                                .map
+                                .has_los(nx, ny, px, py, |bx, by| self.tile_blocks_sight(bx, by))
+                        {
                             Some((dist, pcn, px, py))
                         } else {
                             None

@@ -1064,9 +1064,9 @@ impl LoginState {
         });
     }
 
-    pub fn handle_key(&mut self, vk: u32, shift: bool, ctrl: bool) {
+    pub fn handle_key(&mut self, vk: u32, shift: bool, ctrl: bool) -> bool {
         if self.pending != PendingAction::None {
-            return;
+            return true;
         }
         const VK_BACK: u32 = 0x08;
         const VK_TAB: u32 = 0x09;
@@ -1080,8 +1080,14 @@ impl LoginState {
 
         match self.mode {
             LoginMode::Login => match vk {
-                VK_RETURN => self.try_submit(),
-                VK_ESCAPE => self.cancel(),
+                VK_RETURN => {
+                    self.try_submit();
+                    true
+                }
+                VK_ESCAPE => {
+                    self.cancel();
+                    true
+                }
                 VK_TAB => {
                     self.focus = if shift {
                         match self.focus {
@@ -1096,6 +1102,7 @@ impl LoginState {
                             LoginField::Server => LoginField::Username,
                         }
                     };
+                    true
                 }
                 VK_BACK => {
                     self.error_msg.clear();
@@ -1105,11 +1112,13 @@ impl LoginState {
                     } else {
                         s.pop();
                     }
+                    true
                 }
                 VK_DELETE => {
                     self.error_msg.clear();
                     let (s, _) = self.active_login_field_mut();
                     s.clear();
+                    true
                 }
                 0x56 if ctrl => {
                     if let Some(clip) = crate::platform::read_clipboard_text() {
@@ -1124,18 +1133,26 @@ impl LoginState {
                             }
                         }
                     }
+                    true
                 }
-                _ => {}
+                _ => false,
             },
             LoginMode::CreateCharacter => match vk {
-                VK_RETURN => self.try_create(),
-                VK_ESCAPE => self.mode = LoginMode::Login,
+                VK_RETURN => {
+                    self.try_create();
+                    true
+                }
+                VK_ESCAPE => {
+                    self.mode = LoginMode::Login;
+                    true
+                }
                 VK_LEFT | VK_RIGHT => {
                     self.create_class = if self.create_class == CharClass::Warrior {
                         CharClass::Mage
                     } else {
                         CharClass::Warrior
                     };
+                    true
                 }
                 VK_UP | VK_DOWN => {
                     self.create_gender = if self.create_gender == CharGender::Male {
@@ -1143,6 +1160,7 @@ impl LoginState {
                     } else {
                         CharGender::Male
                     };
+                    true
                 }
                 VK_TAB => {
                     self.create_focus = if shift {
@@ -1158,6 +1176,7 @@ impl LoginState {
                             CreateField::Email => CreateField::Name,
                         }
                     };
+                    true
                 }
                 VK_BACK => {
                     self.create_error.clear();
@@ -1168,12 +1187,14 @@ impl LoginState {
                     } else {
                         s.pop();
                     }
+                    true
                 }
                 VK_DELETE => {
                     self.create_error.clear();
                     self.create_error_field = None;
                     let (s, _, _) = self.active_create_field_mut();
                     s.clear();
+                    true
                 }
                 0x56 if ctrl => {
                     if let Some(clip) = crate::platform::read_clipboard_text() {
@@ -1194,16 +1215,21 @@ impl LoginState {
                             }
                         }
                     }
+                    true
                 }
-                _ => {}
+                _ => false,
             },
             LoginMode::DeleteCharacter => match vk {
                 VK_RETURN => {
                     if self.is_delete_armed() {
                         self.try_delete();
                     }
+                    true
                 }
-                VK_ESCAPE => self.mode = LoginMode::Login,
+                VK_ESCAPE => {
+                    self.mode = LoginMode::Login;
+                    true
+                }
                 VK_TAB => {
                     self.delete_focus = if shift {
                         match self.delete_focus {
@@ -1218,6 +1244,7 @@ impl LoginState {
                             DeleteField::ConfirmName => DeleteField::Name,
                         }
                     };
+                    true
                 }
                 VK_BACK => {
                     self.delete_error.clear();
@@ -1227,11 +1254,13 @@ impl LoginState {
                     } else {
                         s.pop();
                     }
+                    true
                 }
                 VK_DELETE => {
                     self.delete_error.clear();
                     let (s, _, _) = self.active_delete_field_mut();
                     s.clear();
+                    true
                 }
                 0x56 if ctrl => {
                     if let Some(clip) = crate::platform::read_clipboard_text() {
@@ -1251,8 +1280,9 @@ impl LoginState {
                             }
                         }
                     }
+                    true
                 }
-                _ => {}
+                _ => false,
             },
         }
     }

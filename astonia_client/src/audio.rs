@@ -944,6 +944,8 @@ struct AudioEngine {
     mixer: Arc<Mutex<MixerState>>,
     cache: Vec<CachedSound>,
     mix_freq: u32,
+    next_mood_at: std::time::Instant,
+    mood_rng: u32,
 }
 
 unsafe impl Send for AudioEngine {}
@@ -1221,7 +1223,14 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     }
 
     if let Ok(mut guard) = audio_cell().lock() {
-        *guard = Some(AudioEngine { _stream: Some(stream), mixer, cache, mix_freq });
+        *guard = Some(AudioEngine {
+            _stream: Some(stream),
+            mixer,
+            cache,
+            mix_freq,
+            next_mood_at: std::time::Instant::now() + std::time::Duration::from_secs(3),
+            mood_rng: 0xA357_91D3,
+        });
     }
     0
 }
@@ -1332,7 +1341,58 @@ pub fn sound_adjust_music_volume(delta_pct: i32) {
     set_music_vol(get_music_vol() + delta_pct);
 }
 
-pub fn sound_mood() {}
+pub fn sound_mood() {
+    if APP.with_borrow(|app| app.enable_sound) == 0 {
+        return;
+    }
+    let now = std::time::Instant::now();
+    let (nr, vol, pan) = {
+        let Ok(mut guard) = audio_cell().lock() else {
+            return;
+        };
+        let Some(eng) = guard.as_mut() else {
+            return;
+        };
+        if now < eng.next_mood_at {
+            return;
+        }
+        let mut next_u32 = || {
+            let mut x = eng.mood_rng;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            eng.mood_rng = x;
+            x
+        };
+        let delay_ms = 5500 + (next_u32() % 8000) as u64;
+        eng.next_mood_at = now + std::time::Duration::from_millis(delay_ms);
+
+        let (indoor, is_night, sfx_vol) = eng
+            .mixer
+            .lock()
+            .map(|m| (m.is_indoor, m.is_night, m.sfx_vol_pct))
+            .unwrap_or((false, false, 0));
+        if sfx_vol <= 0 {
+            return;
+        }
+        // Real `assets/sound.pak` ambient clips (verified directly from archive):
+        //   Day outdoor:   19, 20, 21 (birds)
+        //   Night outdoor: 17, 18 (wind/owls), 24, 25 (crickets)
+        //   Indoor/cave:   17, 18 (wind/howls), 38, 48 (cave rumbles)
+        let pool: &[i32] = if indoor {
+            &[17, 18, 38, 48]
+        } else if is_night {
+            &[17, 18, 24, 25]
+        } else {
+            &[19, 20, 21]
+        };
+        let sid = pool[(next_u32() as usize) % pool.len()];
+        let vol = -1350 - (next_u32() % 500) as i32;
+        let pan = ((next_u32() % 4401) as i32) - 2200;
+        (sid, vol, pan)
+    };
+    play_pak_sound(nr, vol, pan);
+}
 
 pub fn sound_gc() {}
 

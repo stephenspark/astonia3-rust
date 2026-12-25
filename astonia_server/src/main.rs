@@ -32,7 +32,10 @@ use astonia_proto::{
 };
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
-use wire::{ClientViewport, ViewportParams, VisibleChar};
+use wire::{
+    ClientViewport, ViewportParams, VisibleChar, SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE,
+    SFX_HURT_FEMALE, SFX_HURT_MALE,
+};
 use world::{PlayerIntent, World, SPAWN_X, SPAWN_Y};
 use zones::ZoneManager;
 
@@ -601,7 +604,13 @@ fn main() {
                                 "\u{00B0}c3{} hits you for {} damage.",
                                 ev.npc_name, dmg_dealt
                             ));
+                            let is_female = ch.sprite == 86;
+                            let hurt_sid = if is_female { SFX_HURT_FEMALE } else { SFX_HURT_MALE };
+                            sess.enc.push_sound(hurt_sid, -220, 0);
                             if ch.hp <= 0 {
+                                let death_sid =
+                                    if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
+                                sess.enc.push_sound(death_sid, -100, 0);
                                 ch.area_id = 1;
                                 ch.x = SPAWN_X;
                                 ch.y = SPAWN_Y;
@@ -635,7 +644,14 @@ fn main() {
                                 sess.enc.push_text(&format!(
                                     "\u{00B0}c3A magical ball trap blasts you for {dmg} damage!"
                                 ));
+                                sess.enc.push_sound(SFX_EXPLODE, -150, 0);
                                 if ch.hp <= 0 {
+                                    let death_sid = if ch.sprite == 86 {
+                                        SFX_DEATH_FEMALE
+                                    } else {
+                                        SFX_DEATH_MALE
+                                    };
+                                    sess.enc.push_sound(death_sid, -100, 0);
                                     ch.area_id = 1;
                                     ch.x = SPAWN_X;
                                     ch.y = SPAWN_Y;
@@ -667,9 +683,9 @@ fn main() {
                     duration: s.duration,
                     step: s.step,
                     dir: c.dir,
-                    hp_pct: ((c.hp * 255) / c.max_hp.max(1)).clamp(0, 255) as u8,
-                    mana_pct: ((c.mana * 255) / c.max_mana.max(1)).clamp(0, 255) as u8,
-                    shield_pct: if c.lifeshield > 0 { 255 } else { 0 },
+                    hp_pct: ((c.hp * 100) / c.max_hp.max(1)).clamp(0, 100) as u8,
+                    mana_pct: ((c.mana * 100) / c.max_mana.max(1)).clamp(0, 100) as u8,
+                    shield_pct: if c.lifeshield > 0 { 100 } else { 0 },
                     level: c.level.clamp(1, 255) as u8,
                     name: c.name.clone(),
                     clan: c.clan_id,

@@ -408,9 +408,11 @@ pub fn display_game_spells() {
                                     let a = alpha + k as f64 * PI / 2.0;
                                     let x = scrx + mxadd + (a.cos() * 15.0) as i32;
                                     let y = scry + myadd + (a.sin() * 15.0 / 2.0) as i32;
+                                    let t24 = SYNC.with_borrow(|s| s.tick) * 24
+                                        / crate::net::current_tickrate();
                                     let dl = dl_next_set(
                                         GME_LAY,
-                                        1020 + ((SYNC.with_borrow(|s| s.tick) / 4 + k) % 4),
+                                        1020 + ((t24 / 4 + k) % 4),
                                         x,
                                         y,
                                         DDFX_NLIGHT,
@@ -424,22 +426,10 @@ pub fn display_game_spells() {
                             }
                             9 => {
                                 // bless: [2]=cn, [3]=start, [4]=stop, [5]=strength
-                                dl_call_bless(
-                                    GME_LAY,
-                                    scrx + mxadd,
-                                    scry + myadd,
-                                    ef[4] - SYNC.with_borrow(|s| s.tick),
-                                    ef[5],
-                                    1,
-                                );
-                                dl_call_bless(
-                                    GME_LAY,
-                                    scrx + mxadd,
-                                    scry + myadd,
-                                    ef[4] - SYNC.with_borrow(|s| s.tick),
-                                    ef[5],
-                                    0,
-                                );
+                                let rem24 = (ef[4] - SYNC.with_borrow(|s| s.tick)) * 24
+                                    / crate::net::current_tickrate();
+                                dl_call_bless(GME_LAY, scrx + mxadd, scry + myadd, rem24, ef[5], 1);
+                                dl_call_bless(GME_LAY, scrx + mxadd, scry + myadd, rem24, ef[5], 0);
                             }
                             10 => {
                                 // heal: [2]=cn, [3]=start
@@ -462,13 +452,9 @@ pub fn display_game_spells() {
                                 // burn
                                 let x = scrx + mxadd;
                                 let y = scry + myadd - 3;
-                                let dl = dl_next_set(
-                                    GME_LAY,
-                                    1024 + (SYNC.with_borrow(|s| s.tick) % 10),
-                                    x,
-                                    y,
-                                    DDFX_NLIGHT,
-                                );
+                                let t24 = SYNC.with_borrow(|s| s.tick) * 24
+                                    / crate::net::current_tickrate();
+                                let dl = dl_next_set(GME_LAY, 1024 + (t24 % 10), x, y, DDFX_NLIGHT);
                                 if dl.is_null() {
                                     crate::log_note!("error in burn #1");
                                 } else {
@@ -476,7 +462,7 @@ pub fn display_game_spells() {
                                     let y2 = scry + myadd + 3;
                                     let dl2 = dl_next_set(
                                         GME_LAY,
-                                        1024 + ((5 + SYNC.with_borrow(|s| s.tick)) % 10),
+                                        1024 + ((5 + t24) % 10),
                                         x,
                                         y2,
                                         DDFX_NLIGHT,
@@ -507,11 +493,13 @@ pub fn display_game_spells() {
                             }
                             14 => {
                                 // potion: [2]=cn, [3]=start, [4]=stop, [5]=strength
+                                let rem24 = (ef[4] - SYNC.with_borrow(|s| s.tick)) * 24
+                                    / crate::net::current_tickrate();
                                 dl_call_potion(
                                     GME_LAY,
                                     scrx + mxadd,
                                     scry + myadd,
-                                    ef[4] - SYNC.with_borrow(|s| s.tick),
+                                    rem24,
                                     ef[5],
                                     1,
                                 );
@@ -519,29 +507,17 @@ pub fn display_game_spells() {
                                     GME_LAY,
                                     scrx + mxadd,
                                     scry + myadd,
-                                    ef[4] - SYNC.with_borrow(|s| s.tick),
+                                    rem24,
                                     ef[5],
                                     0,
                                 );
                             }
                             15 => {
                                 // earthrain: [2]=strength
-                                dl_call_rain2(
-                                    GME_LAY,
-                                    scrx,
-                                    scry,
-                                    SYNC.with_borrow(|s| s.tick),
-                                    ef[2],
-                                    1,
-                                );
-                                dl_call_rain2(
-                                    GME_LAY,
-                                    scrx,
-                                    scry,
-                                    SYNC.with_borrow(|s| s.tick),
-                                    ef[2],
-                                    0,
-                                );
+                                let t24 = SYNC.with_borrow(|s| s.tick) * 24
+                                    / crate::net::current_tickrate();
+                                dl_call_rain2(GME_LAY, scrx, scry, t24, ef[2], 1);
+                                dl_call_rain2(GME_LAY, scrx, scry, t24, ef[2], 0);
                             }
                             16 => {
                                 // earthmud
