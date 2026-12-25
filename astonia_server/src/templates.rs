@@ -98,7 +98,6 @@ impl CharTemplate {
         self.arg_int("aggressive").unwrap_or(0) != 0
     }
 
-    #[allow(dead_code)]
     pub fn is_helper(&self) -> bool {
         self.arg_int("helper").unwrap_or(0) != 0
     }

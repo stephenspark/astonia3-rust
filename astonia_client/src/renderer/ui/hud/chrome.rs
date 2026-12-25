@@ -239,36 +239,85 @@ impl WgpuRenderer {
 
         // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the 17px top rail of ui_action_bar.png
         let buff_y = action_bar[1] - 43.0;
-        let buffs: [(&str, f32, i32, [f32; 4]); 4] = [
-            ("Bless", st.bless_pct, st.bless_sec, [0.90, 0.72, 0.30, 0.92]),
-            ("Potion", st.potion_pct, st.potion_sec, [0.34, 0.84, 0.52, 0.92]),
-            ("Freeze", st.freeze_pct, st.freeze_sec, [0.44, 0.80, 0.98, 0.92]),
-            ("Rage", (st.rage as f32 / 100.0).clamp(0.0, 1.0), st.rage, [0.92, 0.36, 0.30, 0.92]),
+        struct BuffSpec<'a> {
+            name: &'a str,
+            pct: f32,
+            sec: i32,
+            col: [f32; 4],
+            border: [f32; 4],
+        }
+        let buffs = [
+            BuffSpec {
+                name: "Bless",
+                pct: st.bless_pct,
+                sec: st.bless_sec,
+                col: [0.90, 0.72, 0.30, 0.92],
+                border: [0.64, 0.52, 0.30, 0.78],
+            },
+            BuffSpec {
+                name: "Potion",
+                pct: st.potion_pct,
+                sec: st.potion_sec,
+                col: [0.34, 0.84, 0.52, 0.92],
+                border: [0.64, 0.52, 0.30, 0.78],
+            },
+            BuffSpec {
+                name: "Rage",
+                pct: (st.rage as f32 / 100.0).clamp(0.0, 1.0),
+                sec: st.rage,
+                col: [0.92, 0.36, 0.30, 0.92],
+                border: [0.64, 0.52, 0.30, 0.78],
+            },
+            BuffSpec {
+                name: "Burn",
+                pct: st.burn_pct,
+                sec: st.burn_sec,
+                col: [0.98, 0.48, 0.16, 0.95],
+                border: [0.86, 0.34, 0.18, 0.88],
+            },
+            BuffSpec {
+                name: "Poison",
+                pct: st.poison_pct,
+                sec: st.poison_sec,
+                col: [0.46, 0.92, 0.24, 0.95],
+                border: [0.36, 0.76, 0.22, 0.88],
+            },
+            BuffSpec {
+                name: "Freeze",
+                pct: st.freeze_pct,
+                sec: st.freeze_sec,
+                col: [0.44, 0.80, 0.98, 0.92],
+                border: [0.38, 0.72, 0.92, 0.88],
+            },
         ];
-        type ActiveBuffPill<'a> = (&'a str, f32, i32, [f32; 4], f32, String);
-        let active_buffs: Vec<ActiveBuffPill<'_>> = buffs
+        struct ActiveBuffPill {
+            pct: f32,
+            col: [f32; 4],
+            border: [f32; 4],
+            bw: f32,
+            txt: String,
+        }
+        let active_buffs: Vec<ActiveBuffPill> = buffs
             .into_iter()
-            .filter(|b| b.2 > 0)
-            .map(|(name, pct, sec, col)| {
-                let txt =
-                    if name == "Rage" { format!("Rage {sec}") } else { format!("{name}  {sec}s") };
+            .filter(|b| b.sec > 0)
+            .map(|b| {
+                let txt = if b.name == "Rage" {
+                    format!("Rage {}", b.sec)
+                } else {
+                    format!("{}  {}s", b.name, b.sec)
+                };
                 let bw = (self.measure_ttf_text(0, &txt) + 26.0).clamp(66.0, 108.0);
-                (name, pct, sec, col, bw, txt)
+                ActiveBuffPill { pct: b.pct, col: b.col, border: b.border, bw, txt }
             })
             .collect();
         let has_active_buff = !active_buffs.is_empty();
         if has_active_buff {
-            let total_bw: f32 = active_buffs.iter().map(|b| b.4).sum::<f32>()
+            let total_bw: f32 = active_buffs.iter().map(|b| b.bw).sum::<f32>()
                 + 6.0 * (active_buffs.len().saturating_sub(1) as f32);
             let mut bx = (action_bar[0] + (action_bar[2] - total_bw) * 0.5).floor();
-            for (_, pct, _, col, bw, txt) in active_buffs {
+            for ActiveBuffPill { pct, col, border, bw, txt } in active_buffs {
                 self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 20.0, [0.0, 0.0, 0.0, 0.48], sc);
-                self.draw_ui_box(
-                    [bx, buff_y, bw, 20.0],
-                    [0.032, 0.028, 0.030, 0.92],
-                    [0.64, 0.52, 0.30, 0.78],
-                    sc,
-                );
+                self.draw_ui_box([bx, buff_y, bw, 20.0], [0.032, 0.028, 0.030, 0.92], border, sc);
                 // Category-tinted left pip emblem
                 self.draw_hud_fill(bx + 5.0, buff_y + 6.5, 5.0, 5.0, col, sc);
                 // Duration bar along bottom edge

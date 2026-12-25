@@ -14,6 +14,7 @@ pub const COMP_STATE_RALLYING: u8 = 2;
 #[cfg(test)]
 pub const COMP_TYPE_WARRIOR: u8 = 1;
 pub const COMP_TYPE_MAGE: u8 = 2;
+pub const COMP_TYPE_SEYAN: u8 = 3;
 
 pub const COMP_STANCE_AGGRESSIVE: u8 = 0;
 #[cfg(test)]
@@ -27,6 +28,7 @@ pub const ACT_COMP_AGGRESSIVE: i32 = 32;
 pub const ACT_COMP_DEFENSIVE: i32 = 33;
 pub const ACT_COMP_PASSIVE: i32 = 34;
 pub const ACT_COMP_DISMISS: i32 = 35;
+pub const ACT_COMP_SEYAN: i32 = 36;
 
 // Exact 1:1 square upper-head/shoulders UV crops for 384x512 portrait PNGs
 const WARRIOR_UV: [f32; 4] = [0.30, 0.105, 0.72, 0.420];
@@ -102,15 +104,15 @@ impl CompanionSnapshot {
 
     #[inline]
     pub fn is_mage(&self) -> bool {
-        self.kind == COMP_TYPE_MAGE
+        self.kind == COMP_TYPE_MAGE || self.kind == COMP_TYPE_SEYAN
     }
 
     #[inline]
     pub fn short_name(&self) -> &'static str {
-        if self.is_mage() {
-            "Mage"
-        } else {
-            "Knight"
+        match self.kind {
+            COMP_TYPE_MAGE => "Mage",
+            COMP_TYPE_SEYAN => "Seyan'Du",
+            _ => "Knight",
         }
     }
 }
@@ -143,7 +145,8 @@ pub struct CompanionRects {
     pub stance_btns: [[f32; 4]; 3],
     pub pick_knight: [f32; 4],
     pub pick_mage: [f32; 4],
-    pub swap_other: [f32; 4],
+    pub pick_seyan: [f32; 4],
+    pub swap_opts: [([f32; 4], u8); 2],
     pub dismiss_btn: [f32; 4],
 }
 
@@ -156,7 +159,7 @@ impl CompanionUiState {
 
         if !self.data.is_active() {
             let pop = if self.popover == CompanionPopover::SummonPicker {
-                Some([x, y + 30.0, w, 116.0])
+                Some([x, y + 30.0, w, 161.0])
             } else {
                 None
             };
@@ -171,7 +174,8 @@ impl CompanionUiState {
                 stance_btns: [zero; 3],
                 pick_knight: [x + 6.0, y + 54.0, w - 12.0, 40.0],
                 pick_mage: [x + 6.0, y + 99.0, w - 12.0, 40.0],
-                swap_other: zero,
+                pick_seyan: [x + 6.0, y + 144.0, w - 12.0, 40.0],
+                swap_opts: [(zero, 0); 2],
                 dismiss_btn: zero,
             };
         }
@@ -188,7 +192,8 @@ impl CompanionUiState {
                 stance_btns: [zero; 3],
                 pick_knight: zero,
                 pick_mage: zero,
-                swap_other: zero,
+                pick_seyan: zero,
+                swap_opts: [(zero, 0); 2],
                 dismiss_btn: zero,
             };
         }
@@ -198,9 +203,14 @@ impl CompanionUiState {
         let sy = if is_mage { y + 60.0 } else { y + 54.0 };
         let pop_y = y + h + 4.0;
         let pop = if self.popover == CompanionPopover::SwapMenu {
-            Some([x, pop_y, w, 72.0])
+            Some([x, pop_y, w, 102.0])
         } else {
             None
+        };
+        let other_kinds: [u8; 2] = match self.data.kind {
+            COMP_TYPE_MAGE => [1, COMP_TYPE_SEYAN],
+            COMP_TYPE_SEYAN => [1, COMP_TYPE_MAGE],
+            _ => [COMP_TYPE_MAGE, COMP_TYPE_SEYAN],
         };
 
         CompanionRects {
@@ -223,8 +233,12 @@ impl CompanionUiState {
             ],
             pick_knight: zero,
             pick_mage: zero,
-            swap_other: [x + 7.0, pop_y + 8.0, 186.0, 26.0],
-            dismiss_btn: [x + 7.0, pop_y + 39.0, 186.0, 25.0],
+            pick_seyan: zero,
+            swap_opts: [
+                ([x + 7.0, pop_y + 8.0, 186.0, 26.0], other_kinds[0]),
+                ([x + 7.0, pop_y + 38.0, 186.0, 26.0], other_kinds[1]),
+            ],
+            dismiss_btn: [x + 7.0, pop_y + 69.0, 186.0, 25.0],
         }
     }
 
@@ -285,6 +299,9 @@ impl WgpuRenderer {
                 } else if Self::point_in_rect(lx, ly, r.pick_mage) {
                     self.hud_pending_action = ACT_COMP_MAGE;
                     self.companion.popover = CompanionPopover::None;
+                } else if Self::point_in_rect(lx, ly, r.pick_seyan) {
+                    self.hud_pending_action = ACT_COMP_SEYAN;
+                    self.companion.popover = CompanionPopover::None;
                 }
             } else if in_frame {
                 self.companion.popover = if self.companion.popover == CompanionPopover::SummonPicker
@@ -305,11 +322,18 @@ impl WgpuRenderer {
         }
 
         if in_pop {
-            if Self::point_in_rect(lx, ly, r.swap_other) {
-                self.hud_pending_action =
-                    if self.companion.data.is_mage() { ACT_COMP_WARRIOR } else { ACT_COMP_MAGE };
-                self.companion.popover = CompanionPopover::None;
-            } else if Self::point_in_rect(lx, ly, r.dismiss_btn) {
+            for (sr, kind) in r.swap_opts {
+                if Self::point_in_rect(lx, ly, sr) {
+                    self.hud_pending_action = match kind {
+                        COMP_TYPE_MAGE => ACT_COMP_MAGE,
+                        COMP_TYPE_SEYAN => ACT_COMP_SEYAN,
+                        _ => ACT_COMP_WARRIOR,
+                    };
+                    self.companion.popover = CompanionPopover::None;
+                    return true;
+                }
+            }
+            if Self::point_in_rect(lx, ly, r.dismiss_btn) {
                 self.hud_pending_action = ACT_COMP_DISMISS;
                 self.companion.popover = CompanionPopover::None;
             }
@@ -441,7 +465,7 @@ impl WgpuRenderer {
             self.draw_hud_fill(ccx - 1.0, ccy + y2, 2.0, 1.2, ccol, sc);
             if hov && pop_kind == CompanionPopover::None {
                 tip = Some((
-                    "Summon a Knight or Mage companion".to_string(),
+                    "Summon a Knight, Mage, or Seyan'Du companion".to_string(),
                     r.frame[0] + r.frame[2] * 0.5,
                     r.frame[1] + r.frame[3] + 6.0,
                 ));
@@ -472,8 +496,9 @@ impl WgpuRenderer {
                 );
 
                 for (cr, is_mage, title, role) in [
-                    (r.pick_knight, false, "Companion Knight", "Melee Tank  |  HP / EN"),
-                    (r.pick_mage, true, "Companion Mage", "Healer / Bless  |  HP / MP"),
+                    (r.pick_knight, false, "Companion Knight", "Melee Tank  |  Warcry"),
+                    (r.pick_mage, true, "Companion Mage", "Healer / Freeze  |  HP / MP"),
+                    (r.pick_seyan, true, "Companion Seyan'Du", "Hybrid  |  Blade & Spells"),
                 ] {
                     let chov = Self::point_in_rect(hx, hy, cr);
                     self.draw_ui_box(
@@ -887,29 +912,34 @@ impl WgpuRenderer {
                     sc,
                 );
 
-                let sw = r.swap_other;
-                let swh = Self::point_in_rect(hx, hy, sw);
-                self.draw_ui_box(
-                    [sw[0], sw[1], sw[2], sw[3]],
-                    if swh { [0.14, 0.12, 0.095, 0.96] } else { [0.065, 0.058, 0.058, 0.92] },
-                    if swh { [0.88, 0.70, 0.36, 0.94] } else { [0.44, 0.38, 0.30, 0.74] },
-                    sc,
-                );
-                self.draw_companion_portrait(
-                    [sw[0] + 5.0, sw[1] + 4.0, 18.0, 18.0],
-                    !is_mage,
-                    [1.0, 1.0, 1.0, 1.0],
-                    sc,
-                );
-                let sw_lbl = if is_mage { "Swap to Knight" } else { "Swap to Mage" };
-                self.draw_overlay_text(
-                    0,
-                    sw[0] + 30.0,
-                    sw[1] + 8.0,
-                    [0.95, 0.90, 0.78, 1.0],
-                    sc,
-                    sw_lbl,
-                );
+                for (sw, kind) in r.swap_opts {
+                    let swh = Self::point_in_rect(hx, hy, sw);
+                    self.draw_ui_box(
+                        [sw[0], sw[1], sw[2], sw[3]],
+                        if swh { [0.14, 0.12, 0.095, 0.96] } else { [0.065, 0.058, 0.058, 0.92] },
+                        if swh { [0.88, 0.70, 0.36, 0.94] } else { [0.44, 0.38, 0.30, 0.74] },
+                        sc,
+                    );
+                    self.draw_companion_portrait(
+                        [sw[0] + 5.0, sw[1] + 4.0, 18.0, 18.0],
+                        kind == COMP_TYPE_MAGE || kind == COMP_TYPE_SEYAN,
+                        [1.0, 1.0, 1.0, 1.0],
+                        sc,
+                    );
+                    let sw_lbl = match kind {
+                        COMP_TYPE_MAGE => "Swap to Mage",
+                        COMP_TYPE_SEYAN => "Swap to Seyan'Du",
+                        _ => "Swap to Knight",
+                    };
+                    self.draw_overlay_text(
+                        0,
+                        sw[0] + 30.0,
+                        sw[1] + 8.0,
+                        [0.95, 0.90, 0.78, 1.0],
+                        sc,
+                        sw_lbl,
+                    );
+                }
 
                 let db = r.dismiss_btn;
                 let dbh = Self::point_in_rect(hx, hy, db);

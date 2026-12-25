@@ -41,10 +41,11 @@ fn companion_state_transitions_and_layout_clearance() {
     assert_eq!(dr.frame, [12.0, 46.0, 200.0, 26.0]);
     assert!(dr.popover.is_none());
 
-    // Open summon picker
+    // Open summon picker (3 rows: Knight, Mage, Seyan'Du)
     ui.popover = CompanionPopover::SummonPicker;
     let pr = ui.rects().popover.expect("picker open");
-    assert_eq!(pr, [12.0, 76.0, 200.0, 116.0]);
+    assert_eq!(pr, [12.0, 76.0, 200.0, 161.0]);
+    assert!(pr[1] + pr[3] < 370.0);
 
     // Summoning Knight closes picker automatically
     ui.apply_snapshot(CompanionSnapshot {

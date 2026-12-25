@@ -2,6 +2,34 @@
 
 use super::*;
 impl World {
+    /// Whether an NPC qualifies as a Boss / Elite encounter for bonus payouts & guaranteed loot.
+    pub fn is_boss_npc(name: &str, template_key: &str, level: i32) -> bool {
+        if level >= 50
+            || template_key == "arena_challenger"
+            || template_key.starts_with("pent_boss")
+        {
+            return true;
+        }
+        let n = name.to_ascii_lowercase();
+        let k = template_key.to_ascii_lowercase();
+        const TERMS: &[&str] = &[
+            "lord",
+            "dragon",
+            "king",
+            "queen",
+            "boss",
+            "archmage",
+            "emperor",
+            "fire_demon",
+            "islena",
+            "baron",
+            "huge_baddy",
+            "moony_elite",
+            "madhermit",
+        ];
+        TERMS.iter().any(|t| n.contains(t) || k.contains(t))
+    }
+
     pub fn kill_npc(
         &mut self,
         idx: usize,
@@ -31,23 +59,60 @@ impl World {
         self.npc_pos.remove(&(x, y));
         let _ = respawn;
 
-        let base_exp = (lvl as u32).max(1) * 35;
+        let is_boss = Self::is_boss_npc(&name, &tpl_key, lvl);
+        let boss_mult = if is_boss { 2u32 } else { 1u32 };
+        let base_exp = (lvl as u32).max(1) * 35 * boss_mult;
         let exp_gain = base_exp.saturating_mul(rates.exp_multiplier);
-        let base_gold = (lvl as u32).max(1) * 6;
+        let base_gold = (lvl as u32).max(1) * 6 * boss_mult;
         let gold_gain = base_gold.saturating_mul(rates.gold_multiplier);
 
         let old_lvl = ch.level;
         ch.exp = ch.exp.saturating_add(exp_gain);
         ch.gold = ch.gold.saturating_add(gold_gain);
-        Self::recalc_char_stats(ch, rates, 0);
+        // Preserve active Bless/Elixir/Clan bonuses in `eff_values`; only advance level here.
+        ch.level = exp2level(ch.exp);
 
-        msgs.push(format!("\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."));
+        if is_boss {
+            msgs.push(format!(
+                "\u{00B0}c5BOSS DEFEATED! You slew {name}! +{exp_gain} EXP, +{gold_gain} Gold."
+            ));
+        } else {
+            msgs.push(format!(
+                "\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."
+            ));
+        }
         if ch.level > old_lvl {
             msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
         }
 
         let mut drop_keys = loot_list;
-        if drop_keys.is_empty() && (self.next_rand() % 100) < 35 {
+        if is_boss && (drop_keys.is_empty() || lvl >= 25) {
+            let boss_pool: &[&str] = if lvl >= 40 {
+                &[
+                    "goldchip",
+                    "gold1000",
+                    "fireball_orb5",
+                    "flash_orb5",
+                    "immunity_orb5",
+                    "mis_pot6",
+                    "mis_pot9",
+                    "mis_ring7",
+                ]
+            } else {
+                &[
+                    "silverchip",
+                    "gold100",
+                    "hitpoint_orb5",
+                    "attack_orb5",
+                    "parry_orb5",
+                    "bless_orb5",
+                    "mis_pot1",
+                    "mis_pot4",
+                ]
+            };
+            let pick = (self.next_rand() as usize) % boss_pool.len();
+            drop_keys.push(boss_pool[pick].to_string());
+        } else if drop_keys.is_empty() && (self.next_rand() % 100) < 35 {
             let pool: &[&str] = if lvl <= 5 {
                 &["healing_potion1", "mana_potion1", "combo_potion1", "silver"]
             } else if lvl <= 15 {
@@ -60,7 +125,7 @@ impl World {
                     "hitpoint_orb5",
                     "attack_orb5",
                 ]
-            } else {
+            } else if lvl < 30 {
                 &[
                     "healing_potion3",
                     "mana_potion3",
@@ -68,6 +133,17 @@ impl World {
                     "bless_orb5",
                     "parry_orb5",
                     "tactics_orb5",
+                ]
+            } else {
+                &[
+                    "healing_potion3",
+                    "mana_potion3",
+                    "gold1000",
+                    "silverchip",
+                    "fireball_orb5",
+                    "flash_orb5",
+                    "immunity_orb5",
+                    "mis_pot4",
                 ]
             };
             let pick = (self.next_rand() as usize) % pool.len();

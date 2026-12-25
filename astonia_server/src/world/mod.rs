@@ -14,18 +14,18 @@ use std::collections::HashMap;
 use astonia_proto::{
     dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy, WorldRates, AC_ATTACK1,
     AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD,
-    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_BURN, CEF_EXPLODE,
-    CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE, CEF_PULSEBACK,
-    CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK, CF_PLAYERLIKE,
-    IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY, IF_MOVEBLOCK,
-    IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF, IF_STEPACTION, IF_SWORD, IF_TAKE,
-    IF_TWOHAND, IF_USE, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST,
-    P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_MINER, P_TRADER, SKILL_TABLE, STORESIZE,
-    TICKS, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER,
-    V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY,
-    V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE,
-    V_REGENERATE, V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
-    V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
+    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_BURN, CEF_CURSE,
+    CEF_EXPLODE, CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE,
+    CEF_PULSEBACK, CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK,
+    CF_PLAYERLIKE, IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR,
+    IF_MONEY, IF_MOVEBLOCK, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF,
+    IF_STEPACTION, IF_SWORD, IF_TAKE, IF_TWOHAND, IF_USE, IF_WEAR, INVENTORYSIZE, MAXDEPOT,
+    MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT,
+    P_MINER, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK,
+    V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH,
+    V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE,
+    V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH,
+    V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
 };
 
 use crate::db::CharacterRecord;
@@ -187,6 +187,7 @@ pub struct ActiveEffect {
 pub enum StepActionOutcome {
     Message(String),
     Teleport { area: u16, x: i32, y: i32 },
+    Damage { dmg: i32, msg: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -379,6 +380,16 @@ impl World {
         self.effects.retain(|e| tick < e.expires_at_tick);
     }
 
+    /// Clear active char-attached debuff effects (`CEF_BURN`, `CEF_CURSE`, `CEF_FREEZE`) on `cn`.
+    pub fn clear_char_debuffs(&mut self, cn: u16) {
+        let target = cn as i32;
+        self.effects.retain(|e| {
+            !(e.tile.is_none()
+                && e.words[2] == target
+                && matches!(e.words[1], CEF_BURN | CEF_CURSE | CEF_FREEZE))
+        });
+    }
+
     #[inline]
     pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
         self.items.get(&(x, y)).map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0).unwrap_or(false)
@@ -509,8 +520,9 @@ impl World {
         let max_mana = (tpl.base_values[V_MANA] as i32).max(0);
         let level = ((max_hp + attack_skill + parry_skill) / 4).clamp(1, 120);
 
-        let is_merchant = tpl.driver == 6;
-        let is_hostile = (tpl.is_aggressive() || matches!(tpl.driver, 26 | 46 | 47))
+        let is_merchant = tpl.driver == 6 || tpl.driver == 72;
+        let is_hostile = (tpl.is_aggressive()
+            || matches!(tpl.driver, 10 | 17 | 25 | 26 | 31 | 46 | 47 | 57 | 76 | 136 | 193))
             && !is_merchant
             && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
         let teacher_prof = if tpl.driver == 55 {
@@ -534,6 +546,32 @@ impl World {
             for k in &tpl.items {
                 if let Some(it) = self.templates.items.get(k) {
                     wares.push(ItemInstance::from_template(it));
+                }
+            }
+            // General Traders (`driver == 72`) stock baseline adventuring supplies when their
+            // template doesn't list fixed shop items, and accept loot sales like any merchant.
+            if tpl.driver == 72 && wares.is_empty() {
+                const TRADER_STOCK: &[&str] = &[
+                    "healing_potion1",
+                    "healing_potion2",
+                    "healing_potion3",
+                    "mana_potion1",
+                    "mana_potion2",
+                    "mana_potion3",
+                    "combo_potion1",
+                    "combo_potion2",
+                    "cure_poison1",
+                    "recall_scroll15",
+                    "recall_scroll28",
+                    "torch",
+                    "empty_potion1",
+                    "empty_potion2",
+                    "empty_potion3",
+                ];
+                for k in TRADER_STOCK {
+                    if let Some(it) = self.templates.items.get(*k) {
+                        wares.push(ItemInstance::from_template(it));
+                    }
                 }
             }
         } else {
@@ -867,6 +905,11 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         shrine_used: [0; 8],
         shrine_continuity: 100,
         clan_id: 0,
+        companion_kind: 0,
+        companion_stance: 0,
+        rest_area: 1,
+        rest_x: SPAWN_X,
+        rest_y: SPAWN_Y,
     }
 }
 

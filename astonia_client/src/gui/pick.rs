@@ -52,17 +52,6 @@ static ITAB: [i32; V_MAX + 1] = [
     49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62,
 ];
 
-#[repr(C)]
-#[allow(dead_code)]
-struct CSkillInfo {
-    name: [u8; 80],
-    base1: i32,
-    base2: i32,
-    base3: i32,
-    cost: i32,
-    start: i32,
-}
-
 #[inline]
 fn mapmn(x: i32, y: i32) -> i32 {
     if x < 0 || y < 0 || x >= (MAPDX as i32) || y >= (MAPDY as i32) {

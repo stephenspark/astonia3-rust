@@ -229,6 +229,7 @@ pub fn display() {
             33 => cmd_text(c"/companion defensive".as_ptr()),
             34 => cmd_text(c"/companion passive".as_ptr()),
             35 => cmd_text(c"/companion dismiss".as_ptr()),
+            36 => cmd_text(c"/companion seyan".as_ptr()),
             _ => {}
         }
 
@@ -260,40 +261,55 @@ pub fn display() {
             let clen = 15 - cw.len();
             clk_buf[clen] = 0;
 
-            let (bl_pct, bl_sec, fr_pct, fr_sec, po_pct, po_sec) = if cn_self > 0 {
-                let cef = WORLD.with_borrow(|w| w.ceffect);
-                let mut bl_pct = 0.0f32;
-                let mut bl_sec = 0i32;
-                let mut fr_pct = 0.0f32;
-                let mut fr_sec = 0i32;
-                let mut po_pct = 0.0f32;
-                let mut po_sec = 0i32;
-                let tick = SYNC.with_borrow(|s| s.tick);
-                let tps = crate::net::current_tickrate();
-                for bn in 0..4 {
-                    let bnr = find_cn_ceffect(cn_self as i32, bn);
-                    if bnr == -1 {
-                        continue;
+            let (bl_pct, bl_sec, fr_pct, fr_sec, po_pct, po_sec, bu_pct, bu_sec, ps_pct, ps_sec) =
+                if cn_self > 0 {
+                    let cef = WORLD.with_borrow(|w| w.ceffect);
+                    let mut bl_pct = 0.0f32;
+                    let mut bl_sec = 0i32;
+                    let mut fr_pct = 0.0f32;
+                    let mut fr_sec = 0i32;
+                    let mut po_pct = 0.0f32;
+                    let mut po_sec = 0i32;
+                    let mut bu_pct = 0.0f32;
+                    let mut bu_sec = 0i32;
+                    let mut ps_pct = 0.0f32;
+                    let mut ps_sec = 0i32;
+                    let tick = SYNC.with_borrow(|s| s.tick);
+                    let tps = crate::net::current_tickrate();
+                    for bn in 0..8 {
+                        let bnr = find_cn_ceffect(cn_self as i32, bn);
+                        if bnr == -1 {
+                            continue;
+                        }
+                        let w = &cef[bnr as usize].words;
+                        if w[1] == 9 && w[4] > tick {
+                            let dur = (w[4] - w[3]).max(1);
+                            bl_sec = (w[4] - tick) / tps;
+                            bl_pct = (w[4] - tick) as f32 / dur as f32;
+                        } else if w[1] == 11 && w[4] > tick {
+                            let dur = (w[4] - w[3]).max(1);
+                            fr_sec = ((w[4] - tick) / tps).max(1);
+                            fr_pct = (w[4] - tick) as f32 / dur as f32;
+                        } else if w[1] == 12 {
+                            // `cef_burn`: `[nr, 12, cn, start]` (default 5s server burn duration)
+                            let est_dur = (5 * tps).max(1);
+                            let rem = (w[3] + est_dur - tick).max(tps);
+                            bu_sec = (rem / tps).max(1);
+                            bu_pct = (rem as f32 / est_dur as f32).clamp(0.15, 1.0);
+                        } else if w[1] == 14 && w[4] > tick {
+                            let dur = (w[4] - w[3]).max(1);
+                            po_sec = (w[4] - tick) / tps;
+                            po_pct = (w[4] - tick) as f32 / dur as f32;
+                        } else if w[1] == 18 && w[4] > tick {
+                            let dur = (w[4] - w[3]).max(1);
+                            ps_sec = ((w[4] - tick) / tps).max(1);
+                            ps_pct = (w[4] - tick) as f32 / dur as f32;
+                        }
                     }
-                    let w = &cef[bnr as usize].words;
-                    if w[1] == 9 && w[4] > tick {
-                        let dur = (w[4] - w[3]).max(1);
-                        bl_sec = (w[4] - tick) / tps;
-                        bl_pct = (w[4] - tick) as f32 / dur as f32;
-                    } else if w[1] == 11 && w[4] > tick {
-                        let dur = (w[4] - w[3]).max(1);
-                        fr_sec = (w[4] - tick) / tps;
-                        fr_pct = (w[4] - tick) as f32 / dur as f32;
-                    } else if w[1] == 14 && w[4] > tick {
-                        let dur = (w[4] - w[3]).max(1);
-                        po_sec = (w[4] - tick) / tps;
-                        po_pct = (w[4] - tick) as f32 / dur as f32;
-                    }
-                }
-                (bl_pct, bl_sec, fr_pct, fr_sec, po_pct, po_sec)
-            } else {
-                (0.0, 0, 0.0, 0, 0.0, 0)
-            };
+                    (bl_pct, bl_sec, fr_pct, fr_sec, po_pct, po_sec, bu_pct, bu_sec, ps_pct, ps_sec)
+                } else {
+                    (0.0, 0, 0.0, 0, 0.0, 0, 0.0, 0, 0.0, 0)
+                };
 
             let vals = WORLD.with_borrow(|w| w.value);
             let fk = GUI_RT.with_borrow(|r| r.fkeyitem);
@@ -321,6 +337,10 @@ pub fn display() {
                 fr_sec,
                 po_pct,
                 po_sec,
+                bu_pct,
+                bu_sec,
+                ps_pct,
+                ps_sec,
                 con_cnt,
                 con_name.as_ptr() as *const c_char,
                 CMD_STATE.with_borrow(|c| c.cmdline).as_ptr() as *const c_char,

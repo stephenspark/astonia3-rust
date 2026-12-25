@@ -124,6 +124,11 @@ pub struct CharacterRecord {
     pub shrine_used: [u32; 8],
     pub shrine_continuity: u8,
     pub clan_id: u8,
+    pub companion_kind: u8,
+    pub companion_stance: u8,
+    pub rest_area: u16,
+    pub rest_x: i32,
+    pub rest_y: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -339,6 +344,11 @@ impl SqliteStore {
             "ALTER TABLE world_rates ADD COLUMN no_fog_of_war INTEGER NOT NULL DEFAULT 1",
             "ALTER TABLE clans ADD COLUMN vault_gold INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE clans ADD COLUMN jewels INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN companion_kind INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN companion_stance INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN rest_area INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE characters ADD COLUMN rest_x INTEGER NOT NULL DEFAULT 126",
+            "ALTER TABLE characters ADD COLUMN rest_y INTEGER NOT NULL DEFAULT 178",
         ] {
             let _ = self.conn.execute(ddl, []);
         }

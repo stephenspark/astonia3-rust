@@ -27,18 +27,6 @@ struct Rect2D {
     h: i32,
 }
 
-#[repr(C)]
-#[derive(Copy, Clone)]
-#[allow(dead_code)]
-pub struct CSurfaceInfo {
-    pub width: u16,
-    pub height: u16,
-    pub tiles: u16,
-    pub xres: u16,
-    pub yres: u16,
-    pub surface_type: u8,
-}
-
 // Exported globals previously owned by `dd.c`
 /// Display, scaling, lighting, and active clip-rect state.
 #[derive(Copy, Clone)]

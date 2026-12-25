@@ -45,3 +45,13 @@ fn client_send_ignores_null_or_non_positive_len() {
     client_send([1u8, 2, 3].as_ptr() as *const c_void, -5);
     assert_eq!(sent_bytes(), Vec::<u8>::new());
 }
+
+#[test]
+fn is_char_ceffect_recognizes_burn_potion_freeze_and_poison_curse() {
+    assert_eq!(is_char_ceffect(9), 1); // CEF_BLESS
+    assert_eq!(is_char_ceffect(11), 1); // CEF_FREEZE
+    assert_eq!(is_char_ceffect(12), 1); // CEF_BURN
+    assert_eq!(is_char_ceffect(14), 1); // CEF_POTION
+    assert_eq!(is_char_ceffect(18), 1); // CEF_CURSE (Poison)
+    assert_eq!(is_char_ceffect(2), 0); // CEF_BALL (projectile)
+}

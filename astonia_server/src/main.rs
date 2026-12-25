@@ -367,6 +367,15 @@ fn main() {
                         if ch.hp <= 0 {
                             ch.hp = ch.max_hp;
                         }
+                        if ch.companion_kind > 0 {
+                            let mut comp = crate::companion::CompanionState::summon(
+                                &ch,
+                                sess.companion_cn,
+                                ch.companion_kind,
+                            );
+                            comp.stance = ch.companion_stance;
+                            sess.companion = Some(comp);
+                        }
                         // Send `SV_LOGINDONE` before initial state so client `bzero_client(1)` does not wipe it.
                         sess.enc.push_mirror(0);
                         sess.enc.push_tick(tick);
@@ -1040,6 +1049,7 @@ fn main() {
                     .push((s.cn, c.x, c.y, stealth));
             }
         }
+        let mut pending_respawns: Vec<(u16, u32)> = Vec::new();
         for zid in &loaded_ids {
             if let Some(world) = zones.zone_mut(*zid) {
                 world.tick_effects(tick);
@@ -1084,6 +1094,11 @@ fn main() {
                                     }
                                     sess.poison =
                                         Some((tick + dur, tick + TICKS + TICKS / 2, pdmg));
+                                    world.spawn_char_effect(
+                                        astonia_proto::CEF_CURSE,
+                                        &[sess.cn as i32, tick as i32, (tick + dur) as i32, pdmg],
+                                        tick + dur,
+                                    );
                                 }
                                 if ev.inflict_burn && imm < ev.dmg * 5 {
                                     let bdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 2)).max(1);
@@ -1118,22 +1133,7 @@ fn main() {
                             if ch.hp <= 0 {
                                 let death_sid =
                                     if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
-                                sess.enc.push_sound(death_sid, -100, 0);
-                                ch.area_id = 1;
-                                ch.x = SPAWN_X;
-                                ch.y = SPAWN_Y;
-                                ch.hp = ch.max_hp;
-                                ch.mana = ch.max_mana;
-                                ch.endurance = ch.max_endurance;
-                                sess.poison = None;
-                                sess.burn = None;
-                                sess.frozen_until_tick = 0;
-                                sess.intent = PlayerIntent::Idle;
-                                sess.close_container();
-                                sess.vp.clear_cells(&mut sess.enc);
-                                sess.enc.push_text(
-                                    "\u{00B0}c3You have been defeated! Returning to the courtyard.",
-                                );
+                                pending_respawns.push((sess.cn, death_sid));
                             }
                         }
                     }
@@ -1183,21 +1183,7 @@ fn main() {
                         if ch.hp <= 0 {
                             let death_sid =
                                 if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
-                            sess.enc.push_sound(death_sid, -100, 0);
-                            ch.area_id = 1;
-                            ch.x = SPAWN_X;
-                            ch.y = SPAWN_Y;
-                            ch.hp = ch.max_hp;
-                            ch.mana = ch.max_mana;
-                            ch.endurance = ch.max_endurance;
-                            sess.poison = None;
-                            sess.burn = None;
-                            sess.intent = PlayerIntent::Idle;
-                            sess.close_container();
-                            sess.vp.clear_cells(&mut sess.enc);
-                            sess.enc.push_text(
-                                "\u{00B0}c3You have been defeated! Returning to the courtyard.",
-                            );
+                            pending_respawns.push((sess.cn, death_sid));
                         }
                     }
                 }
@@ -1247,24 +1233,17 @@ fn main() {
                                     } else {
                                         SFX_DEATH_MALE
                                     };
-                                    sess.enc.push_sound(death_sid, -100, 0);
-                                    ch.area_id = 1;
-                                    ch.x = SPAWN_X;
-                                    ch.y = SPAWN_Y;
-                                    ch.hp = ch.max_hp;
-                                    ch.mana = ch.max_mana;
-                                    ch.endurance = ch.max_endurance;
-                                    sess.poison = None;
-                                    sess.burn = None;
-                                    sess.intent = PlayerIntent::Idle;
-                                    sess.close_container();
-                                    sess.vp.clear_cells(&mut sess.enc);
-                                    sess.enc.push_text("\u{00B0}c3You have been defeated! Returning to the courtyard.");
+                                    pending_respawns.push((sess.cn, death_sid));
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+        for (pcn, death_sid) in pending_respawns {
+            if let Some(sess) = sessions.iter_mut().find(|s| s.cn == pcn) {
+                respawn_player_at_rest(sess, &mut zones, &store, death_sid);
             }
         }
 

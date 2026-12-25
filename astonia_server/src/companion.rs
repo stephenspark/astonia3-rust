@@ -2,10 +2,10 @@
 //! Matches `SV_COMPANION` (20 bytes) and client `CompanionSnapshot::parse_packet`.
 
 use astonia_proto::{
-    dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_HEAL_SELF, AC_IDLE, AC_WALK,
-    CEF_EXPLODE, CEF_HEAL, COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE,
-    COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_WARRIOR,
-    SV_COMPANION, TICKS,
+    dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
+    AC_WALK, AC_WARCRY, CEF_EXPLODE, CEF_FREEZE, CEF_HEAL, CEF_WARCRY, COMPANION_PKT_LEN,
+    COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE, COMP_STATE_ALIVE, COMP_STATE_DISMISSED,
+    COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, SV_COMPANION, TICKS,
 };
 
 use crate::db::CharacterRecord;
@@ -38,14 +38,20 @@ pub struct CompanionState {
 impl CompanionState {
     pub fn summon(owner: &CharacterRecord, cn: u16, kind: u8) -> Self {
         let lvl = owner.level.max(1);
-        let is_mage = kind == COMP_TYPE_MAGE;
-        let max_hp = if is_mage { 20 + lvl * 3 } else { 32 + lvl * 5 };
-        let max_mana = if is_mage { 24 + lvl * 4 } else { 0 };
-        let max_shield = if is_mage { 16 + lvl * 2 } else { 0 };
+        let norm_kind = match kind {
+            COMP_TYPE_MAGE => COMP_TYPE_MAGE,
+            COMP_TYPE_SEYAN => COMP_TYPE_SEYAN,
+            _ => COMP_TYPE_WARRIOR,
+        };
+        let (max_hp, max_mana, max_shield) = match norm_kind {
+            COMP_TYPE_MAGE => (20 + lvl * 3, 24 + lvl * 4, 16 + lvl * 2),
+            COMP_TYPE_SEYAN => (28 + lvl * 4, 20 + lvl * 3, 12 + lvl * 2),
+            _ => (32 + lvl * 5, 0, 0),
+        };
 
         Self {
             active: true,
-            kind: if is_mage { COMP_TYPE_MAGE } else { COMP_TYPE_WARRIOR },
+            kind: norm_kind,
             stance: COMP_STANCE_AGGRESSIVE,
             cn,
             area_id: owner.area_id,
@@ -68,18 +74,36 @@ impl CompanionState {
     }
 
     pub fn display_name(&self) -> &'static str {
-        if self.kind == COMP_TYPE_MAGE {
-            "Mage Companion"
-        } else {
-            "Knight Companion"
+        match self.kind {
+            COMP_TYPE_MAGE => "Mage Companion",
+            COMP_TYPE_SEYAN => "Seyan'Du Companion",
+            _ => "Knight Companion",
         }
     }
 
     pub fn sprite(&self) -> u32 {
-        if self.kind == COMP_TYPE_MAGE {
-            76
-        } else {
-            86
+        match self.kind {
+            COMP_TYPE_MAGE => 76,
+            COMP_TYPE_SEYAN => 85,
+            _ => 86,
+        }
+    }
+
+    fn sync_level(&mut self, owner_level: i32) {
+        let lvl = owner_level.max(1);
+        if self.level != lvl {
+            self.level = lvl;
+            let (max_hp, max_mana, max_shield) = match self.kind {
+                COMP_TYPE_MAGE => (20 + lvl * 3, 24 + lvl * 4, 16 + lvl * 2),
+                COMP_TYPE_SEYAN => (28 + lvl * 4, 20 + lvl * 3, 12 + lvl * 2),
+                _ => (32 + lvl * 5, 0, 0),
+            };
+            self.max_hp = max_hp;
+            self.max_mana = max_mana;
+            self.max_shield = max_shield;
+            self.hp = self.hp.min(max_hp);
+            self.mana = self.mana.min(max_mana);
+            self.shield = self.shield.min(max_shield);
         }
     }
 
@@ -155,6 +179,7 @@ impl CompanionState {
         if !self.active {
             return msgs;
         }
+        self.sync_level(owner.level);
 
         // Rally countdown if downed
         if let Some(until) = self.rally_until_tick {
@@ -203,12 +228,10 @@ impl CompanionState {
             return msgs;
         }
 
-        // Mage companion heals owner when HP drops below 65%
-        if self.kind == COMP_TYPE_MAGE
-            && self.mana >= 3
-            && owner.hp > 0
-            && owner.hp * 100 < owner.max_hp * 65
-        {
+        // Mage & Seyan'Du companion heals owner when HP drops below 65%
+        let can_cast = matches!(self.kind, COMP_TYPE_MAGE | COMP_TYPE_SEYAN);
+        let can_warcry = matches!(self.kind, COMP_TYPE_WARRIOR | COMP_TYPE_SEYAN);
+        if can_cast && self.mana >= 3 && owner.hp > 0 && owner.hp * 100 < owner.max_hp * 65 {
             let heal = (6 + self.level).min(owner.max_hp - owner.hp);
             owner.hp += heal;
             self.mana -= 3;
@@ -245,7 +268,55 @@ impl CompanionState {
                 let d_target = (tx - self.x).abs().max((ty - self.y).abs());
                 self.dir = dir_from_delta(tx - self.x, ty - self.y);
 
-                if self.kind == COMP_TYPE_MAGE && d_target <= 5 && self.mana >= 2 {
+                // Mage / Seyan'Du Freeze crowd control on unfrozen hostiles within 3 tiles.
+                if can_cast
+                    && d_target <= 3
+                    && self.mana >= 3
+                    && tick >= world.npcs[idx].frozen_until_tick
+                    && tick.is_multiple_of(3)
+                {
+                    self.mana -= 3;
+                    let until = tick + 3 * TICKS;
+                    let ncn = world.npcs[idx].cn as i32;
+                    world.npcs[idx].frozen_until_tick = until;
+                    let d = ticks_from_legacy(10);
+                    self.action = AC_FREEZE;
+                    self.duration = d as u8;
+                    self.action_end_tick = tick + d;
+                    self.cooldown_until_tick = tick + ticks_from_legacy(32);
+                    world.spawn_char_effect(CEF_FREEZE, &[ncn, tick as i32, until as i32], until);
+                    msgs.push(format!(
+                        "\u{00B0}c5{} freezes {}!",
+                        self.display_name(),
+                        world.npcs[idx].name
+                    ));
+                    return msgs;
+                }
+
+                // Knight / Seyan'Du Warcry stun on adjacent unstunned hostiles.
+                if can_warcry
+                    && d_target <= 1
+                    && tick >= world.npcs[idx].stunned_until_tick
+                    && tick.is_multiple_of(5)
+                {
+                    let until = tick + 2 * TICKS;
+                    let ncn = world.npcs[idx].cn as i32;
+                    world.npcs[idx].stunned_until_tick = until;
+                    let d = ticks_from_legacy(10);
+                    self.action = AC_WARCRY;
+                    self.duration = d as u8;
+                    self.action_end_tick = tick + d;
+                    self.cooldown_until_tick = tick + ticks_from_legacy(30);
+                    world.spawn_char_effect(CEF_WARCRY, &[ncn, until as i32], until);
+                    msgs.push(format!(
+                        "\u{00B0}c5{} stuns {} with Warcry!",
+                        self.display_name(),
+                        world.npcs[idx].name
+                    ));
+                    return msgs;
+                }
+
+                if can_cast && d_target <= 5 && self.mana >= 2 {
                     self.mana -= 2;
                     let dmg = 4 + self.level;
                     let d = ticks_from_legacy(10);
@@ -377,5 +448,46 @@ mod tests {
         owner.hp = owner.max_hp;
         let msgs2 = comp.tick_companion(&mut owner, 100, &mut world, &rates, 100);
         assert!(msgs2.iter().any(|m| m.contains("Companion Firebolt")));
+    }
+
+    #[test]
+    fn seyan_companion_freezes_warcries_and_syncs_owner_level() {
+        let mut tpl = TemplateCatalog::default();
+        let mut bear = CharTemplate {
+            key: "baby_bear".into(),
+            name: "Baby Bear".into(),
+            sprite: 20,
+            arg: "aggressive=1;chardist=8;".into(),
+            ..CharTemplate::default()
+        };
+        bear.base_values[V_HP] = 80;
+        tpl.chars.insert("baby_bear".into(), bear);
+        let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+
+        let mut owner = make_test_char(3, 12);
+        owner.x = 15;
+        owner.y = 15;
+        owner.hp = owner.max_hp;
+        let rates = WorldRates::default();
+
+        let mut comp = CompanionState::summon(&owner, 302, COMP_TYPE_SEYAN);
+        assert_eq!(comp.display_name(), "Seyan'Du Companion");
+        assert!(comp.max_mana > 0);
+
+        // Level syncs automatically when owner levels up
+        owner.level = 20;
+        let bcn = world.spawn_npc("baby_bear", 17, 15).unwrap();
+        let bidx = world.npc_idx_by_cn(bcn).unwrap();
+        // tick % 3 == 0 triggers Freeze on unfrozen hostile
+        let fmsgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 102);
+        assert_eq!(comp.level, 20);
+        assert!(fmsgs.iter().any(|m| m.contains("freezes")));
+        assert!(world.npcs[bidx].frozen_until_tick > 102);
+
+        // tick % 5 == 0 (not % 3) triggers Warcry on adjacent unstunned hostile
+        comp.cooldown_until_tick = 0;
+        let wmsgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 110);
+        assert!(wmsgs.iter().any(|m| m.contains("Warcry")));
+        assert!(world.npcs[bidx].stunned_until_tick > 110);
     }
 }

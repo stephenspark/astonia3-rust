@@ -6,8 +6,29 @@ impl World {
         let Some(wi) = self.items.get_mut(&(tx, ty)) else {
             return false;
         };
-        let is_doorlike = matches!(wi.item.driver, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190)
-            || (wi.item.flags & IF_DOOR) != 0
+        let is_doorlike = matches!(
+            wi.item.driver,
+            2 | 9
+                | 31
+                | 38
+                | 41
+                | 47
+                | 58
+                | 62
+                | 70
+                | 79
+                | 81
+                | 92
+                | 119
+                | 122
+                | 125
+                | 134
+                | 137
+                | 144
+                | 187
+                | 188
+                | 190
+        ) || (wi.item.flags & IF_DOOR) != 0
             || ((wi.item.flags & IF_MOVEBLOCK) != 0 && (wi.item.flags & IF_TAKE) == 0);
         if !is_doorlike {
             return false;
@@ -36,8 +57,28 @@ impl World {
                 (ix != cx || iy != cy)
                     && (ix - cx).abs().max((iy - cy).abs()) <= radius
                     && !wi.is_door_open
-                    && (matches!(wi.item.driver, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190)
-                        || (wi.item.flags & IF_DOOR) != 0)
+                    && (matches!(
+                        wi.item.driver,
+                        2 | 9
+                            | 31
+                            | 38
+                            | 41
+                            | 47
+                            | 58
+                            | 62
+                            | 70
+                            | 79
+                            | 81
+                            | 92
+                            | 122
+                            | 125
+                            | 134
+                            | 137
+                            | 144
+                            | 187
+                            | 188
+                            | 190
+                    ) || (wi.item.flags & IF_DOOR) != 0)
             })
             .min_by_key(|(&(ix, iy), _)| (ix - cx).abs().max((iy - cy).abs()))
             .map(|(&pos, _)| pos);
@@ -118,6 +159,19 @@ impl World {
             }
             return None;
         }
+        // Below Aston 2 Floor Spike Traps (`driver == 121`, `drdata[2]` = power)
+        if driver == 121 {
+            let power = drdata.get(2).copied().unwrap_or(20) as i32;
+            let dmg = (power / 2).clamp(6, 40);
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                wi.respawn_at_tick = Some(tick + TICKS);
+            }
+            return Some(StepActionOutcome::Damage {
+                dmg,
+                msg: "Razor spikes spring from the floor!".into(),
+            });
+        }
         // Exkordon color-tile step puzzle (`driver == 86`): pulses and opens nearby sealed doors.
         if driver == 86 {
             self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS / 2);
@@ -127,6 +181,32 @@ impl World {
                 ));
             }
             return None;
+        }
+        // Ice Palace Freak Doors (`driver == 58`) & Yendor Trapdoors (`driver == 70`)
+        if driver == 58 || driver == 70 {
+            if self.open_door_at(x, y, tick) {
+                let msg = if driver == 70 {
+                    "The concealed trapdoor creaks open beneath your boots!"
+                } else {
+                    "The enchanted ice gate swings open before you."
+                };
+                return Some(StepActionOutcome::Message(msg.into()));
+            }
+            return None;
+        }
+        // Labyrinth Demon Traps (`driver == 195`, `drdata[0] == 1` warn, `2` lethal flare)
+        if driver == 195 {
+            let mode = drdata.first().copied().unwrap_or(1);
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            if mode >= 2 {
+                return Some(StepActionOutcome::Damage {
+                    dmg: 35,
+                    msg: "A demonic rune erupts in hellfire beneath your feet!".into(),
+                });
+            }
+            return Some(StepActionOutcome::Message(
+                "\u{00B0}c3Warning: demonic runes flicker underfoot — tread carefully!".into(),
+            ));
         }
         if driver == 10 && drdata.len() >= 4 {
             let tx = u16::from_le_bytes([drdata[0], drdata[1]]) as i32;
@@ -140,7 +220,8 @@ impl World {
         None
     }
 
-    /// Periodically fire `driver == 3` ball traps at players standing along their firing line.
+    /// Periodically fire `driver == 3` ball traps, `driver == 15` fireball traps, and
+    /// `driver == 145` Caligar gargoyle flame heads at players standing along their firing line.
     /// Returns `(player_cn, damage)` pairs for hits.
     pub fn tick_balltraps(&mut self, tick: u32, targets: &[(u16, i32, i32)]) -> Vec<(u16, i32)> {
         if targets.is_empty() {
@@ -148,6 +229,19 @@ impl World {
         }
         let mut trap_hits: Vec<(u16, i32, i32, i32)> = Vec::new();
         for (&(ix, iy), wi) in &self.items {
+            if matches!(wi.item.driver, 15 | 145) {
+                let range = if wi.item.driver == 145 { 5 } else { 6 };
+                let power = if wi.item.driver == 145 { 28 } else { 22 };
+                for &(cn, px, py) in targets {
+                    let adx = (px - ix).abs();
+                    let ady = (py - iy).abs();
+                    if (adx == 0 || ady == 0) && adx.max(ady) > 0 && adx.max(ady) <= range {
+                        trap_hits.push((cn, px, py, power));
+                        break;
+                    }
+                }
+                continue;
+            }
             if wi.item.driver != 3 || wi.item.drdata.len() < 3 {
                 continue;
             }

@@ -28,7 +28,7 @@ pub fn is_clan_clerk_npc(name: &str, driver: u16) -> bool {
     lower.contains("clerk") || driver == 28
 }
 
-pub fn is_military_npc(name: &str) -> bool {
+pub fn is_military_npc(name: &str, driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.contains("governor")
         || lower.contains("officer")
@@ -36,15 +36,15 @@ pub fn is_military_npc(name: &str) -> bool {
         || lower.contains("sergeant")
         || lower.contains("lieutenant")
         || lower.contains("captain")
+        || driver == 43
 }
 
-pub fn is_healer_npc(name: &str, driver: u16) -> bool {
+pub fn is_healer_npc(name: &str, _driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.contains("healer")
         || lower.contains("priest")
         || lower.contains("cleric")
         || lower.contains("doctor")
-        || driver == 40
 }
 
 fn is_humanoid_bandit(name: &str) -> bool {
@@ -420,7 +420,7 @@ impl World {
             ));
         }
 
-        if is_military_npc(&npc.name)
+        if is_military_npc(&npc.name, npc.driver)
             && (lower.contains("rank")
                 || lower.contains("military")
                 || lower.contains("hello")
@@ -432,6 +432,39 @@ impl World {
                     "At ease, {mil_rank}! You have {} Military EXP. Defeat higher-tier threats to earn promotions.",
                     ch.mil_exp
                 ),
+                false,
+            ));
+        }
+
+        // Dwarven Miners (`driver == 108`, Zone 31 Deep Mines)
+        if npc.driver == 108
+            && (lower.contains("hello")
+                || lower.contains("hi")
+                || lower.contains("mine")
+                || lower.contains("ore")
+                || lower.contains("silver")
+                || lower.contains("gold"))
+        {
+            return Some((
+                npc.name.clone(),
+                "Strike the gleaming silver and gold veins along the cavern walls! Train Miner in Aston to haul richer ore, and use /craft to forge bonuses onto your gear."
+                    .into(),
+                false,
+            ));
+        }
+
+        // Rat Hunters (`driver == 116`, Zone 34 Fire/Hell Rat tunnels)
+        if npc.driver == 116
+            && (lower.contains("hello")
+                || lower.contains("hi")
+                || lower.contains("rat")
+                || lower.contains("reward")
+                || lower.contains("hunt"))
+        {
+            return Some((
+                npc.name.clone(),
+                "Those Fire Rats and Hell Rats breed like wildfire down here! Thin their ranks and watch out for their blazing packs."
+                    .into(),
                 false,
             ));
         }

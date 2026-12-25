@@ -1010,7 +1010,7 @@ pub fn display_game_map() {
                             || it_locked
                             || (crate::render_cfg().highlight_all != 0
                                 && it_kind != 0
-                                && cell.rlight >= 4)
+                                && cell.rlight > 0)
                         {
                             (*dl).highlight = if it_kind != 0 { it_kind as u8 } else { 1 };
                         }
@@ -1023,10 +1023,21 @@ pub fn display_game_map() {
                                 || (crate::render_cfg().highlight_all != 0
                                     && it_kind == 1
                                     && it_dist2 <= 196
-                                    && cell.rlight >= 4))
+                                    && cell.rlight > 0))
                         {
-                            let ilbl =
-                                if it_kind == 1 { c"Loot".as_ptr() } else { c"Interact".as_ptr() };
+                            let ilbl = if it_kind == 1 {
+                                match cell.isprite {
+                                    100..=110 | 700 | 10282..=10284 => c"Gold".as_ptr(),
+                                    51086 => c"Orb".as_ptr(),
+                                    51053 => c"Gold Ore".as_ptr(),
+                                    51054 => c"Silver Ore".as_ptr(),
+                                    10290..=10305 | 56006 => c"Potion".as_ptr(),
+                                    53007..=53024 => c"Chip".as_ptr(),
+                                    _ => c"Loot".as_ptr(),
+                                }
+                            } else {
+                                c"Interact".as_ptr()
+                            };
                             hd_draw_world_label(
                                 scrx as f32,
                                 (scry - 24) as f32,

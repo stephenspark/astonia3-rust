@@ -350,23 +350,52 @@ impl World {
                 }
             }
         }
-        // Interactive alchemy brewing: use empty flask while holding an alc_* ingredient.
+        // Alchemy Flasks & Buff Potions (`driver == 32`, `IDR_FLASK`):
+        // - Empty flasks (`empty_potion1..3`): interactive herb brewing on cursor, else `/brew` hint.
+        // - Filled alchemy potions (`Ambrosia API22/LMI22`, `flash*`, `immunity*`, etc.): drink for
+        //   a timed attribute buff and leave behind the matching empty flask.
         if item.driver == 32 {
-            if let Some(ref ing) = ch.citem {
-                if ing.template_key.starts_with("alc_") || ing.id == 0x0100_0043 {
-                    let recipe = if ing.template_key.contains("mushroom") {
-                        "healing"
-                    } else if ing.template_key.contains("berry") {
-                        "combo"
-                    } else {
-                        "mana"
-                    };
-                    return Self::brew_potion(ch, recipe, templates).map(plain);
+            let is_empty = item.template_key.starts_with("empty_potion")
+                || item.mods.iter().all(|&(mi, mv)| mi < 0 || mv <= 0);
+            if is_empty {
+                if let Some(ref ing) = ch.citem {
+                    if ing.template_key.starts_with("alc_") || ing.id == 0x0100_0043 {
+                        let recipe = if ing.template_key.contains("mushroom") {
+                            "healing"
+                        } else if ing.template_key.contains("berry") {
+                            "combo"
+                        } else {
+                            "mana"
+                        };
+                        return Self::brew_potion(ch, recipe, templates).map(plain);
+                    }
                 }
+                return Err(
+                    "Hold an herb/berry/mushroom or use /brew healing|mana|combo|elixir.".into()
+                );
             }
-            return Err(
-                "Hold an herb/berry/mushroom or use /brew healing|mana|combo|elixir.".into()
-            );
+            let size = item.drdata.first().copied().unwrap_or(1).clamp(1, 3);
+            let max_mod = item
+                .mods
+                .iter()
+                .filter(|&&(mi, mv)| mi >= 0 && mv > 0)
+                .map(|&(_, mv)| mv)
+                .max()
+                .unwrap_or(12);
+            let bonus = (max_mod / 2).clamp(4, 20);
+            ch.hp = (ch.hp + 15).min(ch.max_hp);
+            ch.mana = (ch.mana + 15).min(ch.max_mana);
+            let empty_key = format!("empty_potion{size}");
+            ch.inventory[slot] = templates.items.get(&empty_key).map(ItemInstance::from_template);
+            return Ok(InvUseOutcome {
+                msg: format!(
+                    "\u{00B0}c2You drink the {}! (+{bonus} to attributes for 180s)",
+                    item.name
+                ),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((bonus, 180)),
+            });
         }
         // Stat-buff elixirs (driver == 14): drdata = [tier, bonus, dur_secs_lo, dur_secs_hi]
         if item.driver == 14 {
@@ -537,9 +566,271 @@ impl World {
             ch.inventory[slot] = None;
             return Ok(plain(format!("\u{00B0}c2Redeemed {} for {payout} Gold!", item.name)));
         }
-        // Readable books & notes in inventory (`driver == 16`, `driver == 85`, `driver == 192`, `driver == 197`).
-        if matches!(item.driver, 16 | 85 | 192 | 197) {
+        // Torches (`driver == 12`, e.g. `torch`, `blue_torch`): toggle lit/unlit light radius.
+        if item.driver == 12 {
+            let mut torch = item;
+            if torch.drdata.is_empty() {
+                torch.drdata.push(0);
+            }
+            let lighting = torch.drdata[0] == 0;
+            torch.drdata[0] = if lighting { 1 } else { 0 };
+            if lighting {
+                torch.sprite = torch.sprite.saturating_add(1);
+            } else {
+                torch.sprite = torch.sprite.saturating_sub(1);
+            }
+            let light_val: i16 = if lighting { 200 } else { 1 };
+            let mut found_light = false;
+            for (mi, mv) in torch.mods.iter_mut() {
+                if *mi == astonia_proto::V_LIGHT as i16 {
+                    *mv = light_val;
+                    found_light = true;
+                    break;
+                }
+            }
+            if !found_light {
+                torch.mods[0] = (astonia_proto::V_LIGHT as i16, light_val);
+            }
+            let tname = torch.name.clone();
+            ch.inventory[slot] = Some(torch);
+            return Ok(plain(if lighting {
+                format!("\u{00B0}c2You light the {tname}.")
+            } else {
+                format!("You extinguish the {tname}.")
+            }));
+        }
+        // Readable books & notes in inventory (`driver == 16`, `driver == 85`, `driver == 94`, `driver == 192`, `driver == 197`).
+        if matches!(item.driver, 16 | 85 | 94 | 192 | 197) {
             return Ok(plain(Self::format_book_text(&item)));
+        }
+        // Nomad Bone Dice (`driver == 95`): classic 3d6 roll announced to chat.
+        if item.driver == 95 {
+            let seed = (ch.exp ^ (ch.x as u32).wrapping_mul(31) ^ (ch.y as u32).wrapping_mul(97))
+                .wrapping_add(slot as u32 * 13);
+            let d1 = (seed % 6) + 1;
+            let d2 = ((seed / 7) % 6) + 1;
+            let d3 = ((seed / 43) % 6) + 1;
+            let sum = d1 + d2 + d3;
+            return Ok(plain(format!(
+                "\u{00B0}c5You toss the {}: \u{00B0}c2[{d1}] [{d2}] [{d3}] = {sum}!",
+                item.name
+            )));
+        }
+        // Nomad Salt (`driver == 96`): prized trade good.
+        if item.driver == 96 {
+            return Ok(plain(format!(
+                "\u{00B0}c5{}: \u{00B0}c0{} (Valuable trade salt — sell to any merchant for silver.)",
+                item.name, item.description
+            )));
+        }
+        // Ice Palace Key Parts (`driver == 59`): combine all 6 parts (`palace_key_part1..6`) into `palace_key_full`.
+        if item.driver == 59 {
+            if item.template_key.eq_ignore_ascii_case("palace_key_full") {
+                return Ok(plain(
+                    "\u{00B0}c5Palace Key: \u{00B0}c0Unlocks the sealed gates of the Ice Palace."
+                        .into(),
+                ));
+            }
+            let needed = [
+                "palace_key_part1",
+                "palace_key_part2",
+                "palace_key_part3",
+                "palace_key_part4",
+                "palace_key_part5",
+                "palace_key_part6",
+            ];
+            let mut found_slots: Vec<usize> = Vec::new();
+            for key in needed {
+                if let Some(idx) = ch
+                    .inventory
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.as_ref().is_some_and(|it| it.template_key == key))
+                    .map(|(i, _)| i)
+                {
+                    found_slots.push(idx);
+                }
+            }
+            if found_slots.len() == needed.len() {
+                if let Some(tpl) = templates.items.get("palace_key_full") {
+                    for idx in found_slots {
+                        ch.inventory[idx] = None;
+                    }
+                    ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+                    return Ok(plain(
+                        "\u{00B0}c2All six key shards fuse into the complete Palace Key!".into(),
+                    ));
+                }
+            }
+            return Ok(plain(format!(
+                "\u{00B0}c5Palace Key Part ({}/6 collected): \u{00B0}c0Gather all 6 parts and use one to forge the Palace Key.",
+                found_slots.len()
+            )));
+        }
+        // Caligar Golem Key Parts (`driver == 146`): combine all 3 orange parts into `key11_13` (`Knoger Key 1`).
+        if item.driver == 146 {
+            let needed = ["Golem_key_part1", "Golem_key_part2", "Golem_key_part3"];
+            let mut found_slots: Vec<usize> = Vec::new();
+            for key in needed {
+                if let Some(idx) = ch
+                    .inventory
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| {
+                        o.as_ref().is_some_and(|it| it.template_key.eq_ignore_ascii_case(key))
+                    })
+                    .map(|(i, _)| i)
+                {
+                    found_slots.push(idx);
+                }
+            }
+            if found_slots.len() == needed.len() {
+                if let Some(tpl) = templates.items.get("key11_13") {
+                    for idx in found_slots {
+                        ch.inventory[idx] = None;
+                    }
+                    ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+                    return Ok(plain(
+                        "\u{00B0}c2The three orange shards click together into Knoger Key 1!"
+                            .into(),
+                    ));
+                }
+            }
+            return Ok(plain(format!(
+                "\u{00B0}c5Golem Key Part ({}/3 collected): \u{00B0}c0Collect all 3 orange key parts to assemble the finished key.",
+                found_slots.len()
+            )));
+        }
+        // Shrike Amulet 3-part bitmask combiner (`driver == 118`: `shrike_amulet1..3`, bits 0x01|0x02|0x04)
+        if item.driver == 118 {
+            let cur_mask = item.drdata.first().copied().unwrap_or(0);
+            if cur_mask == 0x07 {
+                return Ok(plain(
+                    "\u{00B0}c5Shrike's Amulet: \u{00B0}c0The completed silver amulet shimmers with moonlight."
+                        .into(),
+                ));
+            }
+            let mut mask = cur_mask;
+            let mut consume_slots: Vec<usize> = Vec::new();
+            for (i, o) in ch.inventory.iter().enumerate() {
+                if i == slot {
+                    continue;
+                }
+                if let Some(it) = o {
+                    if it.driver == 118 {
+                        let b = it.drdata.first().copied().unwrap_or(0);
+                        if (mask | b) != mask {
+                            mask |= b;
+                            consume_slots.push(i);
+                        }
+                    }
+                }
+            }
+            if mask == 0x07 {
+                for idx in consume_slots {
+                    ch.inventory[idx] = None;
+                }
+                let mut completed = item;
+                completed.name = "Shrike's Amulet".into();
+                completed.description =
+                    "The completed Amulet of Shrike, glowing with silver moonlight.".into();
+                completed.drdata = vec![0x07];
+                completed.flags |= astonia_proto::IF_WNNECK;
+                completed.mods[0] = (V_WIS as i16, 3);
+                completed.mods[1] = (V_INT as i16, 3);
+                ch.inventory[slot] = Some(completed);
+                return Ok(plain(
+                    "\u{00B0}c2The Crystal, Silver Chain, and Crescent Charm fuse into Shrike's Amulet (+3 WIS, +3 INT)!"
+                        .into(),
+                ));
+            }
+            return Ok(plain(format!(
+                "\u{00B0}c5Shrike Amulet Piece ({}/3 parts): \u{00B0}c0Find the Crystal, Silver Chain, and Crescent Charm to assemble Shrike's Amulet.",
+                mask.count_ones()
+            )));
+        }
+        // Mine Gateway Key 4-part bitmask combiner (`driver == 126`: `mine_gateway_key_part1..4`, bits 0x0F)
+        if item.driver == 126 {
+            let cur_mask = item.drdata.first().copied().unwrap_or(0);
+            if cur_mask == 0x0F {
+                return Ok(plain(
+                    "\u{00B0}c5Mine Gateway Key: \u{00B0}c0Unlocks the Mine Gateway.".into(),
+                ));
+            }
+            let mut mask = cur_mask;
+            let mut consume_slots: Vec<usize> = Vec::new();
+            for (i, o) in ch.inventory.iter().enumerate() {
+                if i == slot {
+                    continue;
+                }
+                if let Some(it) = o {
+                    if it.driver == 126 {
+                        let b = it.drdata.first().copied().unwrap_or(0);
+                        if (mask | b) != mask {
+                            mask |= b;
+                            consume_slots.push(i);
+                        }
+                    }
+                }
+            }
+            if mask == 0x0F {
+                for idx in consume_slots {
+                    ch.inventory[idx] = None;
+                }
+                let mut key = item;
+                key.name = "Mine Gateway Key".into();
+                key.description = "The assembled four-part Mine Gateway Key.".into();
+                key.drdata = vec![0x0F];
+                key.id = 0x0100_0052;
+                ch.inventory[slot] = Some(key);
+                return Ok(plain(
+                    "\u{00B0}c2All four fragments lock together into the Mine Gateway Key!".into(),
+                ));
+            }
+            return Ok(plain(format!(
+                "\u{00B0}c5Mine Gateway Key Part ({}/4 parts): \u{00B0}c0Collect all 4 parts to assemble the Mine Gateway Key.",
+                mask.count_ones()
+            )));
+        }
+        // Ice Palace Teleport Scroll (`driver == 55`, `ice_scroll`): recalls safely to bound rest square.
+        if item.driver == 55 {
+            ch.x = ch.rest_x.clamp(1, 254);
+            ch.y = ch.rest_y.clamp(1, 254);
+            ch.inventory[slot] = None;
+            return Ok(InvUseOutcome {
+                msg: "\u{00B0}c5Frosty light swirls around you, carrying you back to safety!"
+                    .into(),
+                teleported: true,
+                cured_afflictions: true,
+                potion_buff: None,
+            });
+        }
+        // Spade (`driver == 77`, Zones 16 & 29): dig the earth at your feet for buried silver/clues.
+        if item.driver == 77 {
+            let h = ((ch.x as u32).wrapping_mul(73) ^ (ch.y as u32).wrapping_mul(137)) % 10;
+            if h < 3 {
+                let silver = 15 + h * 10;
+                ch.gold = ch.gold.saturating_add(silver);
+                return Ok(plain(format!(
+                    "\u{00B0}c2You dig into the soil with your Spade and unearth {silver} silver!"
+                )));
+            }
+            return Ok(plain(
+                "You dig around with your Spade, turning up only roots and pebbles.".into(),
+            ));
+        }
+        // Melting Ice Key (`driver == 52`) & Bone Bridge Bone (`driver == 89`)
+        if item.driver == 52 {
+            return Ok(plain(
+                "\u{00B0}c5Ice Key: \u{00B0}c0A chilling key carved of solid ice — hurry to the Ice Palace gates before it melts!"
+                    .into(),
+            ));
+        }
+        if item.driver == 89 {
+            return Ok(plain(
+                "\u{00B0}c5Bone: \u{00B0}c0An ancient bleached bone. Place it on a Bone Bridge pedestal to unseal the walls."
+                    .into(),
+            ));
         }
         // Labyrinth Brownberry (`driver == 193`): restores HP/Endurance and grants a hardy buff.
         if item.driver == 193 {
@@ -556,19 +847,48 @@ impl World {
                 potion_buff: Some((3, 90)),
             });
         }
-        // Combinable quest parts (driver == 29): combine matching pieces when holding another part.
+        // Combinable quest parts (driver == 29): combine matching pieces via cursor or 3 Sun Amulet parts in bag.
         if item.driver == 29 {
             if let Some(ref held) = ch.citem {
                 if held.driver == 29 && held.template_key != item.template_key {
-                    let base = item
-                        .template_key
-                        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
-                    if let Some(tpl) = templates.items.get(base) {
+                    let target_key = if item.name.to_ascii_lowercase().contains("sun amulet")
+                        || item.template_key.starts_with("sun_amulet")
+                    {
+                        "sun_amulet123"
+                    } else {
+                        item.template_key.trim_end_matches(|c: char| c.is_ascii_digit() || c == '_')
+                    };
+                    if let Some(tpl) = templates.items.get(target_key) {
                         let combined = ItemInstance::from_template(tpl);
                         let cname = combined.name.clone();
                         ch.citem = Some(combined);
                         ch.inventory[slot] = None;
                         return Ok(plain(format!("\u{00B0}c2You join the pieces into {cname}!")));
+                    }
+                }
+            }
+            if item.name.to_ascii_lowercase().contains("sun amulet") {
+                let sun_slots: Vec<usize> = ch
+                    .inventory
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| {
+                        o.as_ref().and_then(|it| {
+                            (it.driver == 29 && it.name.to_ascii_lowercase().contains("sun amulet"))
+                                .then_some(i)
+                        })
+                    })
+                    .take(3)
+                    .collect();
+                if sun_slots.len() >= 3 {
+                    if let Some(tpl) = templates.items.get("sun_amulet123") {
+                        for idx in sun_slots {
+                            ch.inventory[idx] = None;
+                        }
+                        ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+                        return Ok(plain(
+                            "\u{00B0}c2You assemble the three pieces into the Sun Amulet!".into(),
+                        ));
                     }
                 }
             }
@@ -585,11 +905,11 @@ impl World {
                     "You are too experienced for this recall scroll (max Lv.{max_lvl})."
                 ));
             }
-            ch.x = SPAWN_X;
-            ch.y = SPAWN_Y;
+            ch.x = ch.rest_x.clamp(1, 254);
+            ch.y = ch.rest_y.clamp(1, 254);
             ch.inventory[slot] = None;
             return Ok(InvUseOutcome {
-                msg: "\u{00B0}c5A warm light carries you back to the courtyard.".into(),
+                msg: "\u{00B0}c5A warm light carries you back to your bound rest square.".into(),
                 teleported: true,
                 cured_afflictions: false,
                 potion_buff: None,
@@ -958,6 +1278,139 @@ impl World {
             return WorldUseOutcome::PentagramUpdated { msgs, floor_id, solved: false };
         }
 
+        // Orb Spawners (`driver == 84`, `orb_creator10..90`): grants a stat enhancement orb (5m cd).
+        if driver == 84 {
+            let min_lvl = self.items.get(&(x, y)).map(|wi| wi.item.min_level).unwrap_or(10) as i32;
+            if min_lvl > 0 && ch.level < min_lvl && !ch.is_admin {
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c3This Orb Spawner requires level {min_lvl} (you are Lv.{}).",
+                    ch.level
+                )]);
+            }
+            let cd_key = 250u8.wrapping_add((x as u8 ^ y as u8) % 5);
+            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
+                if tick < ready {
+                    return WorldUseOutcome::Messages(vec![
+                        "The Orb Spawner is recharging its arcane matrix.".into(),
+                    ]);
+                }
+            }
+            self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+            let pool = [
+                "hitpoint_orb5",
+                "attack_orb5",
+                "parry_orb5",
+                "tactics_orb5",
+                "bless_orb5",
+                "fireball_orb5",
+                "flash_orb5",
+                "immunity_orb5",
+            ];
+            let pick = pool[(self.next_rand() as usize) % pool.len()];
+            let orb =
+                self.templates.items.get(pick).map(ItemInstance::from_template).unwrap_or_else(
+                    || ItemInstance {
+                        template_key: "hitpoint_orb5".into(),
+                        name: "Orb of Hitpoints".into(),
+                        description: "A glowing orb, used to enhance items (+5 Hitpoints).".into(),
+                        sprite: 51086,
+                        flags: IF_TAKE | IF_USE,
+                        value: 500,
+                        driver: 83,
+                        drdata: vec![V_HP as u8, 5],
+                        ..ItemInstance::default()
+                    },
+                );
+            let oname = orb.name.clone();
+            if let Some(slot) = Self::find_free_bag_slot(ch) {
+                ch.inventory[slot] = Some(orb);
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c2The Orb Spawner materializes {oname}!"
+                )]);
+            } else if ch.citem.is_none() {
+                ch.citem = Some(orb);
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c2The Orb Spawner materializes {oname}!"
+                )]);
+            }
+            return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+        }
+
+        // Zone 23/24 Platinum Mine (`driver == 105`): mine scaled gold + Miner EXP (45s cd).
+        if driver == 105 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec![
+                    "This platinum seam needs time to replenish.".into(),
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 45 * TICKS);
+            }
+            let miner_bonus = ch.prof[P_MINER] as u32 * 10;
+            let gold = (80 + miner_bonus).saturating_mul(rates.gold_multiplier);
+            let exp_gain = (40 + ch.prof[P_MINER] as u32 * 5).saturating_mul(rates.exp_multiplier);
+            ch.gold = ch.gold.saturating_add(gold);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.level = exp2level(ch.exp);
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You extract platinum ore worth {gold} Gold! (+{exp_gain} EXP)"
+            )]);
+        }
+
+        // Zone 23/24 Temporary Gold Storage / Depot (`driver == 106 | 108`)
+        if driver == 106 || driver == 108 {
+            return WorldUseOutcome::OpenDepot;
+        }
+
+        // Labyrinth Ceremony Altars (`driver == 196`): restore vitals and bless the traveler.
+        if driver == 196 {
+            ch.hp = ch.max_hp;
+            ch.mana = ch.max_mana;
+            ch.endurance = ch.max_endurance;
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c2You kneel before Ishtar's altar. Cool light restores your body and spirit!".into(),
+            ]);
+        }
+
+        // Floating Spell Books (`driver == 35`, Zone 8): arcane lore + mana restore + EXP (5m cd).
+        if driver == 35 {
+            let min_lvl = self.items.get(&(x, y)).map(|wi| wi.item.min_level).unwrap_or(0) as i32;
+            if min_lvl > 0 && ch.level < min_lvl && !ch.is_admin {
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c3The arcane script is too complex (requires Lv.{min_lvl})."
+                )]);
+            }
+            ch.mana = ch.max_mana;
+            let cd_key = 240u8.wrapping_add((x as u8 ^ y as u8) % 9);
+            if self.chest_cooldowns.get(&(ch.id, cd_key)).map(|&r| tick < r).unwrap_or(false) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c5The floating tome hums softly, restoring your Mana.".into(),
+                ]);
+            }
+            self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
+            let gain = 200u32.saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(gain);
+            ch.level = exp2level(ch.exp);
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You study the floating spellbook! +{gain} EXP and Mana restored."
+            )]);
+        }
+
+        // Glowing Runes (`driver == 93`): pulses and unlocks nearby sealed doors.
+        if driver == 93 {
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+            if self.open_nearest_closed_door(x, y, 12, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The rune flares brightly and unseals a nearby door!".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c5The ancient rune glows faintly beneath your fingers.".into(),
+            ]);
+        }
+
         // Clan Vault chest (`driver == 22`): report/manage clan treasury directly.
         if driver == 22 {
             return WorldUseOutcome::InspectClanVault;
@@ -1278,8 +1731,8 @@ impl World {
             return WorldUseOutcome::Messages(vec![format!("\u{00B0}c2You picked a {nm}!")]);
         }
 
-        // Toggleable puzzle torches (`driver == 17`, e.g. Aston Palace light puzzle)
-        if driver == 17 {
+        // Toggleable puzzle torches (`driver == 17` Aston Palace, `driver == 199` Labyrinth)
+        if driver == 17 || driver == 199 {
             let now_lit = {
                 let wi = self.items.get_mut(&(x, y)).unwrap();
                 if wi.item.drdata.is_empty() {
@@ -1296,7 +1749,7 @@ impl World {
                     .items
                     .iter()
                     .filter(|(&(ix, iy), wi)| {
-                        wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 16
+                        wi.item.driver == driver && (ix - x).abs().max((iy - y).abs()) <= 16
                     })
                     .all(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(0) != 0);
                 if all_lit {
@@ -1314,6 +1767,9 @@ impl World {
                             opened_any = true;
                         }
                     }
+                    if !opened_any && driver == 199 {
+                        opened_any = self.open_nearest_closed_door(x, y, 20, tick);
+                    }
                     if opened_any {
                         return WorldUseOutcome::Messages(vec![
                             "\u{00B0}c2You ignite the torch. All torches blaze with light — a sealed stone door grinds open!".into(),
@@ -1323,6 +1779,332 @@ impl World {
                 return WorldUseOutcome::Messages(vec!["You ignite the wall torch.".into()]);
             }
             return WorldUseOutcome::Messages(vec!["You snuff out the wall torch.".into()]);
+        }
+
+        // Earth Demon Orange Crystal Loaders (`driver == 39`) & Energy Tubes (`driver == 43`, Zone 6)
+        if driver == 39 || driver == 43 {
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS / 2);
+            if self.open_nearest_closed_door(x, y, 20, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2Energy surges through the demonic conduit and unseals a nearby gate!"
+                        .into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "The crystal conduit hums softly with orange light.".into(),
+            ]);
+        }
+
+        // Bone Bridge Holders (`driver == 91`) & Sealed Bone Walls (`driver == 92`, Zone 18)
+        if driver == 91 {
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS / 2);
+            let wall = self
+                .items
+                .iter()
+                .filter(|(&(ix, iy), wi)| {
+                    wi.item.driver == 92
+                        && !wi.is_door_open
+                        && (ix - x).abs().max((iy - y).abs()) <= 16
+                })
+                .min_by_key(|(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
+                .map(|(&pos, _)| pos);
+            if let Some((wx, wy)) = wall {
+                self.open_door_at(wx, wy, tick);
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The skeletal holder clicks into place — a nearby bone wall parts!"
+                        .into(),
+                ]);
+            }
+            if self.open_nearest_closed_door(x, y, 16, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The holder triggers a hidden seal nearby!".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec!["You turn the bone holder mechanism.".into()]);
+        }
+        if driver == 92 {
+            if !is_open {
+                self.open_door_at(x, y, tick);
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The brittle bone barrier crumbles aside, opening the passage!"
+                        .into(),
+                ]);
+            }
+            return WorldUseOutcome::None;
+        }
+
+        // Warped World Return Shapes (`driver == 112`) & Half Sphere Key Spawners (`driver == 115`, Zone 25)
+        if driver == 112 {
+            let (dest_x, dest_y) = self
+                .map
+                .tiles
+                .iter()
+                .enumerate()
+                .find(|(_, t)| {
+                    (t.flags & MF_RESTAREA) != 0 && (t.flags & astonia_proto::MF_MOVEBLOCK) == 0
+                })
+                .map(|(i, _)| ((i % self.map.width) as i32, (i / self.map.width) as i32))
+                .unwrap_or((ch.rest_x.clamp(1, 254), ch.rest_y.clamp(1, 254)));
+            return WorldUseOutcome::Teleport {
+                area: ch.area_id,
+                x: dest_x,
+                y: dest_y,
+                msg: "\u{00B0}c5The glowing geometric shape warps you back to the central hub!"
+                    .into(),
+            };
+        }
+        if driver == 115 {
+            let idx = drdata.first().copied().unwrap_or(1).clamp(1, 5);
+            let key_tpl = format!("warped_teleport_key{idx}");
+            let already = ch
+                .inventory
+                .iter()
+                .flatten()
+                .any(|i| i.template_key.eq_ignore_ascii_case(&key_tpl));
+            if already {
+                return WorldUseOutcome::Messages(vec![
+                    "You already carry this glowing Half Sphere.".into(),
+                ]);
+            }
+            if let Some(tpl) = self.templates.items.get(&key_tpl) {
+                let inst = ItemInstance::from_template(tpl);
+                let iname = inst.name.clone();
+                if let Some(slot) = Self::find_free_bag_slot(ch) {
+                    ch.inventory[slot] = Some(inst);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c2You lift the glowing {iname} from the pedestal!"
+                    )]);
+                }
+                return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "The half sphere pulses warmly on its stand.".into()
+            ]);
+        }
+
+        // Sewer Grates (`driver == 111`, Zone 5): pry open grate or reveal hidden tunnel door.
+        if driver == 111 {
+            if self.open_nearest_closed_door(x, y, 10, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2You wrench the rusted sewer grate open, unsealing a nearby passage!"
+                        .into(),
+                ]);
+            }
+            let reward = self.items.get_mut(&(x, y)).and_then(|wi| {
+                if wi.respawn_at_tick.is_some() {
+                    None
+                } else {
+                    wi.respawn_at_tick = Some(tick + 90 * TICKS);
+                    Some(25u32.saturating_mul(rates.gold_multiplier))
+                }
+            });
+            if let Some(gold) = reward {
+                ch.gold = ch.gold.saturating_add(gold);
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c2You reach under the sewer grate and fish out {gold} silver!"
+                )]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "Only dark sewer water trickles beneath the iron grate.".into(),
+            ]);
+        }
+
+        // Two Cities Skeleton Raiser Chairs (`driver == 87`, Zone 17)
+        if driver == 87 {
+            let ready = self.items.get(&(x, y)).is_some_and(|wi| wi.respawn_at_tick.is_none());
+            if !ready {
+                return WorldUseOutcome::Messages(vec![
+                    "You have already searched here recently.".into()
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 120 * TICKS);
+            }
+            let exp_gain = 150u32.saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.level = exp2level(ch.exp);
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c5The ancient shackles rattle ominously as dark magic dissipates! (+{exp_gain} EXP)"
+            )]);
+        }
+
+        // Zone 1 Shrike Amulet Landmarks (`driver == 119`):
+        // 01 = Dead Tree (`shrike_amulet2`), 02 = Rock (`shrike_amulet3`), 06 = Crystal Pedestal (`shrike_amulet1`),
+        // 03 = Steel Door (`shrike_teleport_door`), 04 = Pool of the Moon, 05 = Stone Cube.
+        if driver == 119 {
+            let kind = drdata.first().copied().unwrap_or(0);
+            if kind == 3 {
+                self.open_door_at(x, y, tick);
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The peculiar steel door swings open with a hollow chime.".into(),
+                ]);
+            }
+            if kind == 4 {
+                ch.hp = ch.max_hp;
+                ch.mana = ch.max_mana;
+                ch.endurance = ch.max_endurance;
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2You touch the Pool of the Moon. Silver light restores your vitals!"
+                        .into(),
+                ]);
+            }
+            let piece_key = match kind {
+                1 => Some("shrike_amulet2"),
+                2 => Some("shrike_amulet3"),
+                6 => Some("shrike_amulet1"),
+                _ => None,
+            };
+            if let Some(pk) = piece_key {
+                let already = ch.inventory.iter().flatten().any(|i| {
+                    i.template_key.eq_ignore_ascii_case(pk)
+                        || (i.driver == 118 && i.drdata.first().copied() == Some(0x07))
+                });
+                if already {
+                    return WorldUseOutcome::Messages(vec![
+                        "You already retrieved this piece of Shrike's Amulet.".into(),
+                    ]);
+                }
+                if let Some(tpl) = self.templates.items.get(pk) {
+                    let inst = ItemInstance::from_template(tpl);
+                    let iname = inst.name.clone();
+                    if let Some(slot) = Self::find_free_bag_slot(ch) {
+                        ch.inventory[slot] = Some(inst);
+                        return WorldUseOutcome::Messages(vec![format!(
+                            "\u{00B0}c2You recover the {iname}!"
+                        )]);
+                    }
+                    return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+                }
+            }
+            let ready = self.items.get(&(x, y)).is_some_and(|wi| wi.respawn_at_tick.is_none());
+            if !ready {
+                return WorldUseOutcome::Messages(vec![
+                    "You have already inspected this Shrike relic recently.".into(),
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 120 * TICKS);
+            }
+            let exp_gain = 150u32.saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.level = exp2level(ch.exp);
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You study the rune-etched Shrike Cube! (+{exp_gain} EXP)"
+            )]);
+        }
+
+        // Ice Army / Ice Palace Camp Fires (`driver == 54`, `warmfire`): warms & restores vitals.
+        if driver == 54 {
+            ch.hp = ch.max_hp;
+            ch.mana = ch.max_mana;
+            ch.endurance = ch.max_endurance;
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c2You warm yourself by the crackling campfire. Your vitals are restored!"
+                    .into(),
+            ]);
+        }
+
+        // Fire Demon Cannons (`driver == 46`, Zone 8): blast nearby hostiles (10s cd).
+        if driver == 46 {
+            let ready = self.items.get(&(x, y)).is_some_and(|wi| wi.respawn_at_tick.is_none());
+            if !ready {
+                return WorldUseOutcome::Messages(vec![
+                    "The demonic cannon is still cooling down.".into(),
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 10 * TICKS);
+            }
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, 1, 3], tick + TICKS / 2);
+            let mut hits = 0u32;
+            for n in &mut self.npcs {
+                if n.is_alive() && n.is_hostile && (n.x - x).abs().max((n.y - y).abs()) <= 7 {
+                    n.hp = (n.hp - 50).max(1);
+                    hits += 1;
+                }
+            }
+            return WorldUseOutcome::Messages(vec![if hits > 0 {
+                format!("\u{00B0}c2The Fire Demon cannon roars, scorching {hits} nearby foes!")
+            } else {
+                "The Fire Demon cannon blasts an empty corridor.".into()
+            }]);
+        }
+
+        // Fire Demon Farms (`driver == 49`, Zone 8) & Fire/Hell Rat Nests (`driver == 140`, Zone 34)
+        if driver == 49 || driver == 140 {
+            let ready = self.items.get(&(x, y)).is_some_and(|wi| wi.respawn_at_tick.is_none());
+            if !ready {
+                return WorldUseOutcome::Messages(vec![
+                    "This lair has already been disrupted recently.".into(),
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 60 * TICKS);
+            }
+            let exp_gain = 180u32.saturating_mul(rates.exp_multiplier);
+            let gold_gain = 35u32.saturating_mul(rates.gold_multiplier);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.gold = ch.gold.saturating_add(gold_gain);
+            ch.level = exp2level(ch.exp);
+            let _ = self.open_nearest_closed_door(x, y, 16, tick);
+            let msg = if driver == 49 {
+                format!(
+                    "\u{00B0}c2You sabotage the Fire Demon farm! (+{exp_gain} EXP, +{gold_gain} silver)"
+                )
+            } else {
+                format!(
+                    "\u{00B0}c2You smash the fiery rat nest! (+{exp_gain} EXP, +{gold_gain} silver)"
+                )
+            };
+            return WorldUseOutcome::Messages(vec![msg]);
+        }
+
+        // Bone Bridge Pedestal (`driver == 89`, `basis`): place a bone or pulse to unseal nearby Bone Wall.
+        if driver == 89 {
+            if let Some(bslot) = ch
+                .inventory
+                .iter()
+                .enumerate()
+                .find(|(_, o)| o.as_ref().is_some_and(|i| i.driver == 89))
+                .map(|(i, _)| i)
+            {
+                ch.inventory[bslot] = None;
+            }
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS / 2);
+            if self.open_nearest_closed_door(x, y, 16, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The skeletal pedestal resonates and parts a nearby barrier!".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec!["You activate the bone pedestal.".into()]);
+        }
+
+        // Bone Bridge Ladders (`driver == 90`)
+        if driver == 90 {
+            let _ = self.open_nearest_closed_door(x, y, 8, tick);
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c5You climb the skeletal ladder along the Bone Bridge.".into(),
+            ]);
+        }
+
+        // Grimroot Grimoire of Animation / Moving Pillar / Secret Mine Wall (`driver == 122`, Zone 29)
+        if driver == 122 {
+            let is_grimoire = self
+                .items
+                .get(&(x, y))
+                .is_some_and(|wi| wi.item.name.to_ascii_lowercase().contains("grimoire"));
+            if is_grimoire {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c5Grimoire of Animation: \u{00B0}c0Dense runes describe how ancient mages bound spirits into stone pillars and bone guardians.".into(),
+                ]);
+            }
+            if !is_open {
+                self.open_door_at(x, y, tick);
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The heavy stone slides aside, revealing a hidden passage!".into(),
+                ]);
+            }
+            return WorldUseOutcome::None;
         }
 
         // Light-puzzle sealed doors (`driver == 9`, e.g. `palace_door`)
@@ -1409,8 +2191,32 @@ impl World {
         if driver == 18 {
             return WorldUseOutcome::OpenTeleportMap;
         }
-        // World Shrines (driver == 112 or name contains "shrine")
-        if wi.item.driver == 112 || wi.item.name.to_ascii_lowercase().contains("shrine") {
+        // Shrine of Spell Change (`driver == 97`, Zone 3 `lfreduct`): reset Flash & Fireball and refund EXP.
+        if wi.item.driver == 97 {
+            let seyan = ch.class_id == 3;
+            let mut refund = 0u32;
+            for v in [V_FLASH, V_FIREBALL] {
+                while ch.base_values[v] > 1 {
+                    ch.base_values[v] -= 1;
+                    refund =
+                        refund.saturating_add(skill_raise_cost(v, ch.base_values[v] as i32, seyan));
+                }
+            }
+            if refund == 0 {
+                return WorldUseOutcome::Messages(vec![
+                    "Neither Flash nor Fireball has raised points to refund.".into(),
+                ]);
+            }
+            ch.exp_used = ch.exp_used.saturating_sub(refund);
+            Self::recalc_char_stats(ch, rates, 0);
+            return WorldUseOutcome::ShrineUsed(format!(
+                "\u{00B0}c2The Shrine of Spell Change resets Flash & Fireball and refunds {refund} EXP!"
+            ));
+        }
+        // World Shrines (`driver == 14 | 23 | 69 | 198` or name contains "shrine")
+        if matches!(wi.item.driver, 14 | 23 | 69 | 198)
+            || wi.item.name.to_ascii_lowercase().contains("shrine")
+        {
             let nr = wi.item.drdata.first().copied().unwrap_or(((x.abs() + y.abs()) % 64) as u8)
                 as usize;
             let word = (nr / 32).min(7);
@@ -1436,8 +2242,14 @@ impl World {
                 "\u{00B0}c2The shrine blesses you! +{exp_gain} EXP, +1 base power, vitals restored."
             ));
         }
-        // Doors (driver == 2, 31 steel, 41 Earth Demon, 81 Pentagram boss, or IF_DOOR)
-        if matches!(wi.item.driver, 2 | 31 | 41 | 81) || (wi.item.flags & IF_DOOR) != 0 {
+        // Doors (driver == 2, 31 steel, 38 Earth Demon gate, 41 Earth Demon, 47 Fire Demon Gate,
+        // 58 Ice Palace Freak, 70 Trapdoor, 79 Pickable, 81 Pentagram boss, 125 Mine Judgement,
+        // 134 Creeper, 137 Fire Rat steel, 187 Nomad Monk, 188 Saltmine, or IF_DOOR)
+        if matches!(
+            wi.item.driver,
+            2 | 31 | 38 | 41 | 47 | 58 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+        ) || (wi.item.flags & IF_DOOR) != 0
+        {
             if wi.item.driver == 2 && !wi.is_door_open && wi.item.drdata.len() >= 5 {
                 let key_id = u32::from_le_bytes([
                     wi.item.drdata[1],
@@ -1455,7 +2267,10 @@ impl World {
             if wi.is_door_open {
                 wi.item.sprite = wi.closed_sprite.saturating_add(1);
                 wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
-                let auto_close = if matches!(wi.item.driver, 31 | 41 | 81) {
+                let auto_close = if matches!(
+                    wi.item.driver,
+                    31 | 38 | 41 | 47 | 58 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+                ) {
                     wi.item.drdata.get(6).copied().unwrap_or(1) != 0
                 } else {
                     wi.item.drdata.get(5).copied().unwrap_or(0) != 0
@@ -1592,8 +2407,8 @@ impl World {
                 "\u{00B0}c2You found {gold} silver in the chest!"
             )]);
         }
-        // Readable world books, bookcases, notes & lore plaques (`driver == 16 | 85 | 192 | 197`)
-        if matches!(wi.item.driver, 16 | 85 | 192 | 197) {
+        // Readable world books, bookcases, drawers, notes & lore plaques (`driver == 16 | 80 | 85 | 94 | 192 | 197`)
+        if matches!(wi.item.driver, 16 | 80 | 85 | 94 | 192 | 197) {
             return WorldUseOutcome::Messages(vec![Self::format_book_text(&wi.item)]);
         }
         // Holiday Tree (`driver == 142`) and Lollipop Chest (`driver == 143`)

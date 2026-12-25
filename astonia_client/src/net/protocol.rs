@@ -305,7 +305,7 @@ pub fn decrypt(name: *const c_char, password: *mut c_char) {
 
 pub fn is_char_ceffect(effect_type: i32) -> i32 {
     match effect_type {
-        1 | 3 | 5 | 8 | 9 | 10 | 11 | 12 | 14 | 22 | 23 => 1,
+        1 | 3 | 5 | 8 | 9 | 10 | 11 | 12 | 14 | 18 | 22 | 23 => 1,
         _ => 0,
     }
 }

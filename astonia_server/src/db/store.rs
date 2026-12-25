@@ -16,7 +16,8 @@ impl Store for SqliteStore {
                         c.endurance, c.max_endurance, c.lifeshield, c.exp, c.exp_used, c.mil_exp,
                         c.gold, c.x, c.y, c.sprite, c.dir,
                         c.skills_toml, c.inventory_toml,
-                        c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml
+                        c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml,
+                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -39,6 +40,11 @@ impl Store for SqliteStore {
                     let depot_toml: Option<String> = r.get(28)?;
                     let prof_toml: Option<String> = r.get(29)?;
                     let shrine_toml: Option<String> = r.get(30)?;
+                    let companion_kind: i64 = r.get(31)?;
+                    let companion_stance: i64 = r.get(32)?;
+                    let rest_area: i64 = r.get(33)?;
+                    let rest_x: i32 = r.get(34)?;
+                    let rest_y: i32 = r.get(35)?;
 
                     let (shrine_used, shrine_continuity) = if let Some(ref s) = shrine_toml {
                         let mut arr = [0u32; 8];
@@ -144,6 +150,11 @@ impl Store for SqliteStore {
                         shrine_used,
                         shrine_continuity,
                         clan_id: 0,
+                        companion_kind: companion_kind.clamp(0, 3) as u8,
+                        companion_stance: companion_stance.clamp(0, 2) as u8,
+                        rest_area: rest_area.max(1) as u16,
+                        rest_x: rest_x.clamp(1, 254),
+                        rest_y: rest_y.clamp(1, 254),
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -263,8 +274,9 @@ impl Store for SqliteStore {
                     x = ?13, y = ?14, dir = ?15, updated_at = ?16,
                     skills_toml = ?17, inventory_toml = ?18,
                     area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
-                    shrine_toml = ?23
-                 WHERE id = ?24",
+                    shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
+                    rest_area = ?26, rest_x = ?27, rest_y = ?28
+                 WHERE id = ?29",
                 params![
                     ch.level,
                     ch.hp,
@@ -289,6 +301,11 @@ impl Store for SqliteStore {
                     depot_toml,
                     prof_toml,
                     shrine_toml,
+                    ch.companion_kind as i64,
+                    ch.companion_stance as i64,
+                    ch.rest_area as i64,
+                    ch.rest_x,
+                    ch.rest_y,
                     ch.id
                 ],
             )

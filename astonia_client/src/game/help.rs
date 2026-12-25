@@ -68,17 +68,18 @@ pub fn help_page_sections(nr: i32) -> &'static [(&'static str, &'static str)] {
             ("Base / Mod Values", "Attributes and skills show two numbers: base (raised directly) and modified (base plus attribute/item bonuses). Items cannot raise any skill or spell more than 50% above its base value."),
         ],
         5 => &[
-            ("Chat and Channels", "Type and press ENTER to speak nearby. Use /c2 <msg> for the global Gossip channel, /tell <player> <msg> for private messages, and PAGE UP / PAGE DOWN to scroll chat."),
-            ("Channel Commands", "Use /channels to list channels, /join <number> to join, and /leave <number> to leave."),
-            ("Clans", "Type /clan to view the list of clans in the game."),
+            ("Chat & Party", "Type and press ENTER to speak nearby, /shout <msg> globally, /tell <player> <msg> privately, or /p <msg> in party chat."),
+            ("Party Co-op", "Use /party invite <player>, /party accept, /party leave, or /party to share bonus EXP and quest kills with nearby allies."),
+            ("Clans & Vault", "Use /clan create <name>, /clan join <name>, /clan deposit <n>, /clan withdraw <n>, /clan upgrade (forges Clan Jewels for +stats), and /clan say <msg>."),
         ],
         6 => &[
             ("Matte Colors", "Type /col1 to open the Color Toolbox. The three circles select shirt, pants/skirt, and hair/cap colors. Adjust the RGB bars, then click Exit."),
             ("Glossy Colors", "Add 31 to the red (R) value (base 1-31) using chat commands:\n/col1 <R> <G> <B>  shirt color\n/col2 <R> <G> <B>  pants / cape\n/col3 <R> <G> <B>  hair / cap"),
         ],
         7 => &[
-            ("Commands", "Type /help for all available commands, and /status for optional gameplay toggles."),
-            ("Complaints / Harassment", "Use /complain <player> <reason> to report harassment (sends the last 80 chat lines). Use /ignore <name> to mute a player."),
+            ("Core Commands", "/help, /stats, /pos, /who, /quests, /rates, /teleport, /depot, /bank, /deposit <n>, /withdraw <n>, /pay <player> <amt>"),
+            ("Classes, Crafting & Arena", "/seyan (Lv.10+ hybrid class), /prof train <name>, /brew healing|mana|combo|elixir, /enhance, /arena [lvl], /duel <player|accept|forfeit>"),
+            ("Companion", "/companion warrior|mage|seyan|aggressive|defensive|passive|dismiss (persists across logins)."),
         ],
         8 => &[
             ("Dying", "When you die, you return to your last blue rest square. If you had no Save, your items stay on your corpse for 30 minutes before disappearing."),
@@ -114,8 +115,8 @@ pub fn help_page_sections(nr: i32) -> &'static [(&'static str, &'static str)] {
             ("Negative Experience", "Dying costs experience points. Repeated deaths create Negative Experience, which must be worked off before leveling resumes."),
         ],
         17 => &[
-            ("Player Killing (PK)", "Level 10+ players can toggle PK with /playerkiller and target PKers with /hate <name>. PK status can only be turned off 4 weeks after your last kill."),
-            ("Pentagram Quest", "Open to Lv.10+ players southeast of Aston's blue squares. SHIFT + RIGHT CLICK doors to check level ranges. Touch pentagrams while fighting demons to solve the floor for XP."),
+            ("Arena & Duels", "Visit Aston's Arenamaster/Arenamanager and say \"fight\" or run /arena [lvl] for PvE trials that drop Bronze/Silver/Gold Chips. Use /duel <player> for safe PvP sparring."),
+            ("Pentagram Quest", "Open to Lv.10+ players southeast of Aston's blue squares. Touch pentagrams while fighting demons to solve the floor for XP and Gold — progress displays live on your HUD."),
         ],
         18 => &[
             ("Quests", "Start by finding Lydia in the grey building across from Cameron's fortress. Say \"hi\" or \"<name> repeat\" to NPCs to receive quests and clues."),

@@ -379,7 +379,7 @@ fn orbs_metals_alchemy_and_shrines_work() {
         WorldItem {
             item: ItemInstance {
                 name: "Ancient Shrine".into(),
-                driver: 112,
+                driver: 23,
                 drdata: vec![3],
                 ..ItemInstance::default()
             },
@@ -1900,4 +1900,497 @@ fn endgame_demons_teachers_clan_hall_and_dungeon_drivers_work() {
         .unwrap();
     let eat = World::use_inventory_item(&mut ch, bslot, &world.templates).unwrap();
     assert_eq!(eat.potion_buff, Some((3, 90)));
+}
+
+#[test]
+fn torches_orb_spawners_spike_traps_and_endgame_objects_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(2, 30);
+    ch.is_admin = false;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // 1. Torch (driver == 12) toggles lit/unlit sprite and V_LIGHT
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "torch".into(),
+        name: "Torch".into(),
+        sprite: 50023,
+        flags: IF_TAKE | IF_USE,
+        mods: [(astonia_proto::V_LIGHT as i16, 1), (0, 0), (0, 0), (0, 0), (0, 0)],
+        driver: 12,
+        drdata: vec![0, 0, 0x78, 0x78],
+        ..ItemInstance::default()
+    });
+    let lit = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(lit.msg.contains("light"));
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50024);
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0].1, 200);
+    let ext = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(ext.msg.contains("extinguish"));
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50023);
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0].1, 1);
+
+    // 2. Orb Spawner (driver == 84) respects min_level and grants an orb
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "orb_creator40".into(),
+                name: "Orb Spawner".into(),
+                sprite: 51085,
+                flags: IF_USE | IF_MOVEBLOCK,
+                min_level: 40,
+                driver: 84,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 51085,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let too_low = world.use_world_item(&mut ch, 20, 20, &rates, 100);
+    assert!(matches!(too_low, WorldUseOutcome::Messages(m) if m[0].contains("requires level 40")));
+    ch.level = 45;
+    let orb_out = world.use_world_item(&mut ch, 20, 20, &rates, 110);
+    assert!(matches!(orb_out, WorldUseOutcome::Messages(m) if m[0].contains("materializes")));
+    assert!(ch.inventory.iter().flatten().any(|i| i.driver == 83));
+
+    // 3. Floor Spike Trap (driver == 121) deals StepActionOutcome::Damage
+    world.items.insert(
+        (25, 25),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "spiketrap3".into(),
+                sprite: 20743,
+                flags: IF_STEPACTION,
+                driver: 121,
+                drdata: vec![1, 0, 0x40],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20743,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let trap = world.trigger_step_action(25, 25, 200);
+    assert!(matches!(trap, Some(StepActionOutcome::Damage { dmg, .. }) if dmg == 32));
+
+    // 4. Labyrinth Altar (driver == 196) restores vitals & Platinum Mine (driver == 105) awards Gold
+    ch.hp = 5;
+    ch.mana = 2;
+    world.items.insert(
+        (30, 30),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "lab_altar".into(),
+                name: "Altar".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 196,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 11008,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let _ = world.use_world_item(&mut ch, 30, 30, &rates, 300);
+    assert_eq!(ch.hp, ch.max_hp);
+    assert_eq!(ch.mana, ch.max_mana);
+
+    world.items.insert(
+        (32, 30),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "plat_mine".into(),
+                name: "Platinum Mine".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 105,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 15137,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let g0 = ch.gold;
+    let pm = world.use_world_item(&mut ch, 32, 30, &rates, 310);
+    assert!(matches!(pm, WorldUseOutcome::Messages(m) if m[0].contains("platinum")));
+    assert!(ch.gold > g0);
+}
+
+#[test]
+fn kill_npc_preserves_active_buffs_and_bosses_drop_bonus_loot() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(2, 30);
+    // Apply +12 Bless/Elixir/Clan bonus before combat kill
+    World::recalc_char_stats(&mut ch, &rates, 12);
+    let buffed_str = ch.eff_values[V_STR];
+
+    // Add a boss loot template to catalog so boss drop spawns on the ground
+    for k in [
+        "goldchip",
+        "gold1000",
+        "fireball_orb5",
+        "flash_orb5",
+        "immunity_orb5",
+        "mis_pot6",
+        "mis_pot9",
+        "mis_ring7",
+    ] {
+        world.templates.items.insert(
+            k.into(),
+            ItemTemplate {
+                key: k.into(),
+                name: k.into(),
+                flags: IF_TAKE | IF_USE,
+                ..ItemTemplate::default()
+            },
+        );
+    }
+
+    let boss_tpl = CharTemplate {
+        key: "pent_boss12".into(),
+        name: "Demon Lord".into(),
+        driver: 64,
+        flags: astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let bcn = world.spawn_npc_from_template(&boss_tpl, 18, 18);
+    let bidx = world.npc_idx_by_cn(bcn).unwrap();
+    world.npcs[bidx].level = 55;
+    assert!(World::is_boss_npc("Demon Lord", "pent_boss12", 55));
+
+    let items_before = world.items.len();
+    let (msgs, _, _) = world.kill_npc(bidx, &mut ch, &rates, 100);
+    assert!(msgs.iter().any(|m| m.contains("BOSS DEFEATED")));
+    assert_eq!(
+        ch.eff_values[V_STR], buffed_str,
+        "killing an NPC must not wipe active Bless/Elixir/Clan buffs"
+    );
+    assert!(world.items.len() > items_before, "boss kill must drop guaranteed loot");
+}
+
+#[test]
+fn wave10_pruning_npcs_potions_shrines_combiners_and_dungeons() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(2, 30);
+    ch.hp = 10;
+    ch.mana = 10;
+    ch.max_hp = 60;
+    ch.max_mana = 60;
+
+    let wi = |item: ItemInstance| WorldItem {
+        closed_sprite: item.sprite,
+        item,
+        is_door_open: false,
+        decay_at_tick: None,
+        chest_nr: None,
+        auto_close_at_tick: None,
+        respawn_at_tick: None,
+    };
+
+    // 1. Gatekeeper (driver 40) is NOT a healer; Military Advisor (driver 43) IS military;
+    //    Trader (driver 72) is a merchant stocked with default supplies.
+    assert!(!is_healer_npc("Gatekeeper", 40));
+    assert!(is_healer_npc("Town Healer", 0));
+    assert!(is_military_npc("Advisor", 43));
+
+    for k in ["healing_potion1", "empty_potion1", "empty_potion3"] {
+        world.templates.items.insert(
+            k.into(),
+            ItemTemplate {
+                key: k.into(),
+                name: k.into(),
+                flags: IF_TAKE | IF_USE,
+                driver: if k.starts_with("empty_") { 32 } else { 1 },
+                ..ItemTemplate::default()
+            },
+        );
+    }
+    let trader_tpl = CharTemplate {
+        key: "trader".into(),
+        name: "Trader".into(),
+        driver: 72,
+        flags: astonia_proto::CF_NOATTACK | astonia_proto::CF_IMMORTAL | astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let tcn = world.spawn_npc_from_template(&trader_tpl, 12, 12);
+    let trader = world.npc_by_cn(tcn).unwrap();
+    assert!(trader.is_merchant);
+    assert!(!trader.wares.is_empty(), "driver 72 Trader should carry baseline stock");
+
+    // 2. Alchemy Flask / Buff Potion (driver 32) applies buff and returns empty flask.
+    let mut ambrosia = ItemInstance::from_template(&ItemTemplate {
+        key: "api22_potion".into(),
+        name: "Ambrosia API22".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 32,
+        drdata: vec![3],
+        ..ItemTemplate::default()
+    });
+    ambrosia.mods[0] = (V_ATTACK as i16, 22);
+    ch.inventory[0] = Some(ambrosia);
+    let pot_res = World::use_inventory_item(&mut ch, 0, &world.templates).expect("drink api22");
+    assert_eq!(pot_res.potion_buff, Some((11, 180)));
+    assert_eq!(ch.inventory[0].as_ref().map(|i| i.template_key.as_str()), Some("empty_potion3"));
+    let empty_err = World::use_inventory_item(&mut ch, 0, &world.templates)
+        .expect_err("empty flask needs herb");
+    assert!(empty_err.contains("/brew"));
+
+    // 3. Caligar Golem Key Parts (driver 146) combine all 3 into `key11_13`.
+    world.templates.items.insert(
+        "key11_13".into(),
+        ItemTemplate {
+            key: "key11_13".into(),
+            name: "Knoger Key 1".into(),
+            id: 0x1300_0089,
+            flags: IF_TAKE,
+            ..ItemTemplate::default()
+        },
+    );
+    for (slot, key) in [(1, "Golem_key_part1"), (2, "Golem_key_part2"), (3, "Golem_key_part3")] {
+        ch.inventory[slot] = Some(ItemInstance::from_template(&ItemTemplate {
+            key: key.into(),
+            name: "Key part".into(),
+            flags: IF_TAKE | IF_USE,
+            driver: 146,
+            ..ItemTemplate::default()
+        }));
+    }
+    let key_res = World::use_inventory_item(&mut ch, 1, &world.templates).expect("combine golem");
+    assert!(key_res.msg.contains("Knoger Key 1"));
+    assert_eq!(ch.inventory[1].as_ref().map(|i| i.id), Some(0x1300_0089));
+    assert!(ch.inventory[2].is_none() && ch.inventory[3].is_none());
+
+    // 4. Shrine of Spell Change (driver 97) resets Flash & Fireball and refunds EXP.
+    ch.base_values[V_FLASH] = 5;
+    ch.base_values[V_FIREBALL] = 4;
+    ch.exp_used = 50_000;
+    world.items.insert(
+        (16, 16),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "lfreduct".into(),
+            name: "Shrine of Spell Change".into(),
+            flags: IF_USE,
+            driver: 97,
+            ..ItemTemplate::default()
+        })),
+    );
+    match world.use_world_item(&mut ch, 16, 16, &rates, 200) {
+        WorldUseOutcome::ShrineUsed(m) => assert!(m.contains("refunds")),
+        other => panic!("expected ShrineUsed from driver 97, got {other:?}"),
+    }
+    assert_eq!(ch.base_values[V_FLASH], 1);
+    assert_eq!(ch.base_values[V_FIREBALL], 1);
+    assert!(ch.exp_used < 50_000);
+
+    // 5. Warped World Return Shape (driver 112) teleports (NOT a shrine!) & Half Sphere (driver 115) gives key.
+    world.templates.items.insert(
+        "warped_teleport_key2".into(),
+        ItemTemplate {
+            key: "warped_teleport_key2".into(),
+            name: "Half Sphere".into(),
+            flags: IF_TAKE | IF_USE,
+            ..ItemTemplate::default()
+        },
+    );
+    world.items.insert(
+        (17, 16),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "warped_return1".into(),
+            name: "Shape".into(),
+            flags: IF_USE | IF_MOVEBLOCK,
+            driver: 112,
+            ..ItemTemplate::default()
+        })),
+    );
+    assert!(matches!(
+        world.use_world_item(&mut ch, 17, 16, &rates, 210),
+        WorldUseOutcome::Teleport { .. }
+    ));
+    world.items.insert(
+        (18, 16),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "warped_teleport_keyspawn2".into(),
+            name: "Half Sphere".into(),
+            flags: IF_USE | IF_MOVEBLOCK,
+            driver: 115,
+            drdata: vec![2],
+            ..ItemTemplate::default()
+        })),
+    );
+    let _ = world.use_world_item(&mut ch, 18, 16, &rates, 220);
+    assert!(ch.inventory.iter().flatten().any(|i| i.template_key == "warped_teleport_key2"));
+
+    // 6. Bone Bridge Holder (driver 91) opens sealed Bone Wall (driver 92).
+    world.items.insert(
+        (20, 16),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "holder1".into(),
+            flags: IF_USE | IF_MOVEBLOCK,
+            driver: 91,
+            ..ItemTemplate::default()
+        })),
+    );
+    world.items.insert(
+        (22, 16),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "bone_wall".into(),
+            flags: IF_USE | IF_MOVEBLOCK | IF_SIGHTBLOCK,
+            driver: 92,
+            ..ItemTemplate::default()
+        })),
+    );
+    let _ = world.use_world_item(&mut ch, 20, 16, &rates, 230);
+    assert!(world.items.get(&(22, 16)).unwrap().is_door_open);
+}
+
+#[test]
+fn wave11_islena_boss_shrike_mine_combiners_campfires_and_traps() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 30);
+    ch.hp = 10;
+    ch.max_hp = 80;
+
+    let wi = |item: ItemInstance| WorldItem {
+        closed_sprite: item.sprite,
+        item,
+        is_door_open: false,
+        decay_at_tick: None,
+        chest_nr: None,
+        auto_close_at_tick: None,
+        respawn_at_tick: None,
+    };
+
+    // 1. Islena (driver 57) spawns hostile and qualifies as a Boss; Exkordon Guild Master (driver 67) stays friendly.
+    let islena_tpl = CharTemplate {
+        key: "islena".into(),
+        name: "Islena".into(),
+        driver: 57,
+        flags: astonia_proto::CF_ALIVE | astonia_proto::CF_FEMALE,
+        ..CharTemplate::default()
+    };
+    let icn = world.spawn_npc_from_template(&islena_tpl, 14, 14);
+    assert!(world.npc_by_cn(icn).unwrap().is_hostile);
+    assert!(World::is_boss_npc("Islena", "islena", 30));
+
+    let gm_tpl = CharTemplate {
+        key: "thiefmaster".into(),
+        name: "Guild Master".into(),
+        driver: 67,
+        flags: astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let gmcn = world.spawn_npc_from_template(&gm_tpl, 15, 14);
+    assert!(!world.npc_by_cn(gmcn).unwrap().is_hostile);
+
+    // 2. Shrike Landmarks (driver 119) drop shrike_amulet1..3 and driver 118 merges them into Shrike's Amulet.
+    for (k, bit) in [("shrike_amulet1", 1u8), ("shrike_amulet2", 2u8), ("shrike_amulet3", 4u8)] {
+        world.templates.items.insert(
+            k.into(),
+            ItemTemplate {
+                key: k.into(),
+                name: k.into(),
+                flags: IF_TAKE | IF_USE,
+                driver: 118,
+                drdata: vec![bit],
+                ..ItemTemplate::default()
+            },
+        );
+    }
+    for (x, kind) in [(10, 6u8), (11, 1u8), (12, 2u8)] {
+        world.items.insert(
+            (x, 10),
+            wi(ItemInstance::from_template(&ItemTemplate {
+                key: format!("shrike_{kind}"),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 119,
+                drdata: vec![kind],
+                ..ItemTemplate::default()
+            })),
+        );
+        let _ = world.use_world_item(&mut ch, x, 10, &rates, 100);
+    }
+    let first_slot = ch
+        .inventory
+        .iter()
+        .position(|o| o.as_ref().is_some_and(|i| i.driver == 118))
+        .expect("recovered shrike pieces");
+    let shrike_res =
+        World::use_inventory_item(&mut ch, first_slot, &world.templates).expect("merge shrike");
+    assert!(shrike_res.msg.contains("Shrike's Amulet"));
+    assert_eq!(ch.inventory[first_slot].as_ref().map(|i| i.name.as_str()), Some("Shrike's Amulet"));
+
+    // 3. Mine Gateway Key 4-part combiner (driver 126).
+    for (idx, bit) in [(10, 1u8), (11, 2), (12, 4), (13, 8)] {
+        ch.inventory[idx] = Some(ItemInstance::from_template(&ItemTemplate {
+            key: format!("mine_gateway_key_part{bit}"),
+            name: "Mine gateway key part".into(),
+            flags: IF_TAKE | IF_USE,
+            driver: 126,
+            drdata: vec![bit],
+            ..ItemTemplate::default()
+        }));
+    }
+    let mg_res = World::use_inventory_item(&mut ch, 10, &world.templates).expect("merge mine key");
+    assert!(mg_res.msg.contains("Mine Gateway Key"));
+    assert_eq!(ch.inventory[10].as_ref().map(|i| i.id), Some(0x0100_0052));
+    assert!(ch.inventory[11].is_none() && ch.inventory[12].is_none() && ch.inventory[13].is_none());
+
+    // 4. Camp Fire (driver 54) restores vitals; Labyrinth Demon Trap (driver 195) warns & damages;
+    //    Caligar Gargoyle Flame Head (driver 145) fires along cardinal lines.
+    world.items.insert(
+        (20, 20),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "warmfire".into(),
+            name: "Camp Fire".into(),
+            flags: IF_USE | IF_MOVEBLOCK,
+            driver: 54,
+            ..ItemTemplate::default()
+        })),
+    );
+    let _ = world.use_world_item(&mut ch, 20, 20, &rates, 150);
+    assert_eq!(ch.hp, ch.max_hp);
+
+    world.items.insert(
+        (21, 20),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "lab2_deamon_trap_kill".into(),
+            flags: astonia_proto::IF_STEPACTION,
+            driver: 195,
+            drdata: vec![2],
+            ..ItemTemplate::default()
+        })),
+    );
+    assert!(matches!(
+        world.trigger_step_action(21, 20, 160),
+        Some(StepActionOutcome::Damage { dmg: 35, .. })
+    ));
+
+    world.items.insert(
+        (25, 20),
+        wi(ItemInstance::from_template(&ItemTemplate {
+            key: "flame_throw1_step".into(),
+            flags: IF_MOVEBLOCK,
+            driver: 145,
+            ..ItemTemplate::default()
+        })),
+    );
+    let hits = world.tick_balltraps(170, &[(1, 28, 20)]);
+    assert_eq!(hits, vec![(1, 28)]);
 }

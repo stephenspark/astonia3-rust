@@ -152,6 +152,7 @@ pub(crate) fn consume_client_commands(
             CL_USE_INV => {
                 let slot = pkt[1] as usize;
                 let mut pending_potion: Option<(i16, u32)> = None;
+                let mut pending_cured = false;
                 let mut pending_teleported = false;
                 if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
                     let drv = ch.inventory.get(slot).and_then(|o| o.as_ref()).map(|it| it.driver);
@@ -171,18 +172,24 @@ pub(crate) fn consume_client_commands(
                                 }
                                 _ => {}
                             }
-                            if drv == Some(132) {
+                            if matches!(drv, Some(12) | Some(132)) {
                                 World::recalc_char_stats(ch, rates, bless_bonus);
                             }
                             if out.cured_afflictions {
                                 sess.poison = None;
                                 sess.burn = None;
                                 sess.frozen_until_tick = 0;
+                                pending_cured = true;
                             }
                             pending_potion = out.potion_buff;
                             pending_teleported = out.teleported;
                         }
                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
+                }
+                if pending_cured {
+                    if let Some(world) = zones.zone_mut(cur_area) {
+                        world.clear_char_debuffs(sess_cn);
                     }
                 }
                 if let Some((bonus, dur_secs)) = pending_potion {
@@ -201,7 +208,14 @@ pub(crate) fn consume_client_commands(
                     }
                 }
                 if pending_teleported {
-                    transition_player_zone(sess, zones, store, 1, SPAWN_X, SPAWN_Y, None);
+                    let (ra, rx, ry) = sess
+                        .char_rec
+                        .as_ref()
+                        .map(|c| {
+                            (c.rest_area.max(1), c.rest_x.clamp(1, 254), c.rest_y.clamp(1, 254))
+                        })
+                        .unwrap_or((1, SPAWN_X, SPAWN_Y));
+                    transition_player_zone(sess, zones, store, ra, rx, ry, None);
                 }
             }
             CL_TAKE_GOLD => {
@@ -658,7 +672,7 @@ pub(crate) fn consume_client_commands(
                             "\u{00B0}c5{} says: \u{00B0}c0\"Need clan services? Use /clan create, /clan join, or /clan say.\"",
                             npc.name
                         ));
-                    } else if crate::world::is_military_npc(&npc.name) {
+                    } else if crate::world::is_military_npc(&npc.name, npc.driver) {
                         let rank = sess
                             .char_rec
                             .as_ref()
@@ -671,6 +685,16 @@ pub(crate) fn consume_client_commands(
                     } else if crate::world::is_healer_npc(&npc.name, npc.driver) {
                         sess.enc.push_text(&format!(
                             "\u{00B0}c5{} says: \u{00B0}c0\"Wounded, traveler? Say 'heal' and I will mend you.\"",
+                            npc.name
+                        ));
+                    } else if npc.driver == 108 {
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c5{} says: \u{00B0}c0\"Strike the ore veins along these tunnels! Say 'mine' for tips.\"",
+                            npc.name
+                        ));
+                    } else if npc.driver == 116 {
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c5{} says: \u{00B0}c0\"Hunting Fire Rats? Say 'hunt' for the rundown.\"",
                             npc.name
                         ));
                     }
@@ -784,6 +808,17 @@ pub(crate) fn step_player_intent(
             if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
                 ch.x = nx;
                 ch.y = ny;
+                if (world.map.get(ch.x, ch.y).flags & astonia_proto::MF_RESTAREA) != 0 {
+                    let moved_far = ch.rest_area != ch.area_id
+                        || (ch.rest_x - ch.x).abs().max((ch.rest_y - ch.y).abs()) > 6;
+                    if moved_far {
+                        ch.rest_area = ch.area_id;
+                        ch.rest_x = ch.x;
+                        ch.rest_y = ch.y;
+                        let _ = store.save_character(ch);
+                        sess.enc.push_text("\u{00B0}c5Checkpoint bound to this blue rest square.");
+                    }
+                }
                 if let Some(step_out) = world.trigger_step_action(ch.x, ch.y, tick) {
                     match step_out {
                         StepActionOutcome::Message(msg) => {
@@ -797,6 +832,30 @@ pub(crate) fn step_player_intent(
                                 y,
                                 "\u{00B0}c5You step through the passage.".into(),
                             ));
+                        }
+                        StepActionOutcome::Damage { dmg, msg } => {
+                            let dealt = World::apply_npc_attack(ch, dmg);
+                            sess.enc.push_text(&format!("\u{00B0}c3{msg} (-{dealt} HP)"));
+                            sess.enc.push_sound(SFX_HIT, -180, 0);
+                            if ch.hp <= 0 {
+                                sess.enc.push_sound(SFX_DEATH_MALE, -100, 0);
+                                ch.hp = ch.max_hp;
+                                ch.mana = ch.max_mana;
+                                ch.endurance = ch.max_endurance;
+                                sess.poison = None;
+                                sess.burn = None;
+                                sess.frozen_until_tick = 0;
+                                let ra = ch.rest_area.max(1);
+                                let rx = ch.rest_x.clamp(1, 254);
+                                let ry = ch.rest_y.clamp(1, 254);
+                                pending_tp = Some((
+                                    ra,
+                                    rx,
+                                    ry,
+                                    "\u{00B0}c3You have been defeated! Returning to your bound rest square."
+                                        .into(),
+                                ));
+                            }
                         }
                     }
                 }
@@ -897,11 +956,12 @@ pub(crate) fn step_player_intent(
                         WorldUseOutcome::Messages(msgs) => {
                             if let Some((drv, _, _)) = prev_item_meta {
                                 let sid = match drv {
-                                    6 | 17 | 45 | 144 => Some(SFX_SWITCH),
+                                    6 | 17 | 45 | 93 | 144 => Some(SFX_SWITCH),
                                     5 | 9 | 34 | 53 | 190 => Some(SFX_DOOR_OPEN),
                                     20 | 107 => Some(SFX_WARCRY),
                                     36 => Some(crate::wire::SFX_EXPLODE),
-                                    60 => Some(SFX_HIT),
+                                    60 | 105 => Some(SFX_HIT),
+                                    35 | 84 | 196 => Some(SFX_CHIME),
                                     _ => None,
                                 };
                                 if let (Some(id), Some((v, p))) =
@@ -941,6 +1001,16 @@ pub(crate) fn step_player_intent(
                             }
                         }
                         WorldUseOutcome::ShrineUsed(msg) => {
+                            let attr_bonus = sess
+                                .bless
+                                .map(|(_, b)| b)
+                                .unwrap_or(0)
+                                .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0))
+                                .saturating_add(sess.clan_bonus);
+                            World::recalc_char_stats(ch, rates, attr_bonus);
+                            ch.hp = ch.max_hp;
+                            ch.mana = ch.max_mana;
+                            ch.endurance = ch.max_endurance;
                             sess.enc.push_sound(SFX_BUFF, -150, 0);
                             sess.enc.push_text(&msg);
                             let _ = store.save_character(ch);

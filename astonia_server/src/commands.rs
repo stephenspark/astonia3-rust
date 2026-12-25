@@ -11,7 +11,8 @@ use crate::world::{open_depot_window, World};
 use crate::zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
 use astonia_proto::{
     find_prof_by_name, WorldRates, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE,
-    COMP_STANCE_PASSIVE, COMP_TYPE_MAGE, COMP_TYPE_WARRIOR, PROF_TABLE, P_MERCENARY,
+    COMP_STANCE_PASSIVE, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, PROF_TABLE,
+    P_MERCENARY,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -573,17 +574,34 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("").to_ascii_lowercase();
                 match sub.as_str() {
                     "warrior" | "knight" => {
-                        if let Some(ch) = sess.char_rec.as_ref() {
+                        if let Some(ch) = sess.char_rec.as_mut() {
                             let c =
                                 CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_WARRIOR);
+                            ch.companion_kind = COMP_TYPE_WARRIOR;
+                            ch.companion_stance = c.stance;
+                            let _ = store.save_character(ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.companion = Some(c);
                         }
                     }
                     "mage" => {
-                        if let Some(ch) = sess.char_rec.as_ref() {
+                        if let Some(ch) = sess.char_rec.as_mut() {
                             let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_MAGE);
+                            ch.companion_kind = COMP_TYPE_MAGE;
+                            ch.companion_stance = c.stance;
+                            let _ = store.save_character(ch);
+                            sess.enc
+                                .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            sess.companion = Some(c);
+                        }
+                    }
+                    "seyan" | "seyandu" => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_SEYAN);
+                            ch.companion_kind = COMP_TYPE_SEYAN;
+                            ch.companion_stance = c.stance;
+                            let _ = store.save_character(ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.companion = Some(c);
@@ -592,29 +610,45 @@ pub(crate) fn handle_command(
                     "aggressive" => {
                         if let Some(c) = sess.companion.as_mut() {
                             c.stance = COMP_STANCE_AGGRESSIVE;
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                ch.companion_stance = COMP_STANCE_AGGRESSIVE;
+                                let _ = store.save_character(ch);
+                            }
                             sess.enc.push_text("Companion stance: Aggressive.");
                         }
                     }
                     "defensive" => {
                         if let Some(c) = sess.companion.as_mut() {
                             c.stance = COMP_STANCE_DEFENSIVE;
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                ch.companion_stance = COMP_STANCE_DEFENSIVE;
+                                let _ = store.save_character(ch);
+                            }
                             sess.enc.push_text("Companion stance: Defensive.");
                         }
                     }
                     "passive" => {
                         if let Some(c) = sess.companion.as_mut() {
                             c.stance = COMP_STANCE_PASSIVE;
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                ch.companion_stance = COMP_STANCE_PASSIVE;
+                                let _ = store.save_character(ch);
+                            }
                             sess.enc.push_text("Companion stance: Passive.");
                         }
                     }
                     "dismiss" => {
                         sess.companion = None;
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            ch.companion_kind = 0;
+                            let _ = store.save_character(ch);
+                        }
                         sess.vp.sync_companion(&mut sess.enc, CompanionState::dismissed_packet());
                         sess.enc.push_text("Companion dismissed.");
                     }
                     _ => {
                         sess.enc.push_text(
-                            "Usage: /companion warrior|mage|aggressive|defensive|passive|dismiss",
+                            "Usage: /companion warrior|mage|seyan|aggressive|defensive|passive|dismiss",
                         );
                     }
                 }
@@ -647,6 +681,9 @@ pub(crate) fn handle_command(
                     sess.poison = None;
                     sess.burn = None;
                     sess.frozen_until_tick = 0;
+                    if let Some(w) = zones.zone_mut(cur_area) {
+                        w.clear_char_debuffs(sess.cn);
+                    }
                     sess.enc.push_text("\u{00B0}c2Fully restored.");
                 }
             }
@@ -1011,6 +1048,10 @@ pub(crate) fn handle_command(
                     sess.poison = None;
                     sess.burn = None;
                     sess.frozen_until_tick = 0;
+                    let area_id = sess.area_id();
+                    if let Some(w) = zones.zone_mut(area_id) {
+                        w.clear_char_debuffs(sess.cn);
+                    }
                     if let Some(ch) = sess.char_rec.as_mut() {
                         ch.hp = ch.max_hp;
                         ch.mana = ch.max_mana;

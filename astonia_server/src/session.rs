@@ -446,3 +446,40 @@ pub(crate) fn transition_player_zone(
         sess.enc.push_text(m);
     }
 }
+
+/// Unified player death respawn: clears debuffs, restores vitals, and returns the player
+/// to their last bound `MF_RESTAREA` blue square (persisted in SQLite, defaulting to Cameron Courtyard).
+pub(crate) fn respawn_player_at_rest(
+    sess: &mut ClientSession,
+    zones: &mut ZoneManager,
+    store: &SqliteStore,
+    death_sid: u32,
+) {
+    sess.enc.push_sound(death_sid, -100, 0);
+    let (cur_area, target_area, rx, ry) = if let Some(ch) = sess.char_rec.as_mut() {
+        ch.hp = ch.max_hp;
+        ch.mana = ch.max_mana;
+        ch.endurance = ch.max_endurance;
+        let ra = ch.rest_area.max(1);
+        let rx = ch.rest_x.clamp(1, 254);
+        let ry = ch.rest_y.clamp(1, 254);
+        (ch.area_id, ra, rx, ry)
+    } else {
+        (1, 1, crate::world::SPAWN_X, crate::world::SPAWN_Y)
+    };
+    sess.poison = None;
+    sess.burn = None;
+    sess.frozen_until_tick = 0;
+    if let Some(w) = zones.zone_mut(cur_area) {
+        w.clear_char_debuffs(sess.cn);
+    }
+    transition_player_zone(
+        sess,
+        zones,
+        store,
+        target_area,
+        rx,
+        ry,
+        Some("\u{00B0}c3You have been defeated! Returning to your bound rest square."),
+    );
+}
