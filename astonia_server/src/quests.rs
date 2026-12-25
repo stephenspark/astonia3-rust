@@ -304,6 +304,16 @@ impl QuestCatalog {
         None
     }
 
+    /// Build a natural greeting hinting this quest NPC's first speech trigger keyword.
+    pub fn greeting_for_npc(&self, npc_name: &str) -> Option<String> {
+        let q = self.quests.iter().find(|q| q.npc.eq_ignore_ascii_case(npc_name))?;
+        if let Some(word) = q.trigger_words.first() {
+            Some(format!("Hail, traveler! Say '{word}' if you want to hear about {}.", q.title))
+        } else {
+            Some(format!("Hail, traveler! Speak to me about {}.", q.title))
+        }
+    }
+
     /// Build the 100-byte `CQuest` array for `SV_QUESTLOG`.
     /// When multiple quests share a slot, preserve the highest state (`Completed > Active > NotStarted`).
     pub fn build_questlog_bytes(

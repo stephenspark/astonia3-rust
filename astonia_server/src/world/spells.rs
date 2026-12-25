@@ -46,7 +46,8 @@ impl World {
                 }
                 ch.mana -= 2;
                 let bonus = (ch.eff_values[V_BLESS] / 4).max(2);
-                let until = tick + 120 * TICKS;
+                let dur_secs = (120 + ch.eff_values[V_DURATION].max(0) as u32 * 3).min(300);
+                let until = tick + dur_secs * TICKS;
                 *bless_state = Some((until, bonus));
                 Self::recalc_char_stats(ch, rates, bonus);
                 self.spawn_char_effect(
@@ -54,7 +55,7 @@ impl World {
                     &[caster_cn as i32, tick as i32, until as i32, bonus as i32],
                     until,
                 );
-                msgs.push(format!("\u{00B0}c2Blessed! +{bonus} to attributes for 2 minutes."));
+                msgs.push(format!("\u{00B0}c2Blessed! +{bonus} to attributes for {dur_secs}s."));
                 (msgs, AC_BLESS_SELF, kills)
             }
             SpellCast::MagicShield => {
@@ -135,11 +136,16 @@ impl World {
                     })
                     .map(|(i, _)| i)
                     .collect();
+                let burn_dmg = (2 + ch.eff_values[V_FIREBALL] as i32 / 4).max(2);
+                let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
+                    let ncn = self.npcs[idx].cn;
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fireball", rates, tick);
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
+                    } else if self.npcs[idx].is_alive() {
+                        self.ignite_npc(idx, caster_cn, ncn, tick, burn_dmg, burn_dur);
                     }
                 }
                 if msgs.is_empty() {
@@ -173,6 +179,7 @@ impl World {
                         self.tile_blocks_sight(bx, by)
                     });
                 ch.mana -= 3;
+                let dmg = 5 + ch.eff_values[V_FLASH] as i32;
                 if (ix, iy) != (ch.x, ch.y) {
                     let dist = (ix - ch.x).abs().max((iy - ch.y).abs()) as u32;
                     // Client `trans_x/trans_y` advances `CEF_BALL` at `step = 128` (1/8 tile per
@@ -183,8 +190,21 @@ impl World {
                         &[tick as i32, ch.x, ch.y, ix, iy],
                         tick + flight,
                     );
+                    self.spell_fields.push(ActiveSpellField {
+                        owner_cn: caster_cn,
+                        kind: SpellFieldKind::MovingBall {
+                            start_x: ch.x,
+                            start_y: ch.y,
+                            end_x: ix,
+                            end_y: iy,
+                            start_tick: tick,
+                            flight,
+                            power: (dmg / 2).max(2),
+                        },
+                        next_tick: tick + TICKS / 2,
+                        expires_at_tick: tick + flight,
+                    });
                 }
-                let dmg = 5 + ch.eff_values[V_FLASH] as i32;
                 let targets: Vec<(usize, u16)> = self
                     .npcs
                     .iter()
@@ -229,8 +249,19 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 3;
-                self.spawn_char_effect(CEF_FLASH, &[caster_cn as i32], tick + 8 * TICKS);
+                let flash_secs = (8 + ch.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
+                let flash_until = tick + flash_secs * TICKS;
+                self.spawn_char_effect(CEF_FLASH, &[caster_cn as i32], flash_until);
                 let dmg = 5 + ch.eff_values[V_FLASH] as i32;
+                self.spell_fields.retain(|f| {
+                    !(f.owner_cn == caster_cn && matches!(f.kind, SpellFieldKind::FlashAura { .. }))
+                });
+                self.spell_fields.push(ActiveSpellField {
+                    owner_cn: caster_cn,
+                    kind: SpellFieldKind::FlashAura { power: (dmg / 2).max(2) },
+                    next_tick: tick + TICKS,
+                    expires_at_tick: flash_until,
+                });
                 let targets: Vec<(usize, u16)> = self
                     .npcs
                     .iter()
@@ -270,7 +301,8 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 2;
-                let until = tick + 6 * TICKS;
+                let freeze_secs = (6 + ch.eff_values[V_DURATION].max(0) as u32 / 4).min(14);
+                let until = tick + freeze_secs * TICKS;
                 let mut frozen_cns = Vec::new();
                 for npc in &mut self.npcs {
                     if npc.is_alive()
@@ -312,7 +344,8 @@ impl World {
                     return (vec!["Not enough endurance.".into()], AC_IDLE, kills);
                 }
                 ch.endurance -= 4;
-                let until = tick + 3 * TICKS;
+                let warcry_secs = (3 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(6);
+                let until = tick + warcry_secs * TICKS;
                 self.spawn_char_effect(CEF_WARCRY, &[caster_cn as i32, until as i32], until);
                 let mut stunned_cns = Vec::new();
                 for npc in &mut self.npcs {
@@ -356,6 +389,15 @@ impl World {
                     tick + ticks_from_legacy(20),
                 );
                 let dmg = 4 + ch.eff_values[V_PULSE] as i32;
+                self.spell_fields.retain(|f| {
+                    !(f.owner_cn == caster_cn && matches!(f.kind, SpellFieldKind::PulseAura { .. }))
+                });
+                self.spell_fields.push(ActiveSpellField {
+                    owner_cn: caster_cn,
+                    kind: SpellFieldKind::PulseAura { power: (dmg / 2).max(2) },
+                    next_tick: tick + TICKS,
+                    expires_at_tick: tick + 3 * TICKS,
+                });
                 let targets: Vec<(usize, u16)> = self
                     .npcs
                     .iter()
@@ -420,11 +462,16 @@ impl World {
                     })
                     .map(|(i, _)| i)
                     .collect();
+                let burn_dmg = (2 + ch.eff_values[V_FIREBALL] as i32 / 4).max(2);
+                let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
+                    let ncn = self.npcs[idx].cn;
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fire Ring", rates, tick);
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
+                    } else if self.npcs[idx].is_alive() {
+                        self.ignite_npc(idx, caster_cn, ncn, tick, burn_dmg, burn_dur);
                     }
                 }
                 if msgs.is_empty() {
@@ -433,5 +480,206 @@ impl World {
                 (msgs, AC_ATTACK1, kills)
             }
         }
+    }
+
+    /// Tick active periodic spells (`FlashAura`, `MovingBall`, `PulseAura`) owned by `owner_cn`.
+    /// Returns `(chat_messages, killed_npcs, optional_sound_id)`.
+    pub fn tick_spell_fields_for_player(
+        &mut self,
+        ch: &mut CharacterRecord,
+        owner_cn: u16,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> (Vec<String>, Vec<(String, String)>, Option<u32>) {
+        let mut msgs = Vec::new();
+        let mut kills = Vec::new();
+        let mut sfx = None;
+        if self.spell_fields.is_empty() {
+            return (msgs, kills, sfx);
+        }
+
+        let mut i = 0;
+        while i < self.spell_fields.len() {
+            if tick >= self.spell_fields[i].expires_at_tick {
+                self.spell_fields.swap_remove(i);
+                continue;
+            }
+            if self.spell_fields[i].owner_cn != owner_cn || tick < self.spell_fields[i].next_tick {
+                i += 1;
+                continue;
+            }
+            let kind = self.spell_fields[i].kind.clone();
+            match kind {
+                SpellFieldKind::FlashAura { power } => {
+                    self.spell_fields[i].next_tick = tick + TICKS;
+                    let targets: Vec<(usize, u16)> = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && !n.is_friendly()
+                                && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                                && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                    self.tile_blocks_sight(bx, by)
+                                })
+                        })
+                        .take(2)
+                        .map(|(idx, n)| (idx, n.cn))
+                        .collect();
+                    if !targets.is_empty() {
+                        sfx = Some(crate::wire::SFX_LIGHTNING);
+                    }
+                    for (idx, ncn) in targets {
+                        self.spawn_char_effect(
+                            CEF_STRIKE,
+                            &[ncn as i32, ch.x, ch.y],
+                            tick + ticks_from_legacy(14),
+                        );
+                        let (dmsgs, k) =
+                            self.damage_npc_magic(idx, ch, power, "Lightning", rates, tick);
+                        msgs.extend(dmsgs);
+                        if let Some(ki) = k {
+                            kills.push(ki);
+                        }
+                    }
+                }
+                SpellFieldKind::MovingBall {
+                    start_x,
+                    start_y,
+                    end_x,
+                    end_y,
+                    start_tick,
+                    flight,
+                    power,
+                } => {
+                    self.spell_fields[i].next_tick = tick + TICKS / 2;
+                    let frac = (tick.saturating_sub(start_tick) as f32 / flight.max(1) as f32)
+                        .clamp(0.0, 1.0);
+                    let bx = start_x + ((end_x - start_x) as f32 * frac).round() as i32;
+                    let by = start_y + ((end_y - start_y) as f32 * frac).round() as i32;
+                    let targets: Vec<(usize, u16)> = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && !n.is_friendly()
+                                && (n.x - bx).abs().max((n.y - by).abs()) <= 2
+                                && self.map.has_los(bx, by, n.x, n.y, |tx, ty| {
+                                    self.tile_blocks_sight(tx, ty)
+                                })
+                        })
+                        .take(2)
+                        .map(|(idx, n)| (idx, n.cn))
+                        .collect();
+                    if !targets.is_empty() {
+                        sfx = Some(crate::wire::SFX_LIGHTNING);
+                    }
+                    for (idx, ncn) in targets {
+                        self.spawn_char_effect(
+                            CEF_STRIKE,
+                            &[ncn as i32, bx, by],
+                            tick + ticks_from_legacy(14),
+                        );
+                        let (dmsgs, k) =
+                            self.damage_npc_magic(idx, ch, power, "Lightning Ball", rates, tick);
+                        msgs.extend(dmsgs);
+                        if let Some(ki) = k {
+                            kills.push(ki);
+                        }
+                    }
+                }
+                SpellFieldKind::PulseAura { power } => {
+                    self.spell_fields[i].next_tick = tick + TICKS;
+                    self.spawn_tile_effect(
+                        ch.x,
+                        ch.y,
+                        &[CEF_PULSE, tick as i32],
+                        tick + ticks_from_legacy(16),
+                    );
+                    let targets: Vec<(usize, u16)> = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && !n.is_friendly()
+                                && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 4
+                                && self.map.has_los(ch.x, ch.y, n.x, n.y, |tx, ty| {
+                                    self.tile_blocks_sight(tx, ty)
+                                })
+                        })
+                        .map(|(idx, n)| (idx, n.cn))
+                        .collect();
+                    let mut gained = 0i32;
+                    for (idx, ncn) in targets {
+                        self.spawn_char_effect(
+                            CEF_PULSEBACK,
+                            &[ncn as i32, ch.x, ch.y],
+                            tick + ticks_from_legacy(12),
+                        );
+                        gained += 1;
+                        let (dmsgs, k) =
+                            self.damage_npc_magic(idx, ch, power, "Pulse", rates, tick);
+                        msgs.extend(dmsgs);
+                        if let Some(ki) = k {
+                            kills.push(ki);
+                        }
+                    }
+                    if gained > 0 {
+                        ch.mana = (ch.mana + gained).min(ch.max_mana);
+                        sfx.get_or_insert(crate::wire::SFX_BUFF);
+                    }
+                }
+                SpellFieldKind::BurnDot { target_cn, power } => {
+                    self.spell_fields[i].next_tick = tick + TICKS;
+                    if let Some(idx) = self.npc_idx_by_cn(target_cn) {
+                        if self.npcs[idx].is_alive() {
+                            let (dmsgs, k) =
+                                self.damage_npc_magic(idx, ch, power, "Burn", rates, tick);
+                            msgs.extend(dmsgs);
+                            if let Some(ki) = k {
+                                kills.push(ki);
+                                self.spell_fields.swap_remove(i);
+                                continue;
+                            }
+                        } else {
+                            self.spell_fields.swap_remove(i);
+                            continue;
+                        }
+                    } else {
+                        self.spell_fields.swap_remove(i);
+                        continue;
+                    }
+                }
+            }
+            i += 1;
+        }
+        (msgs, kills, sfx)
+    }
+
+    /// Ignite an NPC with `CEF_BURN` and attach a ticking `BurnDot` field attributed to `owner_cn`.
+    pub(crate) fn ignite_npc(
+        &mut self,
+        idx: usize,
+        owner_cn: u16,
+        target_cn: u16,
+        tick: u32,
+        power: i32,
+        dur_ticks: u32,
+    ) {
+        let until = tick + dur_ticks;
+        self.npcs[idx].burn_until_tick = until;
+        self.spawn_char_effect(CEF_BURN, &[target_cn as i32, tick as i32], until);
+        self.spell_fields.retain(
+            |f| !matches!(f.kind, SpellFieldKind::BurnDot { target_cn: t, .. } if t == target_cn),
+        );
+        self.spell_fields.push(ActiveSpellField {
+            owner_cn,
+            kind: SpellFieldKind::BurnDot { target_cn, power: power.max(1) },
+            next_tick: tick + TICKS,
+            expires_at_tick: until,
+        });
     }
 }

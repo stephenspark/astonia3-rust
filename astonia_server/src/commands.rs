@@ -39,9 +39,105 @@ pub(crate) fn handle_command(
         let cur_area = sess.area_id();
         match verb.as_str() {
             "help" => {
-                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
+                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /seyan, /arena, /duel, /party, /p, /pay, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
                 if is_admin {
                     sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>, /backup, /shutdown");
+                }
+            }
+            "arena" => {
+                if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone_mut(cur_area))
+                {
+                    let near_arena = is_admin
+                        || world.find_nearby_quest_npc(ch.x, ch.y, "Arenamaster", 16)
+                        || world.find_nearby_quest_npc(ch.x, ch.y, "Arenamanager", 16);
+                    if !near_arena {
+                        sess.enc.push_text("\u{00B0}c3Visit the Aston Arena (Arenamaster / Arenamanager) to summon a challenger.");
+                    } else {
+                        let req_lvl =
+                            parts.get(1).and_then(|s| s.parse::<i32>().ok()).unwrap_or(ch.level);
+                        match world.spawn_arena_challenger(req_lvl, ch.x, ch.y) {
+                            Ok((_, name, lvl)) => {
+                                sess.enc.push_sound(crate::wire::SFX_WARCRY, -200, 0);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c5Arena Trial: \u{00B0}c0{name} (Lv.{lvl}) steps onto the sands! Defeat them to claim Arena Chips."
+                                ));
+                            }
+                            Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                        }
+                    }
+                }
+            }
+            "duel" => {
+                let sub = parts.get(1).copied().unwrap_or("");
+                if sub.is_empty() {
+                    sess.enc.push_text("Usage: /duel <player> | /duel accept | /duel forfeit");
+                } else if sub.eq_ignore_ascii_case("accept") {
+                    social.push(SocialEvent::DuelAccept { accepter_cn: sess.cn });
+                } else if sub.eq_ignore_ascii_case("forfeit") || sub.eq_ignore_ascii_case("cancel")
+                {
+                    social.push(SocialEvent::DuelForfeit { player_cn: sess.cn });
+                } else {
+                    social.push(SocialEvent::DuelInvite {
+                        from_cn: sess.cn,
+                        target_name: sub.to_string(),
+                    });
+                }
+            }
+            "party" => {
+                let sub = parts.get(1).copied().unwrap_or("status").to_ascii_lowercase();
+                match sub.as_str() {
+                    "invite" if parts.len() >= 3 => {
+                        social.push(SocialEvent::PartyInvite {
+                            from_cn: sess.cn,
+                            target_name: parts[2].to_string(),
+                        });
+                    }
+                    "accept" | "join" => {
+                        social.push(SocialEvent::PartyAccept { member_cn: sess.cn });
+                    }
+                    "leave" | "quit" => {
+                        social.push(SocialEvent::PartyLeave { member_cn: sess.cn });
+                    }
+                    "say" if parts.len() >= 3 => {
+                        social.push(SocialEvent::PartySay {
+                            sender_cn: sess.cn,
+                            msg: parts[2..].join(" "),
+                        });
+                    }
+                    _ => {
+                        social.push(SocialEvent::PartyStatus { viewer_cn: sess.cn });
+                    }
+                }
+            }
+            "p" if parts.len() >= 2 => {
+                social
+                    .push(SocialEvent::PartySay { sender_cn: sess.cn, msg: parts[1..].join(" ") });
+            }
+            "pay" | "trade" if parts.len() >= 3 => {
+                if let Ok(amount) = parts[2].parse::<u32>() {
+                    if amount == 0 {
+                        sess.enc.push_text("\u{00B0}c3Amount must be greater than zero.");
+                    } else {
+                        social.push(SocialEvent::PayGold {
+                            from_cn: sess.cn,
+                            target_name: parts[1].to_string(),
+                            amount,
+                        });
+                    }
+                } else {
+                    sess.enc.push_text("Usage: /pay <player> <amount>");
+                }
+            }
+            "seyan" | "seyandu" => {
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    match World::promote_to_seyan(ch, rates, bless) {
+                        Ok(msg) => {
+                            let _ = store.save_character(ch);
+                            sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
+                            sess.enc.push_text(&msg);
+                        }
+                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                    }
                 }
             }
             "military" | "mil" | "rank" => {
@@ -78,7 +174,25 @@ pub(crate) fn handle_command(
                             match store.join_clan(ch.id, &nm) {
                                 Ok(cid) => {
                                     ch.clan_id = cid;
-                                    sess.enc.push_text(&format!("\u{00B0}c2Joined clan '{nm}'!"));
+                                    let bonus = store
+                                        .get_clan_info(cid as i64)
+                                        .ok()
+                                        .flatten()
+                                        .map(|i| i.jewels as i16)
+                                        .unwrap_or(0);
+                                    sess.clan_bonus = bonus;
+                                    let total = sess
+                                        .bless
+                                        .map(|(_, b)| b)
+                                        .unwrap_or(0)
+                                        .saturating_add(
+                                            sess.potion_buff.map(|(_, b)| b).unwrap_or(0),
+                                        )
+                                        .saturating_add(bonus);
+                                    World::recalc_char_stats(ch, rates, total);
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c2Joined clan '{nm}'! (Clan Jewel bonus: +{bonus})"
+                                    ));
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -88,7 +202,91 @@ pub(crate) fn handle_command(
                         if let Some(ch) = sess.char_rec.as_mut() {
                             let _ = store.leave_clan(ch.id);
                             ch.clan_id = 0;
+                            sess.clan_bonus = 0;
+                            let total = sess
+                                .bless
+                                .map(|(_, b)| b)
+                                .unwrap_or(0)
+                                .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0));
+                            World::recalc_char_stats(ch, rates, total);
                             sess.enc.push_text("You have left your clan.");
+                        }
+                    }
+                    "deposit" if parts.len() >= 3 => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                let amt = if parts[2].eq_ignore_ascii_case("all") {
+                                    ch.gold
+                                } else {
+                                    parts[2].parse::<u32>().unwrap_or(0).min(ch.gold)
+                                };
+                                if amt == 0 {
+                                    sess.enc.push_text("\u{00B0}c3Nothing to deposit.");
+                                } else {
+                                    match store.deposit_clan_vault(ch.clan_id as i64, amt) {
+                                        Ok(bal) => {
+                                            ch.gold -= amt;
+                                            let _ = store.save_character(ch);
+                                            sess.enc.push_text(&format!(
+                                                "\u{00B0}c2Deposited {amt} Gold into Clan Vault (balance: {bal} Gold)."
+                                            ));
+                                        }
+                                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "withdraw" if parts.len() >= 3 => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else if let Ok(amt) = parts[2].parse::<u32>() {
+                                if amt == 0 {
+                                    sess.enc.push_text("\u{00B0}c3Amount must be positive.");
+                                } else {
+                                    match store.withdraw_clan_vault(ch.clan_id as i64, amt) {
+                                        Ok(bal) => {
+                                            ch.gold = ch.gold.saturating_add(amt);
+                                            let _ = store.save_character(ch);
+                                            sess.enc.push_text(&format!(
+                                                "\u{00B0}c2Withdrew {amt} Gold from Clan Vault (balance: {bal} Gold)."
+                                            ));
+                                        }
+                                        Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "upgrade" | "jewel" | "bonus" => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                const JEWEL_COST: u32 = 2500;
+                                match store.upgrade_clan_jewel(ch.clan_id as i64, JEWEL_COST) {
+                                    Ok((jewels, rem_vault)) => {
+                                        sess.clan_bonus = jewels as i16;
+                                        let total = sess
+                                            .bless
+                                            .map(|(_, b)| b)
+                                            .unwrap_or(0)
+                                            .saturating_add(
+                                                sess.potion_buff.map(|(_, b)| b).unwrap_or(0),
+                                            )
+                                            .saturating_add(sess.clan_bonus);
+                                        World::recalc_char_stats(ch, rates, total);
+                                        sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Forged Clan Jewel #{jewels}/10! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
+                                        ));
+                                    }
+                                    Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                }
+                            }
                         }
                     }
                     "say" if parts.len() >= 3 => {
@@ -112,11 +310,15 @@ pub(crate) fn handle_command(
                                 let members: Vec<String> =
                                     info.members.iter().map(|(n, _)| n.clone()).collect();
                                 sess.enc.push_text(&format!(
-                                    "\u{00B0}c5Clan {} (id={}): \u{00B0}c0{}",
+                                    "\u{00B0}c5Clan {} (id={}, Vault {} Gold, Jewels {}/10 [+{j} stats]): \u{00B0}c0{}",
                                     info.name,
                                     info.id,
-                                    members.join(", ")
+                                    info.vault_gold,
+                                    info.jewels,
+                                    members.join(", "),
+                                    j = info.jewels
                                 ));
+                                sess.enc.push_text("  Commands: /clan deposit <n>, /clan withdraw <n>, /clan upgrade, /clan say <msg>, /clan leave");
                             }
                         }
                     }
@@ -442,6 +644,9 @@ pub(crate) fn handle_command(
                     ch.hp = ch.max_hp;
                     ch.mana = ch.max_mana;
                     ch.endurance = ch.max_endurance;
+                    sess.poison = None;
+                    sess.burn = None;
+                    sess.frozen_until_tick = 0;
                     sess.enc.push_text("\u{00B0}c2Fully restored.");
                 }
             }
@@ -694,6 +899,126 @@ pub(crate) fn handle_command(
             }
             QuestOutcome::AlreadyDone { npc, text } => {
                 sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
+            }
+        }
+    } else {
+        // Check Seyan'Du promotion speech near James, Gwendylon, or Carlos.
+        let lower_speech = trimmed.to_ascii_lowercase();
+        let seyan_npc = if lower_speech.contains("seyan") {
+            sess.char_rec.as_ref().and_then(|ch| {
+                let w = zones.zone(ch.area_id)?;
+                ["James", "Gwendylon", "Carlos"]
+                    .iter()
+                    .find(|&&name| w.find_nearby_quest_npc(ch.x, ch.y, name, 6))
+                    .copied()
+            })
+        } else {
+            None
+        };
+        // Check Arena challenge speech near Arenamaster / Arenamanager.
+        let arena_npc = if lower_speech.contains("fight") || lower_speech.contains("challenge") {
+            sess.char_rec.as_ref().and_then(|ch| {
+                let w = zones.zone(ch.area_id)?;
+                ["Arenamaster", "Arenamanager"]
+                    .iter()
+                    .find(|&&name| w.find_nearby_quest_npc(ch.x, ch.y, name, 8))
+                    .copied()
+            })
+        } else {
+            None
+        };
+        // Check in-world Profession Teacher (`driver == 55`) speech within 6 tiles.
+        let nearby_teacher = sess.char_rec.as_ref().and_then(|ch| {
+            let w = zones.zone(ch.area_id)?;
+            w.npcs
+                .iter()
+                .filter(|n| {
+                    n.is_alive()
+                        && n.teacher_prof.is_some()
+                        && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 6
+                })
+                .min_by_key(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()))
+                .and_then(|n| Some((n.name.clone(), n.teacher_prof?)))
+        });
+        let wants_teacher = nearby_teacher.as_ref().map(|(_, pid)| {
+            let pname = PROF_TABLE
+                .iter()
+                .find(|p| p.id == *pid)
+                .map(|p| p.name.to_ascii_lowercase())
+                .unwrap_or_default();
+            lower_speech.contains("train")
+                || lower_speech.contains("learn")
+                || lower_speech.contains("teach")
+                || (!pname.is_empty() && lower_speech.contains(&pname))
+        });
+        if let Some(mentor) = seyan_npc {
+            let bless = sess.bless_bonus();
+            if let Some(ch) = sess.char_rec.as_mut() {
+                match World::promote_to_seyan(ch, rates, bless) {
+                    Ok(msg) => {
+                        let _ = store.save_character(ch);
+                        sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c5{mentor} says: \u{00B0}c0\"Then rise as a Seyan'Du — master of both steel and sorcery!\""
+                        ));
+                        sess.enc.push_text(&msg);
+                    }
+                    Err(e) => {
+                        sess.enc.push_text(&format!("\u{00B0}c5{mentor} says: \u{00B0}c0\"{e}\""));
+                    }
+                }
+            }
+        } else if let (Some((tname, prof_id)), Some(true)) = (nearby_teacher, wants_teacher) {
+            let bless = sess.bless_bonus();
+            if let Some(ch) = sess.char_rec.as_mut() {
+                match World::learn_or_raise_prof(ch, prof_id, rates, bless) {
+                    Ok(msg) => {
+                        let _ = store.save_character(ch);
+                        sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c5{tname} says: \u{00B0}c0\"Well done! Keep practicing your craft.\""
+                        ));
+                        sess.enc.push_text(&msg);
+                    }
+                    Err(e) => {
+                        sess.enc.push_text(&format!("\u{00B0}c5{tname} says: \u{00B0}c0\"{e}\""));
+                    }
+                }
+            }
+        } else if let Some(host) = arena_npc {
+            let area_id = sess.area_id();
+            if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone_mut(area_id)) {
+                match world.spawn_arena_challenger(ch.level, ch.x, ch.y) {
+                    Ok((_, cname, lvl)) => {
+                        sess.enc.push_sound(crate::wire::SFX_WARCRY, -200, 0);
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c5{host} says: \u{00B0}c0\"Let the match begin! Face {cname} (Lv.{lvl})!\""
+                        ));
+                    }
+                    Err(e) => {
+                        sess.enc.push_text(&format!("\u{00B0}c5{host} says: \u{00B0}c0\"{e}\""));
+                    }
+                }
+            }
+        } else {
+            // No quest matched: let nearby service/lore NPCs respond naturally.
+            let lore_reply = sess.char_rec.as_ref().and_then(|ch| {
+                let w = zones.zone(ch.area_id)?;
+                w.handle_npc_lore_speech(ch, trimmed, military_rank_name(ch.mil_exp))
+            });
+            if let Some((npc, reply, heal_player)) = lore_reply {
+                if heal_player {
+                    sess.poison = None;
+                    sess.burn = None;
+                    sess.frozen_until_tick = 0;
+                    if let Some(ch) = sess.char_rec.as_mut() {
+                        ch.hp = ch.max_hp;
+                        ch.mana = ch.max_mana;
+                        ch.endurance = ch.max_endurance;
+                        sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
+                    }
+                }
+                sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{reply}\""));
             }
         }
     }

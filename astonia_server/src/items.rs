@@ -74,8 +74,8 @@ pub fn default_class_skills(class_id: i32, level: i32) -> [i16; V_MAX] {
     v[V_STEALTH] = 1;
     v[V_IMMUNITY] = 1 + bonus;
 
-    if class_id == 2 {
-        // Mage
+    if class_id == 2 || class_id == 3 {
+        // Mage & Seyan'Du magical skills
         v[V_MANA] = 10 + bonus;
         v[V_DAGGER] = 1 + bonus;
         v[V_HAND] = 1;
@@ -89,9 +89,12 @@ pub fn default_class_skills(class_id: i32, level: i32) -> [i16; V_MAX] {
         v[V_PULSE] = 1;
         v[V_MEDITATE] = 1 + bonus;
         v[V_DURATION] = 1;
-    } else {
-        // Warrior
-        v[V_MANA] = 0;
+    }
+    if class_id != 2 {
+        // Warrior & Seyan'Du martial skills
+        if class_id != 3 {
+            v[V_MANA] = 0;
+        }
         v[V_DAGGER] = 1 + bonus;
         v[V_HAND] = 1 + bonus;
         v[V_SWORD] = 1 + bonus;
@@ -171,11 +174,11 @@ pub fn can_equip(
     if item.max_level > 0 && level > item.max_level as i32 {
         return Err(format!("Maximum level {}.", item.max_level));
     }
-    if (item.needs_class & 1) != 0 && class_id != 1 {
-        return Err("Only usable by a Warrior.".into());
+    if (item.needs_class & 1) != 0 && class_id != 1 && class_id != 3 {
+        return Err("Only usable by a Warrior or Seyan'Du.".into());
     }
-    if (item.needs_class & 2) != 0 && class_id != 2 {
-        return Err("Only usable by a Mage.".into());
+    if (item.needs_class & 2) != 0 && class_id != 2 && class_id != 3 {
+        return Err("Only usable by a Mage or Seyan'Du.".into());
     }
     for &(mi, mv) in &item.mods {
         if mi < 0 && mv > 0 {

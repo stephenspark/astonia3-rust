@@ -3,25 +3,29 @@
 
 mod combat;
 mod inventory;
+mod npc_ai;
 mod spells;
 mod triggers;
+
+pub use npc_ai::{is_banker_npc, is_clan_clerk_npc, is_healer_npc, is_military_npc};
 
 use std::collections::HashMap;
 
 use astonia_proto::{
     dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy, WorldRates, AC_ATTACK1,
     AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD,
-    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_EXPLODE,
+    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_BURN, CEF_EXPLODE,
     CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE, CEF_PULSEBACK,
     CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK, CF_PLAYERLIKE,
     IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR, IF_MONEY, IF_MOVEBLOCK,
     IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF, IF_STEPACTION, IF_SWORD, IF_TAKE,
-    IF_TWOHAND, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN,
-    P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI,
-    V_ARMOR, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_ENDURANCE, V_FIREBALL,
-    V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE,
-    V_PARRY, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_STAFF, V_STR, V_SURROUND, V_SWORD,
-    V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
+    IF_TWOHAND, IF_USE, IF_WEAR, INVENTORYSIZE, MAXDEPOT, MF_RESTAREA, PROF_TABLE, P_ALCHEMIST,
+    P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT, P_MINER, P_TRADER, SKILL_TABLE, STORESIZE,
+    TICKS, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER,
+    V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY,
+    V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE,
+    V_REGENERATE, V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
+    V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
 };
 
 use crate::db::CharacterRecord;
@@ -56,13 +60,18 @@ pub struct WorldNpc {
     pub parry_skill: i32,
     pub weapon_dmg: i32,
     pub armor: i32,
+    pub immunity: i32,
+    pub percept: i32,
     pub fireball_skill: i32,
     pub flash_skill: i32,
     pub freeze_skill: i32,
     pub heal_skill: i32,
+    pub warcry_skill: i32,
     pub is_helper: bool,
     pub is_hostile: bool,
     pub is_merchant: bool,
+    pub driver: u16,
+    pub teacher_prof: Option<usize>,
     pub wares: Vec<ItemInstance>,
     pub loot_templates: Vec<String>,
     pub group: u32,
@@ -77,7 +86,11 @@ pub struct WorldNpc {
     pub cooldown_until_tick: u32,
     pub frozen_until_tick: u32,
     pub stunned_until_tick: u32,
+    pub burn_until_tick: u32,
     pub target_player_cn: Option<u16>,
+    pub next_ambient_tick: u32,
+    pub last_bark_tick: u32,
+    pub greeted_at: HashMap<u16, u32>,
 }
 
 impl WorldNpc {
@@ -139,6 +152,26 @@ pub struct NpcAttackEvent {
     pub player_cn: u16,
     pub npc_name: String,
     pub dmg: i32,
+    pub inflict_poison: bool,
+    pub inflict_burn: bool,
+    pub inflict_freeze: bool,
+    pub inflict_stun: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvUseOutcome {
+    pub msg: String,
+    pub teleported: bool,
+    pub cured_afflictions: bool,
+    /// Optional stat-buff elixir `(attr_bonus, duration_secs)` rendered via `CEF_POTION`.
+    pub potion_buff: Option<(i16, u32)>,
+}
+
+pub struct NpcSpeechEvent {
+    pub npc_name: String,
+    pub x: i32,
+    pub y: i32,
+    pub text: String,
 }
 
 #[derive(Clone, Debug)]
@@ -163,7 +196,48 @@ pub enum WorldUseOutcome {
     Teleport { area: u16, x: i32, y: i32, msg: String },
     OpenTeleportMap,
     OpenDepot,
+    InspectClanVault,
     ShrineUsed(String),
+    PentagramUpdated { msgs: Vec<String>, floor_id: u8, solved: bool },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PentFloorState {
+    pub target_count: u32,
+    pub active_count: u32,
+    pub solved_count: u32,
+    pub player_touches: HashMap<i64, u32>,
+}
+
+#[derive(Clone, Debug)]
+pub enum SpellFieldKind {
+    FlashAura {
+        power: i32,
+    },
+    MovingBall {
+        start_x: i32,
+        start_y: i32,
+        end_x: i32,
+        end_y: i32,
+        start_tick: u32,
+        flight: u32,
+        power: i32,
+    },
+    PulseAura {
+        power: i32,
+    },
+    BurnDot {
+        target_cn: u16,
+        power: i32,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct ActiveSpellField {
+    pub owner_cn: u16,
+    pub kind: SpellFieldKind,
+    pub next_tick: u32,
+    pub expires_at_tick: u32,
 }
 
 pub struct World {
@@ -173,7 +247,9 @@ pub struct World {
     pub items: HashMap<(i32, i32), WorldItem>,
     pub npc_pos: HashMap<(i32, i32), usize>,
     pub chest_cooldowns: HashMap<(i64, u8), u32>,
+    pub pent_floors: HashMap<u8, PentFloorState>,
     pub effects: Vec<ActiveEffect>,
+    pub spell_fields: Vec<ActiveSpellField>,
     next_effect_nr: i32,
     next_npc_cn: u16,
     rng_state: u64,
@@ -188,7 +264,9 @@ impl World {
             items: HashMap::new(),
             npc_pos: HashMap::new(),
             chest_cooldowns: HashMap::new(),
+            pent_floors: HashMap::new(),
             effects: Vec::new(),
+            spell_fields: Vec::new(),
             next_effect_nr: 1,
             next_npc_cn: NPC_CN_BASE,
             rng_state: 0x9E37_79B9_7F4A_7C15,
@@ -311,6 +389,88 @@ impl World {
         Some(self.spawn_npc_from_template(&tpl, x, y))
     }
 
+    /// Spawn a scaled Arena Champion near `(near_x, near_y)` for an Aston Arena PvE trial.
+    pub fn spawn_arena_challenger(
+        &mut self,
+        target_level: i32,
+        near_x: i32,
+        near_y: i32,
+    ) -> Result<(u16, String, i32), String> {
+        let lvl = target_level.clamp(5, 100);
+        let spawn_pos = [
+            (2, 0),
+            (-2, 0),
+            (0, 2),
+            (0, -2),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+        ]
+        .iter()
+        .find_map(|&(dx, dy)| {
+            let (sx, sy) = (near_x + dx, near_y + dy);
+            ((1..255).contains(&sx)
+                && (1..255).contains(&sy)
+                && !self.map.is_blocked(sx, sy)
+                && !self.npc_pos.contains_key(&(sx, sy)))
+            .then_some((sx, sy))
+        });
+        let Some((sx, sy)) = spawn_pos else {
+            return Err("No open arena tile nearby to summon a challenger.".into());
+        };
+        let (title, sprite, chip_drop) = if lvl >= 45 {
+            ("Grand Arena Champion", 27u32, "goldchip")
+        } else if lvl >= 20 {
+            ("Arena Gladiator", 86u32, "silverchip")
+        } else {
+            ("Arena Contender", 85u32, "bronzechip")
+        };
+        let mut tpl = CharTemplate {
+            key: "arena_challenger".into(),
+            name: format!("{title} (Lv.{lvl})"),
+            description: "A fierce combatant of the Aston Arena.".into(),
+            sprite,
+            flags: astonia_proto::CF_ALIVE | astonia_proto::CF_HASNAME,
+            arg: "aggressive=1;chardist=12;stopdist=18;".into(),
+            respawn: 999_999,
+            items: vec![chip_drop.into()],
+            ..CharTemplate::default()
+        };
+        let s = (lvl as i16).clamp(5, 100);
+        tpl.base_values[V_HP] = (20 + s * 3).min(450);
+        tpl.base_values[V_MANA] = (15 + s * 2).min(250);
+        tpl.base_values[V_STR] = 10 + s / 2;
+        tpl.base_values[V_AGI] = 10 + s / 2;
+        tpl.base_values[V_INT] = 10 + s / 2;
+        tpl.base_values[V_WIS] = 10 + s / 2;
+        tpl.base_values[V_ATTACK] = 4 + s;
+        tpl.base_values[V_PARRY] = 4 + s;
+        tpl.base_values[V_IMMUNITY] = s / 2;
+        tpl.base_values[V_PERCEPT] = 10 + s / 2;
+        if lvl >= 15 {
+            tpl.base_values[V_WARCRY] = s / 2;
+        }
+        if lvl >= 25 {
+            tpl.base_values[V_FIREBALL] = s / 2;
+            tpl.base_values[V_HEAL] = s / 2;
+        }
+        if lvl >= 40 {
+            tpl.base_values[V_FREEZE] = s / 2;
+        }
+        let cn = self.spawn_npc_from_template(&tpl, sx, sy);
+        if let Some(idx) = self.npc_idx_by_cn(cn) {
+            self.npcs[idx].level = lvl;
+            self.npcs[idx].weapon_dmg = 8 + lvl;
+            self.npcs[idx].armor = lvl * 12;
+        }
+        Ok((cn, tpl.name, lvl))
+    }
+
     pub fn spawn_npc_from_template(&mut self, tpl: &CharTemplate, x: i32, y: i32) -> u16 {
         let cn = self.next_npc_cn;
         self.next_npc_cn = self.next_npc_cn.saturating_add(1);
@@ -350,14 +510,23 @@ impl World {
         let level = ((max_hp + attack_skill + parry_skill) / 4).clamp(1, 120);
 
         let is_merchant = tpl.driver == 6;
-        let is_hostile = (tpl.is_aggressive() || tpl.driver == 26)
+        let is_hostile = (tpl.is_aggressive() || matches!(tpl.driver, 26 | 46 | 47))
             && !is_merchant
             && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
+        let teacher_prof = if tpl.driver == 55 {
+            tpl.arg
+                .split(';')
+                .find_map(|kv| kv.trim().strip_prefix("nr=").and_then(|v| v.parse::<usize>().ok()))
+                .filter(|&id| PROF_TABLE.iter().any(|p| p.id == id))
+        } else {
+            None
+        };
         let is_helper = tpl.is_helper();
         let fireball_skill = tpl.base_values[V_FIREBALL] as i32;
         let flash_skill = tpl.base_values[V_FLASH] as i32;
         let freeze_skill = tpl.base_values[V_FREEZE] as i32;
         let heal_skill = tpl.base_values[V_HEAL] as i32;
+        let warcry_skill = tpl.base_values[V_WARCRY] as i32;
 
         let mut wares = Vec::new();
         let mut loot_templates = Vec::new();
@@ -396,13 +565,18 @@ impl World {
             parry_skill,
             weapon_dmg,
             armor,
+            immunity: tpl.base_values[V_IMMUNITY] as i32,
+            percept: tpl.base_values[V_PERCEPT] as i32,
             fireball_skill,
             flash_skill,
             freeze_skill,
             heal_skill,
+            warcry_skill,
             is_helper,
             is_hostile,
             is_merchant,
+            driver: tpl.driver,
+            teacher_prof,
             wares,
             loot_templates,
             group: tpl.group,
@@ -417,7 +591,11 @@ impl World {
             cooldown_until_tick: 0,
             frozen_until_tick: 0,
             stunned_until_tick: 0,
+            burn_until_tick: 0,
             target_player_cn: None,
+            next_ambient_tick: 3 * TICKS + ((cn as u32 * 53) % (15 * TICKS)),
+            last_bark_tick: 0,
+            greeted_at: HashMap::new(),
         });
         self.npc_pos.insert((x, y), idx);
         cn
@@ -548,6 +726,66 @@ impl World {
         ch.base_values[v] += 1;
         Self::recalc_char_stats(ch, rates, bless_bonus);
         Ok(format!("\u{00B0}c2Raised {} to {} (-{cost} EXP).", meta.name, ch.base_values[v]))
+    }
+
+    /// Promote a Warrior or Mage (`Lv.10+`, or admin) to the hybrid Seyan'Du class (`class_id = 3`),
+    /// unlocking all missing Warrior & Mage skills and allowing both Warrior and Mage gear.
+    pub fn promote_to_seyan(
+        ch: &mut CharacterRecord,
+        rates: &WorldRates,
+        bless_bonus: i16,
+    ) -> Result<String, String> {
+        if ch.class_id == 3 {
+            return Err("You have already walked the path of the Seyan'Du.".into());
+        }
+        if ch.level < 10 && !ch.is_admin {
+            return Err(format!(
+                "You must reach level 10 before becoming a Seyan'Du (currently Lv.{}).",
+                ch.level
+            ));
+        }
+        ch.class_id = 3;
+        ch.base_values[V_HP] = ch.base_values[V_HP].max(10);
+        ch.base_values[V_ENDURANCE] = ch.base_values[V_ENDURANCE].max(10);
+        ch.base_values[V_MANA] = ch.base_values[V_MANA].max(10);
+        let hybrid_skills = [
+            V_DAGGER,
+            V_HAND,
+            V_STAFF,
+            V_SWORD,
+            V_TWOHAND,
+            V_ATTACK,
+            V_PARRY,
+            V_WARCRY,
+            V_TACTICS,
+            V_SURROUND,
+            V_ARMORSKILL,
+            V_BODYCONTROL,
+            V_SPEEDSKILL,
+            V_REGENERATE,
+            V_RAGE,
+            V_BLESS,
+            V_HEAL,
+            V_FREEZE,
+            V_MAGICSHIELD,
+            V_FLASH,
+            V_FIREBALL,
+            V_PULSE,
+            V_MEDITATE,
+            V_DURATION,
+            V_BARTER,
+            V_PERCEPT,
+            V_STEALTH,
+            V_IMMUNITY,
+        ];
+        for sv in hybrid_skills {
+            if ch.base_values[sv] <= 0 {
+                ch.base_values[sv] = 1;
+            }
+        }
+        Self::recalc_char_stats(ch, rates, bless_bonus);
+        ch.mana = ch.max_mana;
+        Ok("\u{00B0}c5By blade and arcane flame, you are now a Seyan'Du! Both Warrior and Mage skills and gear are unlocked.".into())
     }
 
     pub fn passive_regen(&self, ch: &mut CharacterRecord) {

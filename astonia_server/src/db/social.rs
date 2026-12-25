@@ -63,16 +63,16 @@ impl SqliteStore {
     }
 
     pub fn get_clan_info(&self, clan_id: i64) -> Result<Option<ClanInfo>, String> {
-        let row: Option<(i64, String, i64)> = self
+        let row: Option<(i64, String, i64, i64, i64)> = self
             .conn
             .query_row(
-                "SELECT id, name, leader_id FROM clans WHERE id = ?1",
+                "SELECT id, name, leader_id, vault_gold, jewels FROM clans WHERE id = ?1",
                 params![clan_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .optional()
             .map_err(|e| e.to_string())?;
-        let Some((id, name, leader_id)) = row else {
+        let Some((id, name, leader_id, vault_gold, jewels)) = row else {
             return Ok(None);
         };
         let mut stmt = self
@@ -90,7 +90,72 @@ impl SqliteStore {
         for m in rows {
             members.push(m.map_err(|e| e.to_string())?);
         }
-        Ok(Some(ClanInfo { id, name, leader_id, members }))
+        Ok(Some(ClanInfo {
+            id,
+            name,
+            leader_id,
+            vault_gold: vault_gold.max(0) as u32,
+            jewels: jewels.clamp(0, 10) as u32,
+            members,
+        }))
+    }
+
+    pub fn deposit_clan_vault(&self, clan_id: i64, amount: u32) -> Result<u32, String> {
+        self.conn
+            .execute(
+                "UPDATE clans SET vault_gold = vault_gold + ?1 WHERE id = ?2",
+                params![amount as i64, clan_id],
+            )
+            .map_err(|e| e.to_string())?;
+        let bal: i64 = self
+            .conn
+            .query_row("SELECT vault_gold FROM clans WHERE id = ?1", params![clan_id], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        Ok(bal.max(0) as u32)
+    }
+
+    pub fn withdraw_clan_vault(&self, clan_id: i64, amount: u32) -> Result<u32, String> {
+        let cur: i64 = self
+            .conn
+            .query_row("SELECT vault_gold FROM clans WHERE id = ?1", params![clan_id], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        if (cur.max(0) as u32) < amount {
+            return Err(format!("Clan vault only holds {} Gold.", cur.max(0)));
+        }
+        let next = (cur - amount as i64).max(0);
+        self.conn
+            .execute("UPDATE clans SET vault_gold = ?1 WHERE id = ?2", params![next, clan_id])
+            .map_err(|e| e.to_string())?;
+        Ok(next as u32)
+    }
+
+    pub fn upgrade_clan_jewel(&self, clan_id: i64, cost: u32) -> Result<(u32, u32), String> {
+        let (vault, jewels): (i64, i64) = self
+            .conn
+            .query_row(
+                "SELECT vault_gold, jewels FROM clans WHERE id = ?1",
+                params![clan_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| e.to_string())?;
+        if jewels >= 10 {
+            return Err("Your clan already has the maximum 10 Clan Jewels (+10 bonus).".into());
+        }
+        if (vault.max(0) as u32) < cost {
+            return Err(format!(
+                "Forging a Clan Jewel requires {cost} Gold in the Clan Vault (have {}).",
+                vault.max(0)
+            ));
+        }
+        let new_vault = (vault - cost as i64).max(0);
+        let new_jewels = jewels + 1;
+        self.conn
+            .execute(
+                "UPDATE clans SET vault_gold = ?1, jewels = ?2 WHERE id = ?3",
+                params![new_vault, new_jewels, clan_id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok((new_jewels as u32, new_vault as u32))
     }
 
     pub fn send_mail(&self, from_name: &str, to_name: &str, content: &str) -> Result<(), String> {

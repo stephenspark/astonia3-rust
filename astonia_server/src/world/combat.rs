@@ -15,6 +15,7 @@ impl World {
             npc.hp = 0;
             npc.dead_until_tick = Some(tick + npc.respawn_ticks);
             npc.target_player_cn = None;
+            npc.burn_until_tick = 0;
             npc.action = AC_IDLE;
             let lk = npc.loot_templates.clone();
             (
@@ -277,7 +278,8 @@ impl World {
         tick: u32,
     ) -> (Vec<String>, Option<(String, String)>) {
         let name = self.npcs[idx].name.clone();
-        let d = dmg.max(1);
+        let imm = self.npcs[idx].immunity.max(0);
+        let d = ((dmg.max(1) * 100) / (100 + imm * 2)).max(1);
         self.npcs[idx].hp = (self.npcs[idx].hp - d).max(0);
         let mut msgs = vec![format!("\u{00B0}c5Your {spell_name} hits {name} for {d} damage.")];
         if self.npcs[idx].hp <= 0 {
@@ -289,16 +291,59 @@ impl World {
         }
     }
 
-    /// Tick all NPCs: respawn, action expiry, hostile aggro/movement/melee.
-    /// Returns melee hits against online players as `NpcAttackEvent`.
+    /// Determine whether an NPC with `npc_percept` spots a player at Chebyshev `dist`
+    /// with effective `player_stealth` (`0` when not sneaking).
+    pub fn can_npc_detect_player(dist: i32, npc_percept: i32, player_stealth: i32) -> bool {
+        if player_stealth <= 0 || dist <= 1 {
+            return true;
+        }
+        if dist <= 4 && npc_percept + 10 >= player_stealth {
+            return true;
+        }
+        npc_percept + 20 >= player_stealth + dist * 4
+    }
+
+    pub fn npc_inflicts_poison(name: &str, template_key: &str) -> bool {
+        let n = name.to_ascii_lowercase();
+        let k = template_key.to_ascii_lowercase();
+        const TERMS: &[&str] = &[
+            "spider", "snake", "viper", "cobra", "scorpion", "poison", "venom", "toxic",
+            "assassin", "wasp",
+        ];
+        TERMS.iter().any(|t| n.contains(t) || k.contains(t))
+    }
+
+    pub fn npc_inflicts_burn(name: &str, template_key: &str, fireball_skill: i32) -> bool {
+        if fireball_skill > 0 {
+            return true;
+        }
+        let n = name.to_ascii_lowercase();
+        let k = template_key.to_ascii_lowercase();
+        const TERMS: &[&str] = &["fire", "flame", "lava", "inferno", "magma", "demon"];
+        TERMS.iter().any(|t| n.contains(t) || k.contains(t))
+    }
+
+    /// Test convenience wrapper for `tick_npcs_with_stealth` assuming zero player stealth.
+    #[cfg(test)]
     pub fn tick_npcs(
         &mut self,
         tick: u32,
         players: &[(u16, i32, i32)], // (session_cn, x, y)
     ) -> Vec<NpcAttackEvent> {
+        let with_stealth: Vec<(u16, i32, i32, i32)> =
+            players.iter().map(|&(cn, x, y)| (cn, x, y, 0)).collect();
+        self.tick_npcs_with_stealth(tick, &with_stealth)
+    }
+
+    /// Stealth-aware NPC tick: `players` carries `(session_cn, x, y, player_stealth_eff)`.
+    pub fn tick_npcs_with_stealth(
+        &mut self,
+        tick: u32,
+        players: &[(u16, i32, i32, i32)],
+    ) -> Vec<NpcAttackEvent> {
         let mut attacks = Vec::new();
         let player_positions: std::collections::HashSet<(i32, i32)> =
-            players.iter().map(|&(_, px, py)| (px, py)).collect();
+            players.iter().map(|&(_, px, py, _)| (px, py)).collect();
 
         for idx in 0..self.npcs.len() {
             // Respawn dead NPCs
@@ -313,6 +358,7 @@ impl World {
                         self.npcs[idx].y = hy;
                         self.npcs[idx].hp = self.npcs[idx].max_hp;
                         self.npcs[idx].mana = self.npcs[idx].max_mana;
+                        self.npcs[idx].burn_until_tick = 0;
                         self.npcs[idx].action = AC_IDLE;
                         self.npcs[idx].target_player_cn = None;
                         self.npc_pos.insert((hx, hy), idx);
@@ -324,6 +370,12 @@ impl World {
             if self.npcs[idx].action != AC_IDLE && tick >= self.npcs[idx].action_end_tick {
                 self.npcs[idx].action = AC_IDLE;
                 self.npcs[idx].duration = 1;
+            }
+            if self.npcs[idx].max_mana > 0
+                && self.npcs[idx].mana < self.npcs[idx].max_mana
+                && tick.is_multiple_of(TICKS * 2)
+            {
+                self.npcs[idx].mana += 1;
             }
 
             if !self.npcs[idx].is_hostile {
@@ -340,11 +392,12 @@ impl World {
             let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
             let aggro = self.npcs[idx].aggro_dist;
             let stop_d = self.npcs[idx].stop_dist;
+            let npc_percept = self.npcs[idx].percept;
 
             // Prefer an explicitly alerted target (`target_player_cn`) within leash range,
-            // otherwise fall back to the closest player within `aggro_dist`.
+            // otherwise fall back to the closest detected player within `aggro_dist`.
             let alerted = self.npcs[idx].target_player_cn.and_then(|tcn| {
-                players.iter().find_map(|&(pcn, px, py)| {
+                players.iter().find_map(|&(pcn, px, py, _)| {
                     if pcn != tcn {
                         return None;
                     }
@@ -363,11 +416,12 @@ impl World {
             let target = alerted.or_else(|| {
                 players
                     .iter()
-                    .filter_map(|&(pcn, px, py)| {
+                    .filter_map(|&(pcn, px, py, pstealth)| {
                         let dist = (px - nx).abs().max((py - ny).abs());
                         let leash = (px - hx).abs().max((py - hy).abs());
                         if dist <= aggro
                             && leash <= stop_d
+                            && Self::can_npc_detect_player(dist, npc_percept, pstealth)
                             && self
                                 .map
                                 .has_los(nx, ny, px, py, |bx, by| self.tile_blocks_sight(bx, by))
@@ -402,6 +456,86 @@ impl World {
                         &[ncn, tick as i32],
                         tick + ticks_from_legacy(24),
                     );
+                    continue;
+                }
+                // Boss & elite caster AI: Warcry stun, Freeze lock, FireRing burst, or ranged Fireball/Lightning.
+                if self.npcs[idx].warcry_skill > 0 && dist <= 2 && tick.is_multiple_of(5) {
+                    let dmg = (2 + self.npcs[idx].warcry_skill / 4).max(2);
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_WARCRY;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(48);
+                    let ncn = self.npcs[idx].cn as i32;
+                    let until = tick + 2 * TICKS;
+                    self.spawn_char_effect(CEF_WARCRY, &[ncn, until as i32], until);
+                    attacks.push(NpcAttackEvent {
+                        player_cn: pcn,
+                        npc_name: self.npcs[idx].name.clone(),
+                        dmg,
+                        inflict_poison: false,
+                        inflict_burn: false,
+                        inflict_freeze: false,
+                        inflict_stun: true,
+                    });
+                    continue;
+                }
+                if self.npcs[idx].freeze_skill > 0
+                    && self.npcs[idx].mana >= 2
+                    && dist <= 3
+                    && tick.is_multiple_of(7)
+                {
+                    self.npcs[idx].mana -= 2;
+                    let dmg = (2 + self.npcs[idx].freeze_skill / 5).max(1);
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_FREEZE;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(44);
+                    let until = tick + 2 * TICKS;
+                    self.spawn_char_effect(
+                        CEF_FREEZE,
+                        &[pcn as i32, tick as i32, until as i32],
+                        until,
+                    );
+                    attacks.push(NpcAttackEvent {
+                        player_cn: pcn,
+                        npc_name: self.npcs[idx].name.clone(),
+                        dmg,
+                        inflict_poison: false,
+                        inflict_burn: false,
+                        inflict_freeze: true,
+                        inflict_stun: false,
+                    });
+                    continue;
+                }
+                if self.npcs[idx].fireball_skill >= 25
+                    && self.npcs[idx].mana >= 4
+                    && dist <= 2
+                    && tick.is_multiple_of(3)
+                {
+                    let dmg = (4 + self.npcs[idx].fireball_skill / 3).max(4);
+                    self.npcs[idx].mana -= 4;
+                    let d = ticks_from_legacy(12);
+                    self.npcs[idx].action = AC_ATTACK1;
+                    self.npcs[idx].duration = d as u8;
+                    self.npcs[idx].action_end_tick = tick + d;
+                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(38);
+                    let ncn = self.npcs[idx].cn as i32;
+                    self.spawn_char_effect(
+                        CEF_FIRERING,
+                        &[ncn, tick as i32],
+                        tick + ticks_from_legacy(14),
+                    );
+                    attacks.push(NpcAttackEvent {
+                        player_cn: pcn,
+                        npc_name: self.npcs[idx].name.clone(),
+                        dmg,
+                        inflict_poison: false,
+                        inflict_burn: true,
+                        inflict_freeze: false,
+                        inflict_stun: false,
+                    });
                     continue;
                 }
                 if (self.npcs[idx].fireball_skill > 0 || self.npcs[idx].flash_skill > 0)
@@ -440,6 +574,10 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        inflict_poison: false,
+                        inflict_burn: use_fire,
+                        inflict_freeze: false,
+                        inflict_stun: false,
                     });
                     continue;
                 }
@@ -450,10 +588,23 @@ impl World {
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(24);
+                    let inf_poison = Self::npc_inflicts_poison(
+                        &self.npcs[idx].name,
+                        &self.npcs[idx].template_key,
+                    );
+                    let inf_burn = Self::npc_inflicts_burn(
+                        &self.npcs[idx].name,
+                        &self.npcs[idx].template_key,
+                        self.npcs[idx].fireball_skill,
+                    );
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        inflict_poison: inf_poison,
+                        inflict_burn: inf_burn,
+                        inflict_freeze: false,
+                        inflict_stun: false,
                     });
                 } else {
                     let dx = (px - nx).signum();

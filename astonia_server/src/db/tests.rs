@@ -61,8 +61,14 @@ fn sqlite_auth_create_delete_and_rates() {
 
     let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);
+    assert_eq!(store.deposit_clan_vault(clan_id as i64, 5000).unwrap(), 5000);
+    assert_eq!(store.withdraw_clan_vault(clan_id as i64, 1000).unwrap(), 4000);
+    let (jewels, rem) = store.upgrade_clan_jewel(clan_id as i64, 2500).unwrap();
+    assert_eq!((jewels, rem), (1, 1500));
     let cinfo = store.get_clan_info(clan_id as i64).unwrap().unwrap();
     assert_eq!(cinfo.name, "IronGuard");
+    assert_eq!(cinfo.vault_gold, 1500);
+    assert_eq!(cinfo.jewels, 1);
     assert_eq!(cinfo.members.len(), 1);
     store.leave_clan(reloaded.id).unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), 0);

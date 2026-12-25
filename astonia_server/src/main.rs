@@ -33,8 +33,8 @@ use astonia_proto::{
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
 use wire::{
-    ClientViewport, ViewportParams, VisibleChar, SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE,
-    SFX_HURT_FEMALE, SFX_HURT_MALE,
+    ClientViewport, ViewportParams, VisibleChar, SFX_CHIME, SFX_DEATH_FEMALE, SFX_DEATH_MALE,
+    SFX_EXPLODE, SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE, SFX_WARCRY,
 };
 use world::{PlayerIntent, World, SPAWN_X, SPAWN_Y};
 use zones::ZoneManager;
@@ -345,6 +345,16 @@ fn main() {
                     Ok(Some((_acc, mut ch))) => {
                         sess.flags = store.load_flags(ch.id).unwrap_or_default();
                         ch.clan_id = store.get_char_clan_id(ch.id).unwrap_or(0);
+                        sess.clan_bonus = if ch.clan_id > 0 {
+                            store
+                                .get_clan_info(ch.clan_id as i64)
+                                .ok()
+                                .flatten()
+                                .map(|i| i.jewels as i16)
+                                .unwrap_or(0)
+                        } else {
+                            0
+                        };
                         if zones.ensure_zone(ch.area_id).is_err() {
                             ch.area_id = 1;
                             ch.x = SPAWN_X;
@@ -353,7 +363,7 @@ fn main() {
                         if let Some(world) = zones.zone(ch.area_id) {
                             world.ensure_starter_gear(&mut ch);
                         }
-                        World::recalc_char_stats(&mut ch, &rates, 0);
+                        World::recalc_char_stats(&mut ch, &rates, sess.bless_bonus());
                         if ch.hp <= 0 {
                             ch.hp = ch.max_hp;
                         }
@@ -408,7 +418,7 @@ fn main() {
                     &mut broadcasts,
                     &mut social,
                 );
-                step_player_intent(sess, &mut zones, &store, &quests, &rates, tick);
+                step_player_intent(sess, &mut zones, &store, &quests, &rates, tick, &mut social);
 
                 // Tick active AI companion
                 let area_id = sess.area_id();
@@ -555,6 +565,438 @@ fn main() {
                         }
                     }
                 }
+                SocialEvent::HealPlayer { caster_cn, target_cn, heal_power } => {
+                    let from_name = sessions
+                        .iter()
+                        .find(|s| s.cn == caster_cn)
+                        .and_then(|s| s.char_rec.as_ref())
+                        .map(|c| (c.name.clone(), c.area_id, c.x, c.y));
+                    if let (Some((cname, carea, cx, cy)), Some(target)) =
+                        (from_name, sessions.iter_mut().find(|s| s.cn == target_cn))
+                    {
+                        if let Some(tch) = target.char_rec.as_mut() {
+                            if tch.area_id == carea
+                                && (tch.x - cx).abs().max((tch.y - cy).abs()) <= 8
+                            {
+                                let heal = heal_power.min((tch.max_hp - tch.hp).max(0));
+                                tch.hp = (tch.hp + heal).min(tch.max_hp);
+                                target.enc.push_text(&format!(
+                                    "\u{00B0}c2{cname} heals you for +{heal} HP."
+                                ));
+                                if let Some(w) = zones.zone_mut(carea) {
+                                    w.spawn_char_effect(
+                                        astonia_proto::CEF_HEAL,
+                                        &[target_cn as i32, tick as i32],
+                                        tick + astonia_proto::ticks_from_legacy(12),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                SocialEvent::BlessPlayer { caster_cn, target_cn, bonus, dur_secs } => {
+                    let from_name = sessions
+                        .iter()
+                        .find(|s| s.cn == caster_cn)
+                        .and_then(|s| s.char_rec.as_ref())
+                        .map(|c| (c.name.clone(), c.area_id, c.x, c.y));
+                    if let (Some((cname, carea, cx, cy)), Some(target)) =
+                        (from_name, sessions.iter_mut().find(|s| s.cn == target_cn))
+                    {
+                        if let Some(tch) = target.char_rec.as_mut() {
+                            if tch.area_id == carea
+                                && (tch.x - cx).abs().max((tch.y - cy).abs()) <= 8
+                            {
+                                let until = tick + dur_secs * TICKS;
+                                target.bless = Some((until, bonus));
+                                let total_bonus = bonus.saturating_add(
+                                    target.potion_buff.map(|(_, b)| b).unwrap_or(0),
+                                );
+                                World::recalc_char_stats(tch, &rates, total_bonus);
+                                target.enc.push_text(&format!(
+                                    "\u{00B0}c2{cname} blesses you (+{bonus} to attributes for {dur_secs}s)."
+                                ));
+                                if let Some(w) = zones.zone_mut(carea) {
+                                    w.spawn_char_effect(
+                                        astonia_proto::CEF_BLESS,
+                                        &[
+                                            target_cn as i32,
+                                            tick as i32,
+                                            until as i32,
+                                            bonus as i32,
+                                        ],
+                                        until,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                SocialEvent::PartyInvite { from_cn, target_name } => {
+                    let inviter = sessions.iter().find(|s| s.cn == from_cn).and_then(|s| {
+                        s.char_rec.as_ref().map(|c| (c.name.clone(), s.party_leader))
+                    });
+                    if let Some((from_name, cur_leader)) = inviter {
+                        let leader_cn = cur_leader.unwrap_or(from_cn);
+                        let found_target = sessions.iter_mut().find(|s| {
+                            s.cn != from_cn
+                                && s.char_rec
+                                    .as_ref()
+                                    .map(|c| c.name.eq_ignore_ascii_case(&target_name))
+                                    .unwrap_or(false)
+                        });
+                        if let Some(dst) = found_target {
+                            dst.party_invite_from = Some(leader_cn);
+                            dst.enc.push_text(&format!(
+                                "\u{00B0}c2{from_name} invited you to a party! Type /party accept to join."
+                            ));
+                            if let Some(src) = sessions.iter_mut().find(|s| s.cn == from_cn) {
+                                src.party_leader = Some(leader_cn);
+                                src.enc.push_text(&format!(
+                                    "\u{00B0}c2Invited {target_name} to your party."
+                                ));
+                            }
+                        } else if let Some(src) = sessions.iter_mut().find(|s| s.cn == from_cn) {
+                            src.enc.push_text(&format!(
+                                "\u{00B0}c3Player '{target_name}' is not online."
+                            ));
+                        }
+                    }
+                }
+                SocialEvent::PartyAccept { member_cn } => {
+                    let invite = sessions.iter().find(|s| s.cn == member_cn).and_then(|s| {
+                        Some((s.party_invite_from?, s.char_rec.as_ref()?.name.clone()))
+                    });
+                    if let Some((leader_cn, joiner_name)) = invite {
+                        let leader_online =
+                            sessions.iter().any(|s| s.cn == leader_cn && s.logged_in);
+                        if leader_online {
+                            if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
+                                m.party_leader = Some(leader_cn);
+                                m.party_invite_from = None;
+                            }
+                            for s in
+                                sessions.iter_mut().filter(|s| s.party_leader == Some(leader_cn))
+                            {
+                                s.enc.push_text(&format!(
+                                    "\u{00B0}c2[Party] {joiner_name} joined the party! (Shared EXP & quest kills enabled.)"
+                                ));
+                            }
+                        } else if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
+                            m.party_invite_from = None;
+                            m.enc.push_text("\u{00B0}c3That party invite has expired.");
+                        }
+                    } else if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
+                        m.enc.push_text("\u{00B0}c3You have no pending party invite.");
+                    }
+                }
+                SocialEvent::PartyLeave { member_cn } => {
+                    let info = sessions
+                        .iter()
+                        .find(|s| s.cn == member_cn)
+                        .and_then(|s| Some((s.party_leader?, s.char_rec.as_ref()?.name.clone())));
+                    if let Some((leader_cn, leaver_name)) = info {
+                        if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
+                            m.party_leader = None;
+                            m.enc.push_text("You left the party.");
+                        }
+                        let new_leader = if leader_cn == member_cn {
+                            sessions
+                                .iter()
+                                .find(|s| s.party_leader == Some(leader_cn))
+                                .map(|s| s.cn)
+                        } else {
+                            Some(leader_cn)
+                        };
+                        for s in sessions.iter_mut().filter(|s| s.party_leader == Some(leader_cn)) {
+                            s.party_leader = new_leader;
+                            s.enc.push_text(&format!(
+                                "\u{00B0}c5[Party] {leaver_name} left the party."
+                            ));
+                        }
+                    } else if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
+                        m.enc.push_text("You are not in a party.");
+                    }
+                }
+                SocialEvent::PartySay { sender_cn, msg } => {
+                    let info = sessions
+                        .iter()
+                        .find(|s| s.cn == sender_cn)
+                        .and_then(|s| Some((s.party_leader?, s.char_rec.as_ref()?.name.clone())));
+                    if let Some((leader_cn, speaker)) = info {
+                        for s in sessions.iter_mut().filter(|s| s.party_leader == Some(leader_cn)) {
+                            s.enc.push_text(&format!(
+                                "\u{00B0}c2[Party] {speaker}: \u{00B0}c0{msg}"
+                            ));
+                        }
+                    } else if let Some(s) = sessions.iter_mut().find(|s| s.cn == sender_cn) {
+                        s.enc.push_text(
+                            "\u{00B0}c3You are not in a party. Use /party invite <player>.",
+                        );
+                    }
+                }
+                SocialEvent::PartyStatus { viewer_cn } => {
+                    let leader_opt =
+                        sessions.iter().find(|s| s.cn == viewer_cn).and_then(|s| s.party_leader);
+                    if let Some(leader_cn) = leader_opt {
+                        let members: Vec<String> = sessions
+                            .iter()
+                            .filter(|s| s.party_leader == Some(leader_cn))
+                            .filter_map(|s| {
+                                let c = s.char_rec.as_ref()?;
+                                let tag = if s.cn == leader_cn { " (Leader)" } else { "" };
+                                Some(format!(
+                                    "{}{tag} Lv.{} [HP {}/{} Z{}]",
+                                    c.name, c.level, c.hp, c.max_hp, c.area_id
+                                ))
+                            })
+                            .collect();
+                        if let Some(v) = sessions.iter_mut().find(|s| s.cn == viewer_cn) {
+                            v.enc.push_text(&format!(
+                                "\u{00B0}c5Party ({}): \u{00B0}c0{}",
+                                members.len(),
+                                members.join(", ")
+                            ));
+                        }
+                    } else if let Some(v) = sessions.iter_mut().find(|s| s.cn == viewer_cn) {
+                        v.enc.push_text("Not in a party. Use /party invite <player>, /party accept, /party leave, /p <msg>.");
+                    }
+                }
+                SocialEvent::PartyKillShare { killer_cn, area_id, x, y, kills, bonus_exp } => {
+                    let leader_opt =
+                        sessions.iter().find(|s| s.cn == killer_cn).and_then(|s| s.party_leader);
+                    if let Some(leader_cn) = leader_opt {
+                        for s in sessions.iter_mut() {
+                            if s.cn == killer_cn || s.party_leader != Some(leader_cn) {
+                                continue;
+                            }
+                            let in_range = s
+                                .char_rec
+                                .as_ref()
+                                .map(|c| {
+                                    c.area_id == area_id
+                                        && (c.x - x).abs().max((c.y - y).abs()) <= 24
+                                })
+                                .unwrap_or(false);
+                            if !in_range {
+                                continue;
+                            }
+                            let bonus = s.bless_bonus();
+                            if let Some(ch) = s.char_rec.as_mut() {
+                                ch.exp = ch.exp.saturating_add(bonus_exp);
+                                World::recalc_char_stats(ch, &rates, bonus);
+                            }
+                            s.enc.push_text(&format!(
+                                "\u{00B0}c2[Party] Shared +{bonus_exp} EXP from party kill!"
+                            ));
+                            record_npc_kills(s, &store, &quests, &rates, &kills);
+                        }
+                    }
+                }
+                SocialEvent::PayGold { from_cn, target_name, amount } => {
+                    let fi = sessions.iter().position(|s| s.cn == from_cn);
+                    let ti = sessions.iter().position(|s| {
+                        s.cn != from_cn
+                            && s.char_rec
+                                .as_ref()
+                                .map(|c| c.name.eq_ignore_ascii_case(&target_name))
+                                .unwrap_or(false)
+                    });
+                    if let (Some(fi), Some(ti)) = (fi, ti) {
+                        let valid = match (&sessions[fi].char_rec, &sessions[ti].char_rec) {
+                            (Some(fc), Some(tc)) => {
+                                fc.area_id == tc.area_id
+                                    && (fc.x - tc.x).abs().max((fc.y - tc.y).abs()) <= 10
+                                    && fc.gold >= amount
+                            }
+                            _ => false,
+                        };
+                        if valid {
+                            let fname = sessions[fi].char_rec.as_ref().unwrap().name.clone();
+                            let tname = sessions[ti].char_rec.as_ref().unwrap().name.clone();
+                            if let Some(fc) = sessions[fi].char_rec.as_mut() {
+                                fc.gold -= amount;
+                                let _ = store.save_character(fc);
+                            }
+                            if let Some(tc) = sessions[ti].char_rec.as_mut() {
+                                tc.gold = tc.gold.saturating_add(amount);
+                                let _ = store.save_character(tc);
+                            }
+                            sessions[fi]
+                                .enc
+                                .push_text(&format!("\u{00B0}c2Paid {amount} Gold to {tname}."));
+                            sessions[ti].enc.push_text(&format!(
+                                "\u{00B0}c2Received {amount} Gold from {fname}."
+                            ));
+                        } else {
+                            sessions[fi].enc.push_text(
+                                "\u{00B0}c3Cannot pay: insufficient gold or player is too far away.",
+                            );
+                        }
+                    } else if let Some(fi) = fi {
+                        sessions[fi]
+                            .enc
+                            .push_text(&format!("\u{00B0}c3Player '{target_name}' is not online."));
+                    }
+                }
+                SocialEvent::DuelInvite { from_cn, target_name } => {
+                    let fi = sessions.iter().position(|s| s.cn == from_cn);
+                    let ti = sessions.iter().position(|s| {
+                        s.cn != from_cn
+                            && s.char_rec
+                                .as_ref()
+                                .map(|c| c.name.eq_ignore_ascii_case(&target_name))
+                                .unwrap_or(false)
+                    });
+                    if let (Some(fi), Some(ti)) = (fi, ti) {
+                        let same_area = match (&sessions[fi].char_rec, &sessions[ti].char_rec) {
+                            (Some(fc), Some(tc)) => {
+                                fc.area_id == tc.area_id
+                                    && (fc.x - tc.x).abs().max((fc.y - tc.y).abs()) <= 15
+                            }
+                            _ => false,
+                        };
+                        if same_area {
+                            let fname = sessions[fi].char_rec.as_ref().unwrap().name.clone();
+                            let tname = sessions[ti].char_rec.as_ref().unwrap().name.clone();
+                            sessions[ti].duel_invite_from = Some(from_cn);
+                            sessions[ti].enc.push_text(&format!(
+                                "\u{00B0}c5{fname} challenges you to a friendly Duel! Type /duel accept."
+                            ));
+                            sessions[fi]
+                                .enc
+                                .push_text(&format!("\u{00B0}c5Challenged {tname} to a Duel."));
+                        } else {
+                            sessions[fi].enc.push_text(
+                                "\u{00B0}c3Move closer (within 15 tiles) to challenge them to a duel.",
+                            );
+                        }
+                    } else if let Some(fi) = fi {
+                        sessions[fi]
+                            .enc
+                            .push_text(&format!("\u{00B0}c3Player '{target_name}' is not online."));
+                    }
+                }
+                SocialEvent::DuelAccept { accepter_cn } => {
+                    let inv = sessions
+                        .iter()
+                        .find(|s| s.cn == accepter_cn)
+                        .and_then(|s| s.duel_invite_from);
+                    if let Some(challenger_cn) = inv {
+                        let ai = sessions.iter().position(|s| s.cn == accepter_cn);
+                        let ci = sessions.iter().position(|s| s.cn == challenger_cn);
+                        if let (Some(ai), Some(ci)) = (ai, ci) {
+                            let aname = sessions[ai]
+                                .char_rec
+                                .as_ref()
+                                .map(|c| c.name.clone())
+                                .unwrap_or_default();
+                            let cname = sessions[ci]
+                                .char_rec
+                                .as_ref()
+                                .map(|c| c.name.clone())
+                                .unwrap_or_default();
+                            sessions[ai].duel_invite_from = None;
+                            sessions[ai].duel_opponent = Some(challenger_cn);
+                            sessions[ci].duel_opponent = Some(accepter_cn);
+                            for idx in [ai, ci] {
+                                if let Some(ch) = sessions[idx].char_rec.as_mut() {
+                                    ch.hp = ch.max_hp;
+                                    ch.mana = ch.max_mana;
+                                    ch.endurance = ch.max_endurance;
+                                }
+                                sessions[idx].enc.push_sound(SFX_WARCRY, -200, 0);
+                            }
+                            sessions[ai].enc.push_text(&format!(
+                                "\u{00B0}c5Duel begun against {cname}! Attack them to spar (safe finish at 1 HP)."
+                            ));
+                            sessions[ci].enc.push_text(&format!(
+                                "\u{00B0}c5Duel begun against {aname}! Attack them to spar (safe finish at 1 HP)."
+                            ));
+                        }
+                    } else if let Some(s) = sessions.iter_mut().find(|s| s.cn == accepter_cn) {
+                        s.enc.push_text("\u{00B0}c3No pending duel challenge.");
+                    }
+                }
+                SocialEvent::DuelForfeit { player_cn } => {
+                    let opp =
+                        sessions.iter().find(|s| s.cn == player_cn).and_then(|s| s.duel_opponent);
+                    if let Some(opp_cn) = opp {
+                        let lname = sessions
+                            .iter()
+                            .find(|s| s.cn == player_cn)
+                            .and_then(|s| s.char_rec.as_ref())
+                            .map(|c| c.name.clone())
+                            .unwrap_or_default();
+                        if let Some(p) = sessions.iter_mut().find(|s| s.cn == player_cn) {
+                            p.duel_opponent = None;
+                            p.enc.push_text("You forfeited the duel.");
+                        }
+                        if let Some(o) = sessions.iter_mut().find(|s| s.cn == opp_cn) {
+                            o.duel_opponent = None;
+                            o.enc.push_text(&format!("\u{00B0}c2{lname} forfeited the duel!"));
+                        }
+                    }
+                }
+                SocialEvent::DuelStrike { attacker_cn, target_cn, raw_dmg } => {
+                    let ai = sessions.iter().position(|s| s.cn == attacker_cn);
+                    let ti = sessions.iter().position(|s| s.cn == target_cn);
+                    if let (Some(ai), Some(ti)) = (ai, ti) {
+                        if sessions[ai].duel_opponent == Some(target_cn)
+                            && sessions[ti].duel_opponent == Some(attacker_cn)
+                        {
+                            let aname = sessions[ai]
+                                .char_rec
+                                .as_ref()
+                                .map(|c| c.name.clone())
+                                .unwrap_or_default();
+                            let tname = sessions[ti]
+                                .char_rec
+                                .as_ref()
+                                .map(|c| c.name.clone())
+                                .unwrap_or_default();
+                            let (dealt, finished) = if let Some(tc) = sessions[ti].char_rec.as_mut()
+                            {
+                                let d = World::apply_npc_attack(tc, raw_dmg);
+                                if tc.hp <= 1 {
+                                    tc.hp = tc.max_hp;
+                                    tc.mana = tc.max_mana;
+                                    tc.endurance = tc.max_endurance;
+                                    (d, true)
+                                } else {
+                                    (d, false)
+                                }
+                            } else {
+                                (0, false)
+                            };
+                            sessions[ai].enc.push_text(&format!(
+                                "\u{00B0}c5[Duel] You strike {tname} for {dealt} damage."
+                            ));
+                            sessions[ti].enc.push_text(&format!(
+                                "\u{00B0}c3[Duel] {aname} strikes you for {dealt} damage!"
+                            ));
+                            if finished {
+                                sessions[ai].duel_opponent = None;
+                                sessions[ti].duel_opponent = None;
+                                if let Some(ac) = sessions[ai].char_rec.as_mut() {
+                                    ac.hp = ac.max_hp;
+                                    ac.mana = ac.max_mana;
+                                    ac.endurance = ac.max_endurance;
+                                    ac.mil_exp =
+                                        ac.mil_exp.saturating_add(100 * rates.military_multiplier);
+                                }
+                                sessions[ai].enc.push_sound(SFX_CHIME, -150, 0);
+                                sessions[ai].enc.push_text(&format!(
+                                    "\u{00B0}c2[Duel] Victory over {tname}! (+{} Military EXP, vitals restored.)",
+                                    100 * rates.military_multiplier
+                                ));
+                                sessions[ti].enc.push_text(&format!(
+                                    "\u{00B0}c5[Duel] {aname} wins the match! Vitals restored."
+                                ));
+                            }
+                        }
+                    }
+                }
                 SocialEvent::BackupNow => {
                     match run_rolling_backup(&store, &cfg.db_path) {
                         Ok(bak) => println!("[backup] saved SQLite snapshot to {}", bak.display()),
@@ -580,14 +1022,22 @@ fn main() {
             }
         }
 
-        // Tick every loaded zone's NPCs and visual effects (stealthed players avoid aggro)
+        // Tick every loaded zone's NPCs and visual effects (real V_STEALTH vs V_PERCEPT detection)
         let loaded_ids = zones.loaded_zone_ids();
         let mut players_by_zone: HashMap<u16, Vec<(u16, i32, i32)>> = HashMap::new();
+        let mut players_stealth_by_zone: HashMap<u16, Vec<(u16, i32, i32, i32)>> = HashMap::new();
         for s in &sessions {
             if let Some(c) = s.char_rec.as_ref() {
-                if c.speed_mode != 2 {
-                    players_by_zone.entry(c.area_id).or_default().push((s.cn, c.x, c.y));
-                }
+                let stealth = if c.speed_mode == 2 {
+                    c.eff_values[astonia_proto::V_STEALTH].max(1) as i32
+                } else {
+                    0
+                };
+                players_by_zone.entry(c.area_id).or_default().push((s.cn, c.x, c.y));
+                players_stealth_by_zone
+                    .entry(c.area_id)
+                    .or_default()
+                    .push((s.cn, c.x, c.y, stealth));
             }
         }
         for zid in &loaded_ids {
@@ -595,7 +1045,22 @@ fn main() {
                 world.tick_effects(tick);
                 world.tick_world_items(tick);
                 let plist = players_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
-                let npc_attacks = world.tick_npcs(tick, plist);
+                let plist_stealth =
+                    players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
+                let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);
+                let npc_speech = world.tick_npc_ambient(tick, plist, &quests);
+                for sp in npc_speech {
+                    let line = format!("\u{00B0}c5{} says: \u{00B0}c0\"{}\"", sp.npc_name, sp.text);
+                    for sess in sessions.iter_mut() {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.area_id == *zid
+                                && (ch.x - sp.x).abs().max((ch.y - sp.y).abs()) <= 10
+                            {
+                                sess.enc.push_text(&line);
+                            }
+                        }
+                    }
+                }
                 for ev in npc_attacks {
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
                         if let Some(ch) = sess.char_rec.as_mut() {
@@ -607,6 +1072,49 @@ fn main() {
                             let is_female = ch.sprite == 86;
                             let hurt_sid = if is_female { SFX_HURT_FEMALE } else { SFX_HURT_MALE };
                             sess.enc.push_sound(hurt_sid, -220, 0);
+                            if ch.hp > 0 {
+                                let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
+                                if ev.inflict_poison && imm < ev.dmg * 4 {
+                                    let pdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 3)).max(1);
+                                    let dur = 8 * TICKS;
+                                    if sess.poison.is_none() {
+                                        sess.enc.push_text(
+                                            "\u{00B0}c3You have been poisoned! Drink a Cure Poison potion or seek a healer.",
+                                        );
+                                    }
+                                    sess.poison =
+                                        Some((tick + dur, tick + TICKS + TICKS / 2, pdmg));
+                                }
+                                if ev.inflict_burn && imm < ev.dmg * 5 {
+                                    let bdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 2)).max(1);
+                                    let dur = 5 * TICKS;
+                                    if sess.burn.is_none() {
+                                        sess.enc.push_text("\u{00B0}c3You are set ablaze!");
+                                    }
+                                    sess.burn = Some((tick + dur, tick + TICKS, bdmg));
+                                    world.spawn_char_effect(
+                                        astonia_proto::CEF_BURN,
+                                        &[sess.cn as i32, tick as i32],
+                                        tick + dur,
+                                    );
+                                }
+                                if ev.inflict_freeze && imm < ev.dmg * 6 {
+                                    sess.frozen_until_tick = tick + 2 * TICKS;
+                                    sess.enc.push_sound(SFX_FREEZE, -180, 0);
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c3{} freezes you in place!",
+                                        ev.npc_name
+                                    ));
+                                }
+                                if ev.inflict_stun && imm < ev.dmg * 6 {
+                                    sess.frozen_until_tick = tick + 2 * TICKS;
+                                    sess.enc.push_sound(SFX_WARCRY, -180, 0);
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c3{}'s Warcry stuns you!",
+                                        ev.npc_name
+                                    ));
+                                }
+                            }
                             if ch.hp <= 0 {
                                 let death_sid =
                                     if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
@@ -617,6 +1125,9 @@ fn main() {
                                 ch.hp = ch.max_hp;
                                 ch.mana = ch.max_mana;
                                 ch.endurance = ch.max_endurance;
+                                sess.poison = None;
+                                sess.burn = None;
+                                sess.frozen_until_tick = 0;
                                 sess.intent = PlayerIntent::Idle;
                                 sess.close_container();
                                 sess.vp.clear_cells(&mut sess.enc);
@@ -627,12 +1138,97 @@ fn main() {
                         }
                     }
                 }
+                // Tick player Poison & Burn DoTs.
+                for sess in sessions.iter_mut() {
+                    let Some(ch) = sess.char_rec.as_mut() else { continue };
+                    if ch.area_id != *zid {
+                        continue;
+                    }
+                    let mut dot_hit = 0i32;
+                    let mut dot_label = "";
+                    if let Some((until, next_t, pdmg)) = sess.poison {
+                        if tick >= until {
+                            sess.poison = None;
+                            sess.enc.push_text("The poison fades from your veins.");
+                        } else if tick >= next_t {
+                            sess.poison = Some((until, tick + TICKS + TICKS / 2, pdmg));
+                            dot_hit += pdmg;
+                            dot_label = "Poison";
+                        }
+                    }
+                    if let Some((until, next_t, bdmg)) = sess.burn {
+                        if tick >= until {
+                            sess.burn = None;
+                            sess.enc.push_text("The flames die out.");
+                        } else if tick >= next_t {
+                            sess.burn = Some((until, tick + TICKS, bdmg));
+                            dot_hit += bdmg;
+                            dot_label =
+                                if dot_label.is_empty() { "Burn" } else { "Poison and Burn" };
+                        }
+                    }
+                    if dot_hit > 0 {
+                        let mut rem = dot_hit;
+                        if ch.lifeshield > 0 {
+                            let absorb = ch.lifeshield.min(rem);
+                            ch.lifeshield -= absorb;
+                            rem -= absorb;
+                        }
+                        if rem > 0 {
+                            ch.hp = (ch.hp - rem).max(0);
+                        }
+                        sess.enc
+                            .push_text(&format!("\u{00B0}c3{dot_label} deals {dot_hit} damage!"));
+                        let is_female = ch.sprite == 86;
+                        if ch.hp <= 0 {
+                            let death_sid =
+                                if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
+                            sess.enc.push_sound(death_sid, -100, 0);
+                            ch.area_id = 1;
+                            ch.x = SPAWN_X;
+                            ch.y = SPAWN_Y;
+                            ch.hp = ch.max_hp;
+                            ch.mana = ch.max_mana;
+                            ch.endurance = ch.max_endurance;
+                            sess.poison = None;
+                            sess.burn = None;
+                            sess.intent = PlayerIntent::Idle;
+                            sess.close_container();
+                            sess.vp.clear_cells(&mut sess.enc);
+                            sess.enc.push_text(
+                                "\u{00B0}c3You have been defeated! Returning to the courtyard.",
+                            );
+                        }
+                    }
+                }
+                // Tick active periodic spells (Flash aura, moving Lightning Ball, Pulse aura).
+                for sess in sessions.iter_mut() {
+                    let Some(ch) = sess.char_rec.as_mut() else {
+                        continue;
+                    };
+                    if ch.area_id != *zid {
+                        continue;
+                    }
+                    let (fmsgs, fkills, fsfx) =
+                        world.tick_spell_fields_for_player(ch, sess.cn, &rates, tick);
+                    for m in fmsgs {
+                        sess.enc.push_text(&m);
+                    }
+                    if let Some(sid) = fsfx {
+                        sess.enc.push_sound(sid, -220, 0);
+                    }
+                    if !fkills.is_empty() {
+                        record_npc_kills(sess, &store, &quests, &rates, &fkills);
+                    }
+                }
                 if tick.is_multiple_of(TICKS * 2) {
                     let trap_hits = world.tick_balltraps(tick, plist);
                     for (player_cn, dmg) in trap_hits {
                         if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
                             if let Some(ch) = sess.char_rec.as_mut() {
-                                let mut rem = dmg;
+                                let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
+                                let eff_dmg = ((dmg * 100) / (100 + imm * 2)).max(1);
+                                let mut rem = eff_dmg;
                                 if ch.lifeshield > 0 {
                                     let absorb = ch.lifeshield.min(rem);
                                     ch.lifeshield -= absorb;
@@ -642,7 +1238,7 @@ fn main() {
                                     ch.hp = (ch.hp - rem).max(0);
                                 }
                                 sess.enc.push_text(&format!(
-                                    "\u{00B0}c3A magical ball trap blasts you for {dmg} damage!"
+                                    "\u{00B0}c3A magical ball trap blasts you for {eff_dmg} damage!"
                                 ));
                                 sess.enc.push_sound(SFX_EXPLODE, -150, 0);
                                 if ch.hp <= 0 {
@@ -658,6 +1254,8 @@ fn main() {
                                     ch.hp = ch.max_hp;
                                     ch.mana = ch.max_mana;
                                     ch.endurance = ch.max_endurance;
+                                    sess.poison = None;
+                                    sess.burn = None;
                                     sess.intent = PlayerIntent::Idle;
                                     sess.close_container();
                                     sess.vp.clear_cells(&mut sess.enc);

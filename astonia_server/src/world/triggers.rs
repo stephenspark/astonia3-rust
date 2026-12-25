@@ -6,7 +6,10 @@ impl World {
         let Some(wi) = self.items.get_mut(&(tx, ty)) else {
             return false;
         };
-        if wi.item.driver != 2 && (wi.item.flags & IF_DOOR) == 0 {
+        let is_doorlike = matches!(wi.item.driver, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190)
+            || (wi.item.flags & IF_DOOR) != 0
+            || ((wi.item.flags & IF_MOVEBLOCK) != 0 && (wi.item.flags & IF_TAKE) == 0);
+        if !is_doorlike {
             return false;
         }
         if wi.is_door_open && (wi.item.flags & IF_MOVEBLOCK) == 0 {
@@ -15,8 +18,77 @@ impl World {
         wi.is_door_open = true;
         wi.item.sprite = wi.closed_sprite.saturating_add(1);
         wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
-        wi.auto_close_at_tick = Some(tick + 15 * TICKS);
+        wi.auto_close_at_tick = Some(tick + 20 * TICKS);
         true
+    }
+
+    pub(super) fn open_nearest_closed_door(
+        &mut self,
+        cx: i32,
+        cy: i32,
+        radius: i32,
+        tick: u32,
+    ) -> bool {
+        let target = self
+            .items
+            .iter()
+            .filter(|(&(ix, iy), wi)| {
+                (ix != cx || iy != cy)
+                    && (ix - cx).abs().max((iy - cy).abs()) <= radius
+                    && !wi.is_door_open
+                    && (matches!(wi.item.driver, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190)
+                        || (wi.item.flags & IF_DOOR) != 0)
+            })
+            .min_by_key(|(&(ix, iy), _)| (ix - cx).abs().max((iy - cy).abs()))
+            .map(|(&pos, _)| pos);
+        if let Some((tx, ty)) = target {
+            self.open_door_at(tx, ty, tick)
+        } else {
+            false
+        }
+    }
+
+    /// Returns whether this zone contains any `driver == 30` Pentagram Quest items.
+    pub fn has_pentagrams(&self) -> bool {
+        self.items.values().any(|wi| wi.item.driver == 30)
+    }
+
+    /// Find the pentagram `floor_id` nearest to `(x, y)` (for initial HUD sync on zone entry).
+    pub fn nearest_pent_floor(&self, x: i32, y: i32) -> Option<u8> {
+        self.items
+            .iter()
+            .filter(|(_, wi)| wi.item.driver == 30)
+            .min_by_key(|(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
+            .map(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(1))
+    }
+
+    /// Build client `SV_TEXT` lines (`#3..#4` with leading color digit) for `display_pents()`.
+    pub fn pent_hud_lines(&self, floor_id: u8, char_id: i64) -> Vec<String> {
+        let total = self
+            .items
+            .values()
+            .filter(|wi| {
+                wi.item.driver == 30 && wi.item.drdata.first().copied().unwrap_or(1) == floor_id
+            })
+            .count() as u32;
+        if total == 0 {
+            return vec!["#3".into()];
+        }
+        let tier = (floor_id.saturating_sub(1) % 16) as u32 + 1;
+        let (active, target, mine, solved) = if let Some(st) = self.pent_floors.get(&floor_id) {
+            (
+                st.active_count,
+                st.target_count.max(1),
+                st.player_touches.get(&char_id).copied().unwrap_or(0),
+                st.solved_count,
+            )
+        } else {
+            (0, total.clamp(1, 12), 0, 0)
+        };
+        vec![
+            format!("#32Pentagram Lv.{tier}: {active}/{target}"),
+            format!("#40Your Touches: {mine}  Solved: {solved}"),
+        ]
     }
 
     /// Trigger an `IF_STEPACTION` floor item when a player steps onto `(x, y)`.
@@ -31,9 +103,27 @@ impl World {
         if driver == 6 && drdata.len() >= 2 {
             let tx = drdata[0] as i32;
             let ty = drdata[1] as i32;
-            if self.open_door_at(tx, ty, tick) {
+            let opened = if tx == 0 && ty == 0 {
+                self.open_nearest_closed_door(x, y, 8, tick)
+            } else {
+                self.open_door_at(tx, ty, tick)
+            };
+            if opened {
                 return Some(StepActionOutcome::Message(
                     "You hear a heavy mechanism click open nearby.".into(),
+                ));
+            }
+            if (1..255).contains(&tx) && (1..255).contains(&ty) && !self.map.is_blocked(tx, ty) {
+                return Some(StepActionOutcome::Teleport { area: 0, x: tx, y: ty });
+            }
+            return None;
+        }
+        // Exkordon color-tile step puzzle (`driver == 86`): pulses and opens nearby sealed doors.
+        if driver == 86 {
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS / 2);
+            if self.open_nearest_closed_door(x, y, 12, tick) {
+                return Some(StepActionOutcome::Message(
+                    "The colored floor tile chimes and a nearby seal slides open!".into(),
                 ));
             }
             return None;

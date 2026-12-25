@@ -72,6 +72,8 @@ pub struct ClanInfo {
     pub id: i64,
     pub name: String,
     pub leader_id: i64,
+    pub vault_gold: u32,
+    pub jewels: u32,
     pub members: Vec<(String, i32)>,
 }
 
@@ -335,6 +337,8 @@ impl SqliteStore {
             "ALTER TABLE characters ADD COLUMN shrine_toml TEXT",
             "ALTER TABLE quest_progress ADD COLUMN progress INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE world_rates ADD COLUMN no_fog_of_war INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE clans ADD COLUMN vault_gold INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE clans ADD COLUMN jewels INTEGER NOT NULL DEFAULT 0",
         ] {
             let _ = self.conn.execute(ddl, []);
         }

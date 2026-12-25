@@ -219,7 +219,8 @@ impl World {
             "heal" | "healing" | "hp" => "healing",
             "mana" | "mp" => "mana",
             "combo" | "both" => "combo",
-            _ => return Err("Recipes: /brew healing | /brew mana | /brew combo (needs 1 empty flask + 1 alc_* herb).".into()),
+            "elixir" | "might" | "buff" | "power" => "elixir",
+            _ => return Err("Recipes: /brew healing | /brew mana | /brew combo | /brew elixir (needs 1 empty flask + 1 alc_* herb).".into()),
         };
         let flask_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
             o.as_ref().and_then(|it| {
@@ -252,11 +253,43 @@ impl World {
         } else {
             1
         };
-        let out_key = format!("{kind}_potion{tier}");
-        let Some(tpl) = templates.items.get(&out_key) else {
-            return Err(format!("Potion template '{out_key}' not found."));
+        let potion = if kind == "elixir" {
+            let bonus: u8 = match tier {
+                1 => 4,
+                2 => 8,
+                _ => 12,
+            };
+            let dur_secs: u16 = match tier {
+                1 => 120,
+                2 => 180,
+                _ => 240,
+            };
+            let [dlo, dhi] = dur_secs.to_le_bytes();
+            let title = match tier {
+                1 => "Minor Elixir of Might",
+                2 => "Elixir of Might",
+                _ => "Grand Elixir of Might",
+            };
+            ItemInstance {
+                template_key: format!("stat_elixir{tier}"),
+                name: title.into(),
+                description: format!(
+                    "Boosts core attributes (+{bonus} WIS/INT/AGI/STR) for {dur_secs}s."
+                ),
+                sprite: 10299 + (tier as u32 - 1),
+                flags: IF_TAKE | IF_USE,
+                value: 250 * tier as u32,
+                driver: 14,
+                drdata: vec![tier as u8, bonus, dlo, dhi],
+                ..ItemInstance::default()
+            }
+        } else {
+            let out_key = format!("{kind}_potion{tier}");
+            let Some(tpl) = templates.items.get(&out_key) else {
+                return Err(format!("Potion template '{out_key}' not found."));
+            };
+            ItemInstance::from_template(tpl)
         };
-        let potion = ItemInstance::from_template(tpl);
         let name = potion.name.clone();
         if let Some(islot) = ing_slot {
             ch.inventory[islot] = None;
@@ -271,7 +304,13 @@ impl World {
         ch: &mut CharacterRecord,
         slot: usize,
         templates: &TemplateCatalog,
-    ) -> Result<(String, bool), String> {
+    ) -> Result<InvUseOutcome, String> {
+        let plain = |msg: String| InvUseOutcome {
+            msg,
+            teleported: false,
+            cured_afflictions: false,
+            potion_buff: None,
+        };
         if slot >= INVENTORYSIZE {
             return Err("Invalid slot.".into());
         }
@@ -287,7 +326,7 @@ impl World {
                 Ok(msg) => {
                     ch.citem = Some(target);
                     ch.inventory[slot] = None;
-                    return Ok((msg, false));
+                    return Ok(plain(msg));
                 }
                 Err(e) => {
                     ch.citem = Some(target);
@@ -303,7 +342,7 @@ impl World {
                 Ok(msg) => {
                     ch.citem = Some(target);
                     ch.inventory[slot] = None;
-                    return Ok((msg, false));
+                    return Ok(plain(msg));
                 }
                 Err(e) => {
                     ch.citem = Some(target);
@@ -322,10 +361,33 @@ impl World {
                     } else {
                         "mana"
                     };
-                    return Self::brew_potion(ch, recipe, templates).map(|m| (m, false));
+                    return Self::brew_potion(ch, recipe, templates).map(plain);
                 }
             }
-            return Err("Hold an herb/berry/mushroom or use /brew healing|mana|combo.".into());
+            return Err(
+                "Hold an herb/berry/mushroom or use /brew healing|mana|combo|elixir.".into()
+            );
+        }
+        // Stat-buff elixirs (driver == 14): drdata = [tier, bonus, dur_secs_lo, dur_secs_hi]
+        if item.driver == 14 {
+            let tier = item.drdata.first().copied().unwrap_or(1).clamp(1, 3);
+            let bonus = item.drdata.get(1).copied().unwrap_or(4).max(1) as i16;
+            let dur_secs = if item.drdata.len() >= 4 {
+                u16::from_le_bytes([item.drdata[2], item.drdata[3]]).max(30) as u32
+            } else {
+                120
+            };
+            let empty_key = format!("empty_potion{tier}");
+            ch.inventory[slot] = templates.items.get(&empty_key).map(ItemInstance::from_template);
+            return Ok(InvUseOutcome {
+                msg: format!(
+                    "\u{00B0}c2You drink the {}! (+{bonus} to attributes for {dur_secs}s)",
+                    item.name
+                ),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((bonus, dur_secs)),
+            });
         }
         // Potions (driver == 1): drdata = [size, hp, mana, endurance]
         if item.driver == 1 && item.drdata.len() >= 4 {
@@ -336,18 +398,223 @@ impl World {
             ch.hp = (ch.hp + d_hp).min(ch.max_hp);
             ch.mana = (ch.mana + d_mana).min(ch.max_mana);
             ch.endurance = (ch.endurance + d_end).min(ch.max_endurance);
+            let mod_bonus =
+                item.mods.iter().filter(|&&(mi, mv)| mi >= 0 && mv > 0).map(|&(_, mv)| mv).max();
             let empty_key = format!("empty_potion{}", size.clamp(1, 3));
             ch.inventory[slot] = templates.items.get(&empty_key).map(ItemInstance::from_template);
-            return Ok((format!("\u{00B0}c2You drink the {}.", item.name), false));
+            return Ok(InvUseOutcome {
+                msg: format!("\u{00B0}c2You drink the {}.", item.name),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: mod_bonus.map(|b| (b, 120)),
+            });
         }
-        // Recall scrolls (name contains "Recall")
-        if item.name.to_ascii_lowercase().contains("recall") {
+        // Cure Poison & specialty drinks (driver == 88):
+        // arg 0x08..=0x0e are tavern drinks (mild invigorating buff); arg 0x00..=0x04 cure poison/burn.
+        if item.driver == 88 {
+            let code = item.drdata.first().copied().unwrap_or(0);
+            let heal = 6.min((ch.max_hp - ch.hp).max(0));
+            ch.hp = (ch.hp + heal).min(ch.max_hp);
+            ch.inventory[slot] =
+                templates.items.get("empty_potion1").map(ItemInstance::from_template);
+            if (0x08..=0x0e).contains(&code) {
+                return Ok(InvUseOutcome {
+                    msg: format!(
+                        "\u{00B0}c2You drink the {} and feel invigorated (+2 attributes for 60s).",
+                        item.name
+                    ),
+                    teleported: false,
+                    cured_afflictions: false,
+                    potion_buff: Some((2, 60)),
+                });
+            }
+            return Ok(InvUseOutcome {
+                msg: format!("\u{00B0}c2You drink the {} and feel the toxins clear.", item.name),
+                teleported: false,
+                cured_afflictions: true,
+                potion_buff: None,
+            });
+        }
+        // Underwater Breathing Potion (`driver == 128`, e.g. `lizard_underwater_potion`)
+        if item.driver == 128 {
+            ch.hp = (ch.hp + 20).min(ch.max_hp);
+            ch.endurance = (ch.endurance + 20).min(ch.max_endurance);
+            ch.inventory[slot] =
+                templates.items.get("empty_potion1").map(ItemInstance::from_template);
+            return Ok(InvUseOutcome {
+                msg: "\u{00B0}c2You drink the Underwater Potion and can breathe freely beneath the waves! (+3 attributes for 180s)".into(),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((3, 180)),
+            });
+        }
+        // Picked Regional Flowers (`driver == 130`, e.g. Horentia / Immani / Jamana)
+        if item.driver == 130 {
+            ch.hp = (ch.hp + 10).min(ch.max_hp);
+            ch.mana = (ch.mana + 10).min(ch.max_mana);
+            ch.inventory[slot] = None;
+            return Ok(plain(format!(
+                "\u{00B0}c2You crush the fragrant {} petals, restoring +10 HP and +10 Mana.",
+                item.name
+            )));
+        }
+        // Activatable Skirmish/Battle/War Rings (`driver == 132`, `mis_ring1..12`)
+        if item.driver == 132 {
+            let mut ring = item;
+            if ring.drdata.len() < 3 {
+                ring.drdata.resize(3, 0);
+            }
+            let boost = (ring.drdata[2] as i16).clamp(4, 20);
+            let activating = ring.drdata[0] == 0;
+            ring.drdata[0] = if activating { 1 } else { 0 };
+            let target_val = if activating { boost } else { 1 };
+            for (mi, mv) in ring.mods.iter_mut() {
+                if *mi >= 0 && *mv > 0 {
+                    *mv = target_val;
+                }
+            }
+            let rname = ring.name.clone();
+            ch.inventory[slot] = Some(ring);
+            return Ok(plain(if activating {
+                format!("\u{00B0}c2Activated {rname}! Combat enchantments surge (+{boost})!")
+            } else {
+                format!("Deactivated {rname}.")
+            }));
+        }
+        // Mission Potions of Offense & Defense (`driver == 133`, `mis_pot1..12`)
+        if item.driver == 133 {
+            if item.min_level > 0 && ch.level < item.min_level as i32 && !ch.is_admin {
+                return Err(format!("Requires level {} to drink {}.", item.min_level, item.name));
+            }
+            let max_mod = item
+                .mods
+                .iter()
+                .filter(|&&(mi, mv)| mi >= 0 && mv > 0)
+                .map(|&(_, mv)| mv)
+                .max()
+                .unwrap_or(30);
+            let bonus = (max_mod / 4).clamp(6, 16);
+            ch.inventory[slot] =
+                templates.items.get("empty_potion1").map(ItemInstance::from_template);
+            return Ok(InvUseOutcome {
+                msg: format!(
+                    "\u{00B0}c2You drink {}! (+{bonus} to attributes for 180s)",
+                    item.name
+                ),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((bonus, 180)),
+            });
+        }
+        // Sweet Lollipop (`driver == 64`, `xmaspop`)
+        if item.driver == 64 {
+            ch.hp = (ch.hp + 15).min(ch.max_hp);
+            ch.mana = (ch.mana + 15).min(ch.max_mana);
+            ch.endurance = (ch.endurance + 15).min(ch.max_endurance);
+            ch.inventory[slot] = None;
+            return Ok(InvUseOutcome {
+                msg: format!("\u{00B0}c2You enjoy the {}! (+2 attributes for 90s)", item.name),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((2, 90)),
+            });
+        }
+        // Arena / Casino Chips (`driver == 136`): redeem Bronze/Silver/Gold Chips directly for Gold.
+        if item.driver == 136 {
+            let count = if item.drdata.len() >= 4 {
+                u32::from_le_bytes([item.drdata[0], item.drdata[1], item.drdata[2], item.drdata[3]])
+                    .max(1)
+            } else {
+                1
+            };
+            let unit_val = match item.id {
+                0x0100_00ae => 10_000,
+                0x0100_00ad => 1_000,
+                _ => 100,
+            };
+            let payout = item.value.max(count.saturating_mul(unit_val));
+            ch.gold = ch.gold.saturating_add(payout);
+            ch.inventory[slot] = None;
+            return Ok(plain(format!("\u{00B0}c2Redeemed {} for {payout} Gold!", item.name)));
+        }
+        // Readable books & notes in inventory (`driver == 16`, `driver == 85`, `driver == 192`, `driver == 197`).
+        if matches!(item.driver, 16 | 85 | 192 | 197) {
+            return Ok(plain(Self::format_book_text(&item)));
+        }
+        // Labyrinth Brownberry (`driver == 193`): restores HP/Endurance and grants a hardy buff.
+        if item.driver == 193 {
+            ch.hp = (ch.hp + 25).min(ch.max_hp);
+            ch.endurance = (ch.endurance + 25).min(ch.max_endurance);
+            ch.inventory[slot] = None;
+            return Ok(InvUseOutcome {
+                msg: format!(
+                    "\u{00B0}c2You eat the {} (+25 HP/End, +3 attributes for 90s).",
+                    item.name
+                ),
+                teleported: false,
+                cured_afflictions: false,
+                potion_buff: Some((3, 90)),
+            });
+        }
+        // Combinable quest parts (driver == 29): combine matching pieces when holding another part.
+        if item.driver == 29 {
+            if let Some(ref held) = ch.citem {
+                if held.driver == 29 && held.template_key != item.template_key {
+                    let base = item
+                        .template_key
+                        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
+                    if let Some(tpl) = templates.items.get(base) {
+                        let combined = ItemInstance::from_template(tpl);
+                        let cname = combined.name.clone();
+                        ch.citem = Some(combined);
+                        ch.inventory[slot] = None;
+                        return Ok(plain(format!("\u{00B0}c2You join the pieces into {cname}!")));
+                    }
+                }
+            }
+            return Ok(plain(format!(
+                "\u{00B0}c5{}: \u{00B0}c0{} (Gather the matching parts to combine or turn in.)",
+                item.name, item.description
+            )));
+        }
+        // Scrolls of Recall (driver == 13): drdata[0] is the canonical max level cap.
+        if item.driver == 13 || item.name.to_ascii_lowercase().contains("recall") {
+            let max_lvl = item.drdata.first().copied().unwrap_or(0) as i32;
+            if item.driver == 13 && max_lvl > 0 && ch.level > max_lvl {
+                return Err(format!(
+                    "You are too experienced for this recall scroll (max Lv.{max_lvl})."
+                ));
+            }
             ch.x = SPAWN_X;
             ch.y = SPAWN_Y;
             ch.inventory[slot] = None;
-            return Ok(("\u{00B0}c5A warm light carries you back to the courtyard.".into(), true));
+            return Ok(InvUseOutcome {
+                msg: "\u{00B0}c5A warm light carries you back to the courtyard.".into(),
+                teleported: true,
+                cured_afflictions: false,
+                potion_buff: None,
+            });
         }
         Err(format!("You cannot use {}.", item.name))
+    }
+
+    fn format_book_text(item: &ItemInstance) -> String {
+        let code = item.drdata.first().copied().unwrap_or(0);
+        let lore = match code {
+            0x2a => "A hurried note from the Cameron thieves: 'Meet Sanoa in market street. Keep the keys hidden from the guards.'",
+            0x18 => "The heavy tome chronicles the Founding of Astonia, the Five Pentagrams, and the Pact of Ishtar.",
+            0x1f => "Ancient runes describe elemental resonance: Fire consumes, Lightning arcs through nearby foes, and Freeze stills the boldest warrior.",
+            _ if item.template_key.contains("palace") => {
+                "Royal Ice Palace records speak of three amulet shards guarded within the frozen halls."
+            }
+            _ if item.template_key.contains("runes") => {
+                "Arcane glyphs glow softly along the parchment, hinting at hidden levers in the labyrinth."
+            }
+            _ if !item.description.is_empty() => item.description.as_str(),
+            _ => "The weathered pages are filled with faded Astonian script.",
+        };
+        let title = if item.name.is_empty() { "Tome" } else { item.name.as_str() };
+        format!("\u{00B0}c5[{title}]: \u{00B0}c0{lore}")
     }
 
     pub fn player_take_item(
@@ -416,7 +683,7 @@ impl World {
         Ok(format!("Dropped {name}."))
     }
 
-    /// Interact with a world item (doors, chests, teleporters, depots, transport pads, signs).
+    /// Interact with a world item (doors, chests, mines, pentagrams, puzzle torches/levers, teleporters, depots, shrines, signs).
     pub fn use_world_item(
         &mut self,
         ch: &mut CharacterRecord,
@@ -425,15 +692,721 @@ impl World {
         rates: &WorldRates,
         tick: u32,
     ) -> WorldUseOutcome {
+        let Some((driver, flags, drdata, tpl_key, item_name, item_desc, is_open, resp_at)) =
+            self.items.get(&(x, y)).map(|wi| {
+                (
+                    wi.item.driver,
+                    wi.item.flags,
+                    wi.item.drdata.clone(),
+                    wi.item.template_key.clone(),
+                    wi.item.name.clone(),
+                    wi.item.description.clone(),
+                    wi.is_door_open,
+                    wi.respawn_at_tick,
+                )
+            })
+        else {
+            return WorldUseOutcome::None;
+        };
+
+        // Mining ore veins (`driver == 60`, Zone 12 Aston Mines & Zone 31 Deep Mines)
+        if driver == 60 {
+            if is_open {
+                return WorldUseOutcome::Messages(vec![
+                    "This rock vein has already been mined out.".into(),
+                ]);
+            }
+            if ch.endurance < 2 {
+                return WorldUseOutcome::Messages(vec![
+                    "You are too exhausted to swing your pickaxe.".into(),
+                ]);
+            }
+            ch.endurance -= 2;
+            let difficulty = drdata.first().copied().unwrap_or(3) as i32;
+            let grade = drdata.get(1).copied().unwrap_or(0) as i32;
+            let mine_lvl = drdata.get(2).copied().unwrap_or(1).max(1) as u32;
+            let miner_prof = ch.prof[P_MINER] as i32;
+            let str_v = ch.eff_values[V_STR] as i32;
+            let roll = (self.next_rand() % 18) as i32;
+            let power = miner_prof * 3 + str_v / 2 + roll;
+            if power + 6 < difficulty {
+                return WorldUseOutcome::Messages(vec![
+                    "You chip away at the dense rock face. (Train /prof train miner or raise Strength for deeper veins.)".into(),
+                ]);
+            }
+            let is_gold = tpl_key.ends_with('g') || grade >= 10;
+            let base_units =
+                2 + (mine_lvl / 2) + (miner_prof.max(0) as u32 / 2) + (self.next_rand() % 4);
+            let units = base_units.saturating_mul(rates.gold_multiplier).max(1);
+            let exp_gain = (12 + mine_lvl * 4).saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.level = exp2level(ch.exp);
+
+            let metal_kind: u8 = if is_gold { 2 } else { 1 };
+            let metal_name = if is_gold { "Gold" } else { "Silver" };
+            let unit_val: u32 = if is_gold { 25 } else { 10 };
+
+            // Stack onto an existing driver==61 Silver/Gold pile in backpack if present.
+            let mut stacked = false;
+            for slot_opt in ch.inventory.iter_mut().take(INVENTORYSIZE).skip(BAG_START) {
+                if let Some(it) = slot_opt.as_mut() {
+                    if it.driver == 61 && it.drdata.first().copied() == Some(metal_kind) {
+                        let cur = if it.drdata.len() >= 5 {
+                            u32::from_le_bytes([
+                                it.drdata[1],
+                                it.drdata[2],
+                                it.drdata[3],
+                                it.drdata[4],
+                            ])
+                        } else {
+                            1
+                        };
+                        let total = cur.saturating_add(units);
+                        let [b0, b1, b2, b3] = total.to_le_bytes();
+                        it.drdata = vec![metal_kind, b0, b1, b2, b3];
+                        it.value = total.saturating_mul(unit_val);
+                        it.description = format!("{total} units of {metal_name}");
+                        stacked = true;
+                        break;
+                    }
+                }
+            }
+            if !stacked {
+                let [b0, b1, b2, b3] = units.to_le_bytes();
+                let ore = ItemInstance {
+                    template_key: if is_gold { "gold".into() } else { "silver".into() },
+                    name: metal_name.into(),
+                    description: format!("{units} units of {metal_name}"),
+                    sprite: if is_gold { 51053 } else { 51054 },
+                    flags: IF_TAKE | IF_USE,
+                    value: units.saturating_mul(unit_val),
+                    driver: 61,
+                    drdata: vec![metal_kind, b0, b1, b2, b3],
+                    ..ItemInstance::default()
+                };
+                if let Some(slot) = Self::find_free_bag_slot(ch) {
+                    ch.inventory[slot] = Some(ore);
+                } else if ch.citem.is_none() {
+                    ch.citem = Some(ore);
+                } else {
+                    return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+                }
+            }
+
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.is_door_open = true;
+                wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+                wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                wi.auto_close_at_tick = Some(tick + 90 * TICKS);
+            }
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You mine {units} units of {metal_name}! (+{exp_gain} EXP)"
+            )]);
+        }
+
+        // Mine doors (`driver == 62`): toggle this door and any paired `drdata[0]` mine door within 6 tiles.
+        if driver == 62 {
+            let door_id = drdata.first().copied().unwrap_or(0);
+            let new_open = !is_open;
+            let paired: Vec<(i32, i32)> = self
+                .items
+                .iter()
+                .filter(|(&(ix, iy), wi)| {
+                    wi.item.driver == 62
+                        && wi.item.drdata.first().copied().unwrap_or(0) == door_id
+                        && (ix - x).abs().max((iy - y).abs()) <= 6
+                })
+                .map(|(&pos, _)| pos)
+                .collect();
+            for pos in paired {
+                if let Some(wi) = self.items.get_mut(&pos) {
+                    wi.is_door_open = new_open;
+                    if new_open {
+                        wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                        wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+                        wi.auto_close_at_tick = Some(tick + 20 * TICKS);
+                    } else {
+                        wi.item.sprite = wi.closed_sprite;
+                        wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
+                        wi.auto_close_at_tick = None;
+                    }
+                }
+            }
+            return WorldUseOutcome::None;
+        }
+
+        // Pentagram Quest (`driver == 30`, Zone 4 Aston Pents / Zone 9 Ice & Fire Pents / Zone 25)
+        if driver == 30 {
+            let floor_id = drdata.first().copied().unwrap_or(1);
+            if resp_at.is_some() {
+                return WorldUseOutcome::PentagramUpdated {
+                    msgs: vec!["This pentagram already glows with arcane fire.".into()],
+                    floor_id,
+                    solved: false,
+                };
+            }
+            let total_on_floor = self
+                .items
+                .values()
+                .filter(|wi| {
+                    wi.item.driver == 30 && wi.item.drdata.first().copied().unwrap_or(1) == floor_id
+                })
+                .count() as u32;
+            let rand_target = 10 + (self.next_rand() % 9);
+            let default_target = rand_target.min(total_on_floor.max(1)).max(total_on_floor.min(3));
+
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                wi.respawn_at_tick = Some(tick + 180 * TICKS);
+            }
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+
+            let tier = (floor_id.saturating_sub(1) % 16) as u32 + 1;
+            let touch_exp = (25 + tier * 15).saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(touch_exp);
+            ch.level = exp2level(ch.exp);
+
+            let (active, target, solved_now, my_touches) = {
+                let st = self.pent_floors.entry(floor_id).or_insert_with(|| PentFloorState {
+                    target_count: default_target,
+                    active_count: 0,
+                    solved_count: 0,
+                    player_touches: HashMap::new(),
+                });
+                if st.target_count == 0 {
+                    st.target_count = default_target;
+                }
+                st.active_count += 1;
+                let mine = st.player_touches.entry(ch.id).or_insert(0);
+                *mine += 1;
+                let solved = st.active_count >= st.target_count;
+                (st.active_count, st.target_count, solved, *mine)
+            };
+
+            if solved_now {
+                let solve_exp =
+                    (250 + my_touches * 80 + tier * 120).saturating_mul(rates.exp_multiplier);
+                let solve_gold = (50 + tier * 25).saturating_mul(rates.gold_multiplier);
+                ch.exp = ch.exp.saturating_add(solve_exp);
+                ch.gold = ch.gold.saturating_add(solve_gold);
+                ch.level = exp2level(ch.exp);
+
+                // Reset all pentagrams on this floor for the next round.
+                for wi in self.items.values_mut() {
+                    if wi.item.driver == 30
+                        && wi.item.drdata.first().copied().unwrap_or(1) == floor_id
+                    {
+                        wi.item.sprite = wi.closed_sprite;
+                        wi.respawn_at_tick = None;
+                    }
+                }
+                let next_target = (10 + (self.next_rand() % 9))
+                    .min(total_on_floor.max(1))
+                    .max(total_on_floor.min(3));
+                if let Some(st) = self.pent_floors.get_mut(&floor_id) {
+                    st.active_count = 0;
+                    st.player_touches.clear();
+                    st.solved_count += 1;
+                    st.target_count = next_target;
+                }
+                return WorldUseOutcome::PentagramUpdated {
+                    msgs: vec![format!(
+                        "\u{00B0}c5PENTAGRAM SOLVED! Level {tier} complete! +{solve_exp} EXP, +{solve_gold} Gold!"
+                    )],
+                    floor_id,
+                    solved: true,
+                };
+            }
+
+            // 30% chance to summon a guarding Demon if fewer than 2 live hostiles are nearby.
+            let nearby_hostiles = self
+                .npcs
+                .iter()
+                .filter(|n| {
+                    n.is_alive() && n.is_hostile && (n.x - x).abs().max((n.y - y).abs()) <= 6
+                })
+                .count();
+            let mut msgs = vec![format!(
+                "\u{00B0}c2Pentagram activated ({active}/{target})! +{touch_exp} EXP."
+            )];
+            if nearby_hostiles < 2 && (self.next_rand() % 100) < 30 {
+                let boss_key = format!("pent_boss{tier}");
+                let demon_key = if self.templates.chars.contains_key(&boss_key) {
+                    Some(boss_key)
+                } else {
+                    self.templates
+                        .chars
+                        .iter()
+                        .find(|(_, c)| c.name.to_ascii_lowercase().contains("demon"))
+                        .map(|(k, _)| k.clone())
+                };
+                if let Some(dkey) = demon_key {
+                    let spawn_pos =
+                        [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().find_map(|&(dx, dy)| {
+                            let (sx, sy) = (x + dx, y + dy);
+                            (!self.map.is_blocked(sx, sy)
+                                && !self.npc_pos.contains_key(&(sx, sy))
+                                && (sx, sy) != (ch.x, ch.y))
+                                .then_some((sx, sy))
+                        });
+                    if let Some((sx, sy)) = spawn_pos {
+                        self.spawn_npc(&dkey, sx, sy);
+                        msgs.push("\u{00B0}c3A Demon materializes from the pentagram!".into());
+                    }
+                }
+            }
+            return WorldUseOutcome::PentagramUpdated { msgs, floor_id, solved: false };
+        }
+
+        // Clan Vault chest (`driver == 22`): report/manage clan treasury directly.
+        if driver == 22 {
+            return WorldUseOutcome::InspectClanVault;
+        }
+
+        // Clan Spawner (`driver == 20`): summon a scaled spawner-room guardian (60s cooldown).
+        if driver == 20 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec![
+                    "The Clan Spawner is recharging its arcane crystal.".into(),
+                ]);
+            }
+            let req_lvl =
+                drdata.first().copied().filter(|&v| v > 0).map(i32::from).unwrap_or(ch.level);
+            match self.spawn_arena_challenger(req_lvl, x, y) {
+                Ok((_, gname, lvl)) => {
+                    if let Some(wi) = self.items.get_mut(&(x, y)) {
+                        wi.respawn_at_tick = Some(tick + 60 * TICKS);
+                    }
+                    self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c5The Clan Spawner activates! {gname} (Lv.{lvl}) emerges!"
+                    )]);
+                }
+                Err(e) => return WorldUseOutcome::Messages(vec![e]),
+            }
+        }
+
+        // Earth Demon Crystal Cannon (`driver == 36`): fires a blast at nearby hostiles (10s cd).
+        if driver == 36 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec!["The crystal cannon is recharging.".into()]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 10 * TICKS);
+            }
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
+            let targets: Vec<usize> = self
+                .npcs
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| {
+                    n.is_alive() && n.is_hostile && (n.x - x).abs().max((n.y - y).abs()) <= 6
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let mut msgs =
+                vec!["\u{00B0}c5The Earth Demon cannon unleashes a crystal blast!".into()];
+            let dmg = 25 + ch.level * 2;
+            for idx in targets {
+                let (dmsgs, _) = self.damage_npc_magic(idx, ch, dmg, "Crystal Cannon", rates, tick);
+                msgs.extend(dmsgs);
+            }
+            return WorldUseOutcome::Messages(msgs);
+        }
+
+        // Fire Demon Crystal Loader (`driver == 45`): charges crystal, restores mana, opens nearby gate.
+        if driver == 45 {
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.is_door_open = !wi.is_door_open;
+                wi.item.sprite = if wi.is_door_open {
+                    wi.closed_sprite.saturating_add(1)
+                } else {
+                    wi.closed_sprite
+                };
+            }
+            self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
+            if ch.max_mana > 0 {
+                ch.mana = (ch.mana + 15).min(ch.max_mana);
+            }
+            if self.open_nearest_closed_door(x, y, 12, tick) {
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2Crystal energy surges through the loader — a nearby gate slides open!".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c2You channel crystal energy into the loader (+15 Mana).".into(),
+            ]);
+        }
+
+        // Ice Palace Pedestal Spawner (`driver == 53`, e.g. `ice_amulet1_spawn` -> `ice_amulet1`).
+        if driver == 53 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec![
+                    "The frost pedestal is empty for now.".into()
+                ]);
+            }
+            let target_key = tpl_key.strip_suffix("_spawn").unwrap_or(&tpl_key);
+            let Some(tpl) = self.templates.items.get(target_key) else {
+                return WorldUseOutcome::Messages(vec![
+                    "Ancient frost shimmers across the pedestal.".into(),
+                ]);
+            };
+            let already = ch
+                .inventory
+                .iter()
+                .flatten()
+                .any(|i| i.template_key.eq_ignore_ascii_case(target_key))
+                || ch
+                    .citem
+                    .as_ref()
+                    .map(|i| i.template_key.eq_ignore_ascii_case(target_key))
+                    .unwrap_or(false);
+            if already {
+                return WorldUseOutcome::Messages(vec![format!("You already carry {}.", tpl.name)]);
+            }
+            let inst = ItemInstance::from_template(tpl);
+            let nm = inst.name.clone();
+            if let Some(slot) = Self::find_free_bag_slot(ch) {
+                ch.inventory[slot] = Some(inst);
+            } else if ch.citem.is_none() {
+                ch.citem = Some(inst);
+            } else {
+                return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 60 * TICKS);
+            }
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You claim {nm} from the frozen pedestal!"
+            )]);
+        }
+
+        // Evil Worker Spawner (`driver == 107`, Zone 24): disrupt spawner for EXP & open gate.
+        if driver == 107 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec![
+                    "This spawner has already been disrupted.".into()
+                ]);
+            }
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + 45 * TICKS);
+            }
+            let gain = 150u32.saturating_mul(rates.exp_multiplier);
+            ch.exp = ch.exp.saturating_add(gain);
+            ch.level = exp2level(ch.exp);
+            let opened = self.open_nearest_closed_door(x, y, 12, tick);
+            let suffix = if opened { " A nearby barrier unlocks!" } else { "" };
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You sabotage the Evil Spawner! (+{gain} EXP){suffix}"
+            )]);
+        }
+
+        // Caligar Dungeon 3 Weight Puzzle (`driver == 144`, `drdata[0] == 2` weights, `3` door).
+        if driver == 144 {
+            let kind = drdata.first().copied().unwrap_or(0);
+            if kind == 2 {
+                let pressed = {
+                    let wi = self.items.get_mut(&(x, y)).unwrap();
+                    wi.is_door_open = !wi.is_door_open;
+                    wi.item.sprite = if wi.is_door_open {
+                        wi.closed_sprite.saturating_add(1)
+                    } else {
+                        wi.closed_sprite
+                    };
+                    wi.is_door_open
+                };
+                if pressed {
+                    let all_pressed = self
+                        .items
+                        .iter()
+                        .filter(|(&(ix, iy), wi)| {
+                            wi.item.driver == 144
+                                && wi.item.drdata.first().copied() == Some(2)
+                                && (ix - x).abs().max((iy - y).abs()) <= 16
+                        })
+                        .all(|(_, wi)| wi.is_door_open);
+                    if all_pressed {
+                        let doors: Vec<(i32, i32)> = self
+                            .items
+                            .iter()
+                            .filter(|(&(ix, iy), wi)| {
+                                wi.item.driver == 144
+                                    && wi.item.drdata.first().copied() == Some(3)
+                                    && (ix - x).abs().max((iy - y).abs()) <= 24
+                            })
+                            .map(|(&pos, _)| pos)
+                            .collect();
+                        let mut opened = false;
+                        for (dx, dy) in doors {
+                            if self.open_door_at(dx, dy, tick) {
+                                opened = true;
+                            }
+                        }
+                        if opened {
+                            return WorldUseOutcome::Messages(vec![
+                                "\u{00B0}c2The weight locks into place — the heavy dungeon door grinds open!".into(),
+                            ]);
+                        }
+                    }
+                    return WorldUseOutcome::Messages(vec![
+                        "You press the heavy dungeon weight into place.".into(),
+                    ]);
+                }
+                return WorldUseOutcome::Messages(vec!["You release the dungeon weight.".into()]);
+            }
+            if kind == 3 {
+                if is_open {
+                    return WorldUseOutcome::None;
+                }
+                let weights = self
+                    .items
+                    .iter()
+                    .filter(|(&(ix, iy), wi)| {
+                        wi.item.driver == 144
+                            && wi.item.drdata.first().copied() == Some(2)
+                            && (ix - x).abs().max((iy - y).abs()) <= 24
+                    })
+                    .count();
+                let all_pressed = self
+                    .items
+                    .iter()
+                    .filter(|(&(ix, iy), wi)| {
+                        wi.item.driver == 144
+                            && wi.item.drdata.first().copied() == Some(2)
+                            && (ix - x).abs().max((iy - y).abs()) <= 24
+                    })
+                    .all(|(_, wi)| wi.is_door_open);
+                if weights == 0 || all_pressed {
+                    self.open_door_at(x, y, tick);
+                    return WorldUseOutcome::Messages(vec![
+                        "\u{00B0}c2The Caligar dungeon door grinds open!".into(),
+                    ]);
+                }
+                return WorldUseOutcome::Messages(vec![
+                    "The door is sealed — press all nearby dungeon weights!".into(),
+                ]);
+            }
+        }
+
+        // Labyrinth Chests & Steel Doors (`driver == 190`, Zone 22)
+        if driver == 190 {
+            let is_chest =
+                drdata.first().copied() == Some(3) || item_name.eq_ignore_ascii_case("Chest");
+            if is_chest {
+                let cd_key = 200u8.saturating_add(((x as u8).wrapping_mul(13) ^ (y as u8)) % 50);
+                if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
+                    if tick < ready {
+                        return WorldUseOutcome::Messages(vec![
+                            "This Labyrinth chest is empty.".into()
+                        ]);
+                    }
+                }
+                self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
+                let gold = (120 + (self.next_rand() % 180)).saturating_mul(rates.gold_multiplier);
+                ch.gold = ch.gold.saturating_add(gold);
+                let loot_key = match drdata.get(1).copied().unwrap_or(1) {
+                    3 => "dagger3q2",
+                    4 => "sword3q2",
+                    5 => "twohanded3q2",
+                    6 => "mana_potion3",
+                    _ => "combo_potion3",
+                };
+                if let Some(tpl) = self.templates.items.get(loot_key) {
+                    let inst = ItemInstance::from_template(tpl);
+                    let nm = inst.name.clone();
+                    if let Some(slot) = Self::find_free_bag_slot(ch) {
+                        ch.inventory[slot] = Some(inst);
+                        return WorldUseOutcome::Messages(vec![format!(
+                            "\u{00B0}c2You plunder {gold} Gold and {nm} from the Labyrinth chest!"
+                        )]);
+                    }
+                }
+                return WorldUseOutcome::Messages(vec![format!(
+                    "\u{00B0}c2You plunder {gold} Gold from the Labyrinth chest!"
+                )]);
+            }
+            // Labyrinth steel door
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.is_door_open = !wi.is_door_open;
+                if wi.is_door_open {
+                    wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                    wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+                    wi.auto_close_at_tick = Some(tick + 15 * TICKS);
+                } else {
+                    wi.item.sprite = wi.closed_sprite;
+                    wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
+                    wi.auto_close_at_tick = None;
+                }
+            }
+            return WorldUseOutcome::None;
+        }
+
+        // Labyrinth Brownberry Plant (`driver == 193`): harvest `lab3_brownberry`.
+        if driver == 193 {
+            if resp_at.is_some() {
+                return WorldUseOutcome::Messages(vec![
+                    "No ripe brownberries left on this plant yet.".into(),
+                ]);
+            }
+            let picked = self
+                .templates
+                .items
+                .get("lab3_brownberry")
+                .map(ItemInstance::from_template)
+                .unwrap_or_else(|| ItemInstance {
+                    template_key: "lab3_brownberry".into(),
+                    name: "Brownberry".into(),
+                    description: "A tough, nourishing Labyrinth berry.".into(),
+                    sprite: 11094,
+                    flags: IF_TAKE | IF_USE,
+                    driver: 193,
+                    ..ItemInstance::default()
+                });
+            let nm = picked.name.clone();
+            if let Some(slot) = Self::find_free_bag_slot(ch) {
+                ch.inventory[slot] = Some(picked);
+            } else if ch.citem.is_none() {
+                ch.citem = Some(picked);
+            } else {
+                return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+            }
+            let herb_lvl = ch.prof[P_HERBALIST] as u32;
+            let cd_secs = 60u32.saturating_sub(herb_lvl * 2).max(15);
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.respawn_at_tick = Some(tick + cd_secs * TICKS);
+            }
+            return WorldUseOutcome::Messages(vec![format!("\u{00B0}c2You picked a {nm}!")]);
+        }
+
+        // Toggleable puzzle torches (`driver == 17`, e.g. Aston Palace light puzzle)
+        if driver == 17 {
+            let now_lit = {
+                let wi = self.items.get_mut(&(x, y)).unwrap();
+                if wi.item.drdata.is_empty() {
+                    wi.item.drdata.push(1);
+                }
+                let lit = wi.item.drdata[0] == 0;
+                wi.item.drdata[0] = if lit { 1 } else { 0 };
+                wi.item.sprite =
+                    if lit { wi.closed_sprite } else { wi.closed_sprite.saturating_add(1) };
+                lit
+            };
+            if now_lit {
+                let all_lit = self
+                    .items
+                    .iter()
+                    .filter(|(&(ix, iy), wi)| {
+                        wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 16
+                    })
+                    .all(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(0) != 0);
+                if all_lit {
+                    let doors: Vec<(i32, i32)> = self
+                        .items
+                        .iter()
+                        .filter(|(&(ix, iy), wi)| {
+                            wi.item.driver == 9 && (ix - x).abs().max((iy - y).abs()) <= 24
+                        })
+                        .map(|(&pos, _)| pos)
+                        .collect();
+                    let mut opened_any = false;
+                    for (dx, dy) in doors {
+                        if self.open_door_at(dx, dy, tick) {
+                            opened_any = true;
+                        }
+                    }
+                    if opened_any {
+                        return WorldUseOutcome::Messages(vec![
+                            "\u{00B0}c2You ignite the torch. All torches blaze with light — a sealed stone door grinds open!".into(),
+                        ]);
+                    }
+                }
+                return WorldUseOutcome::Messages(vec!["You ignite the wall torch.".into()]);
+            }
+            return WorldUseOutcome::Messages(vec!["You snuff out the wall torch.".into()]);
+        }
+
+        // Light-puzzle sealed doors (`driver == 9`, e.g. `palace_door`)
+        if driver == 9 {
+            if is_open {
+                return WorldUseOutcome::None;
+            }
+            let torches_nearby = self
+                .items
+                .iter()
+                .filter(|(&(ix, iy), wi)| {
+                    wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 24
+                })
+                .count();
+            let all_lit = self
+                .items
+                .iter()
+                .filter(|(&(ix, iy), wi)| {
+                    wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 24
+                })
+                .all(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(0) != 0);
+            if torches_nearby == 0 || all_lit {
+                self.open_door_at(x, y, tick);
+                return WorldUseOutcome::Messages(vec![
+                    "\u{00B0}c2The ancient stone door grinds open!".into(),
+                ]);
+            }
+            return WorldUseOutcome::Messages(vec![
+                "The door is sealed by an ancient light mechanism — ignite all nearby torches!"
+                    .into(),
+            ]);
+        }
+
+        // Wall switch / lever / puzzle pad (`driver == 6`)
+        if driver == 6 {
+            if let Some(wi) = self.items.get_mut(&(x, y)) {
+                wi.is_door_open = !wi.is_door_open;
+                wi.item.sprite = if wi.is_door_open {
+                    wi.closed_sprite.saturating_add(1)
+                } else {
+                    wi.closed_sprite
+                };
+            }
+            let (tx, ty) =
+                if drdata.len() >= 2 { (drdata[0] as i32, drdata[1] as i32) } else { (0, 0) };
+            let opened = if tx == 0 && ty == 0 {
+                self.open_nearest_closed_door(x, y, 8, tick)
+            } else {
+                self.open_door_at(tx, ty, tick)
+            };
+            if opened {
+                return WorldUseOutcome::Messages(vec![
+                    "You pull the lever and hear a door unlock nearby.".into(),
+                ]);
+            }
+            if (1..255).contains(&tx)
+                && (1..255).contains(&ty)
+                && !self.map.is_blocked(tx, ty)
+                && (item_name.to_ascii_lowercase().contains("teleport")
+                    || item_desc.to_ascii_lowercase().contains("teleport")
+                    || !self.items.contains_key(&(tx, ty)))
+            {
+                return WorldUseOutcome::Teleport {
+                    area: ch.area_id,
+                    x: tx,
+                    y: ty,
+                    msg: "\u{00B0}c5A hidden rune flashes and shifts you across the chamber!"
+                        .into(),
+                };
+            }
+            return WorldUseOutcome::Messages(vec![
+                "The lever clicks, but nothing seems to happen.".into(),
+            ]);
+        }
+
         let Some(wi) = self.items.get_mut(&(x, y)) else {
             return WorldUseOutcome::None;
         };
         // Depot storage box (IF_DEPOT)
-        if (wi.item.flags & IF_DEPOT) != 0 {
+        if (flags & IF_DEPOT) != 0 {
             return WorldUseOutcome::OpenDepot;
         }
         // Teleport Network pad (driver == 18)
-        if wi.item.driver == 18 {
+        if driver == 18 {
             return WorldUseOutcome::OpenTeleportMap;
         }
         // World Shrines (driver == 112 or name contains "shrine")
@@ -463,9 +1436,9 @@ impl World {
                 "\u{00B0}c2The shrine blesses you! +{exp_gain} EXP, +1 base power, vitals restored."
             ));
         }
-        // Doors (driver == 2 or IF_DOOR) with optional key ID check & auto-close timer.
-        if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
-            if !wi.is_door_open && wi.item.drdata.len() >= 5 {
+        // Doors (driver == 2, 31 steel, 41 Earth Demon, 81 Pentagram boss, or IF_DOOR)
+        if matches!(wi.item.driver, 2 | 31 | 41 | 81) || (wi.item.flags & IF_DOOR) != 0 {
+            if wi.item.driver == 2 && !wi.is_door_open && wi.item.drdata.len() >= 5 {
                 let key_id = u32::from_le_bytes([
                     wi.item.drdata[1],
                     wi.item.drdata[2],
@@ -482,7 +1455,12 @@ impl World {
             if wi.is_door_open {
                 wi.item.sprite = wi.closed_sprite.saturating_add(1);
                 wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
-                if wi.item.drdata.get(5).copied().unwrap_or(0) != 0 {
+                let auto_close = if matches!(wi.item.driver, 31 | 41 | 81) {
+                    wi.item.drdata.get(6).copied().unwrap_or(1) != 0
+                } else {
+                    wi.item.drdata.get(5).copied().unwrap_or(0) != 0
+                };
+                if auto_close {
                     wi.auto_close_at_tick = Some(tick + 15 * TICKS);
                 }
             } else {
@@ -570,8 +1548,102 @@ impl World {
                 "\u{00B0}c2You found {gold} gold in the chest!"
             )]);
         }
+        // Random loot chests (driver == 34): drdata = [scale_lvl, tier]
+        if wi.item.driver == 34 {
+            let tier = wi.item.drdata.get(1).copied().unwrap_or(1).clamp(1, 3);
+            let cd_key = 128u8.saturating_add(((x as u8).wrapping_mul(17) ^ (y as u8)) % 120);
+            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
+                if tick < ready {
+                    return WorldUseOutcome::Messages(vec!["The chest is empty.".into()]);
+                }
+            }
+            self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
+            let roll = self.next_rand();
+            let gold = (tier as u32 * 40 + (roll % 45)).saturating_mul(rates.gold_multiplier);
+            ch.gold = ch.gold.saturating_add(gold);
+            let loot_key = match roll % 4 {
+                0 => format!("healing_potion{tier}"),
+                1 => format!("mana_potion{tier}"),
+                2 => format!("combo_potion{tier}"),
+                _ => {
+                    if ch.class_id == 2 {
+                        format!("staff{tier}q1")
+                    } else {
+                        format!("sword{tier}q1")
+                    }
+                }
+            };
+            if let Some(tpl) = self.templates.items.get(&loot_key) {
+                let inst = ItemInstance::from_template(tpl);
+                let name = inst.name.clone();
+                if let Some(slot) = Self::find_free_bag_slot(ch) {
+                    ch.inventory[slot] = Some(inst);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c2You found {gold} silver and {name} in the chest!"
+                    )]);
+                } else if ch.citem.is_none() {
+                    ch.citem = Some(inst);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c2You found {gold} silver and {name} in the chest!"
+                    )]);
+                }
+            }
+            return WorldUseOutcome::Messages(vec![format!(
+                "\u{00B0}c2You found {gold} silver in the chest!"
+            )]);
+        }
+        // Readable world books, bookcases, notes & lore plaques (`driver == 16 | 85 | 192 | 197`)
+        if matches!(wi.item.driver, 16 | 85 | 192 | 197) {
+            return WorldUseOutcome::Messages(vec![Self::format_book_text(&wi.item)]);
+        }
+        // Holiday Tree (`driver == 142`) and Lollipop Chest (`driver == 143`)
+        if wi.item.driver == 142 {
+            ch.hp = ch.max_hp;
+            ch.mana = ch.max_mana;
+            ch.endurance = ch.max_endurance;
+            return WorldUseOutcome::Messages(vec![
+                "\u{00B0}c2Warm festive light radiates from the tree, restoring your vitals!"
+                    .into(),
+            ]);
+        }
+        if wi.item.driver == 143 {
+            let already = ch
+                .inventory
+                .iter()
+                .flatten()
+                .any(|i| i.template_key.eq_ignore_ascii_case("xmaspop"));
+            if already {
+                return WorldUseOutcome::Messages(vec![
+                    "You already have a festive Lollipop in your backpack.".into(),
+                ]);
+            }
+            if let Some(tpl) = self.templates.items.get("xmaspop") {
+                let pop = ItemInstance::from_template(tpl);
+                if let Some(slot) = Self::find_free_bag_slot(ch) {
+                    ch.inventory[slot] = Some(pop);
+                    return WorldUseOutcome::Messages(vec![
+                        "\u{00B0}c2You take a sweet Lollipop from the festive chest!".into(),
+                    ]);
+                }
+            }
+            return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
+        }
         // Intra-zone & cross-zone teleporter (driver == 10, drdata = [x_lo, x_hi, y_lo, y_hi, area_lo, area_hi])
         if wi.item.driver == 10 && wi.item.drdata.len() >= 4 {
+            if !ch.is_admin {
+                if wi.item.min_level > 0 && ch.level < wi.item.min_level as i32 {
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c3This passage requires level {} (you are Lv.{}).",
+                        wi.item.min_level, ch.level
+                    )]);
+                }
+                if wi.item.max_level > 0 && ch.level > wi.item.max_level as i32 {
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c3This passage is restricted to level {} and below (you are Lv.{}).",
+                        wi.item.max_level, ch.level
+                    )]);
+                }
+            }
             let tx = u16::from_le_bytes([wi.item.drdata[0], wi.item.drdata[1]]) as i32;
             let ty = u16::from_le_bytes([wi.item.drdata[2], wi.item.drdata[3]]) as i32;
             let area = if wi.item.drdata.len() >= 6 {
@@ -589,19 +1661,6 @@ impl World {
                 };
             }
             return WorldUseOutcome::Messages(vec!["That passage appears sealed.".into()]);
-        }
-        // Wall switch / lever (`driver == 6`) that opens a linked door at `(drdata[0], drdata[1])`.
-        if wi.item.driver == 6 && wi.item.drdata.len() >= 2 {
-            let tx = wi.item.drdata[0] as i32;
-            let ty = wi.item.drdata[1] as i32;
-            if self.open_door_at(tx, ty, tick) {
-                return WorldUseOutcome::Messages(vec![
-                    "You pull the lever and hear a door unlock nearby.".into(),
-                ]);
-            }
-            return WorldUseOutcome::Messages(vec![
-                "The lever clicks, but nothing seems to happen.".into(),
-            ]);
         }
         // Ball trap (`driver == 3`) manual inspection.
         if wi.item.driver == 3 {

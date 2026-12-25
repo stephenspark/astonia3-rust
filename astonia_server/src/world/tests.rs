@@ -153,8 +153,8 @@ fn spells_potions_and_doors_work() {
 
     // Potion drinking turns healing_potion1 -> empty_potion1
     ch.hp = 1;
-    let (msg, _) = World::use_inventory_item(&mut ch, 31, &world.templates).unwrap();
-    assert!(msg.contains("Healing Potion"));
+    let out = World::use_inventory_item(&mut ch, 31, &world.templates).unwrap();
+    assert!(out.msg.contains("Healing Potion"));
     assert_eq!(ch.hp, 9);
     assert_eq!(ch.inventory[31].as_ref().map(|i| i.template_key.as_str()), Some("empty_potion1"));
 
@@ -576,10 +576,11 @@ fn spell_effect_durations_match_60hz_and_projectile_speed() {
     let ball = world.effects.iter().find(|e| e.words[1] == CEF_BALL).unwrap();
     assert_eq!(ball.expires_at_tick, t0 + ticks_from_legacy(80));
 
-    // Flash orbiting orb must live 8 full seconds (not 0.75s).
+    // Flash orbiting orb must live at least 8 full seconds (and scale with V_DURATION).
     world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0, &mut bless);
     let flash = world.effects.iter().find(|e| e.words[1] == CEF_FLASH).unwrap();
-    assert_eq!(flash.expires_at_tick, t0 + 8 * TICKS);
+    let expected_flash = (8 + mage.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
+    assert_eq!(flash.expires_at_tick, t0 + expected_flash * TICKS);
 
     // Warcry graphic must match its 3s stun duration.
     let mut war = make_test_char(1, 10);
@@ -590,6 +591,313 @@ fn spell_effect_durations_match_60hz_and_projectile_speed() {
     world.cast_spell(&mut war, 101, SpellCast::Warcry, &rates, t0, &mut bless);
     let wc = world.effects.iter().find(|e| e.words[1] == CEF_WARCRY).unwrap();
     assert_eq!(wc.expires_at_tick, t0 + 3 * TICKS);
+}
+
+#[test]
+fn npc_ambient_ai_greets_faces_paces_and_respects_cooldowns() {
+    let mut world = test_world();
+    let quests = crate::quests::QuestCatalog {
+        quests: vec![crate::quests::QuestDef {
+            id: "test_q".into(),
+            title: "Courtyard Watch".into(),
+            description: "".into(),
+            npc: "James".into(),
+            trigger_words: vec!["hello".into()],
+            complete_words: vec![],
+            requires_level: 1,
+            requires_flags: vec![],
+            grants_flags: vec![],
+            reward_exp: 0,
+            reward_gold: 0,
+            start_items: vec![],
+            reward_items: vec![],
+            target_npc: None,
+            target_kills: 0,
+            turnin_npc: None,
+            turnin_item: None,
+            turnin_item_id: None,
+            start_text: "".into(),
+            complete_text: "".into(),
+            already_done_text: "".into(),
+            questlog_index: None,
+        }],
+    };
+
+    let james_tpl = CharTemplate {
+        key: "james".into(),
+        name: "James".into(),
+        flags: astonia_proto::CF_NOATTACK | astonia_proto::CF_IMMORTAL | CF_HASNAME,
+        driver: 12,
+        ..CharTemplate::default()
+    };
+    let jcn = world.spawn_npc_from_template(&james_tpl, 20, 20);
+    let jidx = world.npc_idx_by_cn(jcn).unwrap();
+
+    // Player walks up to James -> James faces player and greets with 'hello' once.
+    let sp1 = world.tick_npc_ambient(100, &[(101, 22, 20)], &quests);
+    assert_eq!(sp1.len(), 1);
+    assert_eq!(sp1[0].npc_name, "James");
+    assert!(sp1[0].text.contains("hello"));
+    assert_eq!(world.npcs[jidx].dir, dir_from_delta(2, 0));
+
+    // Subsequent tick must not re-greet (90s cooldown).
+    let sp2 = world.tick_npc_ambient(110, &[(101, 22, 20)], &quests);
+    assert!(sp2.is_empty());
+
+    // After cooldown expires, James greets again.
+    let sp3 = world.tick_npc_ambient(100 + 91 * TICKS, &[(101, 22, 20)], &quests);
+    assert_eq!(sp3.len(), 1);
+
+    // Merchant stays at post and greets approaching player.
+    let merch_tpl = CharTemplate {
+        key: "dolf".into(),
+        name: "Dolf".into(),
+        flags: astonia_proto::CF_NOATTACK | astonia_proto::CF_IMMORTAL | CF_HASNAME,
+        driver: 6,
+        ..CharTemplate::default()
+    };
+    let mcn = world.spawn_npc_from_template(&merch_tpl, 30, 30);
+    let midx = world.npc_idx_by_cn(mcn).unwrap();
+    let msp = world.tick_npc_ambient(100, &[(101, 32, 30)], &quests);
+    assert_eq!(msp.len(), 1);
+    assert_eq!(msp[0].npc_name, "Dolf");
+    assert_eq!((world.npcs[midx].x, world.npcs[midx].y), (30, 30));
+
+    // Idle hostile bandit paces within 2 tiles of home when player is outside aggro range.
+    let bandit_tpl = CharTemplate {
+        key: "robber".into(),
+        name: "Robber".into(),
+        flags: astonia_proto::CF_RESPAWN,
+        driver: 7,
+        arg: "aggressive=1;startdist=5;chardist=0;stopdist=20;".into(),
+        ..CharTemplate::default()
+    };
+    let bcn = world.spawn_npc_from_template(&bandit_tpl, 45, 45);
+    let bidx = world.npc_idx_by_cn(bcn).unwrap();
+    world.npcs[bidx].next_ambient_tick = 100;
+    for t in (100..2500).step_by(60) {
+        let _ = world.tick_npc_ambient(t, &[(101, 55, 45)], &quests);
+        assert!(
+            (world.npcs[bidx].x - 45).abs().max((world.npcs[bidx].y - 45).abs()) <= 2,
+            "idle bandit must stay within 2 tiles of home"
+        );
+    }
+
+    // Alerted humanoid bandit emits an aggro bark once per cooldown.
+    world.npcs[bidx].target_player_cn = Some(101);
+    let bsp1 = world.tick_npc_ambient(3000, &[(101, 47, 45)], &quests);
+    assert_eq!(bsp1.len(), 1);
+    assert_eq!(bsp1[0].npc_name, "Robber");
+    let bsp2 = world.tick_npc_ambient(3010, &[(101, 47, 45)], &quests);
+    assert!(bsp2.is_empty());
+}
+
+#[test]
+fn steel_doors_randchests_books_recall_cure_and_combinables_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 10);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // 1. Steel door (driver == 31) opens & clears MOVEBLOCK/SIGHTBLOCK
+    let steel = ItemInstance {
+        template_key: "clan_door_100a".into(),
+        name: "Steel Door".into(),
+        sprite: 20124,
+        flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_USE,
+        driver: 31,
+        drdata: vec![0, 0x64, 0, 0, 0, 0, 1],
+        ..ItemInstance::default()
+    };
+    world.items.insert(
+        (25, 25),
+        WorldItem {
+            closed_sprite: 20124,
+            item: steel,
+            is_door_open: false,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.use_world_item(&mut ch, 25, 25, &rates, 100);
+    assert!(world.items[&(25, 25)].is_door_open);
+    assert_eq!(world.items[&(25, 25)].item.flags & IF_MOVEBLOCK, 0);
+
+    // 2. Random loot chest (driver == 34) grants silver + cooldown
+    let rchest = ItemInstance {
+        template_key: "randchest1to10".into(),
+        name: "Chest".into(),
+        flags: IF_USE | IF_MOVEBLOCK,
+        driver: 34,
+        drdata: vec![20, 1],
+        ..ItemInstance::default()
+    };
+    world.items.insert(
+        (26, 25),
+        WorldItem {
+            closed_sprite: 20088,
+            item: rchest,
+            is_door_open: false,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let gold_before = ch.gold;
+    let out1 = world.use_world_item(&mut ch, 26, 25, &rates, 100);
+    assert!(ch.gold > gold_before, "random chest must grant silver: {out1:?}");
+    let out2 = world.use_world_item(&mut ch, 26, 25, &rates, 105);
+    assert!(matches!(out2, WorldUseOutcome::Messages(m) if m[0].contains("empty")));
+
+    // 3. Readable book (driver == 16)
+    let book = ItemInstance {
+        template_key: "runes_book1".into(),
+        name: "Book".into(),
+        flags: IF_USE,
+        driver: 16,
+        drdata: vec![0x1f],
+        ..ItemInstance::default()
+    };
+    world.items.insert(
+        (27, 25),
+        WorldItem {
+            closed_sprite: 50118,
+            item: book,
+            is_door_open: false,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let bout = world.use_world_item(&mut ch, 27, 25, &rates, 100);
+    assert!(matches!(bout, WorldUseOutcome::Messages(m) if m[0].contains("Ancient runes")));
+
+    // 4. Recall scroll (driver == 13) enforces max level cap
+    ch.level = 10;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "recall_5".into(),
+        name: "Recall Scroll".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 13,
+        drdata: vec![5],
+        ..ItemInstance::default()
+    });
+    assert!(World::use_inventory_item(&mut ch, BAG_START, &world.templates).is_err());
+    ch.level = 4;
+    let tp_out = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(tp_out.teleported);
+    assert!(ch.inventory[BAG_START].is_none());
+
+    // 5. Cure Poison (driver == 88) heals, flags cured_afflictions, and returns empty flask
+    ch.hp = 5;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "cure_poison1".into(),
+        name: "Cure Poison".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 88,
+        drdata: vec![0],
+        ..ItemInstance::default()
+    });
+    let cure_out = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(cure_out.msg.contains("toxins clear"));
+    assert!(cure_out.cured_afflictions);
+    assert!(ch.hp > 5);
+}
+
+#[test]
+fn ticking_spells_immunity_and_duration_scaling_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    let mut mob_tpl = CharTemplate {
+        key: "immune_mob".into(),
+        name: "Golem".into(),
+        flags: astonia_proto::CF_RESPAWN,
+        driver: 7,
+        arg: "aggressive=1;startdist=8;chardist=0;stopdist=20;".into(),
+        ..CharTemplate::default()
+    };
+    mob_tpl.base_values[V_HP] = 200;
+    mob_tpl.base_values[V_IMMUNITY] = 50; // 50% mitigation (100 / (100 + 100))
+    let cn = world.spawn_npc_from_template(&mob_tpl, 12, 10);
+    let idx = world.npc_idx_by_cn(cn).unwrap();
+
+    let mut mage = make_test_char(2, 10);
+    mage.x = 10;
+    mage.y = 10;
+    mage.base_values[V_DURATION] = 10;
+    World::recalc_char_stats(&mut mage, &rates, 0);
+    mage.mana = mage.max_mana;
+
+    // Flash duration scales with V_DURATION and ticks periodically.
+    let t0 = 500u32;
+    let expected_secs = (8 + mage.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
+    assert!(expected_secs > 8, "raised V_DURATION must extend Flash beyond 8s base");
+    world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0, &mut bless);
+    let flash = world.effects.iter().find(|e| e.words[1] == CEF_FLASH).unwrap();
+    assert_eq!(flash.expires_at_tick, t0 + expected_secs * TICKS);
+    let hp_after_cast = world.npcs[idx].hp;
+    let (fmsgs, _, fsfx) = world.tick_spell_fields_for_player(&mut mage, 100, &rates, t0 + TICKS);
+    assert!(!fmsgs.is_empty(), "Flash aura must zap periodically");
+    assert_eq!(fsfx, Some(crate::wire::SFX_LIGHTNING));
+    assert!(world.npcs[idx].hp < hp_after_cast);
+
+    // High immunity reduces magic damage relative to raw input.
+    let hp_before = world.npcs[idx].hp;
+    let _ = world.damage_npc_magic(idx, &mut mage, 20, "TestSpell", &rates, t0 + TICKS + 1);
+    assert_eq!(hp_before - world.npcs[idx].hp, 10);
+}
+
+#[test]
+fn guard_engages_nearby_hostile_and_lore_npcs_respond() {
+    let mut world = test_world();
+    let quests = crate::quests::QuestCatalog::default();
+
+    let mut guard_tpl = CharTemplate {
+        key: "city_guard".into(),
+        name: "Newbie Guard".into(),
+        flags: astonia_proto::CF_NOATTACK | astonia_proto::CF_IMMORTAL | CF_HASNAME,
+        driver: 62,
+        ..CharTemplate::default()
+    };
+    guard_tpl.base_values[V_HP] = 100;
+    let _gcn = world.spawn_npc_from_template(&guard_tpl, 20, 20);
+
+    let mut mob_tpl = CharTemplate {
+        key: "skel".into(),
+        name: "Skeleton".into(),
+        flags: astonia_proto::CF_RESPAWN,
+        driver: 7,
+        arg: "aggressive=1;startdist=8;chardist=0;stopdist=20;".into(),
+        ..CharTemplate::default()
+    };
+    mob_tpl.base_values[V_HP] = 20;
+    let mcn = world.spawn_npc_from_template(&mob_tpl, 21, 20);
+    let midx = world.npc_idx_by_cn(mcn).unwrap();
+
+    // Guard attacks adjacent hostile mob and barks.
+    let sp = world.tick_npc_ambient(200, &[(101, 22, 20)], &quests);
+    assert!(world.npcs[midx].hp < 20, "Guard must strike nearby hostile mob");
+    assert!(sp.iter().any(|s| s.npc_name == "Newbie Guard" && s.text.contains("To arms")));
+
+    // James heals low-level players and answers lore questions.
+    let mut ch = make_test_char(1, 3);
+    ch.x = 123;
+    ch.y = 183;
+    let (npc, reply, healed) = world.handle_npc_lore_speech(&ch, "heal me", "Recruit").unwrap();
+    assert_eq!(npc, "James");
+    assert!(healed);
+    assert!(reply.contains("mended"));
+
+    let (_, lore, healed2) =
+        world.handle_npc_lore_speech(&ch, "tell me about cameron", "Recruit").unwrap();
+    assert!(!healed2);
+    assert!(lore.contains("Cameron"));
 }
 
 #[test]
@@ -816,4 +1124,780 @@ fn has_key_combines_canonical_three_part_keys() {
         });
     }
     assert!(World::has_key(&ch, 0x1300_0089));
+}
+
+#[test]
+fn burn_dot_poison_flags_and_stat_buff_elixirs_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    // 1. Fireball ignites surviving NPC with CEF_BURN and BurnDot ticks HP down
+    let mut mage = make_test_char(2, 15);
+    mage.x = 12;
+    mage.y = 12;
+    World::recalc_char_stats(&mut mage, &rates, 0);
+    mage.mana = mage.max_mana;
+    let skel_cn = world.spawn_npc("baby_bear", 14, 12).unwrap();
+    let sidx = world.npc_idx_by_cn(skel_cn).unwrap();
+    world.npcs[sidx].hp = 120;
+    world.npcs[sidx].max_hp = 120;
+
+    let (_, _, kills) = world.cast_spell(
+        &mut mage,
+        100,
+        SpellCast::Fireball { x: 14, y: 12, target_cn: Some(skel_cn) },
+        &rates,
+        10,
+        &mut bless,
+    );
+    assert!(kills.is_empty());
+    let hp_after_hit = world.npcs[sidx].hp;
+    assert!(world.npcs[sidx].burn_until_tick > 10);
+    assert!(world.effects.iter().any(|e| e.words[1] == CEF_BURN && e.words[2] == skel_cn as i32));
+
+    let (bmsgs, _, _) = world.tick_spell_fields_for_player(&mut mage, 100, &rates, 10 + TICKS);
+    assert!(bmsgs.iter().any(|m| m.contains("Burn")), "Burn DoT should tick on NPC");
+    assert!(world.npcs[sidx].hp < hp_after_hit);
+
+    // 2. Poisonous & fire mobs flag inflict_poison / inflict_burn on NpcAttackEvent
+    assert!(World::npc_inflicts_poison("Cave Spider", "cave_spider"));
+    assert!(World::npc_inflicts_poison("Shadow Assassin", "thief_assassin"));
+    assert!(!World::npc_inflicts_poison("Skeleton", "skeleton"));
+    assert!(World::npc_inflicts_burn("Fire Skeleton", "fire_skeleton", 0));
+    assert!(World::npc_inflicts_burn("Mage", "dark_mage", 15));
+
+    // 3. Brewing `/brew elixir` yields a driver 14 stat-buff elixir that returns potion_buff
+    mage.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "empty_potion1".into(),
+        name: "Empty Potion".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 32,
+        ..ItemInstance::default()
+    });
+    mage.inventory[BAG_START + 1] = Some(ItemInstance {
+        template_key: "alc_flower".into(),
+        name: "Flower".into(),
+        flags: IF_TAKE,
+        ..ItemInstance::default()
+    });
+    let brew_msg = World::brew_potion(&mut mage, "elixir", &world.templates).unwrap();
+    assert!(brew_msg.contains("Elixir of Might"));
+    let use_out = World::use_inventory_item(&mut mage, BAG_START, &world.templates).unwrap();
+    let (bonus, dur) = use_out.potion_buff.expect("elixir should return potion_buff");
+    assert!(bonus >= 4);
+    assert!(dur >= 120);
+}
+
+#[test]
+fn stealth_vs_perception_controls_npc_aggro() {
+    assert!(!World::can_npc_detect_player(4, 5, 30), "high stealth evades low percept at dist 4");
+    assert!(World::can_npc_detect_player(1, 5, 30), "adjacent player is always spotted");
+    assert!(
+        World::can_npc_detect_player(4, 25, 30),
+        "high-perception guard spots sneaking player at dist 4"
+    );
+    assert!(World::can_npc_detect_player(6, 1, 0), "non-sneaking player is always visible");
+
+    let mut world = test_world();
+    let cn = world.spawn_npc("baby_bear", 10, 10).unwrap();
+    let idx = world.npc_idx_by_cn(cn).unwrap();
+    world.npcs[idx].aggro_dist = 8;
+    world.npcs[idx].percept = 5;
+
+    // Sneaking player with high stealth at distance 4 avoids aggro.
+    world.tick_npcs_with_stealth(100, &[(101, 14, 10, 40)]);
+    assert_eq!(world.npcs[idx].x, 10, "low-percept mob should not spot stealth 40 at dist 4");
+
+    // Same mob with high perception spots the sneaking player and moves toward them.
+    world.npcs[idx].percept = 35;
+    world.tick_npcs_with_stealth(101, &[(101, 14, 10, 40)]);
+    assert!(world.npcs[idx].x > 10, "high-percept mob should spot sneaking player");
+}
+
+#[test]
+fn seyan_promotion_unlocks_hybrid_skills_gear_and_raise_cost() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 5); // Lv.5 Warrior
+    ch.is_admin = false;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // Too low level for non-admin
+    assert!(World::promote_to_seyan(&mut ch, &rates, 0).is_err());
+
+    // Reach Lv.10 and promote to Seyan'Du
+    ch.level = 10;
+    ch.exp = 100_000;
+    let msg = World::promote_to_seyan(&mut ch, &rates, 0).unwrap();
+    assert!(msg.contains("Seyan'Du"));
+    assert_eq!(ch.class_id, 3);
+    assert!(ch.base_values[V_ATTACK] > 0 && ch.base_values[V_BLESS] > 0);
+    assert!(ch.base_values[V_FIREBALL] > 0 && ch.base_values[V_WARCRY] > 0);
+    assert!(ch.max_mana >= 10);
+
+    // Can equip both Warrior-only (needs_class=1) and Mage-only (needs_class=2) gear
+    let warrior_helm = ItemInstance {
+        name: "Knight Helm".into(),
+        flags: astonia_proto::IF_WNHEAD,
+        needs_class: 1,
+        ..ItemInstance::default()
+    };
+    let mage_hat = ItemInstance {
+        name: "Wizard Hat".into(),
+        flags: astonia_proto::IF_WNHEAD,
+        needs_class: 2,
+        ..ItemInstance::default()
+    };
+    assert!(can_equip(
+        &warrior_helm,
+        astonia_proto::WN_HEAD,
+        &ch.inventory,
+        &ch.base_values,
+        ch.level,
+        3
+    )
+    .is_ok());
+    assert!(can_equip(
+        &mage_hat,
+        astonia_proto::WN_HEAD,
+        &ch.inventory,
+        &ch.base_values,
+        ch.level,
+        3
+    )
+    .is_ok());
+    assert!(can_equip(
+        &mage_hat,
+        astonia_proto::WN_HEAD,
+        &ch.inventory,
+        &ch.base_values,
+        ch.level,
+        1
+    )
+    .is_err());
+
+    // Seyan'Du can cast both Fireball and Warcry
+    let mut bless = None;
+    let (fx, fy) = (ch.x + 2, ch.y);
+    let (fb_msgs, fb_anim, _) = world.cast_spell(
+        &mut ch,
+        100,
+        SpellCast::Fireball { x: fx, y: fy, target_cn: None },
+        &rates,
+        50,
+        &mut bless,
+    );
+    assert_ne!(fb_anim, AC_IDLE, "Seyan'Du should cast Fireball: {fb_msgs:?}");
+    let (wc_msgs, wc_anim, _) =
+        world.cast_spell(&mut ch, 100, SpellCast::Warcry, &rates, 60, &mut bless);
+    assert_ne!(wc_anim, AC_IDLE, "Seyan'Du should cast Warcry: {wc_msgs:?}");
+
+    // Raising a skill uses Seyan'Du 1.5x cost
+    let base_v = ch.base_values[V_ATTACK] as i32;
+    let before_used = ch.exp_used;
+    World::raise_skill(&mut ch, V_ATTACK, &rates, 0).unwrap();
+    let spent = ch.exp_used - before_used;
+    assert_eq!(spent, skill_raise_cost(V_ATTACK, base_v, true));
+}
+
+#[test]
+fn mining_veins_stack_silver_and_gold_and_toggle_paired_mine_doors() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 20);
+    ch.prof[P_MINER] = 15;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    ch.endurance = ch.max_endurance;
+
+    // Two silver veins (driver == 60) + one deep gold vein (`mine_wall90g`)
+    for (vx, vy, key, arg) in [
+        (20, 20, "mine_wall", vec![3, 0, 1]),
+        (21, 20, "mine_wall2", vec![3, 0, 2]),
+        (22, 20, "mine_wall90g", vec![27, 16, 21]),
+    ] {
+        world.items.insert(
+            (vx, vy),
+            WorldItem {
+                item: ItemInstance {
+                    template_key: key.into(),
+                    sprite: 15070,
+                    flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_USE,
+                    driver: 60,
+                    drdata: arg,
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 15070,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+    }
+
+    let m1 = world.use_world_item(&mut ch, 20, 20, &rates, 100);
+    assert!(matches!(m1, WorldUseOutcome::Messages(m) if m[0].contains("Silver")));
+    assert!(!world.is_tile_blocked(20, 20, None), "mined vein should clear movement");
+
+    let silver_count_before: u32 = ch
+        .inventory
+        .iter()
+        .flatten()
+        .find(|i| i.driver == 61 && i.drdata.first() == Some(&1))
+        .map(|i| u32::from_le_bytes([i.drdata[1], i.drdata[2], i.drdata[3], i.drdata[4]]))
+        .unwrap();
+
+    // Mining second silver vein stacks onto the same Silver pile
+    let m2 = world.use_world_item(&mut ch, 21, 20, &rates, 110);
+    assert!(matches!(m2, WorldUseOutcome::Messages(m) if m[0].contains("Silver")));
+    let silver_piles = ch
+        .inventory
+        .iter()
+        .flatten()
+        .filter(|i| i.driver == 61 && i.drdata.first() == Some(&1))
+        .count();
+    assert_eq!(silver_piles, 1, "silver ore should stack into one backpack slot");
+    let silver_count_after: u32 = ch
+        .inventory
+        .iter()
+        .flatten()
+        .find(|i| i.driver == 61 && i.drdata.first() == Some(&1))
+        .map(|i| u32::from_le_bytes([i.drdata[1], i.drdata[2], i.drdata[3], i.drdata[4]]))
+        .unwrap();
+    assert!(silver_count_after > silver_count_before);
+
+    // Mining deep gold vein (`mine_wall90g`) yields Gold ore (kind == 2)
+    let mg = world.use_world_item(&mut ch, 22, 20, &rates, 120);
+    assert!(matches!(mg, WorldUseOutcome::Messages(m) if m[0].contains("Gold")));
+    assert!(ch.inventory.iter().flatten().any(|i| i.driver == 61 && i.drdata.first() == Some(&2)));
+
+    // Vein regrows after 90s
+    world.tick_world_items(100 + 91 * TICKS);
+    assert!(world.is_tile_blocked(20, 20, None), "mined vein should regenerate");
+
+    // Paired mine doors (driver == 62, same drdata[0]) toggle together
+    for &(dx, dy) in &[(30, 30), (31, 30)] {
+        world.items.insert(
+            (dx, dy),
+            WorldItem {
+                item: ItemInstance {
+                    template_key: "mine_door10t".into(),
+                    sprite: 20124,
+                    flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_USE,
+                    driver: 62,
+                    drdata: vec![0x0a, 1, 3, 1],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 20124,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+    }
+    assert_eq!(world.use_world_item(&mut ch, 30, 30, &rates, 200), WorldUseOutcome::None);
+    assert!(!world.is_tile_blocked(30, 30, None));
+    assert!(!world.is_tile_blocked(31, 30, None), "paired mine door should also open");
+}
+
+#[test]
+fn pentagram_quest_tracks_touches_solves_floor_and_emits_hud_lines() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(2, 15);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // Place 3 pentagrams on floor 2 (`driver == 30`, `drdata = [2]`) so target == 3
+    for px in 15..18 {
+        world.items.insert(
+            (px, 15),
+            WorldItem {
+                item: ItemInstance {
+                    template_key: "pentlvl2c".into(),
+                    sprite: 22050,
+                    flags: IF_USE,
+                    driver: 30,
+                    drdata: vec![2],
+                    ..ItemInstance::default()
+                },
+                is_door_open: false,
+                closed_sprite: 22050,
+                decay_at_tick: None,
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+    }
+    assert!(world.has_pentagrams());
+    assert_eq!(world.nearest_pent_floor(15, 15), Some(2));
+
+    let exp0 = ch.exp;
+    let r1 = world.use_world_item(&mut ch, 15, 15, &rates, 100);
+    assert!(matches!(r1, WorldUseOutcome::PentagramUpdated { floor_id: 2, solved: false, .. }));
+    assert!(ch.exp > exp0);
+    let hud = world.pent_hud_lines(2, ch.id);
+    assert!(hud[0].starts_with("#32Pentagram Lv.2: 1/3"), "got {:?}", hud);
+    assert!(hud[1].starts_with("#40Your Touches: 1"), "got {:?}", hud);
+
+    // Re-touching an already-lit pentagram does not double-count
+    let _ = world.use_world_item(&mut ch, 15, 15, &rates, 105);
+    assert_eq!(world.pent_floors.get(&2).unwrap().active_count, 1);
+
+    let _ = world.use_world_item(&mut ch, 16, 15, &rates, 110);
+    let r3 = world.use_world_item(&mut ch, 17, 15, &rates, 120);
+    assert!(
+        matches!(r3, WorldUseOutcome::PentagramUpdated { floor_id: 2, solved: true, .. }),
+        "3rd touch should solve the floor"
+    );
+    let st = world.pent_floors.get(&2).unwrap();
+    assert_eq!(st.solved_count, 1);
+    assert_eq!(st.active_count, 0, "solved floor should reset active count");
+    assert!(
+        world.items.get(&(15, 15)).unwrap().respawn_at_tick.is_none(),
+        "solved floor should reset pentagram sprites for next round"
+    );
+}
+
+#[test]
+fn dungeon_torch_light_puzzle_and_switch_pad_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 10);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // Two puzzle torches (one lit, one unlit) + sealed palace_door (driver == 9)
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "onoff_torch1".into(),
+                sprite: 20044,
+                flags: IF_USE,
+                driver: 17,
+                drdata: vec![1, 100],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20044,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.items.insert(
+        (22, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "onoff_torch2".into(),
+                sprite: 20055,
+                flags: IF_USE,
+                driver: 17,
+                drdata: vec![0, 100],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20054,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.items.insert(
+        (25, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "palace_door".into(),
+                sprite: 20038,
+                flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR,
+                driver: 9,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20038,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+
+    // Sealed door refuses to open while torch 2 is unlit
+    let sealed = world.use_world_item(&mut ch, 25, 20, &rates, 50);
+    assert!(matches!(sealed, WorldUseOutcome::Messages(m) if m[0].contains("sealed")));
+    assert!(world.is_tile_blocked(25, 20, None));
+
+    // Igniting torch 2 satisfies all torches -> automatically opens palace_door!
+    let lit = world.use_world_item(&mut ch, 22, 20, &rates, 60);
+    assert!(matches!(lit, WorldUseOutcome::Messages(m) if m[0].contains("grinds open")));
+    assert!(!world.is_tile_blocked(25, 20, None));
+
+    // Caligar driver == 6 teleport puzzle pad shifts player to destination tile
+    world.items.insert(
+        (30, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "caligar_pl2_1".into(),
+                name: "Teleport".into(),
+                description: "It's a teleport... or is it?".into(),
+                sprite: 11127,
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 6,
+                drdata: vec![40, 42],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 11127,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let tp = world.use_world_item(&mut ch, 30, 20, &rates, 70);
+    assert!(matches!(tp, WorldUseOutcome::Teleport { x: 40, y: 42, .. }));
+}
+
+#[test]
+fn boss_multi_spell_ai_arena_challenger_and_chip_redemption_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 50);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // 1. Arena challenger spawns scaled for Lv.50 with Warcry, Fireball, Freeze, and Gold Chip loot
+    let (acn, aname, alvl) = world.spawn_arena_challenger(50, 20, 20).unwrap();
+    assert_eq!(alvl, 50);
+    assert!(aname.contains("Grand Arena Champion"));
+    let aidx = world.npc_idx_by_cn(acn).unwrap();
+    assert!(world.npcs[aidx].warcry_skill > 0);
+    assert!(world.npcs[aidx].freeze_skill > 0);
+    assert!(world.npcs[aidx].fireball_skill >= 25);
+    assert_eq!(world.npcs[aidx].loot_templates, vec!["goldchip".to_string()]);
+
+    // 2. Boss AI fires Warcry (tick % 5 == 0), Freeze (tick % 7 == 0), and FireRing (tick % 3 == 0)
+    let (bx, by) = (world.npcs[aidx].x, world.npcs[aidx].y);
+    let evs_wc = world.tick_npcs(100, &[(101, bx + 1, by)]);
+    assert_eq!(evs_wc.len(), 1);
+    assert!(evs_wc[0].inflict_stun, "boss should Warcry stun on tick % 5 == 0");
+
+    world.npcs[aidx].cooldown_until_tick = 0;
+    let evs_fr = world.tick_npcs(105, &[(101, bx + 3, by)]);
+    assert_eq!(evs_fr.len(), 1);
+    assert!(evs_fr[0].inflict_freeze, "boss should Freeze at dist 3 on tick % 7 == 0");
+
+    world.npcs[aidx].cooldown_until_tick = 0;
+    let evs_ring = world.tick_npcs(102, &[(101, bx + 1, by)]);
+    assert_eq!(evs_ring.len(), 1);
+    assert!(evs_ring[0].inflict_burn, "high-fireball boss should FireRing on tick % 3 == 0");
+
+    // 3. Arena/Casino chip redemption (driver == 136) pays out full Gold value
+    let before_gold = ch.gold;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "silverchip10".into(),
+        name: "Silver Chip".into(),
+        flags: IF_TAKE | IF_USE,
+        value: 10_000,
+        driver: 136,
+        drdata: vec![10, 0, 0, 0],
+        id: 0x0100_00ad,
+        ..ItemInstance::default()
+    });
+    let out = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(out.msg.contains("Redeemed"));
+    assert_eq!(ch.gold, before_gold + 10_000);
+    assert!(ch.inventory[BAG_START].is_none());
+}
+
+#[test]
+fn regional_drivers_and_level_gated_spawner_doors_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 20);
+    ch.is_admin = false;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // 1. Activatable ring (driver == 132) toggles mods between +1 and +12
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "mis_ring7".into(),
+        name: "Arcazor's Ring of Skirmish".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 132,
+        drdata: vec![0, 1, 12, 0, 0, 0x96, 0],
+        mods: [(V_ATTACK as i16, 1), (V_PARRY as i16, 1), (0, 0), (0, 0), (0, 0)],
+        ..ItemInstance::default()
+    });
+    let act = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(act.msg.contains("Activated"));
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0], (V_ATTACK as i16, 12));
+    let deact = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(deact.msg.contains("Deactivated"));
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0], (V_ATTACK as i16, 1));
+
+    // 2. Mission Potion (driver == 133) enforces min_level and grants CEF_POTION buff
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "mis_pot6".into(),
+        name: "Geracas' Potion of Offense".into(),
+        flags: IF_TAKE | IF_USE,
+        min_level: 25,
+        driver: 133,
+        mods: [(V_ATTACK as i16, 50), (0, 0), (0, 0), (0, 0), (0, 0)],
+        ..ItemInstance::default()
+    });
+    assert!(World::use_inventory_item(&mut ch, BAG_START, &world.templates).is_err());
+    ch.level = 25;
+    let pot = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(pot.potion_buff.is_some());
+
+    // 3. Underwater potion (driver == 128) and picked flower (driver == 130)
+    ch.hp = 5;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "lizard_underwater_potion".into(),
+        name: "Underwater Potion".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 128,
+        ..ItemInstance::default()
+    });
+    let uw = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert_eq!(uw.potion_buff, Some((3, 180)));
+    assert!(ch.hp > 5);
+
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "picked_flower_h".into(),
+        name: "Horentia".into(),
+        flags: IF_TAKE | IF_USE,
+        driver: 130,
+        ..ItemInstance::default()
+    });
+    let fl = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(fl.msg.contains("Horentia"));
+
+    // 4. Level-gated clan spawner door (driver == 10, max_level = 15) blocks Lv.25 non-admin
+    world.items.insert(
+        (28, 28),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "clan_teleport_in_15".into(),
+                name: "Clan Spawner Door".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                max_level: 15,
+                driver: 10,
+                drdata: vec![0x8c, 0, 0x10, 0, 0x1e, 0],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20122,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let blocked = world.use_world_item(&mut ch, 28, 28, &rates, 100);
+    assert!(matches!(blocked, WorldUseOutcome::Messages(m) if m[0].contains("restricted")));
+    ch.level = 12;
+    let allowed = world.use_world_item(&mut ch, 28, 28, &rates, 101);
+    assert!(matches!(allowed, WorldUseOutcome::Teleport { area: 30, .. }));
+}
+
+#[test]
+fn endgame_demons_teachers_clan_hall_and_dungeon_drivers_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(2, 30);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // 1. Fire Demon (driver 46) & Ice Lord (driver 47) are hostile even without `aggressive=1`
+    let fd_tpl = CharTemplate {
+        key: "fire_demon".into(),
+        name: "Fire Demon".into(),
+        driver: 46,
+        flags: astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let il_tpl = CharTemplate {
+        key: "ice_lord".into(),
+        name: "Ice Lord".into(),
+        driver: 47,
+        arg: "scream=1;".into(),
+        flags: astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let teach_tpl = CharTemplate {
+        key: "teach2".into(),
+        name: "Teacher".into(),
+        driver: 55,
+        arg: "nr=2;quest=0;option=400;cost=50;".into(),
+        flags: CF_NOATTACK | CF_IMMORTAL,
+        ..CharTemplate::default()
+    };
+    let fd_cn = world.spawn_npc_from_template(&fd_tpl, 12, 12);
+    let il_cn = world.spawn_npc_from_template(&il_tpl, 14, 12);
+    let tc_cn = world.spawn_npc_from_template(&teach_tpl, 16, 12);
+    assert!(world.npc_by_cn(fd_cn).unwrap().is_hostile);
+    assert!(world.npc_by_cn(il_cn).unwrap().is_hostile);
+    assert_eq!(world.npc_by_cn(tc_cn).unwrap().teacher_prof, Some(P_MINER));
+
+    // 2. Physical Clan Vault (driver 22) & Clan Spawner (driver 20)
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "clan_vault1".into(),
+                name: "Clan Vault".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 22,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 50130,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    assert_eq!(
+        world.use_world_item(&mut ch, 20, 20, &rates, 10),
+        WorldUseOutcome::InspectClanVault
+    );
+
+    // 3. Ice Palace pedestal spawner (driver 53) grants `ice_amulet1`
+    world.templates.items.insert(
+        "ice_amulet1".into(),
+        ItemTemplate {
+            key: "ice_amulet1".into(),
+            name: "Ice Amulet".into(),
+            sprite: 50508,
+            flags: IF_TAKE | IF_QUEST,
+            ..ItemTemplate::default()
+        },
+    );
+    world.items.insert(
+        (22, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "ice_amulet1_spawn".into(),
+                sprite: 50508,
+                flags: IF_USE,
+                driver: 53,
+                drdata: vec![5],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 50508,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let ped = world.use_world_item(&mut ch, 22, 20, &rates, 20);
+    assert!(matches!(ped, WorldUseOutcome::Messages(m) if m[0].contains("Ice Amulet")));
+    assert!(ch.inventory.iter().flatten().any(|i| i.template_key == "ice_amulet1"));
+
+    // 4. Caligar weight puzzle (driver 144): pressing weight opens sealed door
+    world.items.insert(
+        (30, 30),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "caligar_dungeon3_weight1".into(),
+                name: "Weight".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 144,
+                drdata: vec![2],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 21203,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.items.insert(
+        (33, 30),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "caligar_dungeon3_door".into(),
+                name: "a door".into(),
+                flags: IF_USE | IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR,
+                driver: 144,
+                drdata: vec![3],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20664,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let sealed = world.use_world_item(&mut ch, 33, 30, &rates, 30);
+    assert!(matches!(sealed, WorldUseOutcome::Messages(m) if m[0].contains("sealed")));
+    let pressed = world.use_world_item(&mut ch, 30, 30, &rates, 35);
+    assert!(matches!(pressed, WorldUseOutcome::Messages(m) if m[0].contains("grinds open")));
+    assert!(!world.is_tile_blocked(33, 30, None));
+
+    // 5. Labyrinth chest (driver 190) & brownberry plant/fruit (driver 193)
+    world.items.insert(
+        (40, 40),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "lab5_chestbox1".into(),
+                name: "Chest".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 190,
+                drdata: vec![3, 1],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 11147,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let g0 = ch.gold;
+    let lc = world.use_world_item(&mut ch, 40, 40, &rates, 40);
+    assert!(matches!(lc, WorldUseOutcome::Messages(m) if m[0].contains("Labyrinth chest")));
+    assert!(ch.gold > g0);
+
+    world.items.insert(
+        (42, 40),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "lab3_brownberry_plant1".into(),
+                name: "Brownberryplant".into(),
+                flags: IF_USE | IF_MOVEBLOCK,
+                driver: 193,
+                drdata: vec![3, 2, 2],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 11093,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let pick = world.use_world_item(&mut ch, 42, 40, &rates, 45);
+    assert!(matches!(pick, WorldUseOutcome::Messages(m) if m[0].contains("Brownberry")));
+    let bslot = ch
+        .inventory
+        .iter()
+        .position(|o| o.as_ref().map(|i| i.template_key == "lab3_brownberry").unwrap_or(false))
+        .unwrap();
+    let eat = World::use_inventory_item(&mut ch, bslot, &world.templates).unwrap();
+    assert_eq!(eat.potion_buff, Some((3, 90)));
 }

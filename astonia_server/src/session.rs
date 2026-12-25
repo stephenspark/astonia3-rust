@@ -29,11 +29,84 @@ pub(crate) enum OpenContainer {
 }
 
 pub(crate) enum SocialEvent {
-    Shout { speaker: String, msg: String },
-    Tell { from: String, to: String, msg: String },
-    ClanSay { clan_id: u8, speaker: String, msg: String },
-    InspectPlayer { viewer_cn: u16, target_cn: u16 },
-    GivePlayer { from_cn: u16, target_cn: u16 },
+    Shout {
+        speaker: String,
+        msg: String,
+    },
+    Tell {
+        from: String,
+        to: String,
+        msg: String,
+    },
+    ClanSay {
+        clan_id: u8,
+        speaker: String,
+        msg: String,
+    },
+    InspectPlayer {
+        viewer_cn: u16,
+        target_cn: u16,
+    },
+    GivePlayer {
+        from_cn: u16,
+        target_cn: u16,
+    },
+    HealPlayer {
+        caster_cn: u16,
+        target_cn: u16,
+        heal_power: i32,
+    },
+    BlessPlayer {
+        caster_cn: u16,
+        target_cn: u16,
+        bonus: i16,
+        dur_secs: u32,
+    },
+    PartyInvite {
+        from_cn: u16,
+        target_name: String,
+    },
+    PartyAccept {
+        member_cn: u16,
+    },
+    PartyLeave {
+        member_cn: u16,
+    },
+    PartySay {
+        sender_cn: u16,
+        msg: String,
+    },
+    PartyStatus {
+        viewer_cn: u16,
+    },
+    PartyKillShare {
+        killer_cn: u16,
+        area_id: u16,
+        x: i32,
+        y: i32,
+        kills: Vec<(String, String)>,
+        bonus_exp: u32,
+    },
+    PayGold {
+        from_cn: u16,
+        target_name: String,
+        amount: u32,
+    },
+    DuelInvite {
+        from_cn: u16,
+        target_name: String,
+    },
+    DuelAccept {
+        accepter_cn: u16,
+    },
+    DuelForfeit {
+        player_cn: u16,
+    },
+    DuelStrike {
+        attacker_cn: u16,
+        target_cn: u16,
+        raw_dmg: i32,
+    },
     BackupNow,
     ShutdownNow,
 }
@@ -77,6 +150,15 @@ pub(crate) struct ClientSession {
     pub(crate) last_regen_tick: u32,
     pub(crate) last_save_tick: u32,
     pub(crate) bless: Option<(u32, i16)>,
+    pub(crate) potion_buff: Option<(u32, i16)>,
+    pub(crate) clan_bonus: i16,
+    pub(crate) poison: Option<(u32, u32, i32)>,
+    pub(crate) burn: Option<(u32, u32, i32)>,
+    pub(crate) frozen_until_tick: u32,
+    pub(crate) party_leader: Option<u16>,
+    pub(crate) party_invite_from: Option<u16>,
+    pub(crate) duel_invite_from: Option<u16>,
+    pub(crate) duel_opponent: Option<u16>,
     pub(crate) rage: i32,
     pub(crate) sent_rage: i32,
     pub(crate) sent_act: (u16, u16, u16),
@@ -110,6 +192,15 @@ impl ClientSession {
             last_regen_tick: 0,
             last_save_tick: 0,
             bless: None,
+            potion_buff: None,
+            clan_bonus: 0,
+            poison: None,
+            burn: None,
+            frozen_until_tick: 0,
+            party_leader: None,
+            party_invite_from: None,
+            duel_invite_from: None,
+            duel_opponent: None,
             rage: 0,
             sent_rage: 0,
             sent_act: (PAC_IDLE, 0, 0),
@@ -120,7 +211,11 @@ impl ClientSession {
     }
 
     pub(crate) fn bless_bonus(&self) -> i16 {
-        self.bless.map(|(_, b)| b).unwrap_or(0)
+        self.bless
+            .map(|(_, b)| b)
+            .unwrap_or(0)
+            .saturating_add(self.potion_buff.map(|(_, b)| b).unwrap_or(0))
+            .saturating_add(self.clan_bonus)
     }
 
     pub(crate) fn close_container(&mut self) {
@@ -221,6 +316,30 @@ pub(crate) fn record_npc_kills(
     }
 }
 
+pub(crate) fn emit_party_kill_share(
+    sess: &ClientSession,
+    kills: &[(String, String)],
+    rates: &WorldRates,
+    social: &mut Vec<SocialEvent>,
+) {
+    if kills.is_empty() || sess.party_leader.is_none() {
+        return;
+    }
+    if let Some(ch) = sess.char_rec.as_ref() {
+        let bonus_exp = ((ch.level.max(1) as u32) * 18)
+            .saturating_mul(kills.len() as u32)
+            .saturating_mul(rates.exp_multiplier);
+        social.push(SocialEvent::PartyKillShare {
+            killer_cn: sess.cn,
+            area_id: ch.area_id,
+            x: ch.x,
+            y: ch.y,
+            kills: kills.to_vec(),
+            bonus_exp,
+        });
+    }
+}
+
 pub(crate) struct QuestReward {
     pub(crate) quest_id: String,
     pub(crate) npc: String,
@@ -241,6 +360,7 @@ pub(crate) fn complete_quest_rewards(
 ) {
     let QuestReward { quest_id, npc, text, exp_awarded, gold_awarded, grants_flags, reward_items } =
         reward;
+    let attr_bonus = sess.bless_bonus();
     let Some(ch) = sess.char_rec.as_mut() else { return };
     let cid = ch.id;
     let _ = store.set_quest_state(cid, &quest_id, QuestState::Completed);
@@ -250,7 +370,7 @@ pub(crate) fn complete_quest_rewards(
     }
     ch.exp = ch.exp.saturating_add(exp_awarded);
     ch.gold = ch.gold.saturating_add(gold_awarded);
-    World::recalc_char_stats(ch, rates, sess.bless.map(|(_, b)| b).unwrap_or(0));
+    World::recalc_char_stats(ch, rates, attr_bonus);
     let mut got_names = Vec::new();
     for key in reward_items {
         if let Some(tpl) = world.templates.items.get(&key) {
@@ -310,6 +430,18 @@ pub(crate) fn transition_player_zone(
     }
     sess.vp.clear_cells(&mut sess.enc);
     sess.enc.push_sound(SFX_TELEPORT, -250, 0);
+    if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(target_area)) {
+        if world.has_pentagrams() {
+            if let Some(fid) = world.nearest_pent_floor(ch.x, ch.y) {
+                for line in world.pent_hud_lines(fid, ch.id) {
+                    sess.enc.push_text(&line);
+                }
+            }
+        } else {
+            // Clear the client Pentagram HUD overlay when leaving a pentagram zone.
+            sess.enc.push_text("#3");
+        }
+    }
     if let Some(m) = msg {
         sess.enc.push_text(m);
     }
