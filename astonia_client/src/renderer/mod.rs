@@ -597,6 +597,13 @@ pub struct WgpuRenderer {
     hud_pending_action: i32,
     hud_mouse_captured: bool,
     in_game_frame: bool,
+    bag_sort_rect: Option<[f32; 4]>,
+    bag_loot_rect: Option<[f32; 4]>,
+    shop_sell_junk_rect: Option<[f32; 4]>,
+    auto_loot_enabled: bool,
+    is_admin: bool,
+    actions_tab: usize,
+    pending_slash_cmd: Option<(String, bool)>,
     companion: ui::companion::CompanionUiState,
 }
 

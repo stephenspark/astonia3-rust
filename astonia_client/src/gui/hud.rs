@@ -387,6 +387,39 @@ pub fn hd_smart_interact() {
     });
 }
 
+/// 1-key quick pickup (`G`): pick up the nearest visible ground item or gold within 8 tiles.
+pub fn hd_quick_loot() {
+    WORLD.with_borrow(|w| {
+        let cells = &w.map;
+        let cx = (MAPDX / 2) as i32;
+        let cy = (MAPDY / 2) as i32;
+        let mut best_d2 = 9999i32;
+        let mut best_pos: Option<(i32, i32)> = None;
+
+        for gy in (cy - 8).max(0)..=(cy + 8).min(MAPDY as i32 - 1) {
+            for gx in (cx - 8).max(0)..=(cx + 8).min(MAPDX as i32 - 1) {
+                let mn = (gx + gy * MAPDX as i32) as usize;
+                let c = &cells[mn];
+                if (c.flags & CMF_VISIBLE) == 0 || c.isprite == 0 || (c.flags & CMF_TAKE) == 0 {
+                    continue;
+                }
+                let dx = gx - cx;
+                let dy = gy - cy;
+                let d2 = dx * dx + dy * dy;
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    let wx = player_state().originx - cx + gx;
+                    let wy = player_state().originy - cy + gy;
+                    best_pos = Some((wx, wy));
+                }
+            }
+        }
+        if let Some((wx, wy)) = best_pos {
+            cmd_take(wx, wy);
+        }
+    });
+}
+
 pub fn display_screen() {
     if crate::render_cfg().modern_hud == 0 {
         dd_copysprite(999, 0, -view().y_offset, DDFX_NLIGHT, DD_NORMAL);

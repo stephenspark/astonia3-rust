@@ -207,6 +207,9 @@ pub fn display() {
                 tl.cn = 0;
                 TARGET_LOCK.set(tl);
             }
+            17 => {
+                crate::with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 })
+            }
             20 => {
                 with_gui_panel(|p| {
                     p.display_help = if p.display_help == 0 { 1 } else { 0 };
@@ -230,7 +233,15 @@ pub fn display() {
             34 => cmd_text(c"/companion passive".as_ptr()),
             35 => cmd_text(c"/companion dismiss".as_ptr()),
             36 => cmd_text(c"/companion seyan".as_ptr()),
+            37 => cmd_text(c"/sortbag".as_ptr()),
             _ => {}
+        }
+        if let Some((cmd, prefill)) = crate::hd_poll_slash_cmd() {
+            if prefill {
+                crate::gui::cmd::prefill_chat_cmd(&cmd);
+            } else if let Ok(cs) = std::ffi::CString::new(cmd) {
+                cmd_text(cs.as_ptr());
+            }
         }
 
         // Sync Modern HUD stats, buffs & chat lines
@@ -447,7 +458,7 @@ pub fn display() {
                 );
                 display_skill();
             }
-            if (crate::render_cfg().drawer_mode != 0
+            if (matches!(crate::render_cfg().drawer_mode, 1 | 2)
                 && !(crate::render_cfg().drawer_mode == 2
                     && (gui_panel().display_help != 0 || gui_panel().display_quest != 0)))
                 || con_cnt > 0

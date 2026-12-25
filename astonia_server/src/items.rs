@@ -262,6 +262,9 @@ pub fn format_item_look(
     if (item.needs_class & 2) != 0 {
         lines.push("Only usable by a Mage.".into());
     }
+    if (item.flags & IF_WNTWOHANDED) != 0 {
+        lines.push("This is a two-handed weapon.".into());
+    }
     if (item.flags & IF_QUEST) != 0 {
         lines.push("This is a quest item. You cannot drop it or give it away.".into());
     }

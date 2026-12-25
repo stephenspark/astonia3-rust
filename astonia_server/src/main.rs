@@ -367,6 +367,7 @@ fn main() {
                         if ch.hp <= 0 {
                             ch.hp = ch.max_hp;
                         }
+                        sess.auto_loot = ch.auto_loot;
                         if ch.companion_kind > 0 {
                             let mut comp = crate::companion::CompanionState::summon(
                                 &ch,
@@ -377,9 +378,11 @@ fn main() {
                             sess.companion = Some(comp);
                         }
                         // Send `SV_LOGINDONE` before initial state so client `bzero_client(1)` does not wipe it.
-                        sess.enc.push_mirror(0);
                         sess.enc.push_tick(tick);
                         sess.enc.push_logindone();
+                        sess.enc.push_mirror(ch.area_id as u32);
+                        sess.enc.push_text(if ch.is_admin { "#A1" } else { "#A0" });
+                        sess.enc.push_text(if ch.auto_loot { "#L1" } else { "#L0" });
                         sess.enc.push_tickrate(cfg.tick_hz.clamp(12, 120) as u8);
                         sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
                         sess.vp.sync_stats_and_items(&mut sess.enc, &ch);
@@ -1204,10 +1207,48 @@ fn main() {
                         sess.enc.push_sound(sid, -220, 0);
                     }
                     if !fkills.is_empty() {
+                        if sess.auto_loot {
+                            for m in world.auto_loot_nearby(ch, 8) {
+                                sess.enc.push_text(&m);
+                            }
+                        }
                         record_npc_kills(sess, &store, &quests, &rates, &fkills);
                     }
                 }
                 if tick.is_multiple_of(TICKS * 2) {
+                    // Underwater breath drain (`MF_UNDERWATER`) unless protected by Underwater Potion (`driver == 128`).
+                    for sess in sessions.iter_mut() {
+                        let Some(ch) = sess.char_rec.as_mut() else {
+                            continue;
+                        };
+                        if ch.area_id != *zid || ch.is_admin || tick < sess.underwater_until_tick {
+                            continue;
+                        }
+                        if (world.map.get(ch.x, ch.y).flags & astonia_proto::MF_UNDERWATER) != 0 {
+                            if ch.endurance >= 4 {
+                                ch.endurance -= 4;
+                                if ch.endurance < 8 {
+                                    sess.enc.push_text(
+                                        "\u{00B0}c3Your lungs burn for air — surface or drink an Underwater Potion!",
+                                    );
+                                }
+                            } else {
+                                ch.endurance = 0;
+                                ch.hp = (ch.hp - 6).max(0);
+                                sess.enc.push_text(
+                                    "\u{00B0}c3You are drowning! (-6 HP) Surface or drink an Underwater Potion!",
+                                );
+                                if ch.hp <= 0 {
+                                    let death_sid = if ch.sprite == 86 {
+                                        SFX_DEATH_FEMALE
+                                    } else {
+                                        SFX_DEATH_MALE
+                                    };
+                                    pending_respawns.push((sess.cn, death_sid));
+                                }
+                            }
+                        }
+                    }
                     let trap_hits = world.tick_balltraps(tick, plist);
                     for (player_cn, dmg) in trap_hits {
                         if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
@@ -1332,6 +1373,7 @@ fn main() {
                         let empty: &[VisibleChar] = &[];
                         let vis = vis_by_zone.get(&ch.area_id).map(Vec::as_slice).unwrap_or(empty);
                         sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
+                        let outdoor_dim = World::outdoor_night_dim(unix_now_u32());
                         sess.vp.sync_viewport(
                             &mut sess.enc,
                             world,
@@ -1340,6 +1382,7 @@ fn main() {
                                 oy: ch.y,
                                 radius: VIEW_RADIUS,
                                 player_light: ClientViewport::get_light(ch),
+                                outdoor_dim,
                                 no_fog_of_war: rates.no_fog_of_war,
                                 chars: vis,
                             },

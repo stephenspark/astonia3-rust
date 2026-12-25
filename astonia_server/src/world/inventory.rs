@@ -100,9 +100,10 @@ impl World {
         Ok(())
     }
 
-    pub fn enhance_item_with_orb(
+    pub fn enhance_item_with_orb_prof(
         target: &mut ItemInstance,
         orb: &ItemInstance,
+        miner_prof: u8,
     ) -> Result<String, String> {
         if (target.flags & IF_WEAR) == 0 {
             return Err("Orbs can only enhance wearable equipment.".into());
@@ -118,7 +119,8 @@ impl World {
             return Err("Invalid orb enchantment.".into());
         }
         let amount = orb.drdata.get(1).copied().unwrap_or(3).max(1) as i16;
-        let cap = if (target.flags & IF_BEYONDMAXMOD) != 0 { 50 } else { 20 };
+        let smith_bonus = (miner_prof / 4).min(6) as i16;
+        let cap = (if (target.flags & IF_BEYONDMAXMOD) != 0 { 50 } else { 20 }) + smith_bonus;
 
         // Check existing positive modifier slot for the same skill.
         for (mi, mv) in target.mods.iter_mut() {
@@ -157,9 +159,10 @@ impl World {
         Ok(format!("\u{00B0}c2Enhanced {}: +{applied} {}!", target.name, SKILL_TABLE[skill_v].name))
     }
 
-    pub fn enhance_item_with_metal(
+    pub fn enhance_item_with_metal_prof(
         target: &mut ItemInstance,
         metal: &ItemInstance,
+        miner_prof: u8,
     ) -> Result<String, String> {
         if (target.flags & IF_WEAR) == 0 {
             return Err("Silver and Gold can only enhance wearable equipment.".into());
@@ -174,10 +177,11 @@ impl World {
         } else {
             1
         };
+        let smith_extra = (miner_prof / 5).min(4) as i16;
         let (label, boost) = if kind == 2 {
-            ("Gilded", ((units / 25).max(1) * 2).min(8) as i16)
+            ("Gilded", (((units / 25).max(1) * 2).min(8) as i16).saturating_add(smith_extra))
         } else {
-            ("Silvered", (units / 25).clamp(1, 4) as i16)
+            ("Silvered", ((units / 25).clamp(1, 4) as i16).saturating_add(smith_extra / 2))
         };
 
         let mut applied_desc = String::new();
@@ -322,7 +326,7 @@ impl World {
             let Some(mut target) = ch.citem.take() else {
                 return Err("Hold a piece of equipment on your cursor, then use the orb.".into());
             };
-            match Self::enhance_item_with_orb(&mut target, &item) {
+            match Self::enhance_item_with_orb_prof(&mut target, &item, ch.prof[P_MINER]) {
                 Ok(msg) => {
                     ch.citem = Some(target);
                     ch.inventory[slot] = None;
@@ -338,7 +342,7 @@ impl World {
             let Some(mut target) = ch.citem.take() else {
                 return Err("Hold a piece of equipment on your cursor, then use the metal.".into());
             };
-            match Self::enhance_item_with_metal(&mut target, &item) {
+            match Self::enhance_item_with_metal_prof(&mut target, &item, ch.prof[P_MINER]) {
                 Ok(msg) => {
                     ch.citem = Some(target);
                     ch.inventory[slot] = None;
@@ -2258,8 +2262,20 @@ impl World {
                     wi.item.drdata[4],
                 ]);
                 if key_id != 0 && !Self::has_key(ch, key_id) {
+                    let can_pick = ch.prof[P_THIEF] >= 5
+                        && (key_id & 0xFF) > 0
+                        && (key_id & 0xFF) <= (ch.prof[P_THIEF] as u32 * 2);
+                    if !can_pick {
+                        return WorldUseOutcome::Messages(vec![
+                            "The door is locked. You need the matching key.".into(),
+                        ]);
+                    }
+                    wi.is_door_open = true;
+                    wi.item.sprite = wi.closed_sprite.saturating_add(1);
+                    wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
+                    wi.auto_close_at_tick = Some(tick + 15 * TICKS);
                     return WorldUseOutcome::Messages(vec![
-                        "The door is locked. You need the matching key.".into(),
+                        "\u{00B0}c2You deftly pick the door's lock!".into(),
                     ]);
                 }
             }
@@ -2329,9 +2345,14 @@ impl World {
                     wi.item.drdata[4],
                 ]);
                 if key_id != 0 && !Self::has_key(ch, key_id) {
-                    return WorldUseOutcome::Messages(vec![
-                        "The chest is locked. You need the matching key.".into(),
-                    ]);
+                    let can_pick = ch.prof[P_THIEF] >= 5
+                        && (key_id & 0xFF) > 0
+                        && (key_id & 0xFF) <= (ch.prof[P_THIEF] as u32 * 2);
+                    if !can_pick {
+                        return WorldUseOutcome::Messages(vec![
+                            "The chest is locked. You need the matching key.".into(),
+                        ]);
+                    }
                 }
             }
             let nr = wi.chest_nr.unwrap_or(0);
@@ -2503,5 +2524,108 @@ impl World {
         let base = item.value as f32;
         let bonus = (barter.max(0) as f32 * 0.004 + trader_prof as f32 * 0.01).min(0.35);
         (base * (0.4 + bonus)).round().max(1.0) as u32
+    }
+
+    /// Auto-collect recently dropped (`decay_at_tick.is_some()`) ground loot within `radius` tiles
+    /// directly into the player's purse (`IF_MONEY`) or free backpack slots.
+    pub fn auto_loot_nearby(&mut self, ch: &mut CharacterRecord, radius: i32) -> Vec<String> {
+        let coords: Vec<(i32, i32)> = self
+            .items
+            .iter()
+            .filter(|(&(ix, iy), wi)| {
+                wi.decay_at_tick.is_some()
+                    && (wi.item.flags & IF_TAKE) != 0
+                    && (ix - ch.x).abs().max((iy - ch.y).abs()) <= radius
+            })
+            .map(|(&pos, _)| pos)
+            .collect();
+        let mut msgs = Vec::new();
+        for pos in coords {
+            let Some(wi) = self.items.remove(&pos) else { continue };
+            let it = wi.item;
+            if (it.flags & IF_MONEY) != 0 {
+                let amt = it.value.max(1);
+                ch.gold = ch.gold.saturating_add(amt);
+                msgs.push(format!("\u{00B0}c2[Auto-Loot] Picked up {amt} silver."));
+            } else if let Some(slot) = Self::find_free_bag_slot(ch) {
+                let iname = it.name.clone();
+                ch.inventory[slot] = Some(it);
+                msgs.push(format!("\u{00B0}c2[Auto-Loot] Picked up {iname}."));
+            } else {
+                // Bag full — leave item on the ground.
+                self.items.insert(pos, WorldItem { item: it, ..wi });
+            }
+        }
+        msgs
+    }
+
+    /// Sell all common, unenchanted, non-quest items in backpack slots `BAG_START + 4..INVENTORYSIZE`
+    /// (sparing F1-F4 quickslots, potions, orbs, keys, scrolls, and Fine/Enchanted/Runed/Mythic gear).
+    /// Returns `(count_sold, total_gold)`.
+    pub fn sell_junk_items(ch: &mut CharacterRecord) -> (usize, u32) {
+        let barter = ch.eff_values[V_BARTER];
+        let trader_prof = ch.prof[P_TRADER];
+        let mut count = 0usize;
+        let mut total = 0u32;
+        for slot_ref in &mut ch.inventory[(BAG_START + 4)..INVENTORYSIZE] {
+            let is_junk = slot_ref.as_ref().is_some_and(|it| {
+                if it.value == 0 || (it.flags & (IF_QUEST | IF_BEYONDMAXMOD | IF_NODEPOT)) != 0 {
+                    return false;
+                }
+                if matches!(
+                    it.driver,
+                    1 | 12
+                        | 13
+                        | 14
+                        | 16
+                        | 29
+                        | 32
+                        | 52
+                        | 55
+                        | 59
+                        | 61
+                        | 64
+                        | 77
+                        | 83
+                        | 85
+                        | 88
+                        | 89
+                        | 93
+                        | 94
+                        | 95
+                        | 118
+                        | 126
+                        | 128
+                        | 130
+                        | 132
+                        | 133
+                        | 136
+                        | 146
+                        | 192
+                        | 193
+                        | 197
+                ) {
+                    return false;
+                }
+                if it.name.starts_with("Fine ")
+                    || it.name.starts_with("Enchanted ")
+                    || it.name.starts_with("Runed ")
+                    || it.name.starts_with("Mythic ")
+                    || it.description.contains("(Gilded)")
+                    || it.description.contains("(Silvered)")
+                {
+                    return false;
+                }
+                true
+            });
+            if is_junk {
+                if let Some(it) = slot_ref.take() {
+                    total = total.saturating_add(Self::shop_sell_price(&it, barter, trader_prof));
+                    count += 1;
+                }
+            }
+        }
+        ch.gold = ch.gold.saturating_add(total);
+        (count, total)
     }
 }

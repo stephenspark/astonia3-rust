@@ -213,25 +213,50 @@ impl WgpuRenderer {
             return;
         }
         let (_, _, _, r) = self.modern_hud_rects();
-        let (x, y, w, h) = (r[0], r[1], r[2], r[3]);
-        let (bdr, bar_col, name_col, role_lbl) = match self.target_frame.kind {
-            1 => {
-                ([0.96, 0.78, 0.24, 0.92], [0.92, 0.72, 0.20, 0.95], [1.0, 0.90, 0.50, 1.0], "LOOT")
+        let is_boss = self.target_frame.kind == 2
+            && (self.target_frame.level >= 50 || {
+                let low = self.target_frame.name.to_ascii_lowercase();
+                ["lord", "dragon", "king", "queen", "boss", "islena", "baron", "fire demon"]
+                    .iter()
+                    .any(|t| low.contains(t))
+            });
+        let (x, y, w, h) = if is_boss {
+            (r[0] - 24.0, r[1], r[2] + 48.0, r[3] + 4.0)
+        } else {
+            (r[0], r[1], r[2], r[3])
+        };
+        let (bdr, bar_col, name_col, role_lbl) = if is_boss {
+            ([0.98, 0.78, 0.28, 0.98], [0.86, 0.14, 0.22, 0.98], [1.0, 0.91, 0.56, 1.0], "BOSS")
+        } else {
+            match self.target_frame.kind {
+                1 => (
+                    [0.96, 0.78, 0.24, 0.92],
+                    [0.92, 0.72, 0.20, 0.95],
+                    [1.0, 0.90, 0.50, 1.0],
+                    "LOOT",
+                ),
+                3 => (
+                    [0.34, 0.84, 0.98, 0.92],
+                    [0.22, 0.72, 0.90, 0.95],
+                    [0.78, 0.96, 1.0, 1.0],
+                    "NPC",
+                ),
+                4 => (
+                    [0.30, 0.90, 0.52, 0.92],
+                    [0.22, 0.80, 0.44, 0.95],
+                    [0.78, 1.0, 0.84, 1.0],
+                    "USE",
+                ),
+                _ => (
+                    [0.92, 0.32, 0.30, 0.94],
+                    [0.80, 0.16, 0.18, 0.96],
+                    [1.0, 0.86, 0.84, 1.0],
+                    "ENEMY",
+                ),
             }
-            3 => {
-                ([0.34, 0.84, 0.98, 0.92], [0.22, 0.72, 0.90, 0.95], [0.78, 0.96, 1.0, 1.0], "NPC")
-            }
-            4 => {
-                ([0.30, 0.90, 0.52, 0.92], [0.22, 0.80, 0.44, 0.95], [0.78, 1.0, 0.84, 1.0], "USE")
-            }
-            _ => (
-                [0.92, 0.32, 0.30, 0.94],
-                [0.80, 0.16, 0.18, 0.96],
-                [1.0, 0.86, 0.84, 1.0],
-                "ENEMY",
-            ),
         };
         if self.ui_top_strip.is_some() {
+            let tint = if is_boss { [1.14, 0.96, 0.78, 0.99] } else { [1.0, 1.0, 1.0, 0.98] };
             self.draw_horiz_three_slice(
                 TexKey::UiTopStrip,
                 x - 10.0,
@@ -240,15 +265,20 @@ impl WgpuRenderer {
                 h + 10.0,
                 64.0 / 1024.0,
                 64.0 / 165.0,
-                [1.0, 1.0, 1.0, 0.98],
+                tint,
                 sc,
             );
+            if is_boss {
+                self.draw_hud_fill(x + 8.0, y + 1.0, w - 16.0, 1.5, bdr, sc);
+            }
             self.draw_hud_fill(x + 8.0, y + h - 2.0, w - 16.0, 1.5, bdr, sc);
         } else {
             self.draw_ornate_frame([x, y, w, h], [0.055, 0.045, 0.045, 0.88], bdr, sc);
         }
 
-        let title = if self.target_frame.level > 0 {
+        let title = if is_boss && self.target_frame.level > 0 {
+            format!("[BOSS] {}  (Lv. {})", self.target_frame.name, self.target_frame.level)
+        } else if self.target_frame.level > 0 {
             format!("{}  (Lv. {})", self.target_frame.name, self.target_frame.level)
         } else {
             self.target_frame.name.clone()

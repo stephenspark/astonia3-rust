@@ -155,6 +155,8 @@ pub(crate) struct ClientSession {
     pub(crate) poison: Option<(u32, u32, i32)>,
     pub(crate) burn: Option<(u32, u32, i32)>,
     pub(crate) frozen_until_tick: u32,
+    pub(crate) underwater_until_tick: u32,
+    pub(crate) auto_loot: bool,
     pub(crate) party_leader: Option<u16>,
     pub(crate) party_invite_from: Option<u16>,
     pub(crate) duel_invite_from: Option<u16>,
@@ -197,6 +199,8 @@ impl ClientSession {
             poison: None,
             burn: None,
             frozen_until_tick: 0,
+            underwater_until_tick: 0,
+            auto_loot: false,
             party_leader: None,
             party_invite_from: None,
             duel_invite_from: None,
@@ -211,11 +215,17 @@ impl ClientSession {
     }
 
     pub(crate) fn bless_bonus(&self) -> i16 {
+        let prof_bonus = self
+            .char_rec
+            .as_ref()
+            .map(|c| World::passive_prof_attr_bonus(c, World::is_daytime(unix_now_u32())))
+            .unwrap_or(0);
         self.bless
             .map(|(_, b)| b)
             .unwrap_or(0)
             .saturating_add(self.potion_buff.map(|(_, b)| b).unwrap_or(0))
             .saturating_add(self.clan_bonus)
+            .saturating_add(prof_bonus)
     }
 
     pub(crate) fn close_container(&mut self) {
@@ -429,6 +439,7 @@ pub(crate) fn transition_player_zone(
         let _ = store.save_character(ch);
     }
     sess.vp.clear_cells(&mut sess.enc);
+    sess.enc.push_mirror(target_area as u32);
     sess.enc.push_sound(SFX_TELEPORT, -250, 0);
     if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(target_area)) {
         if world.has_pentagrams() {

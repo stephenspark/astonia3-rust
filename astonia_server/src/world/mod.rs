@@ -20,12 +20,13 @@ use astonia_proto::{
     CF_PLAYERLIKE, IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR,
     IF_MONEY, IF_MOVEBLOCK, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF,
     IF_STEPACTION, IF_SWORD, IF_TAKE, IF_TWOHAND, IF_USE, IF_WEAR, INVENTORYSIZE, MAXDEPOT,
-    MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN, P_ATHLETE, P_DARK, P_HERBALIST, P_LIGHT,
-    P_MINER, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK,
-    V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH,
-    V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE,
-    V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH,
-    V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
+    MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN, P_ATHLETE, P_CLAN, P_DARK, P_DEMON,
+    P_HERBALIST, P_LIGHT, P_MINER, P_THIEF, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI,
+    V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION,
+    V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT,
+    V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE,
+    V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND,
+    V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
 };
 
 use crate::db::CharacterRecord;
@@ -718,10 +719,13 @@ impl World {
             }
         }
 
-        // Live World Rates speed bonus + Athlete profession speed bonus.
+        // Live World Rates speed bonus + Athlete profession speed + Thief profession stealth bonus.
         eff[V_SPEED] = eff[V_SPEED]
             .saturating_add(rates.player_speed_bonus as i16)
             .saturating_add(ch.prof[P_ATHLETE] as i16 * 3);
+        if ch.prof[P_THIEF] > 0 {
+            eff[V_STEALTH] = eff[V_STEALTH].saturating_add(ch.prof[P_THIEF] as i16 * 2);
+        }
 
         ch.eff_values = eff;
         ch.max_hp = (eff[V_HP] as i32).max(10);
@@ -826,19 +830,87 @@ impl World {
         Ok("\u{00B0}c5By blade and arcane flame, you are now a Seyan'Du! Both Warrior and Mage skills and gear are unlocked.".into())
     }
 
-    pub fn passive_regen(&self, ch: &mut CharacterRecord) {
+    /// Canonical Astonia in-game hour (`0..24`), matching client `trans_date` (`DAYLEN=7200`, `HOURLEN=300`).
+    pub fn game_hour(unix_secs: u32) -> u32 {
+        (unix_secs / 300) % 24
+    }
+
+    /// True during Astonia daytime (`06:00..19:59`), matching client `self.is_night = !(6..20)`.
+    pub fn is_daytime(unix_secs: u32) -> bool {
+        let h = Self::game_hour(unix_secs);
+        (6..20).contains(&h)
+    }
+
+    /// Outdoor darkness penalty (`0` full daylight, `1` dawn/dusk, `3` night) on the inverted light scale.
+    pub fn outdoor_night_dim(unix_secs: u32) -> i32 {
+        match Self::game_hour(unix_secs) {
+            8..=17 => 0,
+            6 | 7 | 18 | 19 => 1,
+            _ => 3,
+        }
+    }
+
+    /// Profession bonus from `P_LIGHT` (daytime), `P_DARK` (nighttime), and `P_CLAN` (in a clan).
+    pub fn passive_prof_attr_bonus(ch: &CharacterRecord, is_day: bool) -> i16 {
+        let time_bonus = if is_day {
+            (ch.prof[P_LIGHT] / 3).min(10) as i16
+        } else {
+            (ch.prof[P_DARK] / 3).min(10) as i16
+        };
+        let clan_prof = if ch.clan_id != 0 { (ch.prof[P_CLAN] / 5).min(6) as i16 } else { 0 };
+        time_bonus.saturating_add(clan_prof)
+    }
+
+    /// Sort backpack items (`BAG_START + 4..INVENTORYSIZE`, preserving F1-F4 quickslots, or all bag slots).
+    pub fn sort_backpack(ch: &mut CharacterRecord, include_quickslots: bool) -> usize {
+        let start = if include_quickslots { BAG_START } else { BAG_START + 4 };
+        let mut items: Vec<ItemInstance> =
+            ch.inventory[start..INVENTORYSIZE].iter_mut().filter_map(Option::take).collect();
+        items.sort_by(|a, b| {
+            let cat = |it: &ItemInstance| -> u8 {
+                if matches!(it.driver, 1 | 14 | 32 | 88 | 128 | 133) {
+                    0 // Potions & flasks
+                } else if matches!(it.driver, 13 | 55) {
+                    1 // Recall & teleport scrolls
+                } else if (it.flags & IF_QUEST) != 0
+                    || matches!(it.driver, 29 | 52 | 59 | 118 | 126 | 146)
+                {
+                    2 // Quest items & keys
+                } else if matches!(it.driver, 61 | 83 | 136) {
+                    3 // Orbs, ores, chips
+                } else if (it.flags & IF_WEAR) != 0 {
+                    4 // Wearable equipment
+                } else {
+                    5 // Misc
+                }
+            };
+            cat(a)
+                .cmp(&cat(b))
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+                .then_with(|| b.value.cmp(&a.value))
+        });
+        let count = items.len();
+        for (i, item) in items.into_iter().enumerate() {
+            ch.inventory[start + i] = Some(item);
+        }
+        count
+    }
+
+    pub fn passive_regen_at_time(&self, ch: &mut CharacterRecord, is_day: bool) {
         let on_rest = (self.map.get(ch.x, ch.y).flags & MF_RESTAREA) != 0;
         let mult = if on_rest { 2 } else { 1 };
+        let time_regen =
+            if is_day { ch.prof[P_LIGHT] as i32 / 6 } else { ch.prof[P_DARK] as i32 / 6 };
         if ch.hp < ch.max_hp {
-            let hp_r = (1 + ch.eff_values[V_REGENERATE] as i32 / 8) * mult;
+            let hp_r = (1 + ch.eff_values[V_REGENERATE] as i32 / 8 + time_regen) * mult;
             ch.hp = (ch.hp + hp_r).min(ch.max_hp);
         }
         if ch.mana < ch.max_mana {
-            let mp_r = (1 + ch.eff_values[V_MEDITATE] as i32 / 8) * mult;
+            let mp_r = (1 + ch.eff_values[V_MEDITATE] as i32 / 8 + time_regen) * mult;
             ch.mana = (ch.mana + mp_r).min(ch.max_mana);
         }
         if ch.endurance < ch.max_endurance {
-            ch.endurance = (ch.endurance + 2 * mult).min(ch.max_endurance);
+            ch.endurance = (ch.endurance + (2 + time_regen) * mult).min(ch.max_endurance);
         }
     }
 
@@ -910,6 +982,7 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         rest_area: 1,
         rest_x: SPAWN_X,
         rest_y: SPAWN_Y,
+        auto_loot: false,
     }
 }
 

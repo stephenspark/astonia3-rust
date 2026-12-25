@@ -152,10 +152,25 @@ impl WgpuRenderer {
         a
     }
 
+    pub fn poll_slash_cmd(&mut self) -> Option<(String, bool)> {
+        self.pending_slash_cmd.take()
+    }
+
+    pub fn set_auto_loot_enabled(&mut self, on: bool) {
+        self.auto_loot_enabled = on;
+    }
+
+    pub fn set_is_admin(&mut self, is_admin: bool) {
+        self.is_admin = is_admin;
+        if !is_admin && self.actions_tab >= 3 {
+            self.actions_tab = 0;
+        }
+    }
+
     /// Layout rects for Modern HUD widgets in logical (0..log_w, 0..log_h) coordinates.
     /// Returns (top_strip, chat_box, action_bar, target_frame)
     pub(in crate::renderer) fn nav_strip_rect(&self) -> [f32; 4] {
-        let w = 188.0f32;
+        let w = 252.0f32;
         let h = 28.0f32;
         [self.log_w as f32 - w - 14.0, self.log_h as f32 - h - 14.0, w, h]
     }

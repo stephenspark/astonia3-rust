@@ -40,6 +40,7 @@ fn sqlite_auth_create_delete_and_rates() {
     hero.rest_area = 3;
     hero.rest_x = 128;
     hero.rest_y = 200;
+    hero.auto_loot = true;
     hero.prof[astonia_proto::P_ATHLETE] = 5;
     hero.shrine_used[0] = 0x05;
     hero.shrine_continuity = 85;
@@ -58,6 +59,7 @@ fn sqlite_auth_create_delete_and_rates() {
     assert_eq!(reloaded.companion_kind, 3);
     assert_eq!(reloaded.companion_stance, 1);
     assert_eq!((reloaded.rest_area, reloaded.rest_x, reloaded.rest_y), (3, 128, 200));
+    assert!(reloaded.auto_loot);
     assert_eq!(reloaded.prof[astonia_proto::P_ATHLETE], 5);
     assert_eq!(reloaded.shrine_used[0], 0x05);
     assert_eq!(reloaded.shrine_continuity, 85);

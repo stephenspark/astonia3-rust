@@ -341,11 +341,11 @@ fn orbs_metals_alchemy_and_shrines_work() {
         drdata: vec![V_ATTACK as u8, 5],
         ..ItemInstance::default()
     };
-    assert!(World::enhance_item_with_orb(&mut sword, &orb).unwrap().contains("+5 Attack"));
+    assert!(World::enhance_item_with_orb_prof(&mut sword, &orb, 0).unwrap().contains("+5 Attack"));
     assert!(sword.mods.iter().any(|&(m, v)| m == V_ATTACK as i16 && v == 5));
     let mut cursed = sword.clone();
     cursed.flags |= IF_NOENHANCE;
-    assert!(World::enhance_item_with_orb(&mut cursed, &orb).is_err());
+    assert!(World::enhance_item_with_orb_prof(&mut cursed, &orb, 0).is_err());
 
     // Silver/Gold metal enhancement
     let gold_bar = ItemInstance {
@@ -354,7 +354,9 @@ fn orbs_metals_alchemy_and_shrines_work() {
         drdata: vec![2, 100, 0, 0, 0],
         ..ItemInstance::default()
     };
-    assert!(World::enhance_item_with_metal(&mut sword, &gold_bar).unwrap().contains("Gilded"));
+    assert!(World::enhance_item_with_metal_prof(&mut sword, &gold_bar, 0)
+        .unwrap()
+        .contains("Gilded"));
     assert_eq!(sword.mods[0].1, 18); // 10 + 8
 
     // Alchemy brewing with Alchemist tier scaling
@@ -2393,4 +2395,208 @@ fn wave11_islena_boss_shrike_mine_combiners_campfires_and_traps() {
     );
     let hits = world.tick_balltraps(170, &[(1, 28, 20)]);
     assert_eq!(hits, vec![(1, 28)]);
+}
+
+#[test]
+fn wave12_professions_day_night_magic_loot_and_bag_sort() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 30);
+
+    // 1. P_THIEF boosts V_STEALTH and lockpicks matching low-tier locked doors.
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    let base_stealth = ch.eff_values[V_STEALTH];
+    ch.prof[P_THIEF] = 10;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    assert_eq!(ch.eff_values[V_STEALTH], base_stealth + 20);
+
+    world.items.insert(
+        (15, 15),
+        WorldItem {
+            item: ItemInstance::from_template(&ItemTemplate {
+                key: "locked_door".into(),
+                flags: IF_DOOR | IF_USE | IF_MOVEBLOCK | IF_SIGHTBLOCK,
+                driver: 2,
+                drdata: vec![0, 12, 0, 0, 0], // key_id = 12 <= P_THIEF(10) * 2
+                ..ItemTemplate::default()
+            }),
+            is_door_open: false,
+            closed_sprite: 100,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let pick_out = world.use_world_item(&mut ch, 15, 15, &rates, 50);
+    assert!(matches!(pick_out, WorldUseOutcome::Messages(ref m) if m[0].contains("pick")));
+    assert!(world.items.get(&(15, 15)).unwrap().is_door_open);
+
+    // 2. P_LIGHT (daytime), P_DARK (nighttime), P_CLAN (in clan), and outdoor night dimming.
+    ch.clan_id = 1;
+    ch.prof[P_LIGHT] = 12; // +4 daytime
+    ch.prof[P_DARK] = 15; // +5 nighttime
+    ch.prof[P_CLAN] = 10; // +2 in clan
+    assert_eq!(World::passive_prof_attr_bonus(&ch, true), 6);
+    assert_eq!(World::passive_prof_attr_bonus(&ch, false), 7);
+    assert_eq!(World::outdoor_night_dim(12 * 300), 0); // noon
+    assert_eq!(World::outdoor_night_dim(7 * 300), 1); // dawn
+    assert_eq!(World::outdoor_night_dim(22 * 300), 3); // night
+
+    // 3. P_MINER smithing boost raises orb cap above +20.
+    let mut sword = ItemInstance {
+        name: "Fine Sword".into(),
+        flags: IF_WEAR | IF_WNRHAND,
+        mods: [(V_ATTACK as i16, 20), (0, 0), (0, 0), (0, 0), (0, 0)],
+        ..ItemInstance::default()
+    };
+    let orb = ItemInstance {
+        name: "Orb of Attack".into(),
+        driver: 83,
+        drdata: vec![V_ATTACK as u8, 5],
+        ..ItemInstance::default()
+    };
+    assert!(World::enhance_item_with_orb_prof(&mut sword, &orb, 0).is_err());
+    assert!(World::enhance_item_with_orb_prof(&mut sword, &orb, 20).is_ok());
+    assert_eq!(sword.mods[0].1, 25);
+
+    // 4. Enchanted boss loot roll adds magic mods & Mythic/Runed prefix.
+    let mut drop_gear = ItemInstance {
+        name: "Steel Armor".into(),
+        flags: IF_WEAR | IF_TAKE,
+        mods: [(V_ARMOR as i16, 200), (0, 0), (0, 0), (0, 0), (0, 0)],
+        ..ItemInstance::default()
+    };
+    world.roll_magic_enchantment(&mut drop_gear, 50, true);
+    assert!(drop_gear.name.starts_with("Mythic "));
+    assert!(drop_gear.mods[1].1 > 0);
+
+    // 5. Backpack sort keeps F1-F4 intact and sorts slots 34..70 by category & name.
+    ch.inventory[BAG_START] =
+        Some(ItemInstance { name: "F1 Quickslot".into(), ..ItemInstance::default() });
+    ch.inventory[BAG_START + 6] =
+        Some(ItemInstance { name: "Iron Sword".into(), flags: IF_WEAR, ..ItemInstance::default() });
+    ch.inventory[BAG_START + 9] =
+        Some(ItemInstance { name: "Healing Potion".into(), driver: 1, ..ItemInstance::default() });
+    let sorted = World::sort_backpack(&mut ch, false);
+    assert_eq!(sorted, 2);
+    assert_eq!(ch.inventory[BAG_START].as_ref().map(|i| i.name.as_str()), Some("F1 Quickslot"));
+    assert_eq!(
+        ch.inventory[BAG_START + 4].as_ref().map(|i| i.name.as_str()),
+        Some("Healing Potion")
+    );
+    assert_eq!(ch.inventory[BAG_START + 5].as_ref().map(|i| i.name.as_str()), Some("Iron Sword"));
+}
+
+#[test]
+fn wave13_stealth_ambush_and_auto_loot_work() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 20);
+    ch.x = 20;
+    ch.y = 20;
+    ch.speed_mode = 2; // Stealth
+    ch.prof[P_ASSASSIN] = 15;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    let mob_tpl = CharTemplate {
+        key: "goblin".into(),
+        name: "Goblin".into(),
+        flags: astonia_proto::CF_ALIVE,
+        ..CharTemplate::default()
+    };
+    let mcn = world.spawn_npc_from_template(&mob_tpl, 21, 20);
+    let midx = world.npc_idx_by_cn(mcn).unwrap();
+    world.npcs[midx].is_hostile = true;
+    world.npcs[midx].hp = 500;
+    world.npcs[midx].max_hp = 500;
+
+    let mut rage = 0;
+    let (msgs, _, _) = world.player_melee_attack(&mut ch, 1, mcn, &mut rage, &rates, 100);
+    assert!(
+        msgs.iter().any(|m| m.contains("AMBUSH!")),
+        "attacking unaware foe from Stealth must trigger AMBUSH! got: {msgs:?}"
+    );
+    assert_eq!(ch.speed_mode, 1, "ambush must break Stealth back to Walk");
+
+    // Auto-loot picks up decayed mob drops (and silver coins) while ignoring permanent zone fixtures.
+    world.items.insert(
+        (21, 20),
+        WorldItem {
+            item: ItemInstance {
+                name: "Runed Dagger".into(),
+                flags: IF_TAKE | IF_WEAR,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 1,
+            decay_at_tick: Some(5000),
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.items.insert(
+        (20, 21),
+        WorldItem {
+            item: ItemInstance {
+                name: "Permanent Sign".into(),
+                flags: IF_TAKE,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 2,
+            decay_at_tick: None, // permanent fixture -> never auto-looted
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let loot_msgs = world.auto_loot_nearby(&mut ch, 3);
+    assert!(loot_msgs.iter().any(|m| m.contains("Runed Dagger")));
+    assert!(ch.inventory.iter().flatten().any(|i| i.name == "Runed Dagger"));
+    assert!(world.items.contains_key(&(20, 21)), "permanent fixture must not be auto-looted");
+}
+
+#[test]
+fn wave14_sell_junk_protects_quickslots_potions_and_magic_gear() {
+    let mut ch = make_test_char(1, 20);
+    ch.gold = 0;
+    // F1 quickslot — must be protected even if common
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        name: "Rusty Dagger".into(),
+        value: 50,
+        flags: IF_TAKE | IF_WEAR,
+        ..ItemInstance::default()
+    });
+    // Slot 34: common iron dagger -> SHOULD be sold
+    ch.inventory[BAG_START + 4] = Some(ItemInstance {
+        name: "Iron Dagger".into(),
+        value: 100,
+        flags: IF_TAKE | IF_WEAR,
+        ..ItemInstance::default()
+    });
+    // Slot 35: Mythic sword -> MUST be protected
+    ch.inventory[BAG_START + 5] = Some(ItemInstance {
+        name: "Mythic Steel Sword".into(),
+        value: 500,
+        flags: IF_TAKE | IF_WEAR,
+        ..ItemInstance::default()
+    });
+    // Slot 36: Healing Potion (driver 1) -> MUST be protected
+    ch.inventory[BAG_START + 6] = Some(ItemInstance {
+        name: "Healing Potion".into(),
+        value: 80,
+        driver: 1,
+        flags: IF_TAKE | IF_USE,
+        ..ItemInstance::default()
+    });
+
+    let (sold, gold) = World::sell_junk_items(&mut ch);
+    assert_eq!(sold, 1);
+    assert!(gold >= 40);
+    assert!(ch.inventory[BAG_START].is_some(), "F1 quickslot must be preserved");
+    assert!(ch.inventory[BAG_START + 4].is_none(), "common junk item should be sold");
+    assert!(ch.inventory[BAG_START + 5].is_some(), "Mythic item must be preserved");
+    assert!(ch.inventory[BAG_START + 6].is_some(), "Potion must be preserved");
 }

@@ -3,6 +3,7 @@
 
 use super::*;
 
+pub(crate) mod actions;
 pub(crate) mod companion;
 pub(crate) mod drawers;
 mod f12;
@@ -48,6 +49,70 @@ impl WgpuRenderer {
                     sc,
                     title,
                 );
+                if title == "Equipment & Bag" {
+                    let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
+                    let shov = Self::point_in_rect(self.hover_mx, self.hover_my, sr);
+                    self.draw_ui_box(
+                        sr,
+                        if shov { [0.26, 0.20, 0.12, 0.96] } else { [0.12, 0.10, 0.08, 0.90] },
+                        if shov { [0.94, 0.78, 0.42, 0.96] } else { [0.58, 0.48, 0.30, 0.78] },
+                        sc,
+                    );
+                    self.draw_overlay_text_centered(
+                        3,
+                        sr[0] + sr[2] * 0.5,
+                        sr[1] + 3.5,
+                        if shov { [1.0, 0.94, 0.70, 1.0] } else { [0.88, 0.80, 0.60, 0.96] },
+                        sc,
+                        "Sort",
+                    );
+                    self.bag_sort_rect = Some(sr);
+
+                    let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
+                    let lhov = Self::point_in_rect(self.hover_mx, self.hover_my, lr);
+                    let on = self.auto_loot_enabled;
+                    self.draw_ui_box(
+                        lr,
+                        if on || lhov {
+                            [0.26, 0.20, 0.10, 0.96]
+                        } else {
+                            [0.12, 0.10, 0.08, 0.90]
+                        },
+                        if on || lhov {
+                            [0.94, 0.78, 0.38, 0.96]
+                        } else {
+                            [0.54, 0.46, 0.30, 0.76]
+                        },
+                        sc,
+                    );
+                    self.draw_overlay_text_centered(
+                        3,
+                        lr[0] + lr[2] * 0.5,
+                        lr[1] + 3.5,
+                        if on { [1.0, 0.92, 0.56, 1.0] } else { [0.84, 0.78, 0.62, 0.94] },
+                        sc,
+                        if on { "Loot*" } else { "Loot" },
+                    );
+                    self.bag_loot_rect = Some(lr);
+                } else if title.ends_with("'s Shop") {
+                    let jr = [ix + iw - 54.0, iy + 2.0, 50.0, 16.0];
+                    let jhov = Self::point_in_rect(self.hover_mx, self.hover_my, jr);
+                    self.draw_ui_box(
+                        jr,
+                        if jhov { [0.28, 0.20, 0.10, 0.96] } else { [0.14, 0.11, 0.08, 0.90] },
+                        if jhov { [0.96, 0.78, 0.38, 0.96] } else { [0.64, 0.52, 0.30, 0.80] },
+                        sc,
+                    );
+                    self.draw_overlay_text_centered(
+                        3,
+                        jr[0] + jr[2] * 0.5,
+                        jr[1] + 3.5,
+                        if jhov { [1.0, 0.94, 0.68, 1.0] } else { [0.90, 0.82, 0.60, 0.96] },
+                        sc,
+                        "Sell Junk",
+                    );
+                    self.shop_sell_junk_rect = Some(jr);
+                }
             }
         }
     }
@@ -84,7 +149,19 @@ impl WgpuRenderer {
             {
                 return true;
             }
-            if self.companion_captures_point(lx, ly) {
+            if self.companion_captures_point(lx, ly) || self.actions_captures_point(lx, ly) {
+                return true;
+            }
+            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            if bag_open
+                && (self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+                    || self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r)))
+            {
+                return true;
+            }
+            if self.hud_state.con_cnt > 0
+                && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+            {
                 return true;
             }
         }
@@ -230,7 +307,9 @@ impl WgpuRenderer {
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
         if crate::render_cfg().modern_hud != 0 && !self.tuning.photo_mode && self.in_game_frame {
-            if self.handle_companion_mouse(lx, ly, event) {
+            if self.handle_companion_mouse(lx, ly, event)
+                || self.handle_actions_mouse(lx, ly, event)
+            {
                 return true;
             }
             let (top_strip, chat_box, action_bar, target_frame) = self.modern_hud_rects();
@@ -242,7 +321,21 @@ impl WgpuRenderer {
             let in_tf = self.target_frame.active
                 && self.target_frame.locked
                 && Self::point_in_rect(lx, ly, target_frame);
-            let in_any = in_top || in_chat || in_bar || in_nav || in_tf;
+            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            let in_sort =
+                bag_open && self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_loot =
+                bag_open && self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_sell_junk = self.hud_state.con_cnt > 0
+                && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_any = in_top
+                || in_chat
+                || in_bar
+                || in_nav
+                || in_tf
+                || in_sort
+                || in_loot
+                || in_sell_junk;
 
             if event == 2 {
                 let was = self.hud_mouse_captured;
@@ -254,6 +347,18 @@ impl WgpuRenderer {
             }
             if event == 1 && in_any {
                 self.hud_mouse_captured = true;
+                if in_sort {
+                    self.hud_pending_action = 37;
+                    return true;
+                }
+                if in_loot {
+                    self.pending_slash_cmd = Some(("/autoloot".into(), false));
+                    return true;
+                }
+                if in_sell_junk {
+                    self.pending_slash_cmd = Some(("/selljunk".into(), false));
+                    return true;
+                }
                 if in_top {
                     let qx = top_strip[0] + top_strip[2] - 48.0;
                     let hx = qx - 42.0;
@@ -276,8 +381,10 @@ impl WgpuRenderer {
                     let rx = lx - nav_strip[0];
                     if rx < 62.0 {
                         self.hud_pending_action = 11; // Bag
-                    } else if rx < 125.0 {
+                    } else if rx < 126.0 {
                         self.hud_pending_action = 12; // Skills
+                    } else if rx < 190.0 {
+                        self.hud_pending_action = 17; // Actions [C]
                     } else {
                         self.hud_pending_action = 14; // Menu (F12)
                     }
@@ -333,6 +440,7 @@ impl WgpuRenderer {
         self.render_target_frame(sc);
         self.render_modern_hud(sc);
         self.render_companion_frame(sc);
+        self.render_actions_drawer(sc);
 
         // 1. Floating XP / Gold / HP popups
         let active_popups: Vec<(String, f32, f32, [f32; 4])> = self

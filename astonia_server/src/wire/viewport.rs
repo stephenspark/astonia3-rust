@@ -71,6 +71,7 @@ pub struct ViewportParams<'a> {
     pub oy: i32,
     pub radius: i32,
     pub player_light: i32,
+    pub outdoor_dim: i32,
     pub no_fog_of_war: bool,
     pub chars: &'a [VisibleChar],
 }
@@ -203,7 +204,8 @@ impl ClientViewport {
         world: &World,
         view: ViewportParams<'_>,
     ) {
-        let ViewportParams { ox, oy, radius, player_light, no_fog_of_war, chars } = view;
+        let ViewportParams { ox, oy, radius, player_light, outdoor_dim, no_fog_of_war, chars } =
+            view;
         let r = radius.min(DIST as i32);
         let mut char_grid: std::collections::HashMap<usize, &VisibleChar> =
             std::collections::HashMap::with_capacity(chars.len());
@@ -265,13 +267,23 @@ impl ClientViewport {
 
                     // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
                     let dist = dx.abs().max(dy.abs());
+                    let is_indoor = (t.flags & astonia_proto::MF_INDOORS) != 0;
+                    let dim = if is_indoor { 0 } else { outdoor_dim.clamp(0, 4) };
                     let light_radius = if no_fog_of_war {
                         36 + (player_light / 40).clamp(0, 8)
                     } else {
                         12 + (player_light / 35).clamp(0, 10)
                     };
-                    let mut light =
-                        if dist <= light_radius { 1i32 } else { 1 + (dist - light_radius) / 2 };
+                    let player_glow = if dim > 0 && dist <= (4 + player_light / 45).clamp(4, 10) {
+                        dim
+                    } else {
+                        0
+                    };
+                    let mut light = if dist <= light_radius {
+                        1 + (dim - player_glow).max(0)
+                    } else {
+                        1 + dim + (dist - light_radius) / 2
+                    };
                     // Carve warm pools around nearby torches/lamps/glowing items.
                     if light > 1 && !local_lights.is_empty() {
                         let mut best_boost = 0i32;
@@ -287,7 +299,7 @@ impl ClientViewport {
                         }
                         light -= best_boost;
                     }
-                    let max_light = if no_fog_of_war { 6 } else { 12 };
+                    let max_light = if no_fog_of_war { 6 + dim } else { 12 };
                     let mut fl = CMF_VISIBLE | (light.clamp(1, max_light) as u32);
                     if (t.flags & MF_UNDERWATER) != 0 {
                         fl |= CMF_UNDERWATER;

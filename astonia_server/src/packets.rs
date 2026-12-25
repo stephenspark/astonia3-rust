@@ -172,6 +172,9 @@ pub(crate) fn consume_client_commands(
                                 }
                                 _ => {}
                             }
+                            if drv == Some(128) {
+                                sess.underwater_until_tick = tick + 180 * TICKS;
+                            }
                             if matches!(drv, Some(12) | Some(132)) {
                                 World::recalc_char_stats(ch, rates, bless_bonus);
                             }
@@ -546,13 +549,44 @@ pub(crate) fn consume_client_commands(
                 {
                     let (msgs, anim, ks) =
                         world.cast_spell(ch, sess_cn, spell, rates, tick, &mut sess.bless);
-                    if op == CL_BLESS && sess.potion_buff.is_some() {
+                    if op == CL_BLESS && anim != AC_IDLE {
                         let combined = sess
                             .bless
                             .map(|(_, b)| b)
                             .unwrap_or(0)
-                            .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0));
+                            .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0))
+                            .saturating_add(sess.clan_bonus)
+                            .saturating_add(World::passive_prof_attr_bonus(
+                                ch,
+                                World::is_daytime(crate::session::unix_now_u32()),
+                            ));
                         World::recalc_char_stats(ch, rates, combined);
+                        if let Some(comp) = sess.companion.as_mut() {
+                            if comp.area_id == ch.area_id && comp.hp > 0 {
+                                let bonus_hp = (comp.max_hp / 5).max(8);
+                                comp.hp = (comp.hp + bonus_hp).min(comp.max_hp);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c2Your Bless also invigorates {}!",
+                                    comp.display_name()
+                                ));
+                            }
+                        }
+                    } else if op == CL_HEAL && anim != AC_IDLE {
+                        if let Some(comp) = sess.companion.as_mut() {
+                            if comp.area_id == ch.area_id && comp.hp > 0 && comp.hp < comp.max_hp {
+                                let cheal =
+                                    (ch.eff_values[astonia_proto::V_HEAL] as i32 * 2).max(10);
+                                let before = comp.hp;
+                                comp.hp = (comp.hp + cheal).min(comp.max_hp);
+                                let gained = comp.hp - before;
+                                if gained > 0 {
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c2Your Heal also mends {} (+{gained} HP)!",
+                                        comp.display_name()
+                                    ));
+                                }
+                            }
+                        }
                     }
                     for m in msgs {
                         sess.enc.push_text(&m);
@@ -580,6 +614,15 @@ pub(crate) fn consume_client_commands(
                 };
                 record_npc_kills(sess, store, quests, rates, &spell_kills);
                 emit_party_kill_share(sess, &spell_kills, rates, social);
+                if sess.auto_loot && !spell_kills.is_empty() {
+                    if let (Some(ch), Some(world)) =
+                        (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
+                    {
+                        for m in world.auto_loot_nearby(ch, 8) {
+                            sess.enc.push_text(&m);
+                        }
+                    }
+                }
             }
             CL_LOOK_INV => {
                 let slot = pkt[1] as usize;
@@ -877,7 +920,8 @@ pub(crate) fn step_player_intent(
                 if tick.wrapping_sub(sess.last_cmd_tick) >= 4 * TICKS
                     && tick.wrapping_sub(sess.last_regen_tick) >= TICKS
                 {
-                    world.passive_regen(ch);
+                    let is_day = World::is_daytime(crate::session::unix_now_u32());
+                    world.passive_regen_at_time(ch, is_day);
                     sess.last_regen_tick = tick;
                 }
                 return;
@@ -1147,6 +1191,13 @@ pub(crate) fn step_player_intent(
     }
     record_npc_kills(sess, store, quests, rates, &pending_kills);
     emit_party_kill_share(sess, &pending_kills, rates, social);
+    if sess.auto_loot && !pending_kills.is_empty() {
+        if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
+            for m in world.auto_loot_nearby(ch, 3) {
+                sess.enc.push_text(&m);
+            }
+        }
+    }
     if let Some(QuestOutcome::Completed {
         quest_id,
         npc,

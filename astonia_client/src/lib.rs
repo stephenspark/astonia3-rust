@@ -670,6 +670,31 @@ pub fn hd_hud_poll_action() -> i32 {
     0
 }
 
+pub fn hd_poll_slash_cmd() -> Option<(String, bool)> {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.poll_slash_cmd();
+        }
+    }
+    None
+}
+
+pub fn hd_set_auto_loot_enabled(on: bool) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_auto_loot_enabled(on);
+        }
+    }
+}
+
+pub fn hd_set_is_admin(is_admin: bool) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_is_admin(is_admin);
+        }
+    }
+}
+
 pub fn hd_set_companion_packet(buf: &[u8]) {
     if let Some(snap) = renderer::ui::companion::CompanionSnapshot::parse_packet(buf) {
         if let Ok(mut guard) = ren_cell().lock() {

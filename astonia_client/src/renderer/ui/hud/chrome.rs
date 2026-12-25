@@ -2,6 +2,49 @@
 
 use super::*;
 
+fn zone_display_name(area_id: i32) -> Option<&'static str> {
+    Some(match area_id {
+        1 => "Cameron",
+        2 => "Cameron Outskirts",
+        3 => "Aston",
+        4 => "Aston Arena",
+        5 => "Aston Sewers",
+        6 => "Earth Demon",
+        7 => "Pentagram Hall",
+        8 => "Fire Demon",
+        9 => "Ice Army",
+        10 => "Ice Fortress",
+        11 => "Ice Palace",
+        12 => "Aston Mines",
+        13 => "Clan Hall",
+        14 => "Yendor",
+        15 => "Swamp",
+        16 => "Forest",
+        17 => "Exkordon",
+        18 => "Bone Bridge",
+        19 => "Nomad Plains",
+        20 => "Lab Entrance",
+        21 => "Warped Gate",
+        22 => "Labyrinth",
+        23 => "Strategy Hall",
+        24 => "Dark Mines",
+        25 => "Warped World",
+        26 => "Below Aston",
+        27 => "Underground",
+        28 => "Brannington Forest",
+        29 => "Brannington",
+        30 => "Grimroot",
+        31 => "Deep Mines",
+        32 => "Missions",
+        33 => "Creeper Tunnels",
+        34 => "Fire Rat Caves",
+        35 => "Labyrinth Annex",
+        36 => "Caligar",
+        37 => "Arkhata",
+        _ => return None,
+    })
+}
+
 impl WgpuRenderer {
     pub(in crate::renderer) unsafe fn render_modern_hud(&mut self, sc: [u32; 4]) {
         if crate::render_cfg().modern_hud == 0 || self.world_batch_end == 0 {
@@ -64,11 +107,13 @@ impl WgpuRenderer {
             &lv_lbl,
         );
 
-        let rank_short = if st.rank_name.is_empty() || st.rank_name == "nobody" {
-            "Adventurer"
-        } else {
-            st.rank_name.as_str()
-        };
+        let zone_or_rank = zone_display_name(st._mirror).unwrap_or_else(|| {
+            if st.rank_name.is_empty() || st.rank_name == "nobody" {
+                "Adventurer"
+            } else {
+                st.rank_name.as_str()
+            }
+        });
         let phase = if self.is_night { "Night" } else { "Day" };
         let gold_str = if st.gold > 99 {
             format!("{}.{:02}G", st.gold / 100, st.gold % 100)
@@ -79,7 +124,7 @@ impl WgpuRenderer {
         let hx = qx - 42.0;
         let max_top_w = (hx - (top_strip[0] + 50.0) - 8.0).max(80.0);
         let mut top_txt =
-            format!("{}  |  {} {}  |  {}", rank_short, phase, st.clock_text, gold_str);
+            format!("{}  |  {} {}  |  {}", zone_or_rank, phase, st.clock_text, gold_str);
         if self.measure_ttf_text(0, &top_txt) > max_top_w {
             while top_txt.len() > 6
                 && self.measure_ttf_text(0, &format!("{top_txt}...")) > max_top_w
@@ -226,7 +271,7 @@ impl WgpuRenderer {
             };
             format!("> {}{}", tail, if blink { "_" } else { "" })
         } else if crate::render_cfg().action_keys != 0 {
-            "Enter to chat  |  E Use  |  I Bag  |  K Skills".to_string()
+            "Enter to chat  |  E Use  |  G Loot  |  I Bag  |  K Skills".to_string()
         } else {
             "Press Enter to chat".to_string()
         };
@@ -612,17 +657,20 @@ impl WgpuRenderer {
             sc,
         );
 
-        // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Menu
+        // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Actions | Menu
         let nav = self.nav_strip_rect();
         let bag_on = crate::render_cfg().drawer_mode == 1 || st.con_cnt > 0;
         let skl_on = crate::render_cfg().drawer_mode == 2;
+        let act_on = crate::render_cfg().drawer_mode == 3;
         let f12_on = crate::render_cfg().show_overlay != 0;
         if Self::point_in_rect(hm.0, hm.1, [nav[0], nav[1], 60.0, nav[3]]) {
             tip = Some(("Inventory & Equipment [I]", nav[0] + 30.0, nav[1] - 24.0));
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 64.0, nav[1], 60.0, nav[3]]) {
             tip = Some(("Character Skills [K]", nav[0] + 94.0, nav[1] - 24.0));
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 128.0, nav[1], 60.0, nav[3]]) {
-            tip = Some(("Engine & Graphics Settings [F12]", nav[0] + 158.0, nav[1] - 24.0));
+            tip = Some(("Craft, Town & Social Actions [C]", nav[0] + 158.0, nav[1] - 24.0));
+        } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 192.0, nav[1], 60.0, nav[3]]) {
+            tip = Some(("Engine & Graphics Settings [F12]", nav[0] + 222.0, nav[1] - 24.0));
         }
         self.draw_ornate_button(
             nav[0],
@@ -648,6 +696,17 @@ impl WgpuRenderer {
         );
         self.draw_ornate_button(
             nav[0] + 128.0,
+            nav[1],
+            60.0,
+            nav[3],
+            act_on,
+            [0.74, 0.60, 0.34, 0.86],
+            None,
+            "Actions",
+            sc,
+        );
+        self.draw_ornate_button(
+            nav[0] + 192.0,
             nav[1],
             60.0,
             nav[3],

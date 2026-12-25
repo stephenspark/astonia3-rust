@@ -27,7 +27,7 @@ pub struct ItemTooltipData {
     pub requirements: Vec<(String, bool)>, // (line, unmet)
     pub tags: Vec<String>,
     pub price: i32,
-    pub tier: u8, // 0=normal, 1=magic/modded, 2=silver/gilded, 3=quest
+    pub tier: u8, // 0=normal, 1=magic/modded, 2=silver/gilded, 3=quest, 4=runed/mythic
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -289,15 +289,20 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
         let Some(req) = s.pending.pop_front() else {
             return false;
         };
+        let title = clean.trim_end_matches(':').trim().to_string();
+        let init_tier = if title.starts_with("Mythic ") || title.starts_with("Runed ") {
+            4
+        } else if title.starts_with("Enchanted ") || title.starts_with("Fine ") {
+            1
+        } else {
+            0
+        };
         s.capture = Some(ActiveCapture {
             key: req.key,
             sprite: req.sprite,
             last_line_ms: now,
             section: ParseSection::Desc,
-            data: ItemTooltipData {
-                title: clean.trim_end_matches(':').trim().to_string(),
-                ..ItemTooltipData::default()
-            },
+            data: ItemTooltipData { title, tier: init_tier, ..ItemTooltipData::default() },
         });
         return true;
     }
@@ -322,7 +327,9 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
                 true
             } else if looks_like_item_body(&clean) {
                 if clean.contains("gilded") || clean.contains("silvered") {
-                    cap.data.tier = 2;
+                    if cap.data.tier < 2 {
+                        cap.data.tier = 2;
+                    }
                 } else if clean.contains("quest item") {
                     cap.data.tier = 3;
                 }
@@ -336,7 +343,9 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
         ParseSection::Requirements => {
             if looks_like_item_body(&clean) {
                 if clean.contains("gilded") || clean.contains("silvered") {
-                    cap.data.tier = 2;
+                    if cap.data.tier < 2 {
+                        cap.data.tier = 2;
+                    }
                 } else if clean.contains("quest item") {
                     cap.data.tier = 3;
                 }
@@ -358,7 +367,9 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
         ParseSection::Desc => {
             if looks_like_item_body(&clean) {
                 if clean.contains("gilded") || clean.contains("silvered") {
-                    cap.data.tier = 2;
+                    if cap.data.tier < 2 {
+                        cap.data.tier = 2;
+                    }
                 } else if clean.contains("quest item") {
                     cap.data.tier = 3;
                 }

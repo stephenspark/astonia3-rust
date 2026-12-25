@@ -172,6 +172,9 @@ pub fn sv_mirror(buf: *const u8) {
         s.mirror = m;
         s.newmirror = m;
     });
+    if m > 0 {
+        sound_set_area_music(m);
+    }
 }
 
 pub fn sv_realtime(buf: *const u8) {
@@ -425,7 +428,11 @@ pub fn sv_text(buf: *const u8) -> i32 {
             let line = std::slice::from_raw_parts(buf.add(3), len);
             if len > 0 && line[0] == b'#' {
                 let tag = line.get(1).copied().unwrap_or(0);
-                if !tag.is_ascii_digit() {
+                if tag == b'A' {
+                    crate::hd_set_is_admin(line.get(2) == Some(&b'1'));
+                } else if tag == b'L' {
+                    crate::hd_set_auto_loot_enabled(line.get(2) == Some(&b'1'));
+                } else if !tag.is_ascii_digit() {
                     // Tutorial popups disabled
                     POPUP_STATE.with_borrow_mut(|p| p.show_tutor = 0);
                 } else {
@@ -452,10 +459,32 @@ pub fn sv_text(buf: *const u8) -> i32 {
                 }
             } else {
                 // Pass raw Latin-1 bytes directly so 0xB0 (DDT_BYTE) color escapes are preserved.
-                if !crate::gui::tooltip::intercept_sv_text(line)
-                    && crate::display::text::dd_text_init_done() != 0
-                {
-                    crate::display::text::dd_add_text_bytes(line);
+                if !crate::gui::tooltip::intercept_sv_text(line) {
+                    let (clean, _) = crate::gui::tooltip::strip_color_codes(line);
+                    let cx = 400 + render_cfg().widescreen_dx / 2;
+                    let cy = 192 + render_cfg().widescreen_dy / 2;
+                    if clean.starts_with("BOSS DEFEATED!") {
+                        spawn_popup("BOSS DEFEATED!", 255, 215, 70, cx - 55, cy - 28);
+                        hd_trigger_shake(0.45);
+                    } else if clean.starts_with("AMBUSH!") {
+                        spawn_popup("AMBUSH!", 255, 175, 65, cx - 32, cy - 16);
+                        hd_trigger_shake(0.28);
+                    } else if clean.starts_with("CRITICAL!") {
+                        spawn_popup("CRITICAL!", 255, 230, 85, cx - 34, cy - 16);
+                    } else if clean.starts_with("Promoted!") {
+                        spawn_popup("RANK PROMOTED!", 140, 240, 255, cx - 56, cy - 24);
+                    } else if clean.starts_with("Auto-Loot ENABLED") {
+                        crate::hd_set_auto_loot_enabled(true);
+                    } else if clean.starts_with("Auto-Loot DISABLED") {
+                        crate::hd_set_auto_loot_enabled(false);
+                    } else if clean.contains("Auto-Loot: ON") {
+                        crate::hd_set_auto_loot_enabled(true);
+                    } else if clean.contains("Auto-Loot: OFF") {
+                        crate::hd_set_auto_loot_enabled(false);
+                    }
+                    if crate::display::text::dd_text_init_done() != 0 {
+                        crate::display::text::dd_add_text_bytes(line);
+                    }
                 }
             }
         }

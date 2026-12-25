@@ -37,18 +37,18 @@ pub const HELP_TOPIC_TITLES: [&str; 23] = [
 ];
 
 pub const HELP_CONTROLS: [(&str, &str); 12] = [
-    ("LMB", "Walk / Use Bag"),
-    ("RMB", "Look Ground / Item"),
+    ("LMB / RMB", "Walk, Use / Look"),
     ("Shift+LMB", "Take / Drop / Use"),
-    ("Shift+RMB", "Look World Item"),
     ("Ctrl+LMB", "Attack / Give"),
-    ("Ctrl+RMB", "Look Character"),
+    ("E / G", "Interact / Quick-Loot"),
+    ("I / K / C", "Bag / Skills / Actions"),
     ("F1 - F4", "Bag Quickslots"),
     ("F5 / F6 / F7", "Fast / Walk / Stealth"),
-    ("Tab", "Repeat Last Tell"),
+    ("Tab", "Lock Target / Tell"),
     ("PgUp / PgDn", "Scroll Chat"),
-    ("F8 / Alt", "Walls / Plates"),
+    ("F8 / Alt", "Walls / Loot Labels"),
     ("F11 / F12", "Help / Menu"),
+    ("/sortbag", "Sort Bag (/autoloot)"),
 ];
 
 pub fn help_page_sections(nr: i32) -> &'static [(&'static str, &'static str)] {

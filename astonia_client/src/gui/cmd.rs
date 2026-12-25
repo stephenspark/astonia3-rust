@@ -79,6 +79,20 @@ thread_local! {
     pub static CMD_STATE: RefCell<CmdState> = const { RefCell::new(CmdState::new()) };
 }
 
+/// Pre-fill the chat input line with a command prefix (e.g. `"/party invite "`) and focus chat.
+pub fn prefill_chat_cmd(prefix: &str) {
+    let bytes = prefix.as_bytes();
+    let len = bytes.len().min(MAXCMDLINE);
+    CMD_STATE.with_borrow_mut(|c| {
+        c.cmdline.fill(0);
+        c.cmdline[..len].copy_from_slice(&bytes[..len]);
+        c.cmdcursor = len;
+        c.cmddisplay = 0;
+        c.histpos = -1;
+    });
+    crate::with_render_cfg(|cfg| cfg.chat_focused = 1);
+}
+
 #[inline]
 unsafe fn atoi_bytes(mut p: *const u8) -> i32 {
     while *p == b' ' || *p == b'\t' {

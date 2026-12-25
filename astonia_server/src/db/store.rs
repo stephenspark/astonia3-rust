@@ -17,7 +17,7 @@ impl Store for SqliteStore {
                         c.gold, c.x, c.y, c.sprite, c.dir,
                         c.skills_toml, c.inventory_toml,
                         c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml,
-                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y
+                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y, c.auto_loot
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -45,6 +45,7 @@ impl Store for SqliteStore {
                     let rest_area: i64 = r.get(33)?;
                     let rest_x: i32 = r.get(34)?;
                     let rest_y: i32 = r.get(35)?;
+                    let auto_loot: i64 = r.get(36)?;
 
                     let (shrine_used, shrine_continuity) = if let Some(ref s) = shrine_toml {
                         let mut arr = [0u32; 8];
@@ -155,6 +156,7 @@ impl Store for SqliteStore {
                         rest_area: rest_area.max(1) as u16,
                         rest_x: rest_x.clamp(1, 254),
                         rest_y: rest_y.clamp(1, 254),
+                        auto_loot: auto_loot != 0,
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -275,8 +277,8 @@ impl Store for SqliteStore {
                     skills_toml = ?17, inventory_toml = ?18,
                     area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
                     shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
-                    rest_area = ?26, rest_x = ?27, rest_y = ?28
-                 WHERE id = ?29",
+                    rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29
+                 WHERE id = ?30",
                 params![
                     ch.level,
                     ch.hp,
@@ -306,6 +308,7 @@ impl Store for SqliteStore {
                     ch.rest_area as i64,
                     ch.rest_x,
                     ch.rest_y,
+                    ch.auto_loot as i64,
                     ch.id
                 ],
             )

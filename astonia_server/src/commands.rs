@@ -40,7 +40,7 @@ pub(crate) fn handle_command(
         let cur_area = sess.area_id();
         match verb.as_str() {
             "help" => {
-                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /seyan, /arena, /duel, /party, /p, /pay, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
+                sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /sortbag, /selljunk, /autoloot, /seyan, /arena, /duel, /party, /p, /pay, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
                 if is_admin {
                     sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>, /backup, /shutdown");
                 }
@@ -267,22 +267,19 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                const JEWEL_COST: u32 = 2500;
-                                match store.upgrade_clan_jewel(ch.clan_id as i64, JEWEL_COST) {
+                                const BASE_JEWEL_COST: u32 = 2500;
+                                let clan_prof = ch.prof[astonia_proto::P_CLAN] as u32;
+                                let disc_pct = (clan_prof * 2).min(40);
+                                let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
+                                match store.upgrade_clan_jewel(ch.clan_id as i64, jewel_cost) {
                                     Ok((jewels, rem_vault)) => {
                                         sess.clan_bonus = jewels as i16;
-                                        let total = sess
-                                            .bless
-                                            .map(|(_, b)| b)
-                                            .unwrap_or(0)
-                                            .saturating_add(
-                                                sess.potion_buff.map(|(_, b)| b).unwrap_or(0),
-                                            )
-                                            .saturating_add(sess.clan_bonus);
+                                        let total = sess.bless_bonus();
+                                        let ch = sess.char_rec.as_mut()?;
                                         World::recalc_char_stats(ch, rates, total);
                                         sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Forged Clan Jewel #{jewels}/10! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
+                                            "\u{00B0}c2Forged Clan Jewel #{jewels}/10 (-{jewel_cost}G)! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
                                         ));
                                     }
                                     Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -380,10 +377,11 @@ pub(crate) fn handle_command(
                     });
                     if let (Some(mslot), Some(mut target)) = (mat_slot, ch.citem.take()) {
                         let mat = ch.inventory[mslot].clone().unwrap();
+                        let miner = ch.prof[astonia_proto::P_MINER];
                         let res = if mat.driver == 83 {
-                            World::enhance_item_with_orb(&mut target, &mat)
+                            World::enhance_item_with_orb_prof(&mut target, &mat, miner)
                         } else {
-                            World::enhance_item_with_metal(&mut target, &mat)
+                            World::enhance_item_with_metal_prof(&mut target, &mat, miner)
                         };
                         match res {
                             Ok(msg) => {
@@ -400,6 +398,58 @@ pub(crate) fn handle_command(
                         }
                     } else {
                         sess.enc.push_text("\u{00B0}c3Hold a piece of gear on your cursor and keep an orb or silver/gold in your bag.");
+                    }
+                }
+            }
+            "sortbag" | "sort" => {
+                let include_quick = parts.get(1).is_some_and(|p| p.eq_ignore_ascii_case("all"));
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    let n = World::sort_backpack(ch, include_quick);
+                    let _ = store.save_character(ch);
+                    sess.enc.push_sound(crate::wire::SFX_CHIME, -250, 0);
+                    sess.enc.push_text(&format!(
+                        "\u{00B0}c2Sorted {n} backpack item(s){}.",
+                        if include_quick { " (including F1-F4)" } else { " (F1-F4 kept in place)" }
+                    ));
+                }
+            }
+            "autoloot" => {
+                sess.auto_loot = !sess.auto_loot;
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    ch.auto_loot = sess.auto_loot;
+                    let _ = store.save_character(ch);
+                }
+                sess.enc.push_text(if sess.auto_loot {
+                    "\u{00B0}c2Auto-Loot ENABLED: dropped mob loot will go straight into free backpack slots."
+                } else {
+                    "Auto-Loot DISABLED: dropped loot stays on the ground (press G to quick-loot)."
+                });
+            }
+            "selljunk" => {
+                let near_merchant = matches!(sess.container, OpenContainer::Merchant(_))
+                    || sess.char_rec.as_ref().zip(zones.zone(cur_area)).is_some_and(|(c, w)| {
+                        w.npcs.iter().any(|n| {
+                            n.is_alive()
+                                && n.is_merchant
+                                && (n.x - c.x).abs().max((n.y - c.y).abs()) <= 8
+                        })
+                    });
+                if !near_merchant {
+                    sess.enc.push_text(
+                        "\u{00B0}c3Stand near a Merchant or Trader (or open a shop) to sell junk.",
+                    );
+                } else if let Some(ch) = sess.char_rec.as_mut() {
+                    let (count, total) = World::sell_junk_items(ch);
+                    if count == 0 {
+                        sess.enc.push_text(
+                            "No common junk items found in backpack slots (F1-F4, potions, orbs, quests, and magic gear are protected).",
+                        );
+                    } else {
+                        let _ = store.save_character(ch);
+                        sess.enc.push_sound(crate::wire::SFX_CHIME, -180, 0);
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c2Sold {count} common item(s) for {total} silver!"
+                        ));
                     }
                 }
             }
@@ -479,10 +529,57 @@ pub(crate) fn handle_command(
                 ));
             }
             "stats" => {
+                let total_buff = sess.bless_bonus();
+                let bless_v = sess.bless.map(|(_, b)| b).unwrap_or(0);
+                let pot_v = sess.potion_buff.map(|(_, b)| b).unwrap_or(0);
+                let clan_v = sess.clan_bonus;
+                let comp_str = sess
+                    .companion
+                    .as_ref()
+                    .map(|c| format!("{} (Lv.{})", c.display_name(), c.level))
+                    .unwrap_or_else(|| "None".into());
                 if let Some(ch) = sess.char_rec.as_ref() {
+                    let cls = match ch.class_id {
+                        2 => "Mage",
+                        3 => "Seyan'Du",
+                        _ => "Warrior",
+                    };
+                    let crit = (5
+                        + ch.eff_values[astonia_proto::V_TACTICS] as i32 / 3
+                        + ch.prof[astonia_proto::P_ASSASSIN] as i32 / 2)
+                        .clamp(5, 35);
+                    let spell_crit = (4
+                        + (ch.eff_values[astonia_proto::V_INT] as i32
+                            + ch.eff_values[astonia_proto::V_WIS] as i32)
+                            / 10)
+                        .clamp(4, 28);
+                    let is_day = World::is_daytime(crate::session::unix_now_u32());
+                    let prof_v = World::passive_prof_attr_bonus(ch, is_day);
                     sess.enc.push_text(&format!(
-                        "\u{00B0}c5{} \u{00B0}c0Lv.{}  HP {}/{}  MP {}/{}  End {}/{}  Gold {} (Bank {})  EXP {}/{}",
-                        ch.name, ch.level, ch.hp, ch.max_hp, ch.mana, ch.max_mana, ch.endurance, ch.max_endurance, ch.gold, ch.bank_gold, ch.exp_used, ch.exp
+                        "\u{00B0}c5{} \u{00B0}c0({cls} Lv.{})  HP {}/{}  MP {}/{}  End {}/{}  LS {}",
+                        ch.name,
+                        ch.level,
+                        ch.hp,
+                        ch.max_hp,
+                        ch.mana,
+                        ch.max_mana,
+                        ch.endurance,
+                        ch.max_endurance,
+                        ch.lifeshield
+                    ));
+                    sess.enc.push_text(&format!(
+                        "Gold: {} (Bank: {})  |  EXP: {}/{}  |  Melee Crit: {crit}%  Spell Crit: {spell_crit}%",
+                        ch.gold, ch.bank_gold, ch.exp_used, ch.exp
+                    ));
+                    sess.enc.push_text(&format!(
+                        "Active Buffs: +{total_buff} (Bless +{bless_v}, Elixir +{pot_v}, Clan +{clan_v}, Prof +{prof_v})  |  Companion: {comp_str}"
+                    ));
+                    sess.enc.push_text(&format!(
+                        "Rest Checkpoint: Zone {} ({}, {})  |  Auto-Loot: {}",
+                        ch.rest_area,
+                        ch.rest_x,
+                        ch.rest_y,
+                        if sess.auto_loot { "ON" } else { "OFF" }
                     ));
                 }
             }

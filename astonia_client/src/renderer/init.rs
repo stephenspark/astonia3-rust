@@ -775,6 +775,13 @@ impl WgpuRenderer {
             hud_pending_action: 0,
             hud_mouse_captured: false,
             in_game_frame: false,
+            bag_sort_rect: None,
+            bag_loot_rect: None,
+            shop_sell_junk_rect: None,
+            auto_loot_enabled: false,
+            is_admin: false,
+            actions_tab: 0,
+            pending_slash_cmd: None,
             companion: ui::companion::CompanionUiState::default(),
         })
     }

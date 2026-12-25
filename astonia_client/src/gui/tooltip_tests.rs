@@ -36,8 +36,10 @@ fn fifo_pending_parses_full_item_modifiers_and_preserves_chat() {
     assert!(!intercept_sv_text(b"Bob says: hello!"));
 
     // Next FIFO item rolls over cleanly & commits Ring of Minor Shield!
-    assert!(intercept_sv_text(b"\xB0c5Recall Scroll:"));
-    assert!(intercept_sv_text(b"A scroll of recall."));
+    assert!(intercept_sv_text(b"\xB0c5Mythic Steel Armor:"));
+    assert!(intercept_sv_text(b"Heavy plate armor."));
+    assert!(intercept_sv_text(b"\xB0c5Modifiers:"));
+    assert!(intercept_sv_text(b"Attack +8"));
 
     let s = st().lock().unwrap();
     let ring = &s.cache.get(&(0, 9)).unwrap().1;
@@ -49,7 +51,8 @@ fn fifo_pending_parses_full_item_modifiers_and_preserves_chat() {
 
     let cap = s.capture.as_ref().unwrap();
     assert_eq!(cap.key, ItemTipKey::Inv(32));
-    assert_eq!(cap.data.title, "Recall Scroll");
+    assert_eq!(cap.data.title, "Mythic Steel Armor");
+    assert_eq!(cap.data.tier, 4);
 }
 
 #[test]

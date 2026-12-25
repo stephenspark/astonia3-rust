@@ -18,7 +18,7 @@ use crate::game::overlays::exit_game;
 use crate::gui::actions::exec_cmd;
 use crate::gui::cmd::{cmd_proc, CMD_STATE};
 use crate::gui::frame::display;
-use crate::gui::hud::{hd_cycle_target, hd_smart_interact};
+use crate::gui::hud::{hd_cycle_target, hd_quick_loot, hd_smart_interact};
 use crate::gui::layout::{gui_get_modern_drawer_rects, set_but, set_dot, CBut, CDot};
 use crate::gui::pick::{set_conoff, set_invoff, set_skloff};
 use crate::gui::state::{
@@ -501,6 +501,10 @@ pub fn handle_key_down(vk: i32) -> bool {
                 hd_smart_interact();
                 return true;
             }
+            if vk == b'G' as i32 {
+                hd_quick_loot();
+                return true;
+            }
             if vk == b'I' as i32 {
                 with_render_cfg(|c| {
                     if c.modern_hud != 0 {
@@ -513,6 +517,14 @@ pub fn handle_key_down(vk: i32) -> bool {
                 with_render_cfg(|c| {
                     if c.modern_hud != 0 {
                         c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                    }
+                });
+                return true;
+            }
+            if vk == b'C' as i32 {
+                with_render_cfg(|c| {
+                    if c.modern_hud != 0 {
+                        c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
                     }
                 });
                 return true;

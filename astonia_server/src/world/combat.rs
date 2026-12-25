@@ -30,6 +30,54 @@ impl World {
         TERMS.iter().any(|t| n.contains(t) || k.contains(t))
     }
 
+    /// Roll 1 (normal) or 2 (boss) classic Astonia magic stat bonuses onto a dropped wearable item.
+    pub fn roll_magic_enchantment(&mut self, inst: &mut ItemInstance, mob_lvl: i32, is_boss: bool) {
+        if (inst.flags & IF_WEAR) == 0 || (inst.flags & (IF_NOENHANCE | IF_QUEST)) != 0 {
+            return;
+        }
+        const STATS: &[usize] = &[
+            V_ATTACK,
+            V_PARRY,
+            V_HP,
+            V_MANA,
+            V_ENDURANCE,
+            V_IMMUNITY,
+            V_FLASH,
+            V_FIREBALL,
+            V_BLESS,
+            V_TACTICS,
+            V_SPEEDSKILL,
+        ];
+        let rolls = if is_boss { 2 } else { 1 };
+        let base_mag = ((mob_lvl / 6).clamp(1, 8) + if is_boss { 2 } else { 0 }).min(12) as i16;
+        let mut applied = false;
+        for _ in 0..rolls {
+            let stat = STATS[(self.next_rand() as usize) % STATS.len()] as i16;
+            let mag = (base_mag + (self.next_rand() % 3) as i16).min(12);
+            if let Some((_, mv)) = inst.mods.iter_mut().find(|(mi, mv)| *mi == stat && *mv > 0) {
+                *mv = (*mv + mag).min(20);
+                applied = true;
+            } else if let Some(slot) = inst.mods.iter_mut().find(|(mi, mv)| *mi == 0 && *mv == 0) {
+                *slot = (stat, mag);
+                applied = true;
+            }
+        }
+        if applied {
+            let prefix = if is_boss && mob_lvl >= 40 {
+                "Mythic"
+            } else if is_boss {
+                "Runed"
+            } else if mob_lvl >= 20 {
+                "Enchanted"
+            } else {
+                "Fine"
+            };
+            if !inst.name.starts_with(prefix) {
+                inst.name = format!("{prefix} {}", inst.name);
+            }
+        }
+    }
+
     pub fn kill_npc(
         &mut self,
         idx: usize,
@@ -97,6 +145,9 @@ impl World {
                     "mis_pot6",
                     "mis_pot9",
                     "mis_ring7",
+                    "armor6q2",
+                    "armor7q2",
+                    "dagger4q1",
                 ]
             } else {
                 &[
@@ -108,6 +159,8 @@ impl World {
                     "bless_orb5",
                     "mis_pot1",
                     "mis_pot4",
+                    "armor4q2",
+                    "dagger3q2",
                 ]
             };
             let pick = (self.next_rand() as usize) % boss_pool.len();
@@ -151,9 +204,12 @@ impl World {
         }
         for lk in drop_keys {
             let Some(tpl) = self.templates.items.get(&lk) else { continue };
-            let inst = ItemInstance::from_template(tpl);
+            let mut inst = ItemInstance::from_template(tpl);
             if (inst.flags & IF_TAKE) == 0 {
                 continue;
+            }
+            if is_boss || (lvl >= 10 && (self.next_rand() % 100) < 35) {
+                self.roll_magic_enchantment(&mut inst, lvl, is_boss);
             }
             let Some(drop_pos) = self.find_free_drop_tile(x, y) else { continue };
             msgs.push(format!("{} dropped {}.", name, inst.name));
@@ -266,22 +322,43 @@ impl World {
             + assassin_bonus
             + atk_bonus;
         let def = self.npcs[idx].parry_skill;
+        let is_ambush = ch.speed_mode == 2 && self.npcs[idx].target_player_cn != Some(attacker_cn);
         let roll = (self.next_rand() % 100) as i32;
-        let hit_chance = (60 + (atk - def) * 3).clamp(15, 95);
+        let hit_chance = if is_ambush { 100 } else { (60 + (atk - def) * 3).clamp(15, 95) };
         let mut msgs = Vec::new();
         let mut kills = Vec::new();
 
         if roll < hit_chance {
             let body_bonus = ch.eff_values[V_BODYCONTROL] as i32 / 4;
+            let nlow = self.npcs[idx].name.to_ascii_lowercase();
+            let klow = self.npcs[idx].template_key.to_ascii_lowercase();
+            let is_demon_foe = nlow.contains("demon")
+                || nlow.contains("imp")
+                || klow.contains("demon")
+                || klow.starts_with("pent_boss");
+            let demon_bonus = if is_demon_foe { ch.prof[P_DEMON] as i32 * 2 } else { 0 };
             let dmg_raw = 3
                 + ch.eff_values[V_WEAPON] as i32 / 2
                 + ch.eff_values[V_STR] as i32 / 5
                 + body_bonus
-                + rage_bonus / 2;
+                + rage_bonus / 2
+                + demon_bonus;
             // Astonia stores `V_ARMOR` scaled up (~20x display value), so divide by 80 for
             // fair flat mitigation that never crushes equal-tier melee weapons down to 1 dmg.
-            let mitigated = dmg_raw - self.npcs[idx].armor / 80;
-            let dmg = mitigated.max(1);
+            let mitigated = (dmg_raw - self.npcs[idx].armor / 80).max(1);
+            let crit_chance =
+                (5 + ch.eff_values[V_TACTICS] as i32 / 3 + ch.prof[P_ASSASSIN] as i32 / 2)
+                    .clamp(5, 35);
+            let is_crit = !is_ambush && ((self.next_rand() % 100) as i32) < crit_chance;
+            let dmg = if is_ambush {
+                ch.speed_mode = 1; // Break stealth on ambush strike
+                let pct = 150 + (ch.prof[P_ASSASSIN] as i32 * 2).min(50);
+                ((mitigated * pct) / 100).max(mitigated + 1)
+            } else if is_crit {
+                ((mitigated * 3) / 2).max(mitigated + 1)
+            } else {
+                mitigated
+            };
             self.npcs[idx].hp = (self.npcs[idx].hp - dmg).max(0);
             self.npcs[idx].target_player_cn = Some(attacker_cn);
 
@@ -301,7 +378,15 @@ impl World {
             }
 
             let npc_name = self.npcs[idx].name.clone();
-            msgs.push(format!("You hit {npc_name} for {dmg} damage."));
+            if is_ambush {
+                msgs.push(format!(
+                    "\u{00B0}c5AMBUSH! You strike {npc_name} from the shadows for {dmg} damage!"
+                ));
+            } else if is_crit {
+                msgs.push(format!("\u{00B0}c5CRITICAL! You strike {npc_name} for {dmg} damage!"));
+            } else {
+                msgs.push(format!("You hit {npc_name} for {dmg} damage."));
+            }
             if self.npcs[idx].hp <= 0 {
                 let (kmsgs, kname, ktpl) = self.kill_npc(idx, ch, rates, tick);
                 msgs.extend(kmsgs);
@@ -355,9 +440,18 @@ impl World {
     ) -> (Vec<String>, Option<(String, String)>) {
         let name = self.npcs[idx].name.clone();
         let imm = self.npcs[idx].immunity.max(0);
-        let d = ((dmg.max(1) * 100) / (100 + imm * 2)).max(1);
+        let base_d = ((dmg.max(1) * 100) / (100 + imm * 2)).max(1);
+        let is_direct = spell_name != "Burn";
+        let crit_chance =
+            (4 + (ch.eff_values[V_INT] as i32 + ch.eff_values[V_WIS] as i32) / 10).clamp(4, 28);
+        let is_crit = is_direct && ((self.next_rand() % 100) as i32) < crit_chance;
+        let d = if is_crit { ((base_d * 3) / 2).max(base_d + 1) } else { base_d };
         self.npcs[idx].hp = (self.npcs[idx].hp - d).max(0);
-        let mut msgs = vec![format!("\u{00B0}c5Your {spell_name} hits {name} for {d} damage.")];
+        let mut msgs = if is_crit {
+            vec![format!("\u{00B0}c5CRITICAL! Your {spell_name} blasts {name} for {d} damage!")]
+        } else {
+            vec![format!("\u{00B0}c5Your {spell_name} hits {name} for {d} damage.")]
+        };
         if self.npcs[idx].hp <= 0 {
             let (kmsgs, kname, ktpl) = self.kill_npc(idx, ch, rates, tick);
             msgs.extend(kmsgs);
