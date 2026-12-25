@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn zone_display_name(area_id: i32) -> Option<&'static str> {
+pub(super) fn zone_display_name(area_id: i32) -> Option<&'static str> {
     Some(match area_id {
         1 => "Cameron",
         2 => "Cameron Outskirts",
@@ -47,7 +47,7 @@ fn zone_display_name(area_id: i32) -> Option<&'static str> {
 
 impl WgpuRenderer {
     pub(in crate::renderer) unsafe fn render_modern_hud(&mut self, sc: [u32; 4]) {
-        if crate::render_cfg().modern_hud == 0 || self.world_batch_end == 0 {
+        if self.world_batch_end == 0 {
             return;
         }
         self.sync_fkey_textures();
@@ -282,8 +282,9 @@ impl WgpuRenderer {
         };
         self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
 
-        // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the 17px top rail of ui_action_bar.png
-        let buff_y = action_bar[1] - 43.0;
+        // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the spell bar (or top iron rail)
+        let has_spell_bar = !self.spell_bar.is_empty();
+        let buff_y = if has_spell_bar { action_bar[1] - 71.0 } else { action_bar[1] - 43.0 };
         struct BuffSpec<'a> {
             name: &'a str,
             pct: f32,
@@ -412,24 +413,35 @@ impl WgpuRenderer {
             );
         }
 
+        let dock_tip_y = if has_active_buff {
+            buff_y - 24.0
+        } else if has_spell_bar {
+            action_bar[1] - 70.0
+        } else {
+            action_bar[1] - 43.0
+        };
+        let spell_tip = self.render_spell_bar(sc, action_bar, dock_tip_y);
         self.render_hotkey_bar(sc, chat_box, action_bar, has_active_buff, buff_y);
-        let dock_tip_y = if has_active_buff { buff_y - 24.0 } else { ay - 43.0 };
 
         // Hover tooltip tracking: (label, anchor_center_x, anchor_top_y)
-        let mut tip: Option<(&str, f32, f32)> = None;
+        let mut tip: Option<(String, f32, f32)> = spell_tip;
         let hm = (self.hover_mx, self.hover_my);
         if Self::point_in_rect(hm.0, hm.1, [hx, top_strip[1] + 4.5, 38.0, 17.0]) {
-            tip = Some(("Help & Controls [F11]", hx + 19.0, top_strip[1] + 30.0));
+            tip = Some(("Help & Controls [F11]".to_string(), hx + 19.0, top_strip[1] + 30.0));
         } else if Self::point_in_rect(hm.0, hm.1, [qx, top_strip[1] + 4.5, 41.0, 17.0]) {
-            tip = Some(("Quest Log", qx + 20.5, top_strip[1] + 30.0));
+            tip = Some(("Quest Log".to_string(), qx + 20.5, top_strip[1] + 30.0));
         } else if (hm.0 - hp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.32 {
             tip = Some((
-                if st.shield > 0 { "Health & Magic Shield" } else { "Health (HP)" },
+                if st.shield > 0 { "Health & Magic Shield" } else { "Health (HP)" }.to_string(),
                 hp_cx,
                 globe_cy - globe_sz * 0.5 - 12.0,
             ));
         } else if (hm.0 - mp_cx).hypot(hm.1 - globe_cy) <= globe_sz * 0.32 {
-            tip = Some(("Mana (MP) — Used for spells", mp_cx, globe_cy - globe_sz * 0.5 - 12.0));
+            tip = Some((
+                "Mana (MP) — Used for spells".to_string(),
+                mp_cx,
+                globe_cy - globe_sz * 0.5 - 12.0,
+            ));
         }
 
         // Row 1: Recessed Quickslots (F1-F4) | Stance (Walk/Fast/Sneak) | Interact [E]
@@ -447,7 +459,8 @@ impl WgpuRenderer {
                         "Quick Slot — Click or press F-key to use"
                     } else {
                         "Empty Quick Slot — Bind an item for F-key use"
-                    },
+                    }
+                    .to_string(),
                     px + slot_w * 0.5,
                     dock_tip_y,
                 ));
@@ -547,7 +560,7 @@ impl WgpuRenderer {
         };
         if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 66.0, slot_h]) {
             tip = Some((
-                "Movement Stance — Click to cycle Walk / Fast / Sneak",
+                "Movement Stance — Click to cycle Walk / Fast / Sneak".to_string(),
                 px + 33.0,
                 dock_tip_y,
             ));
@@ -568,7 +581,7 @@ impl WgpuRenderer {
         let act_w = (ax + aw - 10.0 - px).max(62.0);
         if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
             tip = Some((
-                "Interact [E] — Loot, open doors, or talk nearby",
+                "Interact [E] — Loot, open doors, or talk nearby".to_string(),
                 px + act_w * 0.5,
                 dock_tip_y,
             ));
@@ -592,7 +605,7 @@ impl WgpuRenderer {
         let en_h = 14.0;
         if Self::point_in_rect(hm.0, hm.1, [en_x, en_y, en_w, en_h]) {
             tip = Some((
-                "Endurance (EN) — Used for running & attacks",
+                "Endurance (EN) — Used for running & attacks".to_string(),
                 en_x + en_w * 0.5,
                 dock_tip_y,
             ));
@@ -606,9 +619,9 @@ impl WgpuRenderer {
             en_h,
             en_frac,
             0.0,
-            [0.035, 0.075, 0.048, 0.94],
-            [0.18, 0.56, 0.32, 0.96],
-            [0.36, 0.58, 0.42, 0.85],
+            [0.075, 0.052, 0.022, 0.94],
+            [0.82, 0.56, 0.14, 0.96],
+            [0.66, 0.48, 0.22, 0.86],
             &en_lbl,
             sc,
         );
@@ -664,13 +677,21 @@ impl WgpuRenderer {
         let act_on = crate::render_cfg().drawer_mode == 3;
         let f12_on = crate::render_cfg().show_overlay != 0;
         if Self::point_in_rect(hm.0, hm.1, [nav[0], nav[1], 60.0, nav[3]]) {
-            tip = Some(("Inventory & Equipment [I]", nav[0] + 30.0, nav[1] - 24.0));
+            tip = Some(("Inventory & Equipment [I]".to_string(), nav[0] + 30.0, nav[1] - 24.0));
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 64.0, nav[1], 60.0, nav[3]]) {
-            tip = Some(("Character Skills [K]", nav[0] + 94.0, nav[1] - 24.0));
+            tip = Some(("Character Skills [K]".to_string(), nav[0] + 94.0, nav[1] - 24.0));
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 128.0, nav[1], 60.0, nav[3]]) {
-            tip = Some(("Craft, Town & Social Actions [C]", nav[0] + 158.0, nav[1] - 24.0));
+            tip = Some((
+                "Craft, Town & Social Actions [C]".to_string(),
+                nav[0] + 158.0,
+                nav[1] - 24.0,
+            ));
         } else if Self::point_in_rect(hm.0, hm.1, [nav[0] + 192.0, nav[1], 60.0, nav[3]]) {
-            tip = Some(("Engine & Graphics Settings [F12]", nav[0] + 222.0, nav[1] - 24.0));
+            tip = Some((
+                "Engine & Graphics Settings [F12]".to_string(),
+                nav[0] + 222.0,
+                nav[1] - 24.0,
+            ));
         }
         self.draw_ornate_button(
             nav[0],
@@ -719,7 +740,7 @@ impl WgpuRenderer {
 
         // Contextual hover tooltip anchored over the hovered element (clamped to screen bounds)
         if let Some((txt, anchor_cx, anchor_y)) = tip {
-            let tw = self.measure_ttf_text(0, txt) + 20.0;
+            let tw = self.measure_ttf_text(0, &txt) + 20.0;
             let tx =
                 (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
             let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
@@ -736,7 +757,7 @@ impl WgpuRenderer {
                 ty + 4.0,
                 [0.97, 0.91, 0.76, 1.0],
                 sc,
-                txt,
+                &txt,
             );
         }
     }

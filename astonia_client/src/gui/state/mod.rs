@@ -34,7 +34,6 @@ use crate::gui::popups::{get_color, get_teleport, POPUP_STATE};
 use crate::net::{player_state, vitals, with_player_state, CON, NET, SYNC, WORLD};
 
 // Constants matching `gui.c` / `gui.h` / `client.h` / `sprite.h`
-pub const MAXHELP: i32 = 24;
 pub const MAPDX: usize = crate::net::server_map::MAPDX;
 pub const MAPDY: usize = crate::net::server_map::MAPDY;
 pub const INVENTORYSIZE: usize = 110;
@@ -48,9 +47,6 @@ pub const CMF_TAKE: u32 = 32;
 pub const CMF_USE: u32 = 64;
 pub const SPR_GOLD_BEG: u32 = 100;
 pub const SPR_GOLD_END: u32 = 109;
-
-pub const DOT_MTL: usize = 10;
-pub const DOT_MBR: usize = 11;
 
 pub const BUT_MAP: i32 = 0;
 pub const BUT_WEA_BEG: i32 = 1;
@@ -220,7 +216,6 @@ const VK_F6: i32 = 0x75;
 const VK_F7: i32 = 0x76;
 const VK_F8: i32 = 0x77;
 const VK_F9: i32 = 0x78;
-const VK_F10: i32 = 0x79;
 const VK_F11: i32 = 0x7A;
 const VK_F12: i32 = 0x7B;
 
@@ -228,16 +223,6 @@ const fn name40(s: &[u8]) -> [u8; 40] {
     let mut out = [0u8; 40];
     let mut i = 0;
     while i < s.len() && i < 39 {
-        out[i] = s[i];
-        i += 1;
-    }
-    out
-}
-
-const fn name32(s: &[u8]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    let mut i = 0;
-    while i < s.len() && i < 31 {
         out[i] = s[i];
         i += 1;
     }
@@ -276,7 +261,6 @@ pub struct GuiConfig {
     pub frames: i32,
     pub winxres: i32,
     pub winyres: i32,
-    pub display_vc: i32,
     pub playersprite_override: i32,
     pub lightquality: i32,
     pub nocut: i32,
@@ -292,7 +276,6 @@ impl GuiConfig {
             frames: 0,
             winxres: 0,
             winyres: 0,
-            display_vc: 0,
             playersprite_override: 0,
             lightquality: 0,
             nocut: 0,
@@ -584,20 +567,6 @@ pub fn with_sel<R>(f: impl FnOnce(&mut SelectionState) -> R) -> R {
 
 #[allow(non_upper_case_globals)]
 pub static weatab: [i32; 12] = [9, 6, 8, 11, 0, 1, 2, 4, 5, 3, 7, 10];
-pub static weaname: [[u8; 32]; 12] = [
-    name32(b"RING"),
-    name32(b"HAND"),
-    name32(b"HAND"),
-    name32(b"RING"),
-    name32(b"NECK"),
-    name32(b"HEAD"),
-    name32(b"BACK"),
-    name32(b"BODY"),
-    name32(b"BELT"),
-    name32(b"ARMS"),
-    name32(b"LEGS"),
-    name32(b"FEET"),
-];
 
 thread_local! {
     pub static KEYTAB: RefCell<[CKeyTab; 30]> = const {

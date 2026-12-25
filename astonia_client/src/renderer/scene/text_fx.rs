@@ -66,97 +66,6 @@ impl WgpuRenderer {
             }
             self.ttf_fonts_ready = true;
         }
-        let df = font::dd_fonts();
-        if !self.bmp_fonts_ready && !df.fonta_shaded.is_null() {
-            let bmp_ptrs: [*const font::DdFont; 9] = [
-                font::fonta.as_ptr(),
-                font::fontb.as_ptr(),
-                font::fontc.as_ptr(),
-                df.fonta_shaded,
-                df.fontb_shaded,
-                df.fontc_shaded,
-                df.fonta_framed,
-                df.fontb_framed,
-                df.fontc_framed,
-            ];
-            for (i, &ptr) in bmp_ptrs.iter().enumerate() {
-                let rgba = font::rasterize_bmp_font(ptr);
-                self.bmp_fonts[i] = Some(Self::upload_rgba_tex(
-                    &self.device,
-                    &self.queue,
-                    &self.tex_bgl,
-                    &self.sampler_linear,
-                    &self.sampler_nearest,
-                    BMP_ATLAS_W,
-                    BMP_ATLAS_H,
-                    &rgba,
-                ));
-            }
-            self.bmp_fonts_ready = true;
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(in crate::renderer) unsafe fn draw_bmp_run(
-        &mut self,
-        atlas_idx: usize,
-        metric_idx: usize,
-        lx: f32,
-        ly: f32,
-        color: [f32; 4],
-        scissor: [u32; 4],
-        bytes: &[u8],
-        use_world_map: bool,
-    ) {
-        let mut cur_x = lx;
-        let inv_w = 1.0 / BMP_ATLAS_W as f32;
-        let inv_h = 1.0 / BMP_ATLAS_H as f32;
-
-        for &b in bytes {
-            if b == 0 || b == DDT {
-                break;
-            }
-            if (32..127).contains(&b) {
-                let col = (b as u32 % 16) * BMP_CELL;
-                let row = (b as u32 / 16) * BMP_CELL;
-                let u0 = col as f32 * inv_w;
-                let v0 = row as f32 * inv_h;
-                let u1 = (col + BMP_CELL) as f32 * inv_w;
-                let v1 = (row + BMP_CELL) as f32 * inv_h;
-
-                let (px0, py0, px1, py1) = if use_world_map {
-                    (
-                        self.map_lx(cur_x),
-                        self.map_ly(ly),
-                        self.map_lx(cur_x + BMP_CELL as f32),
-                        self.map_ly(ly + BMP_CELL as f32),
-                    )
-                } else {
-                    (
-                        self.map_raw_lx(cur_x),
-                        self.map_raw_ly(ly),
-                        self.map_raw_lx(cur_x + BMP_CELL as f32),
-                        self.map_raw_ly(ly + BMP_CELL as f32),
-                    )
-                };
-                self.push_quad_px(
-                    TexKey::BmpFont(atlas_idx),
-                    BlendKind::Alpha,
-                    scissor,
-                    px0,
-                    py0,
-                    px1,
-                    py1,
-                    u0,
-                    v0,
-                    u1,
-                    v1,
-                    color,
-                    [0.0, 0.0, 1.0, 0.0],
-                );
-            }
-            cur_x += font::char_dim(metric_idx, b) as f32;
-        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -310,23 +219,17 @@ impl WgpuRenderer {
         clipex: i32,
         clipey: i32,
     ) -> i32 {
-        let use_ttf = crate::render_cfg().fonts_enabled != 0 || crate::render_cfg().modern_hud != 0;
-        let bmp_font_idx = if (flags & DD_SMALL) != 0 {
-            1
+        let font_idx = if (flags & DD_SMALL) != 0 {
+            3 // Crisp 8.8px sans bold micro font for labels/chips/badges
         } else if (flags & DD_BIG) != 0 {
             2
         } else {
             0
         };
-        let font_idx = if use_ttf && (flags & DD_SMALL) != 0 {
-            3 // Crisp 8.8px sans bold micro font for labels/chips/badges
-        } else {
-            bmp_font_idx
-        };
 
         self.ensure_fonts();
 
-        let width = if use_ttf {
+        let width = {
             let slot = &self.ttf_fonts[font_idx];
             let fscale = slot.logical_h / slot.raster_px.max(1) as f32;
             let mut w = 0.0f32;
@@ -342,15 +245,6 @@ impl WgpuRenderer {
                 }
             }
             w.round() as i32
-        } else {
-            let mut w = 0;
-            for &b in bytes {
-                if b == 0 || b == DDT {
-                    break;
-                }
-                w += font::char_dim(bmp_font_idx, b);
-            }
-            w
         };
 
         if (flags & DD_CENTER) != 0 {
@@ -369,51 +263,16 @@ impl WgpuRenderer {
         let lx = (sx + x_offset) as f32;
         let ly = (sy + y_offset) as f32;
 
-        if use_ttf {
-            if (flags & DD_FRAME) != 0 {
-                let blk = [0.0, 0.0, 0.0, 0.86];
-                self.draw_ttf_run(font_idx, lx - 0.8, ly, blk, sc, bytes, true);
-                self.draw_ttf_run(font_idx, lx + 0.8, ly, blk, sc, bytes, true);
-                self.draw_ttf_run(font_idx, lx, ly - 0.8, blk, sc, bytes, true);
-                self.draw_ttf_run(font_idx, lx, ly + 0.8, blk, sc, bytes, true);
-            } else if (flags & DD_SHADE) != 0 {
-                self.draw_ttf_run(
-                    font_idx,
-                    lx + 0.9,
-                    ly + 0.9,
-                    [0.0, 0.0, 0.0, 0.82],
-                    sc,
-                    bytes,
-                    true,
-                );
-            }
-            self.draw_ttf_run(font_idx, lx, ly, col, sc, bytes, true);
-        } else {
-            if (flags & DD_SHADE) != 0 {
-                self.draw_bmp_run(
-                    3 + font_idx,
-                    font_idx,
-                    lx - 1.0,
-                    ly - 1.0,
-                    [0.0, 0.0, 0.0, 1.0],
-                    sc,
-                    bytes,
-                    true,
-                );
-            } else if (flags & DD_FRAME) != 0 {
-                self.draw_bmp_run(
-                    6 + font_idx,
-                    font_idx,
-                    lx - 1.0,
-                    ly - 1.0,
-                    [0.0, 0.0, 0.0, 1.0],
-                    sc,
-                    bytes,
-                    true,
-                );
-            }
-            self.draw_bmp_run(font_idx, font_idx, lx, ly, col, sc, bytes, true);
+        if (flags & DD_FRAME) != 0 {
+            let blk = [0.0, 0.0, 0.0, 0.86];
+            self.draw_ttf_run(font_idx, lx - 0.8, ly, blk, sc, bytes, true);
+            self.draw_ttf_run(font_idx, lx + 0.8, ly, blk, sc, bytes, true);
+            self.draw_ttf_run(font_idx, lx, ly - 0.8, blk, sc, bytes, true);
+            self.draw_ttf_run(font_idx, lx, ly + 0.8, blk, sc, bytes, true);
+        } else if (flags & DD_SHADE) != 0 {
+            self.draw_ttf_run(font_idx, lx + 0.9, ly + 0.9, [0.0, 0.0, 0.0, 0.82], sc, bytes, true);
         }
+        self.draw_ttf_run(font_idx, lx, ly, col, sc, bytes, true);
 
         sx + width
     }
@@ -445,12 +304,8 @@ impl WgpuRenderer {
         let lx = (sx + x_offset) as f32;
         let ly = (sy + y_offset) as f32;
 
-        if crate::render_cfg().fonts_enabled != 0 || crate::render_cfg().modern_hud != 0 {
-            self.draw_ttf_run(font_idx, lx + 0.7, ly + 0.7, [0.0, 0.0, 0.0, 0.78], sc, &tmp, true);
-            self.draw_ttf_run(font_idx, lx, ly, col, sc, &tmp, true);
-        } else {
-            self.draw_bmp_run(font_idx, font_idx, lx, ly, col, sc, &tmp, true);
-        }
+        self.draw_ttf_run(font_idx, lx + 0.7, ly + 0.7, [0.0, 0.0, 0.0, 0.78], sc, &tmp, true);
+        self.draw_ttf_run(font_idx, lx, ly, col, sc, &tmp, true);
         font::char_dim(font_idx, c as u8)
     }
 

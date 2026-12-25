@@ -222,43 +222,46 @@ impl World {
                         self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(20);
                         self.npcs[hidx].hp = (self.npcs[hidx].hp - dmg).max(0);
                         if self.npcs[hidx].hp <= 0 {
+                            self.clear_npc_walk_dest(hidx);
                             let (mx, my) = (self.npcs[hidx].x, self.npcs[hidx].y);
                             self.npc_pos.remove(&(mx, my));
                             self.npcs[hidx].dead_until_tick =
                                 Some(tick + self.npcs[hidx].respawn_ticks);
                             self.npcs[hidx].action = AC_IDLE;
+                            self.npcs[hidx].step = 0;
                             self.npcs[hidx].target_player_cn = None;
+                            self.npcs[hidx].aggro_ready_tick = 0;
                         }
-                    } else {
+                    } else if self.npcs[idx].action == AC_IDLE {
                         let sx = nx + (tx - nx).signum();
                         let sy = ny + (ty - ny).signum();
                         if self.can_npc_step_to(sx, sy, &player_positions) {
-                            self.npc_pos.remove(&(nx, ny));
-                            self.npcs[idx].x = sx;
-                            self.npcs[idx].y = sy;
-                            let d = ticks_from_legacy(10);
-                            self.npcs[idx].action = AC_WALK;
-                            self.npcs[idx].duration = d as u8;
-                            self.npcs[idx].action_end_tick = tick + d;
-                            self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(12);
-                            self.npc_pos.insert((sx, sy), idx);
+                            self.begin_npc_walk(
+                                idx,
+                                sx,
+                                sy,
+                                ticks_from_legacy(10),
+                                ticks_from_legacy(12),
+                                tick,
+                            );
                         }
                     }
                     continue;
-                } else if (nx, ny) != (hx, hy) && (nx - hx).abs().max((ny - hy).abs()) > 2 {
+                } else if self.npcs[idx].action == AC_IDLE
+                    && (nx, ny) != (hx, hy)
+                    && (nx - hx).abs().max((ny - hy).abs()) > 2
+                {
                     let sx = nx + (hx - nx).signum();
                     let sy = ny + (hy - ny).signum();
                     if self.can_npc_step_to(sx, sy, &player_positions) {
-                        self.npc_pos.remove(&(nx, ny));
-                        self.npcs[idx].x = sx;
-                        self.npcs[idx].y = sy;
-                        self.npcs[idx].dir = dir_from_delta(hx - nx, hy - ny);
-                        let d = ticks_from_legacy(12);
-                        self.npcs[idx].action = AC_WALK;
-                        self.npcs[idx].duration = d as u8;
-                        self.npcs[idx].action_end_tick = tick + d;
-                        self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(14);
-                        self.npc_pos.insert((sx, sy), idx);
+                        self.begin_npc_walk(
+                            idx,
+                            sx,
+                            sy,
+                            ticks_from_legacy(12),
+                            ticks_from_legacy(14),
+                            tick,
+                        );
                     }
                     continue;
                 }
@@ -330,6 +333,9 @@ impl World {
         tick: u32,
         player_positions: &std::collections::HashSet<(i32, i32)>,
     ) {
+        if self.npcs[idx].action != AC_IDLE {
+            return;
+        }
         const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
         let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
@@ -343,15 +349,7 @@ impl World {
         if !self.can_npc_step_to(tx, ty, player_positions) {
             return;
         }
-        self.npc_pos.remove(&(nx, ny));
-        self.npcs[idx].x = tx;
-        self.npcs[idx].y = ty;
-        self.npcs[idx].dir = dir_from_delta(dx, dy);
-        let d = ticks_from_legacy(14);
-        self.npcs[idx].action = AC_WALK;
-        self.npcs[idx].duration = d as u8;
-        self.npcs[idx].action_end_tick = tick + d;
-        self.npc_pos.insert((tx, ty), idx);
+        self.begin_npc_walk(idx, tx, ty, ticks_from_legacy(14), 0, tick);
     }
 
     /// Evaluate non-quest lore, service NPC, and conversational speech near friendly NPCs.

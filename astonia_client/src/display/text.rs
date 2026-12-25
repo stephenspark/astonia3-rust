@@ -2,9 +2,9 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/dd.c`.
 
 use crate::display::window::{
-    dd_cfg, dd_fonts, dd_lock_ptr, dd_unlock_ptr, set_dd_fonts, view, with_dd_cfg, with_dd_stats,
+    dd_cfg, dd_lock_ptr, dd_unlock_ptr, view, with_dd_cfg, with_dd_stats,
 };
-use crate::font_data::{fonta, fontb, fontc};
+use crate::font_data::{fonta, fontc};
 use crate::util::rrand;
 use crate::{
     hd_clear_frame, hd_draw_lightning, hd_draw_line, hd_draw_magic_ring, hd_draw_pixel,
@@ -17,8 +17,6 @@ use std::ptr;
 
 use crate::font_data::DdFont;
 
-const DD_SMALL: i32 = 8;
-const DD_BIG: i32 = 32;
 /// Latin-1 `'°'` byte used as draw-text terminator / color escape marker.
 const DDT_BYTE: u8 = 0xB0;
 
@@ -481,30 +479,7 @@ pub fn dd_draw_rain(x: i32, y: i32, ticker: i32, strength: i32, front: i32) {
     }
 }
 
-// --- Text Drawing & Metrics ---
-
-pub fn dd_textlength(flags: i32, text_ptr: *const c_char) -> i32 {
-    if text_ptr.is_null() {
-        return 0;
-    }
-    unsafe {
-        let font = if (flags & DD_SMALL) != 0 {
-            fontb.as_ptr()
-        } else if (flags & DD_BIG) != 0 {
-            fontc.as_ptr()
-        } else {
-            fonta.as_ptr()
-        };
-        let mut x = 0i32;
-        let mut p = text_ptr as *const u8;
-        while *p != 0 && *p != DDT_BYTE {
-            let idx = (*p as usize) & 0x7f;
-            x += (*font.add(idx)).dim as i32;
-            p = p.add(1);
-        }
-        x
-    }
-}
+// --- Text Drawing ---
 
 pub fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text_ptr: *const c_char) -> i32 {
     unsafe {
@@ -522,155 +497,6 @@ pub fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text_ptr: *const c_
             dd_cfg().clipey,
         )
     }
-}
-
-pub fn dd_drawtext_break(
-    x: i32,
-    mut y: i32,
-    breakx: i32,
-    color: u16,
-    flags: i32,
-    mut ptr_c: *const c_char,
-) -> i32 {
-    if ptr_c.is_null() {
-        return y + 10;
-    }
-    unsafe {
-        let mut buf = [0u8; 257];
-        let mut xp = x;
-        let mut p = ptr_c as *const u8;
-
-        while *p != 0 {
-            while *p == b' ' {
-                p = p.add(1);
-            }
-            let mut n = 0usize;
-            while n < 256 && *p != 0 && *p != b' ' {
-                buf[n] = *p;
-                n += 1;
-                p = p.add(1);
-            }
-            buf[n] = 0;
-
-            let size = dd_textlength(flags, buf.as_ptr() as *const c_char);
-            if xp + size > breakx {
-                xp = x;
-                y += 10;
-            }
-            dd_drawtext(xp, y, color, flags, buf.as_ptr() as *const c_char);
-            xp += size + 4;
-        }
-        ptr_c = p as *const c_char;
-        let _ = ptr_c;
-        y + 10
-    }
-}
-
-// --- Bitmap Font Creation ---
-
-pub fn dd_create_letter(mut rawrun: *const u8, sx: i32, sy: i32, val: i32, letter: *mut [i8; 16]) {
-    unsafe {
-        let mut x = sx;
-        let mut y = sy;
-        while *rawrun != 255 {
-            if *rawrun == 254 {
-                y += 1;
-                x = sx;
-                rawrun = rawrun.add(1);
-                continue;
-            }
-            x += *rawrun as i32;
-            rawrun = rawrun.add(1);
-            if (0..16).contains(&y) && (0..16).contains(&x) {
-                (*letter.add(y as usize))[x as usize] = val as i8;
-            }
-        }
-    }
-}
-
-pub fn dd_create_rawrun(letter: *const [i8; 16]) -> *mut u8 {
-    unsafe {
-        let mut fon = [0u8; 256];
-        let mut p = 0usize;
-        let mut last = 0usize;
-
-        for y in 3usize..16 {
-            let mut step = 0u8;
-            for x in 3usize..16 {
-                if (*letter.add(y))[x] == 2 {
-                    fon[p] = step;
-                    p += 1;
-                    last = p;
-                    step = 1;
-                } else {
-                    step += 1;
-                }
-            }
-            fon[p] = 254;
-            p += 1;
-        }
-        fon[last] = 255;
-        let len = last + 1;
-        Box::leak(fon[..len].to_vec().into_boxed_slice()).as_mut_ptr()
-    }
-}
-
-pub fn create_shade_font(src: *const DdFont, dst: *mut DdFont) {
-    unsafe {
-        for c in 0..128usize {
-            let mut letter = [[0i8; 16]; 16];
-            let raw = (*src.add(c)).raw;
-            dd_create_letter(raw, 4, 5, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 5, 4, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 4, 4, 1, letter.as_mut_ptr());
-            (*dst.add(c)).raw = dd_create_rawrun(letter.as_ptr());
-            (*dst.add(c)).dim = (*src.add(c)).dim;
-        }
-    }
-}
-
-pub fn create_frame_font(src: *const DdFont, dst: *mut DdFont) {
-    unsafe {
-        for c in 0..128usize {
-            let mut letter = [[0i8; 16]; 16];
-            let raw = (*src.add(c)).raw;
-            dd_create_letter(raw, 5, 4, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 3, 4, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 4, 5, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 4, 3, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 5, 5, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 5, 3, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 3, 5, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 3, 3, 2, letter.as_mut_ptr());
-            dd_create_letter(raw, 4, 4, 1, letter.as_mut_ptr());
-            (*dst.add(c)).raw = dd_create_rawrun(letter.as_ptr());
-            (*dst.add(c)).dim = (*src.add(c)).dim;
-        }
-    }
-}
-
-pub fn dd_create_font() {
-    if !dd_fonts().fonta_shaded.is_null() {
-        return;
-    }
-    let alloc_font = || -> *mut DdFont {
-        Box::leak(vec![DdFont { dim: 0, raw: ptr::null() }; 128].into_boxed_slice()).as_mut_ptr()
-    };
-    let mut df = dd_fonts();
-    df.fonta_shaded = alloc_font();
-    create_shade_font(fonta.as_ptr(), df.fonta_shaded);
-    df.fontb_shaded = alloc_font();
-    create_shade_font(fontb.as_ptr(), df.fontb_shaded);
-    df.fontc_shaded = alloc_font();
-    create_shade_font(fontc.as_ptr(), df.fontc_shaded);
-
-    df.fonta_framed = alloc_font();
-    create_frame_font(fonta.as_ptr(), df.fonta_framed);
-    df.fontb_framed = alloc_font();
-    create_frame_font(fontb.as_ptr(), df.fontb_framed);
-    df.fontc_framed = alloc_font();
-    create_frame_font(fontc.as_ptr(), df.fontc_framed);
-    set_dd_fonts(df);
 }
 
 // --- Chat Text Buffer ---

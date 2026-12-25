@@ -397,7 +397,7 @@ pub fn intercept_sv_text(raw: &[u8]) -> bool {
 /// Update hovered item slot each frame, dispatch a throttled silent `look_item` if uncached,
 /// and return the tooltip snapshot to render if available.
 pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
-    if crate::render_cfg().modern_hud == 0 || crate::gui::state::input().vk_item != 0 {
+    if crate::gui::state::input().vk_item != 0 {
         return None;
     }
     let now = ticks_ms();

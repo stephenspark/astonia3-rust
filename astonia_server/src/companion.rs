@@ -30,6 +30,8 @@ pub struct CompanionState {
     pub max_shield: i32,
     pub action: u8,
     pub duration: u8,
+    pub step: u8,
+    pub walk_dest: Option<(i32, i32)>,
     pub action_end_tick: u32,
     pub cooldown_until_tick: u32,
     pub rally_until_tick: Option<u32>,
@@ -67,6 +69,8 @@ impl CompanionState {
             max_shield,
             action: AC_IDLE,
             duration: 1,
+            step: 0,
+            walk_dest: None,
             action_end_tick: 0,
             cooldown_until_tick: 0,
             rally_until_tick: None,
@@ -196,9 +200,21 @@ impl CompanionState {
             return msgs;
         }
 
-        if self.action != AC_IDLE && tick >= self.action_end_tick {
-            self.action = AC_IDLE;
-            self.duration = 1;
+        if self.action != AC_IDLE {
+            if tick >= self.action_end_tick {
+                if let Some((dx, dy)) = self.walk_dest.take() {
+                    self.x = dx;
+                    self.y = dy;
+                }
+                self.action = AC_IDLE;
+                self.duration = 1;
+                self.step = 0;
+            } else {
+                let dur = self.duration.max(1) as u32;
+                let rem = self.action_end_tick.saturating_sub(tick);
+                let elapsed = dur.saturating_sub(rem);
+                self.step = elapsed.min(dur.saturating_sub(1)) as u8;
+            }
         }
 
         // Keep synced with owner zone
@@ -206,6 +222,9 @@ impl CompanionState {
             self.area_id = owner.area_id;
             self.x = owner.x + 1;
             self.y = owner.y;
+            self.walk_dest = None;
+            self.action = AC_IDLE;
+            self.step = 0;
         }
 
         // Teleport beside owner if too far away
@@ -213,6 +232,13 @@ impl CompanionState {
         if dist_owner > 12 {
             self.x = owner.x + 1;
             self.y = owner.y;
+            self.walk_dest = None;
+            self.action = AC_IDLE;
+            self.step = 0;
+            return msgs;
+        }
+
+        if self.action == AC_WALK {
             return msgs;
         }
 
@@ -355,11 +381,11 @@ impl CompanionState {
                     })
                 {
                     self.dir = dir_from_delta(nx - self.x, ny - self.y);
-                    self.x = nx;
-                    self.y = ny;
+                    self.walk_dest = Some((nx, ny));
                     let d = ticks_from_legacy(6);
                     self.action = AC_WALK;
                     self.duration = d as u8;
+                    self.step = 0;
                     self.action_end_tick = tick + d;
                     self.cooldown_until_tick = tick + ticks_from_legacy(7);
                     return msgs;
@@ -375,11 +401,11 @@ impl CompanionState {
                 })
             {
                 self.dir = dir_from_delta(nx - self.x, ny - self.y);
-                self.x = nx;
-                self.y = ny;
+                self.walk_dest = Some((nx, ny));
                 let d = ticks_from_legacy(6);
                 self.action = AC_WALK;
                 self.duration = d as u8;
+                self.step = 0;
                 self.action_end_tick = tick + d;
                 self.cooldown_until_tick = tick + ticks_from_legacy(7);
             }

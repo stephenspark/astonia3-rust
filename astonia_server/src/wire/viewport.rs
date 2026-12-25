@@ -268,14 +268,28 @@ impl ClientViewport {
                     // Client light scale: 1 = brightest .. 14 = darkest, 15 = black, 0 = unseen.
                     let dist = dx.abs().max(dy.abs());
                     let is_indoor = (t.flags & astonia_proto::MF_INDOORS) != 0;
-                    let dim = if is_indoor { 0 } else { outdoor_dim.clamp(0, 4) };
+                    // Indoors have subtle dungeon dimness (`dim = 3`) so lighting a torch visibly
+                    // illuminates caves, cellars, and corridors even with `no_fog_of_war` enabled.
+                    let dim = if is_indoor { 3 } else { outdoor_dim.clamp(0, 4) };
                     let light_radius = if no_fog_of_war {
                         36 + (player_light / 40).clamp(0, 8)
                     } else {
                         12 + (player_light / 35).clamp(0, 10)
                     };
-                    let player_glow = if dim > 0 && dist <= (4 + player_light / 45).clamp(4, 10) {
-                        dim
+                    let player_glow = if dim > 0 {
+                        if player_light >= 40 {
+                            let torch_r = (4 + player_light / 35).clamp(5, 11);
+                            if dist <= torch_r {
+                                let edge = (dist - (torch_r - 2)).max(0);
+                                (dim - edge).max(0)
+                            } else {
+                                0
+                            }
+                        } else if dist <= 2 {
+                            1
+                        } else {
+                            0
+                        }
                     } else {
                         0
                     };

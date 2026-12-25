@@ -164,6 +164,7 @@ pub(crate) fn handle_command(
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Founded clan '{nm}' (id={cid})!"
                                     ));
+                                    push_clan_card_sync(&mut sess.enc, store, ch);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -194,6 +195,7 @@ pub(crate) fn handle_command(
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Joined clan '{nm}'! (Clan Jewel bonus: +{bonus})"
                                     ));
+                                    push_clan_card_sync(&mut sess.enc, store, ch);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -211,6 +213,7 @@ pub(crate) fn handle_command(
                                 .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0));
                             World::recalc_char_stats(ch, rates, total);
                             sess.enc.push_text("You have left your clan.");
+                            push_clan_card_sync(&mut sess.enc, store, ch);
                         }
                     }
                     "deposit" if parts.len() >= 3 => {
@@ -233,6 +236,7 @@ pub(crate) fn handle_command(
                                             sess.enc.push_text(&format!(
                                                 "\u{00B0}c2Deposited {amt} Gold into Clan Vault (balance: {bal} Gold)."
                                             ));
+                                            push_clan_card_sync(&mut sess.enc, store, ch);
                                         }
                                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                                     }
@@ -255,6 +259,7 @@ pub(crate) fn handle_command(
                                             sess.enc.push_text(&format!(
                                                 "\u{00B0}c2Withdrew {amt} Gold from Clan Vault (balance: {bal} Gold)."
                                             ));
+                                            push_clan_card_sync(&mut sess.enc, store, ch);
                                         }
                                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                                     }
@@ -281,6 +286,7 @@ pub(crate) fn handle_command(
                                         sess.enc.push_text(&format!(
                                             "\u{00B0}c2Forged Clan Jewel #{jewels}/10 (-{jewel_cost}G)! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
                                         ));
+                                        push_clan_card_sync(&mut sess.enc, store, ch);
                                     }
                                     Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                                 }
@@ -302,6 +308,7 @@ pub(crate) fn handle_command(
                     }
                     _ => {
                         if let Some(ch) = sess.char_rec.as_ref() {
+                            push_clan_card_sync(&mut sess.enc, store, ch);
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("You are not in a clan. Use /clan create <name> or /clan join <name>.");
                             } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
@@ -581,6 +588,34 @@ pub(crate) fn handle_command(
                         ch.rest_y,
                         if sess.auto_loot { "ON" } else { "OFF" }
                     ));
+                    sess.enc.push_text(&format!(
+                        "#S{}|{cls}|{}|{}/{}|{}/{}|{}/{}|{}|{}|{}|{}/{}|{}|{}|{}|{}|{}|{}|{}|{}|{},{},{}|{}",
+                        ch.name.replace('|', " "),
+                        ch.level,
+                        ch.hp,
+                        ch.max_hp,
+                        ch.mana,
+                        ch.max_mana,
+                        ch.endurance,
+                        ch.max_endurance,
+                        ch.lifeshield,
+                        ch.gold,
+                        ch.bank_gold,
+                        ch.exp_used,
+                        ch.exp,
+                        crit,
+                        spell_crit,
+                        total_buff,
+                        bless_v,
+                        pot_v,
+                        clan_v,
+                        prof_v,
+                        comp_str.replace('|', " "),
+                        ch.rest_area,
+                        ch.rest_x,
+                        ch.rest_y,
+                        if sess.auto_loot { 1 } else { 0 }
+                    ));
                 }
             }
             "teleport" => {
@@ -621,6 +656,7 @@ pub(crate) fn handle_command(
             }
             "bank" => {
                 if let Some(ch) = sess.char_rec.as_ref() {
+                    sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                     sess.enc.push_text(&format!(
                         "\u{00B0}c5Bank Balance:\u{00B0}c0 {} Gold (carrying {} Gold). Use /deposit <n|all> or /withdraw <n|all>.",
                         ch.bank_gold, ch.gold
@@ -640,6 +676,7 @@ pub(crate) fn handle_command(
                         ch.gold -= amt;
                         ch.bank_gold = ch.bank_gold.saturating_add(amt);
                         let _ = store.save_character(ch);
+                        sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
                             "\u{00B0}c2Deposited {amt} Gold. Bank balance: {} Gold.",
                             ch.bank_gold
@@ -660,6 +697,7 @@ pub(crate) fn handle_command(
                         ch.bank_gold -= amt;
                         ch.gold = ch.gold.saturating_add(amt);
                         let _ = store.save_character(ch);
+                        sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
                             "\u{00B0}c2Withdrew {amt} Gold. Bank balance: {} Gold.",
                             ch.bank_gold
@@ -1161,4 +1199,28 @@ pub(crate) fn handle_command(
         }
     }
     Some((speaker, trimmed.to_string()))
+}
+
+fn push_clan_card_sync(
+    enc: &mut crate::wire::FrameEncoder,
+    store: &crate::db::SqliteStore,
+    ch: &crate::db::CharacterRecord,
+) {
+    const BASE_JEWEL_COST: u32 = 2500;
+    let clan_prof = ch.prof[astonia_proto::P_CLAN] as u32;
+    let disc_pct = (clan_prof * 2).min(40);
+    let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
+    if ch.clan_id == 0 {
+        enc.push_text(&format!("#C0||0|0|{jewel_cost}|"));
+    } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+        let members: Vec<String> = info.members.iter().map(|(n, _)| n.replace('|', " ")).collect();
+        enc.push_text(&format!(
+            "#C1|{}|{}|{}|{}|{}",
+            info.name.replace('|', " "),
+            info.vault_gold,
+            info.jewels,
+            jewel_cost,
+            members.join(", ")
+        ));
+    }
 }

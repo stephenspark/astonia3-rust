@@ -16,7 +16,6 @@ const MAPDX: usize = DIST * 2 + 1;
 const MAPDY: usize = DIST * 2 + 1;
 
 const LINEHEIGHT: i32 = 10;
-const SKLDY: i32 = 16;
 const SKLWIDTH: i32 = 145;
 
 const STV_EMPTYLINE: i32 = -1;
@@ -184,9 +183,7 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
         return -1;
     }
     // Exact rect hit-tests for Modern HUD Gold & Junk footer buttons
-    if crate::render_cfg().modern_hud != 0
-        && (crate::render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt > 0))
-    {
+    if crate::render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt > 0) {
         let ([bx0, by0, _, _], _, _) = crate::gui::layout::compute_modern_drawer_rects(
             view().XRES,
             view().YRES,
@@ -378,7 +375,7 @@ pub fn set_skltab() {
             }
         });
 
-        let skldy = if crate::render_cfg().modern_hud != 0 { 12 } else { SKLDY };
+        let skldy = 12;
         let skloff = with_gui_panel(|p| {
             p.skltab_cnt = use_cnt as i32;
             p.max_skloff = (p.skltab_cnt - skldy).max(0);
@@ -425,7 +422,7 @@ pub fn is_fkey_use_item(i: i32) -> i32 {
 
 pub fn get_skl_look(x: i32, y: i32) -> i32 {
     let p = gui_panel();
-    let (dy_up, dy_dn) = if crate::render_cfg().modern_hud != 0 { (5, 11) } else { (5, 5) };
+    let (dy_up, dy_dn) = (5, 11);
     GUI_BUFS.with_borrow(|bufs| {
         for b in BUT_SKL_BEG..=BUT_SKL_END {
             let i = (p.skloff as usize) + b - BUT_SKL_BEG;

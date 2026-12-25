@@ -1,11 +1,8 @@
 //! Questlog & Random Dungeon shrine display.
 //! Direct ABI-compatible port of `Astonia_3_Client/moac/questlog.c`.
 
-use crate::display::text::{dd_drawtext, dd_drawtext_break};
-use crate::gui::state::gui_colors;
 use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
 use crate::net::WORLD;
-use std::ffi::CString;
 use std::sync::Mutex;
 
 const QLF_REPEATABLE: u32 = 1 << 0;
@@ -15,9 +12,6 @@ const MAXQUEST: usize = 100;
 const QF_OPEN: u8 = 1;
 const QF_DONE: u8 = 2;
 const MAXSHRINE: usize = 256;
-
-const DD_CENTER: i32 = 1;
-const DD_RIGHT: i32 = 2;
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -782,234 +776,12 @@ static STATE: Mutex<QuestState> = Mutex::new(QuestState {
     questonscreen: [-1; 10],
 });
 
-fn draw_text(sx: i32, sy: i32, color: u16, flags: i32, text: &str) -> i32 {
-    let cs = CString::new(text).unwrap_or_default();
-    dd_drawtext(sx, sy, color, flags, cs.as_ptr())
-}
-
-fn draw_text_break(x: i32, y: i32, breakx: i32, color: u16, flags: i32, text: &str) -> i32 {
-    let cs = CString::new(text).unwrap_or_default();
-    dd_drawtext_break(x, y, breakx, color, flags, cs.as_ptr())
-}
-
 fn questproz(cnt: u8) -> i32 {
     let mut val = 100.0f32;
     for _ in 0..cnt {
         val *= 0.825;
     }
     val as i32
-}
-
-fn draw_shrine_row(
-    y: i32,
-    label: &str,
-    values: &[i16],
-    bit_offset: usize,
-    used: &[u32; 8],
-    continuity: i16,
-    gray: u16,
-) {
-    let mut x = draw_text(10, y, gray, 0, label);
-    for (n, &val) in values.iter().enumerate().skip(1) {
-        let m = n + bit_offset;
-        let idx = m / 32;
-        let bit = 1u32 << (m & 31);
-        if (used[idx] & bit) != 0 {
-            x = draw_text(x, y, gray, 0, "- ");
-        } else if val < continuity {
-            let s = format!("{val} ");
-            x = draw_text(x, y, gray, 0, &s);
-        }
-    }
-}
-
-pub fn do_display_random() -> i32 {
-    const INDEC: [i16; 10] = [0, 11, 24, 38, 43, 57, 64, 76, 83, 96];
-    const BRIBES: [i16; 10] = [0, 15, 22, 34, 48, 54, 67, 78, 86, 93];
-    const WELDING: [i16; 10] = [0, 18, 27, 32, 46, 52, 62, 72, 81, 98];
-    const EDGE: [i16; 10] = [0, 13, 26, 36, 42, 59, 66, 74, 88, 91];
-    const KINDNESS: [i16; 3] = [0, 21, 55];
-    const JOBLESS: [i16; 6] = [0, 20, 45, 61, 82, 97];
-    const SECURITY: [i16; 9] = [0, 10, 29, 41, 58, 69, 75, 85, 94];
-
-    let (used, continuity, white, gray) = (
-        WORLD.with_borrow(|w| w.shrine.used),
-        WORLD.with_borrow(|w| w.shrine.continuity as i16),
-        gui_colors().white,
-        gui_colors().gray,
-    );
-
-    let mut y = 55;
-    draw_text((10 + 204) / 2, y, white, DD_CENTER, "Random Dungeon");
-    y += 24;
-
-    draw_text(10, y, gray, 0, &format!("Continuity: {continuity}"));
-    y += 12;
-
-    draw_shrine_row(y, "Indecisiveness: ", &INDEC, 0, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "Bribes: ", &BRIBES, 10, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "Welding: ", &WELDING, 20, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "LOE: ", &EDGE, 30, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "Kindness: ", &KINDNESS, 40, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "Security: ", &SECURITY, 53, &used, continuity, gray);
-    y += 12;
-    draw_shrine_row(y, "Jobless: ", &JOBLESS, 63, &used, continuity, gray);
-    y += 12;
-
-    let x = draw_text(10, y, gray, 0, "Vitality: ");
-    if (used[50 / 32] & (1 << (50 & 31))) != 0 {
-        draw_text(x, y, gray, 0, "- ");
-    } else if 30 < continuity {
-        draw_text(x, y, gray, 0, "30");
-    }
-    y += 12;
-
-    let x = draw_text(10, y, gray, 0, "Death: ");
-    if (used[51 / 32] & (1 << (51 & 31))) != 0 {
-        draw_text(x, y, gray, 0, "- ");
-    } else if 37 < continuity {
-        draw_text(x, y, gray, 0, "37");
-    }
-    y += 12;
-
-    let x = draw_text(10, y, gray, 0, "Braveness: ");
-    if (used[52 / 32] & (1 << (52 & 31))) != 0 {
-        draw_text(x, y, gray, 0, "- ");
-    } else if 51 < continuity {
-        draw_text(x, y, gray, 0, "51");
-    }
-    y += 24;
-
-    draw_text_break(
-        10,
-        y,
-        204,
-        gray,
-        0,
-        "Only shrines in dungeons you have already solved (used the continuity shrine), but not yet used, are shown. The continuity shrine shown is the first one you haven't used yet.",
-    )
-}
-
-pub fn do_display_questlog(nr: i32) -> i32 {
-    let mut need_fetch = false;
-    let sorted = {
-        let mut st = STATE.lock().unwrap();
-        if !st.questinit {
-            let count = QUESTLOG.len();
-            for (n, slot) in st.questlist.iter_mut().enumerate().take(count) {
-                *slot = n;
-            }
-            st.questlist[..count].sort_by(|&a, &b| {
-                QUESTLOG[b]
-                    .minlevel
-                    .cmp(&QUESTLOG[a].minlevel)
-                    .then_with(|| QUESTLOG[b].maxlevel.cmp(&QUESTLOG[a].maxlevel))
-                    .then_with(|| a.cmp(&b))
-            });
-            st.questinit = true;
-        }
-        if !st.havequest {
-            st.havequest = true;
-            need_fetch = true;
-        }
-        st.questlist
-    };
-
-    if need_fetch {
-        cmd_getquestlog();
-    }
-
-    if nr == 10 {
-        return do_display_random();
-    }
-
-    let off = (nr - 1) * 9;
-    let mut onscreen = [-1i32; 10];
-    let (white, gray, lightblue) = (gui_colors().white, gui_colors().gray, gui_colors().lightblue);
-
-    let mut y = 55;
-    let mut cnt = 0i32;
-
-    for pass in 0..2 {
-        for &n in &sorted[..QUESTLOG.len()] {
-            let q = WORLD.with_borrow(|w| w.quest[n]);
-            let qflags = q.flags();
-            let qdone = q.done();
-            let entry = &QUESTLOG[n];
-
-            let show =
-                (pass == 0 && qflags == QF_OPEN && qdone < 10) || (pass == 1 && qflags == QF_DONE);
-            if !show {
-                continue;
-            }
-
-            if cnt >= off {
-                if (entry.flags & QLF_REPEATABLE) != 0 && (qflags & QF_DONE) != 0 && qdone < 10 {
-                    draw_text(200, y, lightblue, DD_RIGHT, "Re-Open");
-                }
-                if (entry.flags & QLF_XREPEAT) != 0 && (qflags & QF_DONE) != 0 {
-                    draw_text(200, y, gray, DD_RIGHT, "(Junk Item)");
-                }
-                draw_text(10, y, white, 0, &format!("Quest: {}", entry.name));
-                y += 10;
-
-                draw_text(10, y, gray, 0, &format!("From: {} in {}.", entry.giver, entry.area));
-                y += 10;
-
-                let status = if (qflags & QF_DONE) != 0 { "Done" } else { "Open" };
-                if (entry.flags & (QLF_REPEATABLE | QLF_XREPEAT)) != 0 {
-                    let plural = if qdone != 1 { "s" } else { "" };
-                    draw_text(
-                        10,
-                        y,
-                        gray,
-                        0,
-                        &format!(
-                            "Done: {} time{} ({}% exp). {}.",
-                            qdone,
-                            plural,
-                            questproz(qdone),
-                            status
-                        ),
-                    );
-                } else {
-                    draw_text(
-                        10,
-                        y,
-                        gray,
-                        0,
-                        &format!("Done: {qdone} time. (not repeatable). {status}."),
-                    );
-                }
-                y += 20;
-            }
-
-            let slot = cnt - off;
-            if (0..10).contains(&slot) {
-                onscreen[slot as usize] = n as i32;
-            }
-            cnt += 1;
-            if cnt >= off + 9 {
-                break;
-            }
-        }
-        if cnt >= off + 9 {
-            break;
-        }
-    }
-
-    if cnt == 0 {
-        y += 50;
-        y = draw_text((10 + 202) / 2, y, white, DD_CENTER, "Your questlog is empty.");
-    }
-
-    STATE.lock().unwrap().questonscreen = onscreen;
-    y
 }
 
 pub fn quest_select(nr: i32) {
@@ -1132,6 +904,24 @@ pub fn get_quest_page_snapshot(page: i32, per_page: usize) -> QuestPageSnapshot 
     }
     STATE.lock().unwrap().questonscreen = onscreen;
     QuestPageSnapshot { total_pages, reopen_mask, cards }
+}
+
+/// Returns up to `max_items` currently open quests as `(name, "Giver · Area")` pairs
+/// for the compact HUD quest tracker.
+pub fn get_active_quest_tracker(max_items: usize) -> Vec<(String, String)> {
+    let sorted = ensure_quest_init_and_fetch();
+    let mut out = Vec::with_capacity(max_items);
+    for &n in &sorted[..QUESTLOG.len()] {
+        if out.len() >= max_items {
+            break;
+        }
+        let q = WORLD.with_borrow(|w| w.quest[n]);
+        if q.flags() == QF_OPEN && q.done() < 10 {
+            let entry = &QUESTLOG[n];
+            out.push((entry.name.trim().to_string(), format!("{} - {}", entry.giver, entry.area)));
+        }
+    }
+    out
 }
 
 pub fn get_shrine_snapshot() -> ShrineSnapshot {

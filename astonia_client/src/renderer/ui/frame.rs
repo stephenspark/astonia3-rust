@@ -7,9 +7,30 @@ impl WgpuRenderer {
         self.pending_shot = Some(path);
     }
 
+    pub fn begin_cursor_item(&mut self) {
+        self.citem_batch_start = Some(self.batches.len());
+    }
+
+    pub fn end_cursor_item(&mut self) {
+        if let Some(start) = self.citem_batch_start.take() {
+            let end = self.batches.len();
+            if end > start {
+                self.citem_batch_range = Some((start, end));
+            }
+        }
+    }
+
     pub unsafe fn present(&mut self) {
         self.update_fps();
         self.render_popups_and_overlay();
+        // Promote held cursor item batches strictly to the very top of the UI pass so
+        // shift-clicked items never tuck behind HUD drawers, globes, or modals.
+        if let Some((s, e)) = self.citem_batch_range.take() {
+            if s >= self.world_batch_end && s < e && e <= self.batches.len() {
+                let tail: Vec<DrawBatch> = self.batches.drain(s..e).collect();
+                self.batches.extend(tail);
+            }
+        }
         self.submit_frame();
     }
 
@@ -284,21 +305,6 @@ impl WgpuRenderer {
         };
         self.queue.write_buffer(&self.targets.u_world_post, 0, bytemuck::bytes_of(&wp_u));
 
-        // Append crisp world-overlay unit bars to main vertex/batch lists so Pass 5 draws them seamlessly
-        let overlay_batch_start = self.batches.len();
-        if has_world && !self.overlay_batches.is_empty() && !self.tuning.photo_mode {
-            let base_v = self.verts.len() as u32;
-            self.verts.extend_from_slice(&self.overlay_verts);
-            for b in &self.overlay_batches {
-                self.batches.push(DrawBatch {
-                    tex_key: b.tex_key,
-                    blend: b.blend,
-                    scissor: b.scissor,
-                    start_vert: base_v + b.start_vert,
-                    vert_count: b.vert_count,
-                });
-            }
-        }
         self.last_batch_count = self.batches.len();
 
         // Grow GPU vertex buffers if needed
@@ -456,7 +462,6 @@ impl WgpuRenderer {
                         }
                     })
                 }
-                TexKey::BmpFont(idx) => self.bmp_fonts[idx].as_ref().map(|t| &t.bg_nearest),
                 TexKey::TtfFont(idx) => self.ttf_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginFont(idx) => self.login_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginBg => self.login_bg.as_ref().map(|t| &t.bg_linear),
@@ -486,7 +491,7 @@ impl WgpuRenderer {
         };
 
         let world_end = if has_world {
-            self.world_batch_end.min(overlay_batch_start)
+            self.world_batch_end.min(self.batches.len())
         } else {
             self.batches.len()
         };
@@ -740,7 +745,7 @@ impl WgpuRenderer {
             }
         }
 
-        // Pass 5: Crisp Native-Res World Unit Bars + Classic HUD + GPU Minimap + Frosted-Glass F12 Panel
+        // Pass 5: Modern HUD + World Plates + GPU Minimap + Frosted-Glass F12 Panel
         if has_world && !self.tuning.photo_mode && world_end < self.batches.len() {
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("hud_and_overlay"),
@@ -756,31 +761,8 @@ impl WgpuRenderer {
             rp.set_vertex_buffer(0, self.vbuf.slice(..));
             let mut cur_blend: Option<BlendKind> = None;
 
-            // Draw crisp native unit bars first (behind HUD/minimap/F12)
-            for b in &self.batches[overlay_batch_start..] {
-                let Some(bg) = resolve_bg(b.tex_key) else {
-                    continue;
-                };
-                if cur_blend != Some(b.blend) {
-                    match b.blend {
-                        BlendKind::Alpha | BlendKind::Refract => rp.set_pipeline(&self.pipes.alpha),
-                        BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
-                        BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
-                    }
-                    rp.set_bind_group(
-                        1,
-                        if b.blend == BlendKind::Refract { bg_water_cur } else { bg_scene_cur },
-                        &[],
-                    );
-                    cur_blend = Some(b.blend);
-                }
-                rp.set_scissor_rect(b.scissor[0], b.scissor[1], b.scissor[2], b.scissor[3]);
-                rp.set_bind_group(0, bg, &[]);
-                rp.draw(b.start_vert..b.start_vert + b.vert_count, 0..1);
-            }
-
-            // Draw HUD, Minimap, Popups, and Frosted-Glass F12 panel
-            for b in &self.batches[world_end..overlay_batch_start] {
+            // Draw HUD, World Plates, Minimap, Popups, and Frosted-Glass F12 panel
+            for b in &self.batches[world_end..] {
                 let Some(bg) = resolve_bg(b.tex_key) else {
                     continue;
                 };

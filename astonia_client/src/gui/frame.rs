@@ -2,9 +2,7 @@
 //! Direct ABI-compatible port of `display()` in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::window::{view, with_dd_stats};
-use crate::gui::state::{
-    gui_cfg, gui_colors, gui_is_alt_down, gui_panel, input, with_gui_panel, GUI_BUFS, GUI_RT,
-};
+use crate::gui::state::{gui_colors, gui_is_alt_down, gui_panel, input, with_gui_panel, GUI_RT};
 use crate::net::{player_state, vitals, CON, NET, SYNC, WORLD};
 use crate::{
     hd_begin_world_pass, hd_draw_frosted_panel, hd_end_world_pass, hd_hud_poll_action,
@@ -22,9 +20,8 @@ use crate::game::display_list::{DL_STATS, TARGET_LOCK};
 use crate::game::overlays::display_game;
 use crate::gui::cmd::CMD_STATE;
 use crate::gui::hud::{
-    display_exp, display_game_special, display_gold, display_military, display_mode,
-    display_mouseover, display_rage, display_screen, display_selfspells, display_text,
-    gui_rank_name, hd_smart_interact,
+    display_game_special, display_gold, display_screen, display_text, gui_rank_name,
+    hd_smart_interact,
 };
 use crate::gui::layout::{gui_get_modern_drawer_rects, gui_update_top_layout};
 use crate::gui::math::{mil_rank, trans_date};
@@ -33,7 +30,10 @@ use crate::gui::panels::{
     display_scrollbars, display_skill, display_wear,
 };
 use crate::gui::popups::{display_color, display_teleport, display_tutor};
-use crate::net::protocol::{cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp};
+use crate::net::protocol::{
+    cmd_some_spell, cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp, CL_BALL, CL_BLESS,
+    CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE, CL_WARCRY,
+};
 use crate::net::server_effects::find_cn_ceffect;
 
 const DIST: usize = crate::net::server_map::DIST;
@@ -45,11 +45,7 @@ const V_HP: usize = 0;
 const V_ENDURANCE: usize = 1;
 const V_MANA: usize = 2;
 
-const DOT_MTL: usize = 10;
-const DOT_MBR: usize = 11;
-
 const DD_CENTER: i32 = 1;
-const DD_LEFT: i32 = 0;
 const DD_LARGE: i32 = 0;
 const DD_SMALL: i32 = 8;
 const DD_FRAME: i32 = 16;
@@ -161,17 +157,12 @@ pub fn display() {
 
         dd_push_clip();
         crate::with_render_cfg(|c| c.highlight_all = gui_is_alt_down());
-        if crate::render_cfg().widescreen != 0 || crate::render_cfg().modern_hud != 0 {
-            dd_more_clip(
-                -view().x_offset,
-                -view().y_offset,
-                view().XRES - view().x_offset,
-                view().YRES - view().y_offset,
-            );
-        } else {
-            let (tl, br) = GUI_BUFS.with_borrow(|b| (b.dot_vec[DOT_MTL], b.dot_vec[DOT_MBR]));
-            dd_more_clip(tl.x, tl.y, br.x, br.y);
-        }
+        dd_more_clip(
+            -view().x_offset,
+            -view().y_offset,
+            view().XRES - view().x_offset,
+            view().YRES - view().y_offset,
+        );
         hd_begin_world_pass(view().x_offset, view().y_offset);
         display_game();
         hd_end_world_pass();
@@ -243,9 +234,59 @@ pub fn display() {
                 cmd_text(cs.as_ptr());
             }
         }
+        if let Some((op, is_rclick)) = crate::hd_poll_spell_cast() {
+            let cur_armed = crate::hd_armed_spell();
+            match op {
+                CL_FIREBALL => {
+                    if is_rclick {
+                        // Right-click Fireball slot: cast Fire Ring centered on self
+                        crate::hd_set_armed_spell(None);
+                        cmd_some_spell(
+                            CL_FIREBALL as i32,
+                            player_state().originx,
+                            player_state().originy,
+                            0,
+                        );
+                    } else if cur_armed == Some(CL_FIREBALL) {
+                        crate::hd_set_armed_spell(None);
+                    } else {
+                        crate::hd_set_armed_spell(Some(CL_FIREBALL));
+                    }
+                }
+                CL_BALL => {
+                    if is_rclick {
+                        // Right-click Lightning Ball slot: quick-cast at locked target if any
+                        let tl = TARGET_LOCK.get();
+                        if tl.kind == 1 && tl.cn != 0 {
+                            crate::hd_set_armed_spell(None);
+                            cmd_some_spell(CL_BALL as i32, 0, 0, tl.cn as i32);
+                        } else {
+                            crate::hd_set_armed_spell(Some(CL_BALL));
+                        }
+                    } else if cur_armed == Some(CL_BALL) {
+                        crate::hd_set_armed_spell(None);
+                    } else {
+                        crate::hd_set_armed_spell(Some(CL_BALL));
+                    }
+                }
+                CL_BLESS | CL_HEAL => {
+                    if is_rclick || cur_armed == Some(op) {
+                        // Right-click or second click on Bless/Heal: immediate self-cast
+                        crate::hd_set_armed_spell(None);
+                        cmd_some_spell(op as i32, 0, 0, 0);
+                    } else {
+                        crate::hd_set_armed_spell(Some(op));
+                    }
+                }
+                _ => {
+                    crate::hd_set_armed_spell(None);
+                    cmd_some_spell(op as i32, 0, 0, 0);
+                }
+            }
+        }
 
         // Sync Modern HUD stats, buffs & chat lines
-        if crate::render_cfg().modern_hud != 0 {
+        {
             let mut hh = 0i32;
             let mut mm = 0i32;
             let (cn_self, plv) = WORLD.with_borrow(|w| {
@@ -374,6 +415,123 @@ pub fn display() {
                 fk_spr(fk[2]),
                 fk_spr(fk[3]),
             ]);
+
+            // Sync clickable Spell & Ability Hotbar for skills this character actually knows
+            let mana = vitals().mana;
+            let shield_on = vitals().lifeshield > 0;
+            let spell_defs = [
+                (
+                    33,
+                    CL_FIREBALL,
+                    "A1",
+                    "Fire",
+                    "Fireball [Alt+1] — 3 MP (L-Click: Aim · R-Click: Fire Ring)",
+                    3,
+                    false,
+                    [0.98, 0.44, 0.22, 1.0],
+                ),
+                (
+                    32,
+                    CL_BALL,
+                    "A2",
+                    "Bolt",
+                    "Lightning Ball [Alt+2] — 2 MP (L-Click: Aim · R-Click: Locked)",
+                    2,
+                    false,
+                    [0.44, 0.78, 1.0, 1.0],
+                ),
+                (
+                    32,
+                    CL_FLASH,
+                    "A3",
+                    "Flash",
+                    "Lightning Flash [Alt+3] — 3 MP (Instant AoE Chain)",
+                    3,
+                    false,
+                    [0.54, 0.86, 1.0, 1.0],
+                ),
+                (
+                    30,
+                    CL_FREEZE,
+                    "A4",
+                    "Freeze",
+                    "Freeze [Alt+4] — 2 MP (Instant AoE Slow)",
+                    2,
+                    fr_sec > 0,
+                    [0.46, 0.90, 0.98, 1.0],
+                ),
+                (
+                    31,
+                    CL_MAGICSHIELD,
+                    "A5",
+                    "Shield",
+                    "Magic Shield [Alt+5] — 1+ MP (Instant Self Absorb)",
+                    1,
+                    shield_on,
+                    [0.72, 0.56, 1.0, 1.0],
+                ),
+                (
+                    28,
+                    CL_BLESS,
+                    "A6",
+                    "Bless",
+                    "Bless [Alt+6] — 2 MP (L-Click: Target · 2x/R-Click: Self)",
+                    2,
+                    bl_sec > 0,
+                    [0.96, 0.78, 0.34, 1.0],
+                ),
+                (
+                    29,
+                    CL_HEAL,
+                    "A7",
+                    "Heal",
+                    "Heal [Alt+7] — 2+ MP (L-Click: Target · 2x/R-Click: Self)",
+                    2,
+                    false,
+                    [0.36, 0.88, 0.54, 1.0],
+                ),
+                (
+                    20,
+                    CL_WARCRY,
+                    "A8",
+                    "Warcry",
+                    "Warcry [Alt+8] — Instant AoE Stun & Weaken",
+                    0,
+                    false,
+                    [0.96, 0.34, 0.34, 1.0],
+                ),
+                (
+                    11,
+                    CL_PULSE,
+                    "A9",
+                    "Pulse",
+                    "Pulse [Alt+9] — 4 MP (Instant Shockwave)",
+                    4,
+                    false,
+                    [0.78, 0.52, 0.98, 1.0],
+                ),
+            ];
+            let spell_slots: Vec<crate::renderer::SpellBarSlot> = spell_defs
+                .into_iter()
+                .filter(|(sk, ..)| vals[0][*sk] > 0)
+                .map(|(_, opcode, key_hint, short_name, tooltip, cost, active, accent)| {
+                    crate::renderer::SpellBarSlot {
+                        opcode,
+                        key_hint: key_hint.to_string(),
+                        short_name: short_name.to_string(),
+                        tooltip: tooltip.to_string(),
+                        can_afford: mana >= cost,
+                        active,
+                        accent,
+                    }
+                })
+                .collect();
+            crate::hd_set_spell_bar(spell_slots);
+            crate::hd_set_map_and_quests(
+                player_state().originx,
+                player_state().originy,
+                crate::questlog::get_active_quest_tracker(3),
+            );
             dd_sync_modern_chat();
         }
 
@@ -381,23 +539,7 @@ pub fn display() {
         if gui_panel().show_look != 0 {
             display_look();
         }
-        if crate::render_cfg().modern_hud == 0 {
-            display_wear();
-            display_inventory();
-            if CON.with_borrow(|c| c.cnt != 0) {
-                display_container();
-            } else {
-                display_skill();
-            }
-            display_scrollbars();
-            display_text();
-            display_gold();
-            display_mode();
-            display_selfspells();
-            display_exp();
-            display_military();
-            display_rage();
-        } else {
+        {
             let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
             let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
             let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
@@ -502,69 +644,6 @@ pub fn display() {
         display_tutor();
         display_citem();
 
-        if crate::render_cfg().modern_hud == 0 {
-            let mut buf = [0u8; 64];
-            if gui_cfg().display_vc != 0 {
-                let mut w = &mut buf[..63];
-                let mv = SYNC.with_borrow(|s| s.mirror);
-                let _ = write!(w, "Mirror {mv}");
-                let l = 63 - w.len();
-                buf[l] = 0;
-                dd_drawtext(
-                    650,
-                    5 - view().y_offset,
-                    0xffff,
-                    DD_SMALL | DD_FRAME,
-                    buf.as_ptr() as *const c_char,
-                );
-
-                let mut w = &mut buf[..63];
-                let _ = write!(
-                    w,
-                    "gui_cfg().skip={:3.0}%",
-                    100.0 * gui_cfg().skip as f64 / gui_cfg().tota as f64
-                );
-                let l = 63 - w.len();
-                buf[l] = 0;
-                dd_drawtext(
-                    650,
-                    15 - view().y_offset,
-                    0xffff,
-                    DD_SMALL | DD_LEFT | DD_FRAME,
-                    buf.as_ptr() as *const c_char,
-                );
-
-                let mut w = &mut buf[..63];
-                let _ = write!(
-                    w,
-                    "gui_cfg().idle={:3.0}%",
-                    100.0 * gui_cfg().idle as f64 / gui_cfg().tota as f64
-                );
-                let l = 63 - w.len();
-                buf[l] = 0;
-                dd_drawtext(
-                    650,
-                    25 - view().y_offset,
-                    0xffff,
-                    DD_SMALL | DD_LEFT | DD_FRAME,
-                    buf.as_ptr() as *const c_char,
-                );
-            } else {
-                let mut w = &mut buf[..63];
-                let mv = SYNC.with_borrow(|s| s.mirror);
-                let _ = write!(w, "Mirror {mv}");
-                let l = 63 - w.len();
-                buf[l] = 0;
-                dd_drawtext(
-                    650,
-                    15 - view().y_offset,
-                    0xffff,
-                    DD_SMALL | DD_FRAME,
-                    buf.as_ptr() as *const c_char,
-                );
-            }
-        }
-
         PERF.with_borrow_mut(|perf| {
             let pt = &mut perf.perf_text;
             let mut pw = &mut pt[..255];
@@ -660,9 +739,7 @@ pub fn display() {
         dls.csprite_cnt = 0;
         DL_STATS.set(dls);
 
-        if crate::render_cfg().modern_hud == 0 {
-            display_mouseover();
-        } else if let Some(tip) = crate::gui::tooltip::poll_active_tooltip() {
+        if let Some(tip) = crate::gui::tooltip::poll_active_tooltip() {
             let (ax, ay) = crate::gui::tooltip::forced_hover_anchor().unwrap_or((
                 (input().mousex + view().x_offset) as f32,
                 (input().mousey + view().y_offset) as f32,

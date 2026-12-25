@@ -18,8 +18,8 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::atlas::{AtlasRegion, SpriteAtlas};
 use crate::font::{
-    self, TtfGlyphInfo, BMP_ATLAS_H, BMP_ATLAS_W, BMP_CELL, DDT, DD_BIG, DD_CENTER, DD_FRAME,
-    DD_RIGHT, DD_SHADE, DD_SMALL, TTF_ATLAS_H, TTF_ATLAS_W, TTF_CELL_H, TTF_CELL_W, TTF_COLS,
+    self, TtfGlyphInfo, DDT, DD_BIG, DD_CENTER, DD_FRAME, DD_RIGHT, DD_SHADE, DD_SMALL,
+    TTF_ATLAS_H, TTF_ATLAS_W, TTF_CELL_H, TTF_CELL_W, TTF_COLS,
 };
 use crate::particles::{GpuParticle, GpuParticleSpawner, ParticleSimUniforms, MAX_GPU_PARTICLES};
 use crate::upscale::{self, HdApix, PngDiskCache};
@@ -146,7 +146,6 @@ enum TexKey {
     White,
     Atlas(usize),
     Sprite(usize),
-    BmpFont(usize),
     TtfFont(usize),
     LoginFont(usize),
     LoginBg,
@@ -393,6 +392,17 @@ pub struct HotkeySlotInfo {
     pub active: bool,
 }
 
+#[derive(Clone, Debug)]
+pub struct SpellBarSlot {
+    pub opcode: u8,
+    pub key_hint: String,
+    pub short_name: String,
+    pub tooltip: String,
+    pub can_afford: bool,
+    pub active: bool,
+    pub accent: [f32; 4],
+}
+
 #[derive(Clone, Debug, Default)]
 struct ModernHudState {
     hp: i32,
@@ -501,7 +511,6 @@ pub struct WgpuRenderer {
     atlas: SpriteAtlas,
     sprites: Vec<SpriteSlot>,
     png_cache: PngDiskCache,
-    bmp_fonts: [Option<GpuTex>; 9],
     ttf_fonts: [TtfSlot; 4],
     login_fonts: [TtfSlot; 2],
     login_bg: Option<GpuTex>,
@@ -526,7 +535,6 @@ pub struct WgpuRenderer {
     ui_portrait_frame: Option<GpuTex>,
     ui_teleport_map: Option<GpuTex>,
     fkey_tex: [(i32, Option<GpuTex>); 4],
-    bmp_fonts_ready: bool,
     ttf_fonts_ready: bool,
     login_assets_ready: bool,
 
@@ -563,13 +571,11 @@ pub struct WgpuRenderer {
     shake_mag: f32,
     minimap_dots: Vec<MinimapDot>,
 
-    // Per-frame batch buffers (world+HUD, water reflections, crisp world overlay unit bars)
+    // Per-frame batch buffers (world+HUD and water reflections)
     verts: Vec<QuadVertex>,
     batches: Vec<DrawBatch>,
     water_verts: Vec<QuadVertex>,
     water_batches: Vec<DrawBatch>,
-    overlay_verts: Vec<QuadVertex>,
-    overlay_batches: Vec<DrawBatch>,
     last_batch_count: usize,
 
     // Timing, popups, FPS & RPG session telemetry
@@ -604,6 +610,16 @@ pub struct WgpuRenderer {
     is_admin: bool,
     actions_tab: usize,
     pending_slash_cmd: Option<(String, bool)>,
+    spell_bar: Vec<SpellBarSlot>,
+    pending_spell_cast: Option<(u8, bool)>,
+    armed_spell: Option<u8>,
+    citem_batch_start: Option<usize>,
+    citem_batch_range: Option<(usize, usize)>,
+    zone_map_open: bool,
+    player_coords: (i32, i32),
+    quest_tracker_collapsed: bool,
+    active_quests: Vec<(String, String)>,
+    info_card: Option<ui::cards::InfoCard>,
     companion: ui::companion::CompanionUiState,
 }
 

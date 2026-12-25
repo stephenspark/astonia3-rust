@@ -1,12 +1,7 @@
-//! GPU Font Atlases: classic Astonia RLE bitmap font atlases (default)
-//! + cross-platform antialiased TrueType glyph atlases via pure-Rust `fontdue`.
+//! Cross-platform antialiased TrueType glyph atlases via pure-Rust `fontdue`
+//! and legacy font metric helpers.
 
-pub use crate::display::window::dd_fonts;
 pub use crate::font_data::{fonta, fontb, fontc, DdFont};
-
-pub const BMP_CELL: u32 = 16;
-pub const BMP_ATLAS_W: u32 = BMP_CELL * 16;
-pub const BMP_ATLAS_H: u32 = BMP_CELL * 8;
 
 pub const TTF_CELL_W: u32 = 48;
 pub const TTF_CELL_H: u32 = 52;
@@ -38,48 +33,6 @@ pub unsafe fn char_dim(font_idx: usize, ch: u8) -> i32 {
     } else {
         0
     }
-}
-
-pub unsafe fn rasterize_bmp_font(font: *const DdFont) -> Vec<u8> {
-    let aw = BMP_ATLAS_W as usize;
-    let ah = BMP_ATLAS_H as usize;
-    let mut pixels = vec![0u8; aw * ah * 4];
-    if font.is_null() {
-        return pixels;
-    }
-
-    for c in 32usize..127usize {
-        let mut raw = (*font.add(c)).raw;
-        if raw.is_null() {
-            continue;
-        }
-        let cx = (c % 16) * BMP_CELL as usize;
-        let cy = (c / 16) * BMP_CELL as usize;
-        let mut x: usize = 0;
-        let mut y: usize = 0;
-
-        while *raw != 255 {
-            if *raw == 254 {
-                y += 1;
-                x = 0;
-                raw = raw.add(1);
-                if y >= BMP_CELL as usize {
-                    break;
-                }
-                continue;
-            }
-            x += *raw as usize;
-            raw = raw.add(1);
-            if x < BMP_CELL as usize && y < BMP_CELL as usize {
-                let idx = ((cy + y) * aw + (cx + x)) * 4;
-                pixels[idx] = 255;
-                pixels[idx + 1] = 255;
-                pixels[idx + 2] = 255;
-                pixels[idx + 3] = 255;
-            }
-        }
-    }
-    pixels
 }
 
 #[derive(Copy, Clone, Default)]

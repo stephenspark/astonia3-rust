@@ -404,10 +404,7 @@ impl WgpuRenderer {
     }
 
     pub(super) unsafe fn render_companion_frame(&mut self, sc: [u32; 4]) {
-        if crate::render_cfg().modern_hud == 0
-            || self.tuning.photo_mode
-            || self.world_batch_end == 0
-        {
+        if self.tuning.photo_mode || self.world_batch_end == 0 {
             self.companion.popover = CompanionPopover::None;
             return;
         }

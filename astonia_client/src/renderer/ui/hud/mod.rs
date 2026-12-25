@@ -7,6 +7,72 @@ mod hotkeys;
 mod plates;
 
 impl WgpuRenderer {
+    pub fn toggle_zone_map(&mut self) {
+        self.zone_map_open = !self.zone_map_open;
+    }
+
+    pub fn close_zone_map(&mut self) -> bool {
+        if self.zone_map_open {
+            self.zone_map_open = false;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn set_map_and_quests(&mut self, px: i32, py: i32, active_quests: Vec<(String, String)>) {
+        self.player_coords = (px, py);
+        self.active_quests = active_quests;
+    }
+
+    pub(in crate::renderer) fn radar_rect(&self) -> [f32; 4] {
+        let size = 112.0f32;
+        [self.log_w as f32 - size - 12.0, 58.0, size, size]
+    }
+
+    pub(in crate::renderer) fn zone_map_rect(&self) -> [f32; 4] {
+        let w = 336.0f32.min((self.log_w as f32 - 32.0).max(280.0));
+        let h = 368.0f32.min((self.log_h as f32 - 48.0).max(300.0));
+        let x = ((self.log_w as f32 - w) * 0.5).floor();
+        let y = ((self.log_h as f32 - h) * 0.44).clamp(24.0, 64.0).floor();
+        [x, y, w, h]
+    }
+
+    /// Compact right-edge pinned quest tracker directly below the corner radar.
+    /// Hidden automatically whenever a right-hand drawer, Help/Questlog, or F12 is open.
+    pub(in crate::renderer) fn quest_tracker_rect(&self) -> Option<[f32; 4]> {
+        let rc = crate::render_cfg();
+        if self.tuning.photo_mode
+            || !self.in_game_frame
+            || rc.drawer_mode != 0
+            || rc.show_overlay != 0
+            || self.hud_state.con_cnt > 0
+            || crate::gui::state::gui_panel().display_help != 0
+            || crate::gui::state::gui_panel().display_quest != 0
+        {
+            return None;
+        }
+        if self.active_quests.is_empty() && self.hud_state.level > 5 {
+            return None;
+        }
+        let w = 184.0f32;
+        let x = (self.log_w as f32 - w - 12.0).max(8.0);
+        let y = if self.tuning.show_minimap { 190.0 } else { 44.0 };
+        let h = if self.quest_tracker_collapsed {
+            22.0
+        } else if self.active_quests.is_empty() {
+            46.0
+        } else {
+            26.0 + self.active_quests.len().min(3) as f32 * 28.0 + 4.0
+        };
+        // Keep clear of the bottom-right nav strip
+        let nav = self.nav_strip_rect();
+        if y + h > nav[1] - 8.0 {
+            return None;
+        }
+        Some([x, y, w, h])
+    }
+
     pub fn push_world_label(
         &mut self,
         scrx: f32,
@@ -374,9 +440,174 @@ impl WgpuRenderer {
                 my + size + 14.0,
                 [0.88, 0.80, 0.64, 0.90],
                 sc,
-                "Ctrl+M to hide",
+                "Click / [M] Map | Ctrl+M Hide",
             );
         }
+    }
+
+    pub(in crate::renderer) unsafe fn render_quest_tracker(&mut self, sc: [u32; 4]) {
+        let Some(r) = self.quest_tracker_rect() else {
+            return;
+        };
+        let [x, y, w, h] = r;
+        let hm = (self.hover_mx, self.hover_my);
+        let hdr_hov = Self::point_in_rect(hm.0, hm.1, [x, y, w, 22.0]);
+        self.draw_hud_fill(x + 1.0, y + 2.0, w, h, [0.0, 0.0, 0.0, 0.40], sc);
+        self.draw_ui_box(
+            r,
+            [0.028, 0.026, 0.030, 0.84],
+            if hdr_hov { [0.82, 0.66, 0.36, 0.86] } else { [0.46, 0.39, 0.28, 0.62] },
+            sc,
+        );
+        self.draw_hud_fill(x + 1.0, y + 1.0, w - 2.0, 20.0, [0.055, 0.048, 0.042, 0.82], sc);
+        self.draw_overlay_text(3, x + 8.0, y + 6.0, [0.94, 0.82, 0.52, 0.96], sc, "ACTIVE QUESTS");
+        let arrow = if self.quest_tracker_collapsed { "+" } else { "-" };
+        self.draw_overlay_text_right(3, x + w - 8.0, y + 6.0, [0.86, 0.78, 0.60, 0.92], sc, arrow);
+        if self.quest_tracker_collapsed {
+            return;
+        }
+        self.draw_hud_fill(x + 6.0, y + 21.0, w - 12.0, 1.0, [0.58, 0.48, 0.30, 0.45], sc);
+        let quests = self.active_quests.clone();
+        if quests.is_empty() {
+            self.draw_overlay_text(
+                3,
+                x + 8.0,
+                y + 27.0,
+                [0.78, 0.75, 0.68, 0.88],
+                sc,
+                "Say 'hi' to James or Lydia",
+            );
+            return;
+        }
+        for (i, (qname, sub)) in quests.iter().take(3).enumerate() {
+            let ry = y + 25.0 + i as f32 * 28.0;
+            let row_hov = Self::point_in_rect(hm.0, hm.1, [x + 2.0, ry, w - 4.0, 26.0]);
+            if row_hov {
+                self.draw_hud_fill(x + 3.0, ry, w - 6.0, 25.0, [0.14, 0.11, 0.07, 0.68], sc);
+            }
+            self.draw_hud_fill(x + 7.0, ry + 5.0, 3.0, 3.0, [0.95, 0.76, 0.30, 0.96], sc);
+            let title =
+                if qname.len() > 24 { format!("{}..", &qname[..22]) } else { qname.clone() };
+            let sub_s = if sub.len() > 28 { format!("{}..", &sub[..26]) } else { sub.clone() };
+            self.draw_overlay_text(
+                3,
+                x + 14.0,
+                ry + 2.5,
+                if row_hov { [1.0, 0.95, 0.76, 1.0] } else { [0.94, 0.91, 0.84, 0.96] },
+                sc,
+                &title,
+            );
+            self.draw_overlay_text(3, x + 14.0, ry + 13.5, [0.68, 0.65, 0.58, 0.88], sc, &sub_s);
+        }
+    }
+
+    pub(in crate::renderer) unsafe fn render_zone_map(&mut self, sc: [u32; 4]) {
+        if !self.zone_map_open || !self.rt_origin_init || self.world_batch_end == 0 {
+            return;
+        }
+        let r = self.zone_map_rect();
+        let [x, y, w, h] = r;
+        if self.ui_drawer_panel.is_some() {
+            self.draw_drawer_nine_slice(x, y, w, h, sc);
+        } else {
+            self.draw_ornate_frame(r, [0.044, 0.040, 0.038, 0.95], [0.78, 0.62, 0.34, 0.94], sc);
+        }
+        let zname = chrome::zone_display_name(self.hud_state._mirror).unwrap_or("Astonia");
+        let title = format!("{zname}  ({}, {})", self.player_coords.0, self.player_coords.1);
+        self.draw_hud_fill(x + 13.0, y + 13.5, w - 26.0, 23.0, [0.055, 0.048, 0.042, 0.90], sc);
+        self.draw_hud_fill(x + 13.0, y + 36.5, w - 26.0, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+        self.draw_overlay_text_centered(
+            2,
+            x + w * 0.5 - 8.0,
+            y + 19.0,
+            [0.98, 0.89, 0.62, 1.0],
+            sc,
+            &title,
+        );
+        // Close [X]
+        let close_r = [x + w - 34.0, y + 16.0, 18.0, 18.0];
+        let close_hov = Self::point_in_rect(self.hover_mx, self.hover_my, close_r);
+        self.draw_ui_box(
+            close_r,
+            if close_hov { [0.36, 0.14, 0.14, 0.96] } else { [0.12, 0.08, 0.08, 0.88] },
+            [0.76, 0.52, 0.34, 0.88],
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            3,
+            close_r[0] + 9.0,
+            close_r[1] + 4.5,
+            [0.98, 0.90, 0.80, 1.0],
+            sc,
+            "X",
+        );
+
+        // Centered 244x244 live map view using the already-updated Minimap GPU texture
+        let map_sz = (w - 64.0).min(h - 118.0).clamp(180.0, 256.0).floor();
+        let mx = (x + (w - map_sz) * 0.5).floor();
+        let my = (y + 52.0).floor();
+        self.draw_ui_box(
+            [mx - 2.0, my - 2.0, map_sz + 4.0, map_sz + 4.0],
+            [0.02, 0.02, 0.026, 0.96],
+            [0.72, 0.58, 0.34, 0.86],
+            sc,
+        );
+        self.push_quad_px(
+            TexKey::Minimap,
+            BlendKind::Alpha,
+            sc,
+            self.map_raw_lx(mx),
+            self.map_raw_ly(my),
+            self.map_raw_lx(mx + map_sz),
+            self.map_raw_ly(my + map_sz),
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            [1.0, 1.0, 1.0, 0.98],
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        // Cardinal compass labels
+        let comp_col = [0.94, 0.82, 0.52, 0.94];
+        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, my - 12.0, comp_col, sc, "N");
+        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, my + map_sz + 4.0, comp_col, sc, "S");
+        self.draw_overlay_text_centered(3, mx - 10.0, my + map_sz * 0.5 - 4.0, comp_col, sc, "W");
+        self.draw_overlay_text_centered(
+            3,
+            mx + map_sz + 10.0,
+            my + map_sz * 0.5 - 4.0,
+            comp_col,
+            sc,
+            "E",
+        );
+
+        // Legend + quick [Teleport] button in footer
+        let leg_y = my + map_sz + 20.0;
+        let legend: [(&str, [f32; 4]); 5] = [
+            ("You", [0.45, 1.0, 0.56, 1.0]),
+            ("NPC", [0.35, 0.88, 1.0, 1.0]),
+            ("Foe", [1.0, 0.30, 0.28, 1.0]),
+            ("Loot", [1.0, 0.84, 0.28, 1.0]),
+            ("Portal", [0.75, 0.44, 1.0, 1.0]),
+        ];
+        let mut lx = x + 22.0;
+        for (lbl, col) in legend {
+            self.draw_hud_fill(lx, leg_y + 3.0, 5.0, 5.0, col, sc);
+            self.draw_overlay_text(3, lx + 8.0, leg_y + 1.0, [0.88, 0.84, 0.76, 0.94], sc, lbl);
+            lx += self.measure_ttf_text(3, lbl) + 18.0;
+        }
+        let tp_r = [x + w - 92.0, y + h - 38.0, 72.0, 20.0];
+        self.draw_ornate_button(
+            tp_r[0],
+            tp_r[1],
+            tp_r[2],
+            tp_r[3],
+            false,
+            [0.64, 0.52, 0.88, 0.90],
+            None,
+            "Teleport",
+            sc,
+        );
     }
 }
 

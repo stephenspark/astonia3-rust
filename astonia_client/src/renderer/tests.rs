@@ -3,27 +3,6 @@
 
 use super::*;
 
-#[no_mangle]
-static enable_sound: i32 = 0;
-#[no_mangle]
-static fonta: [u8; 1] = [0];
-#[no_mangle]
-static fontb: [u8; 1] = [0];
-#[no_mangle]
-static fontc: [u8; 1] = [0];
-#[no_mangle]
-static fonta_framed: [u8; 1] = [0];
-#[no_mangle]
-static fontb_framed: [u8; 1] = [0];
-#[no_mangle]
-static fontc_framed: [u8; 1] = [0];
-#[no_mangle]
-static fonta_shaded: [u8; 1] = [0];
-#[no_mangle]
-static fontb_shaded: [u8; 1] = [0];
-#[no_mangle]
-static fontc_shaded: [u8; 1] = [0];
-
 #[test]
 fn validate_all_wgsl_pipelines_and_uniform_layouts() {
     // Mesa llvmpipe JIT compiles shaders on the calling thread in CI, which can
@@ -814,4 +793,44 @@ fn render_tuning_world_rates_defaults_include_no_fog_of_war() {
     assert_eq!(t.rate_skill_max, 500);
     assert!(t.rate_auto_vip);
     assert!(t.rate_no_fog_of_war);
+}
+
+#[test]
+fn walking_unit_plate_cancels_camera_subpixel_wobble() {
+    const DIRXADD: [i32; 8] = [1, 0, -1, -2, -1, 0, 1, 2];
+    const DIRYADD: [i32; 8] = [1, 2, 1, 0, -1, -2, -1, 0];
+
+    // Verify that adding `cell_subpixel_err(cell)` to a walking player's nameplate position
+    // cancels `cam_sub` exactly across every direction, tick step, and subtick fraction.
+    crate::with_render_cfg(|c| c.interp_enabled = 1);
+    for dir in 1u8..=8 {
+        let dir_idx = (dir - 1) as usize;
+        for step in 0u8..=8 {
+            for frac in [0.0f32, 0.25, 0.5, 0.75] {
+                crate::with_render_cfg(|c| c.subtick_alpha = frac);
+                let mut cell: crate::net::server_map::CMap = unsafe { std::mem::zeroed() };
+                cell.action = 1;
+                cell.dir = dir;
+                cell.step = step;
+                cell.duration = 9;
+                let fstep = (step as f32 + frac).min(9.0);
+                let fx = 20.0 * fstep * DIRXADD[dir_idx] as f32 / 9.0;
+                let fy = 10.0 * fstep * DIRYADD[dir_idx] as f32 / 9.0;
+                cell.xadd = (fx + 0.5).floor() as i8;
+                cell.yadd = (fy + 0.5).floor() as i8;
+
+                let (sub_x, sub_y) = crate::sprite::cell_subpixel_err(&cell);
+                let mapaddx = -(cell.xadd as i32);
+                let mapaddy = -(cell.yadd as i32);
+                let cam_sub_x = -(fx - cell.xadd as f32);
+                let cam_sub_y = -(fy - cell.yadd as f32);
+
+                let anchor_x = (mapaddx + cell.xadd as i32) as f32 + sub_x + cam_sub_x;
+                let anchor_y = (mapaddy + cell.yadd as i32) as f32 + sub_y + cam_sub_y;
+                assert!(anchor_x.abs() < 1e-4, "dir={dir} step={step} frac={frac} x={anchor_x}");
+                assert!(anchor_y.abs() < 1e-4, "dir={dir} step={step} frac={frac} y={anchor_y}");
+            }
+        }
+    }
+    crate::with_render_cfg(|c| c.subtick_alpha = 0.0);
 }

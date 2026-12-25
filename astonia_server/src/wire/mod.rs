@@ -45,6 +45,7 @@ pub const SFX_DEATH_FEMALE: u32 = 33;
 pub const SFX_CLASH1: u32 = 34;
 pub const SFX_CLASH2: u32 = 35;
 pub const SFX_WARCRY: u32 = 39;
+pub const SFX_AGGRO: u32 = 40;
 pub const SFX_CHIME: u32 = 41;
 pub const SFX_SWITCH: u32 = 42;
 pub const SFX_POTION1: u32 = 44;

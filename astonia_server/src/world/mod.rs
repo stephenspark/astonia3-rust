@@ -83,8 +83,11 @@ pub struct WorldNpc {
     pub action: u8,
     pub duration: u8,
     pub step: u8,
+    pub walk_dest: Option<(i32, i32)>,
     pub action_end_tick: u32,
     pub cooldown_until_tick: u32,
+    pub aggro_ready_tick: u32,
+    pub last_aggro_sfx_tick: u32,
     pub frozen_until_tick: u32,
     pub stunned_until_tick: u32,
     pub burn_until_tick: u32,
@@ -252,6 +255,7 @@ pub struct World {
     pub pent_floors: HashMap<u8, PentFloorState>,
     pub effects: Vec<ActiveEffect>,
     pub spell_fields: Vec<ActiveSpellField>,
+    pub pending_aggro_sfx: Vec<(i32, i32)>,
     next_effect_nr: i32,
     next_npc_cn: u16,
     rng_state: u64,
@@ -269,6 +273,7 @@ impl World {
             pent_floors: HashMap::new(),
             effects: Vec::new(),
             spell_fields: Vec::new(),
+            pending_aggro_sfx: Vec::new(),
             next_effect_nr: 1,
             next_npc_cn: NPC_CN_BASE,
             rng_state: 0x9E37_79B9_7F4A_7C15,
@@ -379,6 +384,50 @@ impl World {
 
     pub fn tick_effects(&mut self, tick: u32) {
         self.effects.retain(|e| tick < e.expires_at_tick);
+    }
+
+    /// Drain spatial coordinates `(x, y)` where hostile NPCs just aggroed this tick.
+    pub fn take_aggro_sounds(&mut self) -> Vec<(i32, i32)> {
+        std::mem::take(&mut self.pending_aggro_sfx)
+    }
+
+    /// Begin a smooth `AC_WALK` step from `(npc.x, npc.y)` to `(tx, ty)`.
+    /// Keeps `(npc.x, npc.y)` on the origin tile until `action_end_tick` (matching client walk
+    /// interpolation so the sprite never rubberbands), while reserving `(tx, ty)` in `npc_pos`.
+    pub(crate) fn begin_npc_walk(
+        &mut self,
+        idx: usize,
+        tx: i32,
+        ty: i32,
+        dur_ticks: u32,
+        cooldown_ticks: u32,
+        tick: u32,
+    ) {
+        let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
+        if let Some(prev_dest) = self.npcs[idx].walk_dest.take() {
+            if prev_dest != (nx, ny) {
+                self.npc_pos.remove(&prev_dest);
+            }
+        }
+        self.npcs[idx].dir = dir_from_delta(tx - nx, ty - ny);
+        self.npcs[idx].action = AC_WALK;
+        self.npcs[idx].duration = dur_ticks.clamp(1, 255) as u8;
+        self.npcs[idx].step = 0;
+        self.npcs[idx].walk_dest = Some((tx, ty));
+        self.npcs[idx].action_end_tick = tick + dur_ticks.max(1);
+        if cooldown_ticks > 0 {
+            self.npcs[idx].cooldown_until_tick = tick + cooldown_ticks;
+        }
+        self.npc_pos.insert((tx, ty), idx);
+    }
+
+    /// Release any reserved walk destination tile if an NPC dies or aborts mid-step.
+    pub(crate) fn clear_npc_walk_dest(&mut self, idx: usize) {
+        if let Some(dest) = self.npcs[idx].walk_dest.take() {
+            if dest != (self.npcs[idx].x, self.npcs[idx].y) {
+                self.npc_pos.remove(&dest);
+            }
+        }
     }
 
     /// Clear active char-attached debuff effects (`CEF_BURN`, `CEF_CURSE`, `CEF_FREEZE`) on `cn`.
@@ -626,8 +675,11 @@ impl World {
             action: AC_IDLE,
             duration: 1,
             step: 0,
+            walk_dest: None,
             action_end_tick: 0,
             cooldown_until_tick: 0,
+            aggro_ready_tick: 0,
+            last_aggro_sfx_tick: 0,
             frozen_until_tick: 0,
             stunned_until_tick: 0,
             burn_until_tick: 0,

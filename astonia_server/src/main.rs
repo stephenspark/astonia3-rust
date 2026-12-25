@@ -33,8 +33,9 @@ use astonia_proto::{
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
 use wire::{
-    ClientViewport, ViewportParams, VisibleChar, SFX_CHIME, SFX_DEATH_FEMALE, SFX_DEATH_MALE,
-    SFX_EXPLODE, SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE, SFX_WARCRY,
+    sound_vol_pan, ClientViewport, ViewportParams, VisibleChar, SFX_AGGRO, SFX_CHIME,
+    SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE, SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE,
+    SFX_WARCRY,
 };
 use world::{PlayerIntent, World, SPAWN_X, SPAWN_Y};
 use zones::ZoneManager;
@@ -1061,7 +1062,19 @@ fn main() {
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);
+                let aggro_sfx = world.take_aggro_sounds();
                 let npc_speech = world.tick_npc_ambient(tick, plist, &quests);
+                for (ax, ay) in aggro_sfx {
+                    for sess in sessions.iter_mut() {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.area_id == *zid {
+                                if let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, ax, ay) {
+                                    sess.enc.push_sound(SFX_AGGRO, (vol - 180).max(-3200), pan);
+                                }
+                            }
+                        }
+                    }
+                }
                 for sp in npc_speech {
                     let line = format!("\u{00B0}c5{} says: \u{00B0}c0\"{}\"", sp.npc_name, sp.text);
                     for sess in sessions.iter_mut() {
@@ -1319,7 +1332,7 @@ fn main() {
                         sprite: comp.sprite(),
                         action: comp.action,
                         duration: comp.duration,
-                        step: 0,
+                        step: comp.step,
                         dir: comp.dir,
                         hp_pct: comp.hp_pct(),
                         mana_pct: comp.mana_pct(),

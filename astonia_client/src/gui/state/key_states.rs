@@ -234,10 +234,7 @@ pub unsafe fn set_cmd_states() {
         });
     }
 
-    if render_cfg().modern_hud != 0
-        && POPUP_STATE.with_borrow(|p| p.show_tutor != 0)
-        && sel().butsel == -1
-    {
+    if POPUP_STATE.with_borrow(|p| p.show_tutor != 0) && sel().butsel == -1 {
         let sx = inp.mousex + view().x_offset;
         let sy = inp.mousey + view().y_offset;
         let target_active = TARGET_LOCK.get().kind == 1;
@@ -261,182 +258,106 @@ pub unsafe fn set_cmd_states() {
 
     let gp = gui_panel();
     if (gp.display_help != 0 || gp.display_quest != 0) && sel().butsel == -1 {
-        if render_cfg().modern_hud != 0 {
-            let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_help_quest_rect(
-                view().XRES,
-                view().YRES,
-                view().x_offset,
-                view().y_offset,
-            );
-            let lx = inp.mousex - px0;
-            let ly = inp.mousey - py0;
-            let (reopen_mask, total_pages) = if gp.display_quest != 0 && gp.display_quest != 10 {
-                let snap = crate::questlog::get_quest_page_snapshot(
-                    gp.display_quest,
-                    crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
-                );
-                (snap.reopen_mask, snap.total_pages)
-            } else {
-                (0, 1)
-            };
-            match crate::gui::layout::hit_test_modern_help_quest(
-                (lx, ly),
-                (px1 - px0, py1 - py0),
-                gp.display_help,
+        let [px0, py0, px1, py1] = crate::gui::layout::compute_modern_help_quest_rect(
+            view().XRES,
+            view().YRES,
+            view().x_offset,
+            view().y_offset,
+        );
+        let lx = inp.mousex - px0;
+        let ly = inp.mousey - py0;
+        let (reopen_mask, total_pages) = if gp.display_quest != 0 && gp.display_quest != 10 {
+            let snap = crate::questlog::get_quest_page_snapshot(
                 gp.display_quest,
-                reopen_mask,
-                total_pages,
-            ) {
-                crate::gui::layout::HelpQuestHit::None => {}
-                crate::gui::layout::HelpQuestHit::Close => with_sel(|s| s.butsel = BUT_HELP_CLOSE),
-                crate::gui::layout::HelpQuestHit::Prev => with_sel(|s| s.butsel = BUT_HELP_PREV),
-                crate::gui::layout::HelpQuestHit::Next => with_sel(|s| s.butsel = BUT_HELP_NEXT),
-                crate::gui::layout::HelpQuestHit::BackToIndex => with_sel(|s| {
-                    s.butsel = BUT_HELP_MISC;
-                    s.helpsel = 1;
-                }),
-                crate::gui::layout::HelpQuestHit::TabQuests => with_sel(|s| {
-                    s.butsel = BUT_HELP_MISC;
-                    s.questsel = -2;
-                }),
-                crate::gui::layout::HelpQuestHit::TabShrines => with_sel(|s| {
-                    s.butsel = BUT_HELP_MISC;
-                    s.questsel = -3;
-                }),
-                crate::gui::layout::HelpQuestHit::HelpTopic(pg) => with_sel(|s| {
-                    s.butsel = BUT_HELP_MISC;
-                    s.helpsel = pg;
-                }),
-                crate::gui::layout::HelpQuestHit::QuestReopen(slot) => with_sel(|s| {
-                    s.butsel = BUT_HELP_MISC;
-                    s.questsel = slot;
-                }),
-                crate::gui::layout::HelpQuestHit::Inside => {
-                    with_sel(|s| s.butsel = BUT_HELP_MISC);
-                }
-            }
+                crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
+            );
+            (snap.reopen_mask, snap.total_pages)
         } else {
-            let (hx, hy, close_x, close_y, nav_y, prev_x, next_x) =
-                (inp.mousex, inp.mousey, 208, 46, 421, 186, 209);
-            if (0..=222).contains(&hx) && (40..=434).contains(&hy) {
+            (0, 1)
+        };
+        match crate::gui::layout::hit_test_modern_help_quest(
+            (lx, ly),
+            (px1 - px0, py1 - py0),
+            gp.display_help,
+            gp.display_quest,
+            reopen_mask,
+            total_pages,
+        ) {
+            crate::gui::layout::HelpQuestHit::None => {}
+            crate::gui::layout::HelpQuestHit::Close => with_sel(|s| s.butsel = BUT_HELP_CLOSE),
+            crate::gui::layout::HelpQuestHit::Prev => with_sel(|s| s.butsel = BUT_HELP_PREV),
+            crate::gui::layout::HelpQuestHit::Next => with_sel(|s| s.butsel = BUT_HELP_NEXT),
+            crate::gui::layout::HelpQuestHit::BackToIndex => with_sel(|s| {
+                s.butsel = BUT_HELP_MISC;
+                s.helpsel = 1;
+            }),
+            crate::gui::layout::HelpQuestHit::TabQuests => with_sel(|s| {
+                s.butsel = BUT_HELP_MISC;
+                s.questsel = -2;
+            }),
+            crate::gui::layout::HelpQuestHit::TabShrines => with_sel(|s| {
+                s.butsel = BUT_HELP_MISC;
+                s.questsel = -3;
+            }),
+            crate::gui::layout::HelpQuestHit::HelpTopic(pg) => with_sel(|s| {
+                s.butsel = BUT_HELP_MISC;
+                s.helpsel = pg;
+            }),
+            crate::gui::layout::HelpQuestHit::QuestReopen(slot) => with_sel(|s| {
+                s.butsel = BUT_HELP_MISC;
+                s.questsel = slot;
+            }),
+            crate::gui::layout::HelpQuestHit::Inside => {
                 with_sel(|s| s.butsel = BUT_HELP_MISC);
-
-                if gp.display_help == 1
-                    && (7..=136).contains(&hx)
-                    && (234..=234 + MAXHELP * 10).contains(&hy)
-                {
-                    let mut hs = (hy - 234) / 10 + 2;
-                    if hx > 110 {
-                        hs += 12;
-                    }
-                    if !(2..=MAXHELP).contains(&hs) {
-                        hs = -1;
-                    }
-                    with_sel(|s| s.helpsel = hs);
-                }
-
-                if gp.display_quest != 0 && (165..=199).contains(&hx) {
-                    let tmp = (hy - 55) / 40;
-                    let y = tmp * 40 + 55;
-                    if (0..=8).contains(&tmp) && hy >= y && hy <= y + 10 {
-                        with_sel(|s| s.questsel = tmp);
-                    }
-                }
-            }
-            if (hx - prev_x).abs() <= 18 && (hy - nav_y).abs() <= 9 {
-                with_sel(|s| s.butsel = BUT_HELP_PREV);
-            }
-            if (hx - next_x).abs() <= 18 && (hy - nav_y).abs() <= 9 {
-                with_sel(|s| s.butsel = BUT_HELP_NEXT);
-            }
-            if (hx - close_x).abs() <= 12 && (hy - close_y).abs() <= 12 {
-                with_sel(|s| s.butsel = BUT_HELP_CLOSE);
             }
         }
     }
 
     {
-        let top_my = inp.mousey + view().y_offset;
         let mut in_modern_drawer = false;
-        if render_cfg().modern_hud == 0 {
-            if inp.mousex >= 704 && inp.mousex <= 739 && (22..=30).contains(&top_my) {
-                with_sel(|s| s.butsel = BUT_HELP);
-            }
-            if inp.mousex >= 741 && inp.mousex <= 775 && (22..=30).contains(&top_my) {
-                with_sel(|s| s.butsel = BUT_QUEST);
-            }
-            if inp.mousex >= 704 && inp.mousex <= 723 && (7..=18).contains(&top_my) {
-                with_sel(|s| s.butsel = BUT_EXIT);
-            }
-        } else {
-            let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
-            let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
-            let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
-            gui_get_modern_drawer_rects(
-                &mut bx0, &mut by0, &mut bx1, &mut by1, &mut cx0, &mut cy0, &mut cx1, &mut cy1,
-                &mut sx0, &mut sy0, &mut sx1, &mut sy1,
-            );
-            if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
-                && inp.mousex >= bx0
-                && inp.mousex <= bx1
-                && inp.mousey >= by0
-                && inp.mousey <= by1
-            {
-                in_modern_drawer = true;
-            }
-            if CON.with_borrow(|c| c.cnt) > 0
-                && inp.mousex >= cx0
-                && inp.mousex <= cx1
-                && inp.mousey >= cy0
-                && inp.mousey <= cy1
-            {
-                in_modern_drawer = true;
-            }
-            if CON.with_borrow(|c| c.cnt) == 0
-                && render_cfg().drawer_mode == 2
-                && inp.mousex >= sx0
-                && inp.mousex <= sx1
-                && inp.mousey >= sy0
-                && inp.mousey <= sy1
-            {
-                in_modern_drawer = true;
-            }
+        let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
+        let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
+        let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
+        gui_get_modern_drawer_rects(
+            &mut bx0, &mut by0, &mut bx1, &mut by1, &mut cx0, &mut cy0, &mut cx1, &mut cy1,
+            &mut sx0, &mut sy0, &mut sx1, &mut sy1,
+        );
+        if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
+            && inp.mousex >= bx0
+            && inp.mousex <= bx1
+            && inp.mousey >= by0
+            && inp.mousey <= by1
+        {
+            in_modern_drawer = true;
+        }
+        if CON.with_borrow(|c| c.cnt) > 0
+            && inp.mousex >= cx0
+            && inp.mousex <= cx1
+            && inp.mousey >= cy0
+            && inp.mousey <= cy1
+        {
+            in_modern_drawer = true;
+        }
+        if CON.with_borrow(|c| c.cnt) == 0
+            && render_cfg().drawer_mode == 2
+            && inp.mousex >= sx0
+            && inp.mousex <= sx1
+            && inp.mousey >= sy0
+            && inp.mousey <= sy1
+        {
+            in_modern_drawer = true;
         }
         let mx = inp.mousex;
         let my = inp.mousey;
-        if gui_panel().show_look != 0
-            && ((render_cfg().modern_hud != 0
-                && (432..=456).contains(&mx)
-                && (58..=82).contains(&my))
-                || (render_cfg().modern_hud == 0
-                    && (643..=650).contains(&mx)
-                    && (53..=60).contains(&my)))
-        {
+        if gui_panel().show_look != 0 && (432..=456).contains(&mx) && (58..=82).contains(&my) {
             with_sel(|s| s.butsel = BUT_NOLOOK);
         }
 
-        let hit_map = if render_cfg().modern_hud != 0 {
-            !in_modern_drawer
-                && inp.mousex >= -view().x_offset
-                && inp.mousex < view().XRES - view().x_offset
-                && inp.mousey >= -view().y_offset
-                && inp.mousey < view().YRES - view().y_offset
-        } else if render_cfg().widescreen == 0 {
-            GUI_BUFS.with_borrow(|b| {
-                !b.dot_vec.is_empty()
-                    && inp.mousex >= b.dot_vec[DOT_MTL].x
-                    && inp.mousey >= b.dot_vec[DOT_MTL].y
-                    && inp.mousex < b.dot_vec[DOT_MBR].x
-                    && inp.mousey < b.dot_vec[DOT_MBR].y
-            })
-        } else {
-            let mx = inp.mousex;
-            inp.mousex >= -view().x_offset
-                && inp.mousex < view().XRES - view().x_offset
-                && inp.mousey >= -view().y_offset
-                && inp.mousey < 600
-                && !((0..800).contains(&mx) && (top_my < 39 || inp.mousey >= 437))
-        };
+        let hit_map = !in_modern_drawer
+            && inp.mousex >= -view().x_offset
+            && inp.mousex < view().XRES - view().x_offset
+            && inp.mousey >= -view().y_offset
+            && inp.mousey < view().YRES - view().y_offset;
 
         if GUI_RT.with_borrow(|r| r.hitsel[0]) == 0 && sel().butsel == -1 && hit_map {
             let mut wmx = inp.mousex;
@@ -466,12 +387,10 @@ pub unsafe fn set_cmd_states() {
 
     if GUI_RT.with_borrow(|r| r.hitsel[0]) == 0
         && sel().butsel == -1
-        && (render_cfg().modern_hud == 0
-            || render_cfg().drawer_mode != 0
-            || CON.with_borrow(|c| c.cnt) > 0)
+        && (render_cfg().drawer_mode != 0 || CON.with_borrow(|c| c.cnt) > 0)
     {
         let mut bs = get_near_button(inp.mousex, inp.mousey);
-        if render_cfg().modern_hud != 0 && bs != -1 {
+        if bs != -1 {
             let mut allow = false;
             if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
                 && (BUT_WEA_BEG..=BUT_WEA_END).contains(&bs)
@@ -840,7 +759,14 @@ pub unsafe fn set_cmd_states() {
     });
 
     let s = sel();
-    if inp.vk_rbut != 0 {
+    if crate::hd_armed_spell().is_some()
+        && crate::hd_overlay_captures_mouse(
+            inp.mousex + view().x_offset,
+            inp.mousey + view().y_offset,
+        ) == 0
+    {
+        platform::set_game_cursor(platform::GameCursor::Spell);
+    } else if inp.vk_rbut != 0 {
         set_cmd_cursor(s.rcmd);
     } else {
         set_cmd_cursor(s.lcmd);

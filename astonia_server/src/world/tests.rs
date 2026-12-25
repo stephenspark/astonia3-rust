@@ -578,11 +578,22 @@ fn spell_effect_durations_match_60hz_and_projectile_speed() {
     let ball = world.effects.iter().find(|e| e.words[1] == CEF_BALL).unwrap();
     assert_eq!(ball.expires_at_tick, t0 + ticks_from_legacy(80));
 
-    // Flash orbiting orb must live at least 8 full seconds (and scale with V_DURATION).
+    // Flash orbiting orb lives 4-8 seconds (scales gently with V_DURATION) and deduplicates on recast.
     world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0, &mut bless);
     let flash = world.effects.iter().find(|e| e.words[1] == CEF_FLASH).unwrap();
-    let expected_flash = (8 + mage.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
+    let expected_flash = (4 + mage.eff_values[V_DURATION].max(0) as u32 / 8).min(8);
     assert_eq!(flash.expires_at_tick, t0 + expected_flash * TICKS);
+    world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0 + 10, &mut bless);
+    assert_eq!(
+        world.effects.iter().filter(|e| e.words[1] == CEF_FLASH).count(),
+        1,
+        "recasting Flash must refresh instead of stacking orbs"
+    );
+    world.tick_effects(t0 + 10 + expected_flash * TICKS);
+    assert!(
+        world.effects.iter().all(|e| e.words[1] != CEF_FLASH),
+        "Flash orb must cleanly expire at expires_at_tick"
+    );
 
     // Warcry graphic must match its 3s stun duration.
     let mut war = make_test_char(1, 10);
@@ -836,10 +847,10 @@ fn ticking_spells_immunity_and_duration_scaling_work() {
     World::recalc_char_stats(&mut mage, &rates, 0);
     mage.mana = mage.max_mana;
 
-    // Flash duration scales with V_DURATION and ticks periodically.
+    // Flash duration scales with V_DURATION (4..=8s) and ticks periodically.
     let t0 = 500u32;
-    let expected_secs = (8 + mage.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
-    assert!(expected_secs > 8, "raised V_DURATION must extend Flash beyond 8s base");
+    let expected_secs = (4 + mage.eff_values[V_DURATION].max(0) as u32 / 8).min(8);
+    assert!(expected_secs > 4, "raised V_DURATION must extend Flash beyond 4s base");
     world.cast_spell(&mut mage, 100, SpellCast::Flash, &rates, t0, &mut bless);
     let flash = world.effects.iter().find(|e| e.words[1] == CEF_FLASH).unwrap();
     assert_eq!(flash.expires_at_tick, t0 + expected_secs * TICKS);
@@ -982,11 +993,18 @@ fn faction_group_helper_aggro_and_target_tracking() {
     assert_eq!(world.npcs[o_idx].target_player_cn, None);
 
     // Tick NPCs with player 105 outside ally's aggro_dist (4 tiles > 1) but inside stop_dist (10):
-    // ally steps toward player 105 while other stays put.
+    // ally begins smooth AC_WALK (keeping origin x during animation) and commits dest at end tick.
     let ally_start_x = world.npcs[a_idx].x;
     let other_start = (world.npcs[o_idx].x, world.npcs[o_idx].y);
     world.tick_npcs(10, &[(105, 14, 15)]);
-    assert!(world.npcs[a_idx].x < ally_start_x, "alerted ally should chase player 105");
+    assert_eq!(world.npcs[a_idx].action, AC_WALK, "alerted ally should start walking");
+    assert_eq!(world.npcs[a_idx].x, ally_start_x, "origin x held during AC_WALK (no rubberband)");
+    let end_t = world.npcs[a_idx].action_end_tick;
+    world.tick_npcs(end_t, &[(105, 14, 15)]);
+    assert!(
+        world.npcs[a_idx].x < ally_start_x,
+        "alerted ally should commit step toward player 105"
+    );
     assert_eq!((world.npcs[o_idx].x, world.npcs[o_idx].y), other_start);
 }
 
@@ -1099,10 +1117,22 @@ fn hostile_npc_aggros_within_los_and_not_through_walls() {
     world.tick_npcs(100, &[(101, 16, 10)]);
     assert_eq!(world.npcs[idx].x, 10, "NPC must not aggro through sight-blocking wall");
 
-    // Once the wall is cleared and player is within startdist (6 <= 20), NPC chases.
+    // Once the wall is cleared and player is within startdist (6 <= 20), NPC notices with a
+    // brief reaction beat + emits aggro SFX, then chases once aggro_ready_tick elapses.
     world.map.tiles[13 + 10 * w].flags &= !astonia_proto::MF_SIGHTBLOCK;
     world.tick_npcs(101, &[(101, 16, 10)]);
-    assert!(world.npcs[idx].x > 10, "NPC should chase player inside LOS and startdist");
+    assert_eq!(world.npcs[idx].target_player_cn, Some(101), "NPC should lock onto spotted player");
+    assert_eq!(
+        world.npcs[idx].x, 10,
+        "NPC pauses briefly on first notice instead of instant charge"
+    );
+    assert!(!world.take_aggro_sounds().is_empty(), "passive aggro must emit SFX_AGGRO position");
+    let ready_t = world.npcs[idx].aggro_ready_tick;
+    world.tick_npcs(ready_t, &[(101, 16, 10)]);
+    assert_eq!(world.npcs[idx].action, AC_WALK, "NPC should chase after notice beat");
+    let end_t = world.npcs[idx].action_end_tick;
+    world.tick_npcs(end_t, &[(101, 16, 10)]);
+    assert!(world.npcs[idx].x > 10, "NPC should advance toward player inside LOS and startdist");
 }
 
 #[test]
@@ -1211,10 +1241,22 @@ fn stealth_vs_perception_controls_npc_aggro() {
     world.tick_npcs_with_stealth(100, &[(101, 14, 10, 40)]);
     assert_eq!(world.npcs[idx].x, 10, "low-percept mob should not spot stealth 40 at dist 4");
 
-    // Same mob with high perception spots the sneaking player and moves toward them.
+    // Same mob with high perception spots the sneaking player, pauses briefly, then moves toward them.
     world.npcs[idx].percept = 35;
     world.tick_npcs_with_stealth(101, &[(101, 14, 10, 40)]);
-    assert!(world.npcs[idx].x > 10, "high-percept mob should spot sneaking player");
+    assert_eq!(
+        world.npcs[idx].target_player_cn,
+        Some(101),
+        "high-percept mob should spot sneaking player"
+    );
+    let ready_t = world.npcs[idx].aggro_ready_tick;
+    world.tick_npcs_with_stealth(ready_t, &[(101, 14, 10, 40)]);
+    let end_t = world.npcs[idx].action_end_tick;
+    world.tick_npcs_with_stealth(end_t, &[(101, 14, 10, 40)]);
+    assert!(
+        world.npcs[idx].x > 10,
+        "high-percept mob should chase sneaking player after notice beat"
+    );
 }
 
 #[test]
@@ -1584,6 +1626,9 @@ fn boss_multi_spell_ai_arena_challenger_and_chip_redemption_work() {
     assert_eq!(world.npcs[aidx].loot_templates, vec!["goldchip".to_string()]);
 
     // 2. Boss AI fires Warcry (tick % 5 == 0), Freeze (tick % 7 == 0), and FireRing (tick % 3 == 0)
+    // Pre-engage boss so we test its combat spell rotation directly (past initial notice beat).
+    world.npcs[aidx].target_player_cn = Some(101);
+    world.npcs[aidx].aggro_ready_tick = 0;
     let (bx, by) = (world.npcs[aidx].x, world.npcs[aidx].y);
     let evs_wc = world.tick_npcs(100, &[(101, bx + 1, by)]);
     assert_eq!(evs_wc.len(), 1);
@@ -1925,12 +1970,16 @@ fn torches_orb_spawners_spike_traps_and_endgame_objects_work() {
     });
     let lit = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
     assert!(lit.msg.contains("light"));
-    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50024);
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50022);
     assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0].1, 200);
     let ext = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
     assert!(ext.msg.contains("extinguish"));
     assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50023);
     assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().mods[0].1, 1);
+    // Legacy save self-heal: a torch previously stuck on 50024 (apple) heals back to 50022/50023.
+    ch.inventory[BAG_START].as_mut().unwrap().sprite = 50024;
+    let _ = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert_eq!(ch.inventory[BAG_START].as_ref().unwrap().sprite, 50022);
 
     // 2. Orb Spawner (driver == 84) respects min_level and grants an orb
     world.items.insert(

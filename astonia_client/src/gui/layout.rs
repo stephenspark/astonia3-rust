@@ -5,23 +5,7 @@ use crate::display::window::view;
 use crate::gui::state::{gui_panel, GUI_BUFS};
 use crate::net::CON;
 
-const FDX: i32 = 40;
-const LINEHEIGHT: i32 = 10;
-
 const DOT_BR: usize = 1;
-const DOT_WEA: usize = 2;
-const DOT_INV: usize = 3;
-const DOT_CON: usize = 4;
-const DOT_SCL: usize = 5;
-const DOT_SCR: usize = 6;
-const DOT_SCU: usize = 7;
-const DOT_SCD: usize = 8;
-const DOT_SKL: usize = 12;
-const DOT_GLD: usize = 13;
-const DOT_JNK: usize = 14;
-
-const DOTF_V: i32 = 1 << 0;
-const DOTF_H: i32 = 1 << 1;
 
 const BUTID_WEA: i32 = 1;
 const BUTID_INV: i32 = 2;
@@ -558,96 +542,7 @@ pub fn gui_update_top_layout() {
         return;
     }
 
-    if crate::render_cfg().modern_hud == 0 {
-        set_dot(DOT_WEA as i32, 180, 20 - view().y_offset, DOTF_H | DOTF_V);
-        set_dot(DOT_INV as i32, 660, 458, DOTF_H | DOTF_V);
-        set_dot(DOT_CON as i32, 20, 458, DOTF_H | DOTF_V);
-        set_dot(DOT_SKL as i32, 8, 443, DOTF_V);
-        set_dot(DOT_GLD as i32, 195, 580, DOTF_H | DOTF_V);
-        set_dot(DOT_JNK as i32, 610, 580, DOTF_H | DOTF_V);
-        set_dot(DOT_SCL as i32, 165, 0, DOTF_V);
-        set_dot(DOT_SCR as i32, 635, 0, DOTF_V);
-        set_dot(DOT_SCU as i32, 0, 445, DOTF_H);
-        set_dot(DOT_SCD as i32, 0, 590, DOTF_H);
-
-        let (dw, dwy, di, diy, dc, dcy, ds, dsy) = GUI_BUFS.with_borrow(|b| {
-            (
-                b.dot_vec[DOT_WEA].x,
-                b.dot_vec[DOT_WEA].y,
-                b.dot_vec[DOT_INV].x,
-                b.dot_vec[DOT_INV].y,
-                b.dot_vec[DOT_CON].x,
-                b.dot_vec[DOT_CON].y,
-                b.dot_vec[DOT_SKL].x,
-                b.dot_vec[DOT_SKL].y,
-            )
-        });
-        for i in 0..12 {
-            set_but((BUT_WEA_BEG + i) as i32, dw + i as i32 * FDX, dwy, 40, BUTID_WEA, 0, 0);
-        }
-        for x in 0..4 {
-            for y in 0..4 {
-                set_but(
-                    (BUT_INV_BEG + x + y * 4) as i32,
-                    di + x as i32 * FDX,
-                    diy + y as i32 * FDX,
-                    40,
-                    BUTID_INV,
-                    0,
-                    0,
-                );
-            }
-        }
-        for x in 0..4 {
-            for y in 0..4 {
-                set_but(
-                    (BUT_CON_BEG + x + y * 4) as i32,
-                    dc + x as i32 * FDX,
-                    dcy + y as i32 * FDX,
-                    40,
-                    BUTID_CON,
-                    0,
-                    0,
-                );
-            }
-        }
-        for i in 0..16 {
-            let flags = GUI_BUFS.with_borrow(|b| b.but_vec[BUT_SKL_BEG + i].flags);
-            set_but(
-                (BUT_SKL_BEG + i) as i32,
-                ds,
-                dsy + i as i32 * LINEHEIGHT,
-                40,
-                BUTID_SKL,
-                0,
-                flags,
-            );
-        }
-
-        GUI_BUFS.with_borrow_mut(|b| {
-            let dcl = b.dot_vec[DOT_SCL].x;
-            let dcr = b.dot_vec[DOT_SCR].x;
-            let dcu = b.dot_vec[DOT_SCU].y;
-            let dcd = b.dot_vec[DOT_SCD].y;
-
-            b.but_vec[BUT_SCL_UP].x = dcl;
-            b.but_vec[BUT_SCL_UP].y = dcu;
-            b.but_vec[BUT_SCL_TR].x = dcl;
-            b.but_vec[BUT_SCL_DW].x = dcl;
-            b.but_vec[BUT_SCL_DW].y = dcd;
-
-            b.but_vec[BUT_SCR_UP].x = dcr;
-            b.but_vec[BUT_SCR_UP].y = dcu;
-            b.but_vec[BUT_SCR_TR].x = dcr;
-            b.but_vec[BUT_SCR_DW].x = dcr;
-            b.but_vec[BUT_SCR_DW].y = dcd;
-
-            b.but_vec[BUT_GLD].x = b.dot_vec[DOT_GLD].x;
-            b.but_vec[BUT_GLD].y = b.dot_vec[DOT_GLD].y;
-            b.but_vec[BUT_JNK].x = b.dot_vec[DOT_JNK].x;
-            b.but_vec[BUT_JNK].y = b.dot_vec[DOT_JNK].y;
-        });
-    } else {
+    {
         let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
         let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
         let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);

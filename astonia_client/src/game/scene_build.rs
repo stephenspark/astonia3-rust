@@ -1086,21 +1086,19 @@ pub fn display_game_map() {
                         let tl = TARGET_LOCK.get();
                         let ch_locked =
                             is_main_map && !is_self && tl.kind == 1 && mcn != 0 && mcn == tl.cn;
-                        let ch_dx = (mn % (MAPDX as i32)) - (MAPDX as i32) / 2;
-                        let ch_dy = (mn / (MAPDX as i32)) - (MAPDY as i32) / 2;
-                        let ch_dist2 = ch_dx * ch_dx + ch_dy * ch_dy;
                         let cx = scrx + cell.xadd as i32;
                         let cy = scry + cell.yadd as i32;
 
                         dl_call_shadow(GND_LAY + 8, cx, cy + 2, 13, 6, 38);
+                        let (sub_x, sub_y) = crate::sprite::cell_subpixel_err(cell);
                         if ch_locked {
                             let pulse =
                                 0.65 + 0.35 * (crate::util::ticks_ms() as f64 * 0.008).sin() as f32;
                             let (r, g, b) =
                                 if is_fr != 0 { (0.30, 0.85, 1.0) } else { (1.0, 0.78, 0.22) };
                             hd_draw_magic_ring(
-                                cx as f32,
-                                (cy + 1) as f32,
+                                cx as f32 + sub_x,
+                                (cy + 1) as f32 + sub_y,
                                 15.0 + pulse * 3.0,
                                 r,
                                 g,
@@ -1125,7 +1123,6 @@ pub fn display_game_map() {
                             crate::log_note!("error in game #9");
                             continue;
                         }
-                        let (sub_x, sub_y) = crate::sprite::cell_subpixel_err(cell);
                         (*dl).sub_x = sub_x;
                         (*dl).sub_y = sub_y;
                         if sel().chrsel == mn
@@ -1135,60 +1132,6 @@ pub fn display_game_map() {
                                 && cell.rlight >= 4)
                         {
                             (*dl).highlight = if is_fr != 0 { 3 } else { 2 };
-                        }
-                        if is_main_map
-                            && crate::render_cfg().modern_hud == 0
-                            && !is_self
-                            && (sel().chrsel == mn
-                                || ch_locked
-                                || (crate::render_cfg().highlight_all != 0
-                                    && ch_dist2 <= 256
-                                    && cell.rlight >= 4))
-                        {
-                            let mut lbl_buf = [0u8; 96];
-                            let base_name = if mcn > 0
-                                && (mcn as usize) < MAXCHARS
-                                && players[mcn as usize].name[0] != 0
-                            {
-                                let raw = &players[mcn as usize].name;
-                                let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
-                                std::str::from_utf8(&raw[..len]).unwrap_or("Unit")
-                            } else if is_fr != 0 {
-                                "NPC"
-                            } else {
-                                "Enemy"
-                            };
-                            let lv = if mcn > 0 && (mcn as usize) < MAXCHARS {
-                                players[mcn as usize].level as i32
-                            } else {
-                                0
-                            };
-                            let mut w = &mut lbl_buf[..95];
-                            if lv > 0 {
-                                let _ = std::io::Write::write_fmt(
-                                    &mut w,
-                                    format_args!("{base_name}  Lv.{lv}"),
-                                );
-                            } else {
-                                let _ =
-                                    std::io::Write::write_fmt(&mut w, format_args!("{base_name}"));
-                            }
-                            let written = 95 - w.len();
-                            lbl_buf[written] = 0;
-                            hd_draw_world_label(
-                                cx as f32,
-                                (cy - 48) as f32,
-                                lbl_buf.as_ptr() as *const c_char,
-                                if ch_locked {
-                                    5
-                                } else if is_fr != 0 {
-                                    3
-                                } else {
-                                    2
-                                },
-                                view().x_offset,
-                                view().y_offset,
-                            );
                         }
                         let sink = get_sink(mn, cells.as_ptr() as *mut CMap);
                         (*dl).ddfx.sink = sink as i8;
@@ -1200,6 +1143,70 @@ pub fn display_game_map() {
                             let mut tl = TARGET_LOCK.get();
                             tl.player_frozen = 0;
                             TARGET_LOCK.set(tl);
+
+                            // Held / carried lit torch: emit warm dynamic HDR point light and
+                            // render a flickering held torch in the character's off-hand.
+                            let (lhand_spr, player_light_val) =
+                                WORLD.with_borrow(|w| (w.item[8], w.value[0][9]));
+                            let torch_visual = match lhand_spr {
+                                50022 => Some((50022i32, 1.0f32, 0.66f32, 0.26f32)),
+                                59798 => Some((59798i32, 0.34f32, 0.96f32, 0.44f32)),
+                                59800 => Some((59800i32, 0.38f32, 0.72f32, 1.0f32)),
+                                _ if player_light_val >= 50 => {
+                                    Some((50022i32, 1.0f32, 0.68f32, 0.30f32))
+                                }
+                                _ => None,
+                            };
+                            if let Some((tspr, tr, tg, tb)) = torch_visual {
+                                // Offset torch to character's left/off-hand according to facing dir
+                                // (DX_RIGHT=1, DX_LEFT=2, DX_DOWN=3, DX_UP=4, diagonals 5..=8).
+                                let (hand_ox, hand_oy) = match cell.dir {
+                                    1 => (8, -22),   // facing right
+                                    2 => (-8, -22),  // facing left
+                                    3 => (-9, -18),  // facing down (toward camera)
+                                    4 => (9, -24),   // facing up (away)
+                                    5 => (10, -24),  // right-up
+                                    6 => (7, -18),   // right-down
+                                    7 => (-10, -24), // left-up
+                                    8 => (-7, -18),  // left-down
+                                    _ => (-8, -20),
+                                };
+                                let mut aout = crate::sprite::AspriteOut::default();
+                                let torch_anim = crate::sprite::trans_asprite(
+                                    mn,
+                                    tspr,
+                                    SYNC.with_borrow(|s| s.tick),
+                                    &mut aout,
+                                );
+                                let t_dl = dl_next_set(
+                                    GME_LAY,
+                                    torch_anim,
+                                    cx + hand_ox,
+                                    cy + hand_oy,
+                                    DDFX_BRIGHT,
+                                );
+                                if !t_dl.is_null() {
+                                    (*t_dl).sub_x = sub_x;
+                                    (*t_dl).sub_y = sub_y;
+                                    (*t_dl).ddfx.scale = 78;
+                                    (*t_dl).ddfx.cr = aout.cr as i8;
+                                    (*t_dl).ddfx.cg = aout.cg as i8;
+                                    (*t_dl).ddfx.cb = aout.cb as i8;
+                                    // Draw slightly in front when facing down, behind when facing up
+                                    (*t_dl).h = if matches!(cell.dir, 4 | 5 | 7) { -4 } else { 4 };
+                                }
+                                hd_add_light(
+                                    cx as f32 + sub_x + hand_ox as f32,
+                                    cy as f32 + sub_y + hand_oy as f32 - 8.0,
+                                    view().x_offset,
+                                    215.0,
+                                    tr,
+                                    tg,
+                                    tb,
+                                    0.96,
+                                    0.95,
+                                );
+                            }
                         }
                         for nr in 0..MAXEF {
                             if uef[nr] == 0 {

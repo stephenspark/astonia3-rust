@@ -11,11 +11,7 @@ impl WgpuRenderer {
         let casting = p.cast_pct > 0.01;
         let mana_low = p.mana_pct > 0.01 && p.mana_pct < 0.99;
         let active_focus = p.is_locked || p.is_hovered || p.highlight_all;
-        let show_hp = p.hp_pct > 0.01
-            && (damaged
-                || has_shield
-                || active_focus
-                || (!p.is_friendly && !p.is_self && p.is_locked));
+        let show_hp = p.hp_pct > 0.01 && (!p.is_self || damaged || has_shield || active_focus);
         let show_mana = p.mana_pct > 0.01 && (mana_low || (active_focus && !p.is_self));
         let show_cast = casting;
         let show_pill_bg = damaged || has_shield || casting || active_focus;
@@ -39,23 +35,28 @@ impl WgpuRenderer {
         let bar_w = (46.0 * (0.85 + 0.15 * z)).clamp(38.0, 56.0).round();
         let show_bars_cfg = self.tuning.native_unit_bars;
 
-        // Priority: TargetLock (0) > Self (1) > Hostile (2) > Companion (3) > Hovered (4) > NPC (5)
+        // Priority: TargetLock (0) > Self (1) > Hostile (2) > Companion (3) > Hovered (4) > NPC (5),
+        // with stable name tie-breaking so nearby overlapping units never swap stack order mid-walk.
         let mut order: Vec<usize> = (0..plates.len()).collect();
-        order.sort_by_key(|&i| {
-            let p = &plates[i];
-            if p.is_locked {
-                0
-            } else if p.is_self {
-                1
-            } else if !p.is_friendly {
-                2
-            } else if p.is_companion {
-                3
-            } else if p.is_hovered {
-                4
-            } else {
-                5
-            }
+        order.sort_by(|&a, &b| {
+            let prio = |p: &WorldUnitPlate| {
+                if p.is_locked {
+                    0u8
+                } else if p.is_self {
+                    1
+                } else if !p.is_friendly {
+                    2
+                } else if p.is_companion {
+                    3
+                } else if p.is_hovered {
+                    4
+                } else {
+                    5
+                }
+            };
+            prio(&plates[a])
+                .cmp(&prio(&plates[b]))
+                .then_with(|| plates[a].name.cmp(&plates[b].name))
         });
 
         for idx in order {
@@ -106,12 +107,10 @@ impl WgpuRenderer {
             }
             let total_w =
                 pill_w.max(if show_hp || show_mana || show_cast { bar_w + 2.0 } else { 0.0 });
-            let px = (p.lx - total_w * 0.5)
-                .clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0))
-                .floor();
-            let mut base_y = (p.ly - 4.0)
-                .clamp(stack_h + 4.0, (self.log_h as f32 - 4.0).max(stack_h + 4.0))
-                .floor();
+            let px =
+                (p.lx - total_w * 0.5).clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0));
+            let mut base_y =
+                (p.ly - 4.0).clamp(stack_h + 4.0, (self.log_h as f32 - 4.0).max(stack_h + 4.0));
 
             for _ in 0..4 {
                 let top_y = base_y - stack_h;
@@ -128,8 +127,8 @@ impl WgpuRenderer {
             }
             placed.push([px, base_y - stack_h, total_w, stack_h]);
 
-            let center_x = (px + total_w * 0.5).floor();
-            let bx = (center_x - bar_w * 0.5).floor();
+            let center_x = px + total_w * 0.5;
+            let bx = center_x - bar_w * 0.5;
             let mut cy = base_y;
 
             // Optional caret for Tab-locked target
@@ -230,7 +229,7 @@ impl WgpuRenderer {
             // 4. Name plate (TrueType + Arabic Lv.X + optional PK tag)
             if show_name {
                 let ny = cy - pill_h;
-                let nx = (center_x - pill_w * 0.5).floor();
+                let nx = center_x - pill_w * 0.5;
                 let (name_col, accent) = if p.is_locked {
                     let pulse = 0.78 + 0.22 * (t * 4.8).sin();
                     ([1.0, 0.94, 0.72, 1.0], [0.98, 0.80 * pulse, 0.30, 0.96])
@@ -323,9 +322,8 @@ impl WgpuRenderer {
             let lv_w = lv_part.map(|s| self.measure_ttf_text(0, s) + 6.0).unwrap_or(0.0);
             let w = (base_w + lv_w + 14.0).clamp(32.0, 196.0);
             let h = 15.0;
-            let x = (lbl.lx - w * 0.5).clamp(4.0, (self.log_w as f32 - w - 4.0).max(4.0)).floor();
-            let mut y =
-                (lbl.ly - h + bob).clamp(4.0, (self.log_h as f32 - h - 4.0).max(4.0)).floor();
+            let x = (lbl.lx - w * 0.5).clamp(4.0, (self.log_w as f32 - w - 4.0).max(4.0));
+            let mut y = (lbl.ly - h + bob).clamp(4.0, (self.log_h as f32 - h - 4.0).max(4.0));
             for _ in 0..5 {
                 let hit = placed.iter().any(|r| {
                     x < r[0] + r[2] + 3.0

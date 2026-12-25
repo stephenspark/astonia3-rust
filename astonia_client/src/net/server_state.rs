@@ -432,6 +432,19 @@ pub fn sv_text(buf: *const u8) -> i32 {
                     crate::hd_set_is_admin(line.get(2) == Some(&b'1'));
                 } else if tag == b'L' {
                     crate::hd_set_auto_loot_enabled(line.get(2) == Some(&b'1'));
+                } else if tag == b'B' || tag == b'C' || tag == b'S' {
+                    let payload = std::str::from_utf8(line.get(2..).unwrap_or(&[])).unwrap_or("");
+                    let parsed = match tag {
+                        b'B' => crate::renderer::ui::cards::parse_bank_card(payload)
+                            .map(crate::renderer::ui::cards::InfoCard::Bank),
+                        b'C' => crate::renderer::ui::cards::parse_clan_card(payload)
+                            .map(crate::renderer::ui::cards::InfoCard::Clan),
+                        _ => crate::renderer::ui::cards::parse_stats_card(payload)
+                            .map(crate::renderer::ui::cards::InfoCard::Stats),
+                    };
+                    if let Some(card) = parsed {
+                        crate::hd_set_info_card(card);
+                    }
                 } else if !tag.is_ascii_digit() {
                     // Tutorial popups disabled
                     POPUP_STATE.with_borrow_mut(|p| p.show_tutor = 0);

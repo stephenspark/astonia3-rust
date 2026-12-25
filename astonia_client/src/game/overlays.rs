@@ -1,22 +1,17 @@
 //! Game HUD overlays, bubbles, coordinate projection, and top-level frame display.
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/game.c`.
 
-use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect};
-use crate::display::window::{dd_cfg, view, with_dd_stats, with_view};
+use crate::display::text::dd_drawtext;
+use crate::display::window::{dd_cfg, view, with_dd_stats};
 use crate::game::display_list::{dl_next_set, quick_grid_raw, DL_BUF, TARGET_LOCK};
 use crate::game::scene_build::{display_game_map, display_game_spells, display_game_spells2};
 use crate::gui::math::{mtos, MAP_SCROLL};
-use crate::gui::state::{gui_colors, gui_panel};
-use crate::hd_draw_unit_bar;
+use crate::gui::state::gui_colors;
 use crate::net::{player_state, SYNC, WORLD};
 use std::ffi::{c_char, CStr};
-use std::io::Write;
 
-use crate::game::help::do_display_help;
 use crate::game::map::{display_pents, get_sink};
 use crate::net::server_map::CMap;
-use crate::questlog::do_display_questlog;
 use crate::sprite::get_chr_height;
 
 const DIST: i32 = crate::net::server_map::DIST as i32;
@@ -29,7 +24,6 @@ const GME_LAY: i32 = 110;
 
 const DDFX_NLIGHT: i32 = 15;
 const DD_CENTER: i32 = 1;
-const DD_NORMAL: i32 = 2;
 const DD_SMALL: i32 = 8;
 const DD_FRAME: i32 = 16;
 
@@ -50,11 +44,6 @@ const PAC_WARCRY: i32 = 13;
 const PAC_LOOK_MAP: i32 = 14;
 const PAC_GIVE: i32 = 15;
 const PAC_BERSERK: i32 = 16;
-
-#[inline]
-const fn irgb(r: i32, g: i32, b: i32) -> usize {
-    (((r) << 10) | ((g) << 5) | (b)) as usize
-}
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -122,13 +111,12 @@ const EMPTY_BUBBLE: Bubble = Bubble { bub_type: 0, origx: 0, origy: 0, cx: 0, cy
 
 pub struct UiState {
     bubbles: [Bubble; MAXBUB],
-    pub namesize: i32,
 }
 
 use std::cell::RefCell;
 
 thread_local! {
-    pub static UI_STATE: RefCell<UiState> = const { RefCell::new(UiState { bubbles: [EMPTY_BUBBLE; MAXBUB], namesize: DD_SMALL }) };
+    pub static UI_STATE: RefCell<UiState> = const { RefCell::new(UiState { bubbles: [EMPTY_BUBBLE; MAXBUB] }) };
 }
 
 use crate::util::c_rand as rand;
@@ -277,110 +265,8 @@ pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
     (x + y) * 10 / 1024 + ms.mapoffy + ms.mapaddy - FDY / 2
 }
 
-fn format_roman(mut nr: i32, buf: &mut [u8; 80]) -> *const c_char {
-    if nr > 399 {
-        return c"???".as_ptr();
-    }
-    let mut len = 0usize;
-    let mut push = |b: u8| {
-        if len < 79 {
-            buf[len] = b;
-            len += 1;
-        }
-    };
-
-    let mut h = nr / 100;
-    nr -= h * 100;
-    let mut t = nr / 10;
-    nr -= t * 10;
-    let mut o = nr;
-
-    while h > 0 {
-        push(b'C');
-        h -= 1;
-    }
-    if t == 9 {
-        push(b'X');
-        push(b'C');
-        t = 0;
-    }
-    if t > 4 {
-        push(b'L');
-        t -= 5;
-    }
-    if t == 4 {
-        push(b'X');
-        push(b'L');
-        t = 0;
-    }
-    while t > 0 {
-        push(b'X');
-        t -= 1;
-    }
-    if o == 9 {
-        push(b'I');
-        push(b'X');
-        o = 0;
-    }
-    if o > 4 {
-        push(b'V');
-        o -= 5;
-    }
-    if o == 4 {
-        push(b'I');
-        push(b'V');
-        o = 0;
-    }
-    while o > 0 {
-        push(b'I');
-        o -= 1;
-    }
-    buf[len] = 0;
-    buf.as_ptr() as *const c_char
-}
-
 pub fn display_game_names() {
     unsafe {
-        let modern = crate::render_cfg().modern_hud != 0;
-        let mut clancolor = [0u16; 33];
-        crate::display::cache::with_rgb2scr(|pal| {
-            clancolor[1] = pal[irgb(31, 0, 0)];
-            clancolor[2] = pal[irgb(0, 31, 0)];
-            clancolor[3] = pal[irgb(0, 0, 31)];
-            clancolor[4] = pal[irgb(31, 31, 0)];
-            clancolor[5] = pal[irgb(31, 0, 31)];
-            clancolor[6] = pal[irgb(0, 31, 31)];
-            clancolor[7] = pal[irgb(31, 16, 16)];
-            clancolor[8] = pal[irgb(16, 16, 31)];
-
-            clancolor[9] = pal[irgb(24, 8, 8)];
-            clancolor[10] = pal[irgb(8, 24, 8)];
-            clancolor[11] = pal[irgb(8, 8, 24)];
-            clancolor[12] = pal[irgb(24, 24, 8)];
-            clancolor[13] = pal[irgb(24, 8, 24)];
-            clancolor[14] = pal[irgb(8, 24, 24)];
-            clancolor[15] = pal[irgb(24, 24, 24)];
-            clancolor[16] = pal[irgb(16, 16, 16)];
-
-            clancolor[17] = pal[irgb(31, 24, 24)];
-            clancolor[18] = pal[irgb(24, 31, 24)];
-            clancolor[19] = pal[irgb(24, 24, 31)];
-            clancolor[20] = pal[irgb(31, 31, 24)];
-            clancolor[21] = pal[irgb(31, 24, 31)];
-            clancolor[22] = pal[irgb(24, 31, 31)];
-            clancolor[23] = pal[irgb(31, 8, 8)];
-            clancolor[24] = pal[irgb(8, 8, 31)];
-
-            clancolor[25] = pal[irgb(16, 8, 8)];
-            clancolor[26] = pal[irgb(8, 16, 8)];
-            clancolor[27] = pal[irgb(8, 8, 16)];
-            clancolor[28] = pal[irgb(16, 16, 8)];
-            clancolor[29] = pal[irgb(16, 8, 16)];
-            clancolor[30] = pal[irgb(8, 16, 16)];
-            clancolor[31] = pal[irgb(8, 31, 8)];
-            clancolor[32] = pal[irgb(31, 8, 31)];
-        });
-
         let (qptr, mq) = quick_grid_raw();
         if qptr.is_null() {
             return;
@@ -389,8 +275,6 @@ pub fn display_game_names() {
         WORLD.with_borrow(|w| {
             let map_cells = &w.map;
             let players = &w.player;
-            let mut roman_buf = [0u8; 80];
-            let mut name_buf = [0u8; 128];
 
             let ms = MAP_SCROLL.get();
             for q in qslice {
@@ -409,161 +293,71 @@ pub fn display_game_names() {
                     continue;
                 }
 
-                let mut x = scrx + cell.xadd as i32;
-                let mut y = scry + 4 + cell.yadd as i32 + get_chr_height(cell.csprite as i32) - 25
-                    + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap);
+                let (sub_x, sub_y) = crate::sprite::cell_subpixel_err(cell);
+                let x = (scrx + cell.xadd as i32) as f32 + sub_x;
+                let head_y = (scry + cell.yadd as i32 + get_chr_height(cell.csprite as i32) - 18
+                    + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap))
+                    as f32
+                    + sub_y;
 
                 let p = &players[cell.cn as usize];
-                if modern {
-                    let is_self = mn == (MAPDX * MAPDY / 2);
-                    let is_hovered = crate::gui::state::sel().chrsel == mn as i32;
-                    let tl = TARGET_LOCK.get();
-                    let is_locked = tl.kind == 1 && tl.cn == cell.cn;
-                    let is_friendly = crate::game::map::hd_is_friendly_char(mn as i32) != 0;
-                    let pname = CStr::from_ptr(p.name.as_ptr() as *const c_char).to_bytes();
-                    let name_s = String::from_utf8_lossy(pname).into_owned();
-                    let is_companion = name_s.starts_with("Companion ");
-                    let pk_sign = match p.pk_status {
-                        5 => "**",
-                        4 => "*",
-                        3 => "++",
-                        2 => "+",
-                        1 => "-",
-                        _ => "",
-                    };
-                    let hp_pct = if cell.health > 1 {
-                        (cell.health as f32 / 100.0).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let shield_pct = if cell.shield > 1 {
-                        (cell.shield as f32 / 100.0).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let mana_pct = if cell.mana > 1 {
-                        (cell.mana as f32 / 100.0).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let cast_pct = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
-                        (cell.step as f32 / cell.duration as f32).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let head_y = scry + cell.yadd as i32 + get_chr_height(cell.csprite as i32) - 18
-                        + get_sink(mn as i32, map_cells.as_ptr() as *mut CMap);
-                    crate::hd_push_unit_plate(
-                        x as f32,
-                        head_y as f32,
-                        view().x_offset,
-                        view().y_offset,
-                        crate::renderer::WorldUnitPlate {
-                            lx: 0.0,
-                            ly: 0.0,
-                            name: name_s,
-                            level: p.level as i32,
-                            pk_sign: pk_sign.to_string(),
-                            clan: p.clan,
-                            is_self,
-                            is_friendly,
-                            is_companion,
-                            is_hovered,
-                            is_locked,
-                            hp_pct,
-                            shield_pct,
-                            mana_pct,
-                            cast_pct,
-                            highlight_all: crate::render_cfg().highlight_all != 0,
-                        },
-                    );
-                    continue;
-                }
-                let mut col = gui_colors().white;
-                if p.clan != 0 && (p.clan as usize) < clancolor.len() {
-                    col = clancolor[p.clan as usize];
-                }
-
-                let sign = match p.pk_status {
-                    5 => b" **".as_slice(),
-                    4 => b" *".as_slice(),
-                    3 => b" ++".as_slice(),
-                    2 => b" +".as_slice(),
-                    1 => b" -".as_slice(),
-                    _ => b"".as_slice(),
-                };
-
+                let is_self = mn == (MAPDX * MAPDY / 2);
+                let is_hovered = crate::gui::state::sel().chrsel == mn as i32;
+                let tl = TARGET_LOCK.get();
+                let is_locked = tl.kind == 1 && tl.cn == cell.cn;
+                let is_friendly = crate::game::map::hd_is_friendly_char(mn as i32) != 0;
                 let pname = CStr::from_ptr(p.name.as_ptr() as *const c_char).to_bytes();
-                let mut w = &mut name_buf[..127];
-                let _ = w.write_all(pname);
-                let _ = w.write_all(sign);
-                let written = 127 - w.len();
-                name_buf[written] = 0;
-
-                let namesize = UI_STATE.with_borrow(|ui| ui.namesize);
-                if namesize != DD_SMALL {
-                    y -= 3;
-                }
-                dd_drawtext(
-                    x,
-                    y,
-                    col,
-                    DD_CENTER | namesize | DD_FRAME,
-                    name_buf.as_ptr() as *const c_char,
-                );
-
-                if namesize != DD_SMALL {
-                    y += 3;
-                }
-                y += 12;
-                dd_drawtext(
-                    x,
-                    y,
-                    gui_colors().white,
-                    DD_CENTER | DD_SMALL | DD_FRAME,
-                    format_roman(p.level as i32, &mut roman_buf),
-                );
-
-                x -= 12;
-                y -= 6;
-                let hp_p = if cell.health > 1 { cell.health as f32 / 100.0 } else { 0.0 };
-                let sh_p = if cell.shield > 1 { cell.shield as f32 / 100.0 } else { 0.0 };
-                let mn_p = if cell.mana > 1 { cell.mana as f32 / 100.0 } else { 0.0 };
-                let cst_p = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
-                    cell.step as f32 / cell.duration as f32
+                let name_s = String::from_utf8_lossy(pname).into_owned();
+                let is_companion = name_s.starts_with("Companion ");
+                let pk_sign = match p.pk_status {
+                    5 => "**",
+                    4 => "*",
+                    3 => "++",
+                    2 => "+",
+                    1 => "-",
+                    _ => "",
+                };
+                let hp_pct = if cell.health > 1 {
+                    (cell.health as f32 / 100.0).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
-                if hd_draw_unit_bar(
-                    (x + 12) as f32,
-                    (y - 1) as f32,
-                    hp_p,
-                    sh_p,
-                    mn_p,
-                    cst_p,
+                let shield_pct = if cell.shield > 1 {
+                    (cell.shield as f32 / 100.0).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let mana_pct =
+                    if cell.mana > 1 { (cell.mana as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+                let cast_pct = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
+                    (cell.step as f32 / cell.duration as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                crate::hd_push_unit_plate(
+                    x,
+                    head_y,
                     view().x_offset,
                     view().y_offset,
-                    dd_cfg().clipsx,
-                    dd_cfg().clipsy,
-                    dd_cfg().clipex,
-                    dd_cfg().clipey,
-                ) == 0
-                {
-                    if cell.health > 1 {
-                        dd_rect(x, y, x + 25, y + 1, gui_colors().black);
-                        dd_rect(x, y, x + (cell.health as i32) / 4, y + 1, gui_colors().health);
-                        y += 1;
-                    }
-                    if cell.shield > 1 {
-                        dd_rect(x, y, x + 25, y + 1, gui_colors().black);
-                        dd_rect(x, y, x + (cell.shield as i32) / 4, y + 1, gui_colors().shield);
-                        y += 1;
-                    }
-                    if cell.mana > 1 {
-                        dd_rect(x, y, x + 25, y + 1, gui_colors().black);
-                        dd_rect(x, y, x + (cell.mana as i32) / 4, y + 1, gui_colors().mana);
-                    }
-                }
+                    crate::renderer::WorldUnitPlate {
+                        lx: 0.0,
+                        ly: 0.0,
+                        name: name_s,
+                        level: p.level as i32,
+                        pk_sign: pk_sign.to_string(),
+                        clan: p.clan,
+                        is_self,
+                        is_friendly,
+                        is_companion,
+                        is_hovered,
+                        is_locked,
+                        hp_pct,
+                        shield_pct,
+                        mana_pct,
+                        cast_pct,
+                        highlight_all: crate::render_cfg().highlight_all != 0,
+                    },
+                );
             }
         });
     }
@@ -625,31 +419,10 @@ pub fn display_game_act() {
 
 pub fn display_game() {
     with_dd_stats(|st| st.dd_tick += 1);
-
-    let legacy_help = crate::render_cfg().modern_hud == 0
-        && (gui_panel().display_help != 0 || gui_panel().display_quest != 0);
-    if legacy_help {
-        dd_push_clip();
-        dd_more_clip(110, 0, 800 - 110, 600);
-        with_view(|v| v.x_offset += 110);
-    }
-
     display_game_spells();
     display_game_spells2();
     display_game_map();
     display_game_names();
-
-    if legacy_help {
-        with_view(|v| v.x_offset -= 110);
-        dd_pop_clip();
-        dd_copysprite(995, 0, 40, DDFX_NLIGHT, DD_NORMAL);
-        if gui_panel().display_help != 0 {
-            do_display_help(gui_panel().display_help);
-        }
-        if gui_panel().display_quest != 0 {
-            do_display_questlog(gui_panel().display_quest);
-        }
-    }
     display_pents();
 }
 

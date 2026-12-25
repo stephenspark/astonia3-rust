@@ -35,8 +35,7 @@ use upscale::HdApix;
 #[derive(Copy, Clone)]
 pub struct RenderConfig {
     pub sprites_enabled: i32,
-    pub fonts_enabled: i32, // Classic bitmap font by default (F8 toggles TrueType)
-    pub widescreen: i32,    // 1=Dynamic Native, 2=21:9, 3=16:9, 0=Classic 4:3 (800x600)
+    pub widescreen: i32, // 1=Dynamic Native, 2=21:9, 3=16:9, 0=Classic 4:3 (800x600)
     pub interp_enabled: i32,
     pub show_fps: i32,
     pub show_overlay: i32,
@@ -48,10 +47,9 @@ pub struct RenderConfig {
     pub shader_mode: i32, // 2=Full (Bloom+CAS+Vig+Lights), 1=CAS only, 0=Raw
     pub zoom: f32,
     pub underwater_flag: i32,
-    pub modern_hud: i32,  // Ctrl+H: frosted-glass ARPG HUD (1=Modern, 0=Classic)
     pub action_keys: i32, // F12: 1=Bare E/I/K/Space action keys, 0=Classic chat
     pub highlight_all: i32, // 1 while Alt is held
-    pub drawer_mode: i32, // 0=Closed, 1=Inventory+Gear, 2=Skills
+    pub drawer_mode: i32, // 0=Closed, 1=Inventory+Gear, 2=Skills, 3=Actions
     pub chat_focused: i32, // 1 when chat typing is active in Action Keys mode
     pub f12_tab_req: i32, // >= 0 requests switching F12 panel to that tab once
 }
@@ -66,7 +64,6 @@ impl RenderConfig {
     pub const fn new() -> Self {
         Self {
             sprites_enabled: 1,
-            fonts_enabled: 0,
             widescreen: 1,
             interp_enabled: 1,
             show_fps: 1,
@@ -79,7 +76,6 @@ impl RenderConfig {
             shader_mode: 2,
             zoom: 0.75,
             underwater_flag: 0,
-            modern_hud: 1,
             action_keys: 0,
             highlight_all: 0,
             drawer_mode: 0,
@@ -411,36 +407,6 @@ pub fn hd_draw_move_target(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn hd_draw_unit_bar(
-    scrx: f32,
-    scry: f32,
-    hp_pct: f32,
-    shield_pct: f32,
-    mana_pct: f32,
-    cast_pct: f32,
-    x_offset: i32,
-    y_offset: i32,
-    clipsx: i32,
-    clipsy: i32,
-    clipex: i32,
-    clipey: i32,
-) -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
-            return if r.draw_unit_bar(
-                scrx, scry, hp_pct, shield_pct, mana_pct, cast_pct, x_offset, y_offset, clipsx,
-                clipsy, clipex, clipey,
-            ) {
-                1
-            } else {
-                0
-            };
-        }
-    }
-    0
-}
-
 pub fn hd_minimap_clear() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
@@ -677,6 +643,107 @@ pub fn hd_poll_slash_cmd() -> Option<(String, bool)> {
         }
     }
     None
+}
+
+pub fn hd_set_spell_bar(slots: Vec<renderer::SpellBarSlot>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_spell_bar(slots);
+        }
+    }
+}
+
+pub fn hd_poll_spell_cast() -> Option<(u8, bool)> {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.poll_spell_cast();
+        }
+    }
+    None
+}
+
+pub fn hd_armed_spell() -> Option<u8> {
+    if let Ok(guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_ref() {
+            return r.armed_spell();
+        }
+    }
+    None
+}
+
+pub fn hd_set_armed_spell(op: Option<u8>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_armed_spell(op);
+        }
+    }
+}
+
+pub fn hd_spell_bar_rclick(lx: i32, ly: i32) -> bool {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.spell_bar_rclick(lx as f32, ly as f32);
+        }
+    }
+    false
+}
+
+pub fn hd_begin_cursor_item() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.begin_cursor_item();
+        }
+    }
+}
+
+pub fn hd_end_cursor_item() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.end_cursor_item();
+        }
+    }
+}
+
+pub fn hd_toggle_zone_map() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.toggle_zone_map();
+        }
+    }
+}
+
+pub fn hd_close_zone_map() -> bool {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.close_zone_map();
+        }
+    }
+    false
+}
+
+pub fn hd_set_map_and_quests(px: i32, py: i32, active_quests: Vec<(String, String)>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_map_and_quests(px, py, active_quests);
+        }
+    }
+}
+
+pub fn hd_set_info_card(card: renderer::ui::cards::InfoCard) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_info_card(card);
+        }
+    }
+}
+
+pub fn hd_close_info_card() -> bool {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.close_info_card();
+        }
+    }
+    false
 }
 
 pub fn hd_set_auto_loot_enabled(on: bool) {

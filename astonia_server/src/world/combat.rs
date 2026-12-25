@@ -86,13 +86,16 @@ impl World {
         tick: u32,
     ) -> (Vec<String>, String, String) {
         let mut msgs = Vec::new();
+        self.clear_npc_walk_dest(idx);
         let (x, y, name, tpl_key, lvl, respawn, loot_list) = {
             let npc = &mut self.npcs[idx];
             npc.hp = 0;
             npc.dead_until_tick = Some(tick + npc.respawn_ticks);
             npc.target_player_cn = None;
+            npc.aggro_ready_tick = 0;
             npc.burn_until_tick = 0;
             npc.action = AC_IDLE;
+            npc.step = 0;
             let lk = npc.loot_templates.clone();
             (
                 npc.x,
@@ -360,7 +363,14 @@ impl World {
                 mitigated
             };
             self.npcs[idx].hp = (self.npcs[idx].hp - dmg).max(0);
+            if self.npcs[idx].target_player_cn.is_none()
+                && tick >= self.npcs[idx].last_aggro_sfx_tick
+            {
+                self.pending_aggro_sfx.push((nx, ny));
+                self.npcs[idx].last_aggro_sfx_tick = tick + 8 * TICKS;
+            }
             self.npcs[idx].target_player_cn = Some(attacker_cn);
+            self.npcs[idx].aggro_ready_tick = 0;
 
             // Faction/helper aggro: alert nearby hostile allies in the same group.
             let victim_group = self.npcs[idx].group;
@@ -372,7 +382,12 @@ impl World {
                         && same_faction
                         && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
                     {
+                        if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
+                            self.pending_aggro_sfx.push((other.x, other.y));
+                            other.last_aggro_sfx_tick = tick + 8 * TICKS;
+                        }
                         other.target_player_cn = Some(attacker_cn);
+                        other.aggro_ready_tick = 0;
                     }
                 }
             }
@@ -530,16 +545,37 @@ impl World {
                         self.npcs[idx].mana = self.npcs[idx].max_mana;
                         self.npcs[idx].burn_until_tick = 0;
                         self.npcs[idx].action = AC_IDLE;
+                        self.npcs[idx].duration = 1;
+                        self.npcs[idx].step = 0;
+                        self.npcs[idx].walk_dest = None;
                         self.npcs[idx].target_player_cn = None;
+                        self.npcs[idx].aggro_ready_tick = 0;
                         self.npc_pos.insert((hx, hy), idx);
                     }
                 }
                 continue;
             }
 
-            if self.npcs[idx].action != AC_IDLE && tick >= self.npcs[idx].action_end_tick {
-                self.npcs[idx].action = AC_IDLE;
-                self.npcs[idx].duration = 1;
+            if self.npcs[idx].action != AC_IDLE {
+                if tick >= self.npcs[idx].action_end_tick {
+                    if let Some((dx, dy)) = self.npcs[idx].walk_dest.take() {
+                        let (ox, oy) = (self.npcs[idx].x, self.npcs[idx].y);
+                        if (ox, oy) != (dx, dy) {
+                            self.npc_pos.remove(&(ox, oy));
+                        }
+                        self.npcs[idx].x = dx;
+                        self.npcs[idx].y = dy;
+                        self.npc_pos.insert((dx, dy), idx);
+                    }
+                    self.npcs[idx].action = AC_IDLE;
+                    self.npcs[idx].duration = 1;
+                    self.npcs[idx].step = 0;
+                } else {
+                    let dur = self.npcs[idx].duration.max(1) as u32;
+                    let rem = self.npcs[idx].action_end_tick.saturating_sub(tick);
+                    let elapsed = dur.saturating_sub(rem);
+                    self.npcs[idx].step = elapsed.min(dur.saturating_sub(1)) as u8;
+                }
             }
             if self.npcs[idx].max_mana > 0
                 && self.npcs[idx].mana < self.npcs[idx].max_mana
@@ -549,6 +585,9 @@ impl World {
             }
 
             if !self.npcs[idx].is_hostile {
+                continue;
+            }
+            if self.npcs[idx].action == AC_WALK {
                 continue;
             }
             if tick < self.npcs[idx].frozen_until_tick || tick < self.npcs[idx].stunned_until_tick {
@@ -582,9 +621,16 @@ impl World {
             });
             if alerted.is_none() && self.npcs[idx].target_player_cn.is_some() {
                 self.npcs[idx].target_player_cn = None;
+                self.npcs[idx].aggro_ready_tick = 0;
             }
-            let target = alerted.or_else(|| {
-                players
+            let target = if let Some(t) = alerted {
+                if tick < self.npcs[idx].aggro_ready_tick {
+                    self.npcs[idx].dir = dir_from_delta(t.2 - nx, t.3 - ny);
+                    continue;
+                }
+                Some(t)
+            } else {
+                let spotted = players
                     .iter()
                     .filter_map(|&(pcn, px, py, pstealth)| {
                         let dist = (px - nx).abs().max((py - ny).abs());
@@ -601,8 +647,22 @@ impl World {
                             None
                         }
                     })
-                    .min_by_key(|t| t.0)
-            });
+                    .min_by_key(|t| t.0);
+                if let Some((_dist, pcn, px, py)) = spotted {
+                    // Natural aggro notice beat (~0.6-0.9s) + classic aggro grunt/snore SFX
+                    // before charging, so mobs don't react instantaneously on frame 1.
+                    self.npcs[idx].target_player_cn = Some(pcn);
+                    self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);
+                    let delay = ticks_from_legacy(14 + (self.npcs[idx].cn as u32 % 8));
+                    self.npcs[idx].aggro_ready_tick = tick + delay;
+                    if tick >= self.npcs[idx].last_aggro_sfx_tick {
+                        self.pending_aggro_sfx.push((nx, ny));
+                        self.npcs[idx].last_aggro_sfx_tick = tick + 8 * TICKS;
+                    }
+                    continue;
+                }
+                None
+            };
 
             if let Some((dist, pcn, px, py)) = target {
                 self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);
@@ -785,15 +845,14 @@ impl World {
                         && !self.npc_pos.contains_key(&(tx, ty))
                         && !player_positions.contains(&(tx, ty))
                     {
-                        self.npc_pos.remove(&(nx, ny));
-                        self.npcs[idx].x = tx;
-                        self.npcs[idx].y = ty;
-                        let d = ticks_from_legacy(10);
-                        self.npcs[idx].action = AC_WALK;
-                        self.npcs[idx].duration = d as u8;
-                        self.npcs[idx].action_end_tick = tick + d;
-                        self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(14);
-                        self.npc_pos.insert((tx, ty), idx);
+                        self.begin_npc_walk(
+                            idx,
+                            tx,
+                            ty,
+                            ticks_from_legacy(10),
+                            ticks_from_legacy(14),
+                            tick,
+                        );
                     }
                 }
             } else if (nx, ny) != (hx, hy) {
@@ -806,16 +865,14 @@ impl World {
                     && !self.npc_pos.contains_key(&(tx, ty))
                     && !player_positions.contains(&(tx, ty))
                 {
-                    self.npc_pos.remove(&(nx, ny));
-                    self.npcs[idx].x = tx;
-                    self.npcs[idx].y = ty;
-                    self.npcs[idx].dir = dir_from_delta(dx, dy);
-                    let d = ticks_from_legacy(12);
-                    self.npcs[idx].action = AC_WALK;
-                    self.npcs[idx].duration = d as u8;
-                    self.npcs[idx].action_end_tick = tick + d;
-                    self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(16);
-                    self.npc_pos.insert((tx, ty), idx);
+                    self.begin_npc_walk(
+                        idx,
+                        tx,
+                        ty,
+                        ticks_from_legacy(12),
+                        ticks_from_legacy(16),
+                        tick,
+                    );
                 }
             }
         }

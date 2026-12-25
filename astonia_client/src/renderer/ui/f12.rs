@@ -86,17 +86,16 @@ impl WgpuRenderer {
             (2, 0) => self.tuning.show_minimap = !self.tuning.show_minimap,
             (2, 1) => self.tuning.native_unit_bars = !self.tuning.native_unit_bars,
             (2, 2) => crate::with_render_cfg(|c| {
-                c.modern_hud = if c.modern_hud != 0 { 0 } else { 1 };
-                c.drawer_mode = 0;
-                c.viewport_dirty = 1;
+                c.show_fps = if c.show_fps != 0 { 0 } else { 1 };
             }),
             (2, 3) => crate::with_render_cfg(|c| {
                 c.action_keys = if c.action_keys != 0 { 0 } else { 1 };
                 c.chat_focused = 0;
             }),
-            (2, 4) => crate::with_render_cfg(|c| {
-                c.fonts_enabled = if c.fonts_enabled != 0 { 0 } else { 1 };
-            }),
+            (2, 4) => {
+                self.auto_loot_enabled = !self.auto_loot_enabled;
+                Self::send_raw_cmd("/autoloot");
+            }
             (2, 5) => crate::with_render_cfg(|c| {
                 c.widescreen = if c.widescreen != 0 { 0 } else { 1 };
                 c.viewport_dirty = 1;
@@ -434,12 +433,12 @@ impl WgpuRenderer {
                     self.tuning.native_unit_bars,
                 ),
                 (
-                    if crate::render_cfg().modern_hud != 0 {
-                        "Modern HUD [Ctrl+H]: ON"
+                    if crate::render_cfg().show_fps != 0 {
+                        "FPS Counter [F7]: ON"
                     } else {
-                        "Modern HUD [Ctrl+H]: OFF"
+                        "FPS Counter [F7]: OFF"
                     },
-                    crate::render_cfg().modern_hud != 0,
+                    crate::render_cfg().show_fps != 0,
                 ),
                 (
                     if crate::render_cfg().action_keys != 0 {
@@ -450,12 +449,8 @@ impl WgpuRenderer {
                     crate::render_cfg().action_keys != 0,
                 ),
                 (
-                    if crate::render_cfg().fonts_enabled != 0 {
-                        "World Font: TrueType"
-                    } else {
-                        "World Font: Classic"
-                    },
-                    crate::render_cfg().fonts_enabled != 0,
+                    if self.auto_loot_enabled { "Auto-Loot: ON" } else { "Auto-Loot: OFF" },
+                    self.auto_loot_enabled,
                 ),
                 (vp_mode_str, crate::render_cfg().widescreen > 0),
                 (dbg_str, self.tuning.debug_view > 0),
@@ -693,7 +688,7 @@ impl WgpuRenderer {
                 oy + 308.0,
                 [0.96, 0.86, 0.60, 0.95],
                 sc,
-                "Tab: Target  |  Alt: Highlight  |  Ctrl+E: Use  |  Ctrl+H: HUD",
+                "Tab: Target  |  Alt: Highlight  |  E/Ctrl+E: Use  |  C: Actions",
             );
         }
 

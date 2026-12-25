@@ -4,17 +4,13 @@
 use std::ffi::c_char;
 use std::io::Write;
 
-use crate::display::cache::dd_copysprite_fx;
 use crate::display::text::dd_drawtext;
-use crate::game::overlays::CDdfx;
 
 const FDX: i32 = 40;
 const FDY: i32 = 20;
-const DD_OFFSET: i8 = 0;
 const DD_CENTER: i32 = 1;
 const DD_SMALL: i32 = 8;
 const DD_FRAME: i32 = 16;
-const DDFX_NLIGHT: i8 = 15;
 
 const DAYLEN: i32 = 60 * 60 * 2;
 const HOURLEN: i32 = DAYLEN / 24;
@@ -71,37 +67,6 @@ pub fn stom(mut scrx: i32, mut scry: i32, mapx: *mut i32, mapy: *mut i32) {
         *mapy = (40 * scry - 20 * scrx - 1) / (20 * 40);
         *mapx = (40 * scry + 20 * scrx) / (20 * 40);
     }
-}
-
-pub fn dx_copysprite_emerald(scrx: i32, scry: i32, emx: i32, emy: i32) {
-    let mut ddfx = CDdfx {
-        sprite: 37,
-        sink: 0,
-        scale: 100,
-        cr: 0,
-        cg: 0,
-        cb: 0,
-        clight: 0,
-        sat: 0,
-        c1: 0,
-        c2: 0,
-        c3: 0,
-        shine: 0,
-        light: 0,
-        freeze: 0,
-        grid: 0,
-        ml: DDFX_NLIGHT,
-        ll: DDFX_NLIGHT,
-        rl: DDFX_NLIGHT,
-        ul: DDFX_NLIGHT,
-        dl: DDFX_NLIGHT,
-        align: DD_OFFSET,
-        clipsx: (emx * 10) as i16,
-        clipex: (emx * 10 + 10) as i16,
-        clipsy: (emy * 10) as i16,
-        clipey: (emy * 10 + 10) as i16,
-    };
-    dd_copysprite_fx(&mut ddfx, scrx - ddfx.clipsx as i32 - 5, scry - ddfx.clipsy as i32 - 5);
 }
 
 pub fn dx_drawtext_gold(x: i32, y: i32, color: u16, amount: i32) {

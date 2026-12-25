@@ -4,6 +4,7 @@
 use super::*;
 
 pub(crate) mod actions;
+pub(crate) mod cards;
 pub(crate) mod companion;
 pub(crate) mod drawers;
 mod f12;
@@ -134,7 +135,7 @@ impl WgpuRenderer {
         if self.hud_mouse_captured {
             return true;
         }
-        if crate::render_cfg().modern_hud != 0 && !self.tuning.photo_mode && self.in_game_frame {
+        if !self.tuning.photo_mode && self.in_game_frame {
             let (top_strip, chat_box, action_bar, target_frame) = self.modern_hud_rects();
             if Self::point_in_rect(lx, ly, top_strip)
                 || Self::point_in_rect(lx, ly, action_bar)
@@ -149,7 +150,22 @@ impl WgpuRenderer {
             {
                 return true;
             }
-            if self.companion_captures_point(lx, ly) || self.actions_captures_point(lx, ly) {
+            if self.companion_captures_point(lx, ly)
+                || self.actions_captures_point(lx, ly)
+                || self.info_card_captures_point(lx, ly)
+            {
+                return true;
+            }
+            if self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r)) {
+                return true;
+            }
+            if self.zone_map_open && Self::point_in_rect(lx, ly, self.zone_map_rect()) {
+                return true;
+            }
+            if self.tuning.show_minimap && Self::point_in_rect(lx, ly, self.radar_rect()) {
+                return true;
+            }
+            if self.quest_tracker_rect().is_some_and(|r| Self::point_in_rect(lx, ly, r)) {
                 return true;
             }
             let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
@@ -306,8 +322,9 @@ impl WgpuRenderer {
 
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
-        if crate::render_cfg().modern_hud != 0 && !self.tuning.photo_mode && self.in_game_frame {
-            if self.handle_companion_mouse(lx, ly, event)
+        if !self.tuning.photo_mode && self.in_game_frame {
+            if self.handle_info_card_mouse(lx, ly, event)
+                || self.handle_companion_mouse(lx, ly, event)
                 || self.handle_actions_mouse(lx, ly, event)
             {
                 return true;
@@ -328,6 +345,14 @@ impl WgpuRenderer {
                 bag_open && self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_sell_junk = self.hud_state.con_cnt > 0
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_spell_bar =
+                self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_zone_map =
+                self.zone_map_open && Self::point_in_rect(lx, ly, self.zone_map_rect());
+            let in_radar =
+                self.tuning.show_minimap && Self::point_in_rect(lx, ly, self.radar_rect());
+            let in_quest_tracker =
+                self.quest_tracker_rect().is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_any = in_top
                 || in_chat
                 || in_bar
@@ -335,7 +360,11 @@ impl WgpuRenderer {
                 || in_tf
                 || in_sort
                 || in_loot
-                || in_sell_junk;
+                || in_sell_junk
+                || in_spell_bar
+                || in_zone_map
+                || in_radar
+                || in_quest_tracker;
 
             if event == 2 {
                 let was = self.hud_mouse_captured;
@@ -347,6 +376,38 @@ impl WgpuRenderer {
             }
             if event == 1 && in_any {
                 self.hud_mouse_captured = true;
+                if in_zone_map {
+                    let r = self.zone_map_rect();
+                    let close_r = [r[0] + r[2] - 34.0, r[1] + 16.0, 18.0, 18.0];
+                    let tp_r = [r[0] + r[2] - 92.0, r[1] + r[3] - 38.0, 72.0, 20.0];
+                    if Self::point_in_rect(lx, ly, close_r) {
+                        self.zone_map_open = false;
+                    } else if Self::point_in_rect(lx, ly, tp_r) {
+                        self.zone_map_open = false;
+                        self.pending_slash_cmd = Some(("/teleport".to_string(), false));
+                    }
+                    return true;
+                }
+                if in_radar {
+                    self.zone_map_open = !self.zone_map_open;
+                    return true;
+                }
+                if in_quest_tracker {
+                    if let Some(qr) = self.quest_tracker_rect() {
+                        if ly <= qr[1] + 22.0 {
+                            self.quest_tracker_collapsed = !self.quest_tracker_collapsed;
+                        } else {
+                            self.hud_pending_action = 21; // Open Quest Log
+                        }
+                    }
+                    return true;
+                }
+                if in_spell_bar {
+                    if let Some(op) = self.hit_test_spell_bar(lx, ly) {
+                        self.pending_spell_cast = Some((op, false));
+                    }
+                    return true;
+                }
                 if in_sort {
                     self.hud_pending_action = 37;
                     return true;
@@ -418,7 +479,7 @@ impl WgpuRenderer {
     }
 
     pub unsafe fn flush_world_plates(&mut self) {
-        if self.tuning.photo_mode || crate::render_cfg().modern_hud == 0 {
+        if self.tuning.photo_mode {
             return;
         }
         self.ensure_fonts();
@@ -508,8 +569,11 @@ impl WgpuRenderer {
             );
         }
 
-        // 3. Live GPU Corner Minimap / Radar
+        // 3. Live GPU Corner Minimap / Radar + Compact Pinned Quest Tracker + Zone Map & Info Cards
         self.render_minimap(sc);
+        self.render_quest_tracker(sc);
+        self.render_zone_map(sc);
+        self.render_info_card(sc);
 
         // 5. Interactive 3-Tab Ornate Medieval F12 Remaster & Shader Panel
         if crate::render_cfg().show_overlay != 0 {

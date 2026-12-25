@@ -249,8 +249,12 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 3;
-                let flash_secs = (8 + ch.eff_values[V_DURATION].max(0) as u32 / 2).min(24);
+                let flash_secs = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 8).min(8);
                 let flash_until = tick + flash_secs * TICKS;
+                // Refresh any existing orbiting Flash orb on this caster instead of stacking.
+                self.effects.retain(|e| {
+                    !(e.tile.is_none() && e.words[1] == CEF_FLASH && e.words[2] == caster_cn as i32)
+                });
                 self.spawn_char_effect(CEF_FLASH, &[caster_cn as i32], flash_until);
                 let dmg = 5 + ch.eff_values[V_FLASH] as i32;
                 self.spell_fields.retain(|f| {

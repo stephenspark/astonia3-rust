@@ -3,6 +3,231 @@
 use super::*;
 
 impl WgpuRenderer {
+    pub fn set_spell_bar(&mut self, slots: Vec<SpellBarSlot>) {
+        self.spell_bar = slots;
+        if let Some(op) = self.armed_spell {
+            if !self.spell_bar.iter().any(|s| s.opcode == op && s.can_afford) {
+                self.armed_spell = None;
+            }
+        }
+    }
+
+    pub fn poll_spell_cast(&mut self) -> Option<(u8, bool)> {
+        self.pending_spell_cast.take()
+    }
+
+    pub fn armed_spell(&self) -> Option<u8> {
+        self.armed_spell
+    }
+
+    pub fn set_armed_spell(&mut self, op: Option<u8>) {
+        self.armed_spell = op;
+    }
+
+    pub fn spell_bar_rclick(&mut self, lx: f32, ly: f32) -> bool {
+        if self.tuning.photo_mode || !self.in_game_frame {
+            return false;
+        }
+        if let Some(op) = self.hit_test_spell_bar(lx, ly) {
+            self.pending_spell_cast = Some((op, true));
+            return true;
+        }
+        false
+    }
+
+    /// Computes centered clickable spell-slot rects directly above the bottom action bar.
+    pub(in crate::renderer) fn spell_bar_slot_rects(
+        action_bar: [f32; 4],
+        count: usize,
+    ) -> Vec<[f32; 4]> {
+        if count == 0 {
+            return Vec::new();
+        }
+        let slot_h = 22.0f32;
+        let gap = 3.0f32;
+        let max_total = (action_bar[2] + 92.0).max(260.0);
+        let slot_w =
+            ((max_total - gap * count.saturating_sub(1) as f32) / count as f32).clamp(36.0, 52.0);
+        let total_w = slot_w * count as f32 + gap * count.saturating_sub(1) as f32;
+        let x0 = (action_bar[0] + (action_bar[2] - total_w) * 0.5).floor();
+        let y0 = (action_bar[1] - 43.0).floor();
+        (0..count).map(|i| [x0 + i as f32 * (slot_w + gap), y0, slot_w, slot_h]).collect()
+    }
+
+    pub(in crate::renderer) fn spell_bar_bounds(&self) -> Option<[f32; 4]> {
+        if self.spell_bar.is_empty() {
+            return None;
+        }
+        let (_, _, action_bar, _) = self.modern_hud_rects();
+        let rects = Self::spell_bar_slot_rects(action_bar, self.spell_bar.len());
+        let first = rects.first()?;
+        let last = rects.last()?;
+        Some([first[0] - 4.0, first[1] - 3.0, (last[0] + last[2] - first[0]) + 8.0, first[3] + 6.0])
+    }
+
+    pub(in crate::renderer) fn hit_test_spell_bar(&self, lx: f32, ly: f32) -> Option<u8> {
+        if self.spell_bar.is_empty() {
+            return None;
+        }
+        let (_, _, action_bar, _) = self.modern_hud_rects();
+        let rects = Self::spell_bar_slot_rects(action_bar, self.spell_bar.len());
+        for (i, r) in rects.iter().enumerate() {
+            if Self::point_in_rect(lx, ly, *r) {
+                return Some(self.spell_bar[i].opcode);
+            }
+        }
+        None
+    }
+
+    pub(in crate::renderer) unsafe fn render_spell_bar(
+        &mut self,
+        sc: [u32; 4],
+        action_bar: [f32; 4],
+        tip_y: f32,
+    ) -> Option<(String, f32, f32)> {
+        if self.spell_bar.is_empty() {
+            return None;
+        }
+        let slots = self.spell_bar.clone();
+        let rects = Self::spell_bar_slot_rects(action_bar, slots.len());
+        if let (Some(first), Some(last)) = (rects.first(), rects.last()) {
+            let bx = first[0] - 4.0;
+            let by = first[1] - 3.0;
+            let bw = (last[0] + last[2] - first[0]) + 8.0;
+            let bh = first[3] + 6.0;
+            self.draw_hud_fill(bx + 1.0, by + 2.0, bw, bh, [0.0, 0.0, 0.0, 0.44], sc);
+            self.draw_ui_box(
+                [bx, by, bw, bh],
+                [0.026, 0.024, 0.028, 0.88],
+                [0.54, 0.44, 0.28, 0.68],
+                sc,
+            );
+        }
+
+        let hm = (self.hover_mx, self.hover_my);
+        let armed_op = self.armed_spell;
+        let pulse = 0.65 + 0.35 * (self.start_time.elapsed().as_secs_f32() * 7.0).sin();
+        let mut hovered_tip: Option<(String, f32, f32)> = None;
+        for (slot, r) in slots.iter().zip(rects.iter()) {
+            let hov = Self::point_in_rect(hm.0, hm.1, *r);
+            let is_armed = armed_op == Some(slot.opcode);
+            if hov {
+                hovered_tip = Some((slot.tooltip.clone(), r[0] + r[2] * 0.5, tip_y));
+            }
+            let alpha_mul = if slot.can_afford { 1.0 } else { 0.45 };
+            let bg = if is_armed {
+                [
+                    0.12 + slot.accent[0] * 0.24 * pulse,
+                    0.10 + slot.accent[1] * 0.24 * pulse,
+                    0.08 + slot.accent[2] * 0.24 * pulse,
+                    0.98,
+                ]
+            } else if slot.active {
+                [
+                    0.06 + slot.accent[0] * 0.14,
+                    0.05 + slot.accent[1] * 0.14,
+                    0.06 + slot.accent[2] * 0.14,
+                    0.96,
+                ]
+            } else if hov && slot.can_afford {
+                [0.12, 0.10, 0.08, 0.96]
+            } else {
+                [0.042, 0.038, 0.040, 0.92 * alpha_mul]
+            };
+            let bdr = if is_armed {
+                [1.0, 0.92 * pulse + 0.08, 0.54, 1.0]
+            } else if slot.active {
+                [slot.accent[0], slot.accent[1], slot.accent[2], 0.98]
+            } else if hov && slot.can_afford {
+                [0.92, 0.78, 0.44, 0.94]
+            } else {
+                [
+                    slot.accent[0] * 0.62,
+                    slot.accent[1] * 0.62,
+                    slot.accent[2] * 0.62,
+                    0.68 * alpha_mul,
+                ]
+            };
+            self.draw_ui_box(*r, bg, bdr, sc);
+            // School-colored top accent bar
+            self.draw_hud_fill(
+                r[0] + 2.0,
+                r[1] + 1.0,
+                r[2] - 4.0,
+                if is_armed { 2.5 } else { 1.5 },
+                if is_armed {
+                    [1.0, 0.94, 0.62, 1.0]
+                } else {
+                    [slot.accent[0], slot.accent[1], slot.accent[2], 0.92 * alpha_mul]
+                },
+                sc,
+            );
+            // Keycap micro tag (top-left)
+            self.draw_overlay_text(
+                3,
+                r[0] + 2.5,
+                r[1] + 2.5,
+                [0.94, 0.82, 0.52, 0.88 * alpha_mul],
+                sc,
+                &slot.key_hint,
+            );
+            // Concise spell label (bottom-centered)
+            let name_col = if !slot.can_afford {
+                [0.54, 0.52, 0.50, 0.82]
+            } else if is_armed || slot.active || hov {
+                [1.0, 0.96, 0.84, 1.0]
+            } else {
+                [0.92, 0.89, 0.82, 0.96]
+            };
+            self.draw_overlay_text_centered(
+                3,
+                r[0] + r[2] * 0.5 + 2.0,
+                r[1] + 10.5,
+                name_col,
+                sc,
+                &slot.short_name,
+            );
+        }
+        if let Some(op) = armed_op {
+            use crate::net::protocol::{CL_BALL, CL_BLESS, CL_FIREBALL, CL_HEAL};
+            let hint = match op {
+                CL_FIREBALL => {
+                    "Aiming Fireball — Click target or tile  ·  R-Click slot: Fire Ring  ·  Esc: Cancel"
+                }
+                CL_BALL => {
+                    "Aiming Lightning Ball — Click target or tile  ·  Esc / R-Click: Cancel"
+                }
+                CL_BLESS => {
+                    "Targeting Bless — Click ally, or click Bless again / R-Click slot for Self  ·  Esc: Cancel"
+                }
+                CL_HEAL => {
+                    "Targeting Heal — Click ally, or click Heal again / R-Click slot for Self  ·  Esc: Cancel"
+                }
+                _ => "Targeting Spell — Click target  ·  Esc / R-Click: Cancel",
+            };
+            let cx = action_bar[0] + action_bar[2] * 0.5;
+            let hw = (self.measure_ttf_text(0, hint) + 20.0).min(self.log_w as f32 - 20.0);
+            let hx = (cx - hw * 0.5).clamp(8.0, (self.log_w as f32 - hw - 8.0).max(8.0)).floor();
+            let hy = (action_bar[1] - 68.0).floor();
+            self.draw_hud_fill(hx + 1.0, hy + 2.0, hw, 18.0, [0.0, 0.0, 0.0, 0.52], sc);
+            self.draw_ui_box(
+                [hx, hy, hw, 18.0],
+                [0.055, 0.044, 0.028, 0.95],
+                [0.96, 0.80, 0.40, 0.92],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                0,
+                hx + hw * 0.5,
+                hy + 4.0,
+                [1.0, 0.95, 0.78, 1.0],
+                sc,
+                hint,
+            );
+        }
+        hovered_tip
+    }
+
     pub(in crate::renderer) fn format_hotkey_name(raw: &str) -> String {
         match raw.trim().to_ascii_uppercase().as_str() {
             "LIGHTNINGBALL" => "Lightning Ball".to_string(),
@@ -99,6 +324,8 @@ impl WgpuRenderer {
             .floor();
         let bottom_anchor = if has_buffs {
             buff_y - 7.0
+        } else if !self.spell_bar.is_empty() {
+            action_bar[1] - 50.0
         } else {
             // Clear the 17px top iron rail of ui_action_bar.png
             action_bar[1] - 24.0

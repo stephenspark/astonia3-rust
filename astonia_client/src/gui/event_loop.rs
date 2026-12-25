@@ -32,7 +32,7 @@ use crate::net::protocol::{cl_client_info, cl_ticker};
 use crate::net::server_dispatch::do_tick;
 use crate::net::{close_client, next_tick, poll_network, CON, NET, SYNC};
 use crate::platform::{
-    self, VK_ADD, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_NUMPAD0, VK_OEM_4,
+    self, VK_ADD, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F9, VK_NUMPAD0, VK_OEM_4,
     VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE, VK_SUBTRACT, VK_TAB,
 };
 use crate::{
@@ -185,6 +185,11 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
             if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 1) != 0 {
                 return;
             }
+            if let Some(op) = crate::hd_armed_spell() {
+                cast_armed_spell_at_cursor(op);
+                crate::hd_set_armed_spell(None);
+                return;
+            }
             with_input(|i| i.vk_lbut = 1);
             let s = sel();
             if s.butsel != -1
@@ -205,18 +210,28 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
         }
         (0, false) => handle_lbutton_up(),
         (1, true) => {
-            if hd_overlay_captures_mouse(inp.mousex + view().x_offset, inp.mousey + view().y_offset)
-                != 0
-            {
+            let lx = inp.mousex + view().x_offset;
+            let ly = inp.mousey + view().y_offset;
+            if crate::hd_spell_bar_rclick(lx, ly) {
+                return;
+            }
+            if hd_overlay_captures_mouse(lx, ly) != 0 {
+                return;
+            }
+            if crate::hd_armed_spell().is_some() {
+                crate::hd_set_armed_spell(None);
                 return;
             }
             with_input(|i| i.vk_rbut = 1);
         }
         (1, false) => {
-            if hd_overlay_captures_mouse(inp.mousex + view().x_offset, inp.mousey + view().y_offset)
-                != 0
-            {
+            let lx = inp.mousex + view().x_offset;
+            let ly = inp.mousey + view().y_offset;
+            if hd_overlay_captures_mouse(lx, ly) != 0 {
                 with_input(|i| i.vk_rbut = 0);
+                return;
+            }
+            if input().vk_rbut == 0 {
                 return;
             }
             with_input(|i| i.vk_rbut = 0);
@@ -226,10 +241,49 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
     }
 }
 
+fn cast_armed_spell_at_cursor(op: u8) {
+    use crate::net::protocol::{cmd_some_spell, CL_BALL, CL_BLESS, CL_FIREBALL, CL_HEAL};
+    use crate::net::server_map::{MAPDX, MAPDY};
+    use crate::net::{player_state, WORLD};
+
+    let s = sel();
+    let center_mn = (MAPDX * MAPDY / 2) as i32;
+    match op {
+        CL_FIREBALL | CL_BALL => {
+            if s.chrsel != -1 {
+                let cn = WORLD.with_borrow(|w| w.map[s.chrsel as usize].cn as i32);
+                if cn != 0 {
+                    cmd_some_spell(op as i32, 0, 0, cn);
+                    return;
+                }
+            }
+            if s.mapsel != -1 {
+                let wx = player_state().originx - (MAPDX as i32) / 2 + (s.mapsel % (MAPDX as i32));
+                let wy = player_state().originy - (MAPDY as i32) / 2 + (s.mapsel / (MAPDX as i32));
+                cmd_some_spell(op as i32, wx, wy, 0);
+            }
+        }
+        CL_BLESS | CL_HEAL => {
+            if s.chrsel != -1 && s.chrsel != center_mn {
+                let cn = WORLD.with_borrow(|w| w.map[s.chrsel as usize].cn as i32);
+                if cn != 0 {
+                    cmd_some_spell(op as i32, 0, 0, cn);
+                    return;
+                }
+            }
+            cmd_some_spell(op as i32, 0, 0, 0);
+        }
+        _ => cmd_some_spell(op as i32, 0, 0, 0),
+    }
+}
+
 fn handle_lbutton_up() {
     let inp = input();
     if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 2) != 0 {
         with_input(|i| i.vk_lbut = 0);
+        return;
+    }
+    if inp.vk_lbut == 0 {
         return;
     }
     with_input(|i| i.vk_lbut = 0);
@@ -284,11 +338,7 @@ pub fn handle_mouse_wheel(delta: i32) {
     let mx = input().mousex;
     let my = input().mousey;
     // 1. Chat log wheel scrolling
-    if (render_cfg().modern_hud == 0 && (225..=630).contains(&mx) && (432..=596).contains(&my))
-        || (render_cfg().modern_hud != 0
-            && (8..=360).contains(&(mx + view().x_offset))
-            && (my + view().y_offset) >= view().YRES - 160)
-    {
+    if (8..=360).contains(&(mx + view().x_offset)) && (my + view().y_offset) >= view().YRES - 160 {
         while wheel_delta >= 120 {
             dd_text_lineup();
             wheel_delta -= 120;
@@ -302,7 +352,7 @@ pub fn handle_mouse_wheel(delta: i32) {
     }
 
     // 2. Modern HUD drawer wheel scrolling (Bag, Container, Skills)
-    if render_cfg().modern_hud != 0 {
+    {
         let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
         let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
         let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
@@ -403,10 +453,6 @@ pub fn handle_key_down(vk: i32) -> bool {
         with_render_cfg(|c| c.show_fps = if c.show_fps != 0 { 0 } else { 1 });
         return true;
     }
-    if vk == VK_F8 {
-        with_render_cfg(|c| c.fonts_enabled = if c.fonts_enabled != 0 { 0 } else { 1 });
-        return true;
-    }
     if vk == VK_F9 {
         dd_toggle_widescreen();
         return true;
@@ -457,28 +503,12 @@ pub fn handle_key_down(vk: i32) -> bool {
             hd_toggle_photo_mode();
             return true;
         }
-        if vk == b'H' as i32 {
-            with_render_cfg(|c| {
-                c.modern_hud = if c.modern_hud != 0 { 0 } else { 1 };
-                c.drawer_mode = 0;
-                c.viewport_dirty = 1;
-            });
-            return true;
-        }
         if vk == b'I' as i32 {
-            with_render_cfg(|c| {
-                if c.modern_hud != 0 {
-                    c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
-                }
-            });
+            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
             return true;
         }
         if vk == b'K' as i32 {
-            with_render_cfg(|c| {
-                if c.modern_hud != 0 {
-                    c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
-                }
-            });
+            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
             return true;
         }
         if vk == b'E' as i32 || vk == VK_SPACE {
@@ -506,27 +536,19 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'I' as i32 {
-                with_render_cfg(|c| {
-                    if c.modern_hud != 0 {
-                        c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
-                    }
-                });
+                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
                 return true;
             }
             if vk == b'K' as i32 {
-                with_render_cfg(|c| {
-                    if c.modern_hud != 0 {
-                        c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
-                    }
-                });
+                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
                 return true;
             }
             if vk == b'C' as i32 {
-                with_render_cfg(|c| {
-                    if c.modern_hud != 0 {
-                        c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
-                    }
-                });
+                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 });
+                return true;
+            }
+            if vk == b'M' as i32 {
+                crate::hd_toggle_zone_map();
                 return true;
             }
             let fkey = GUI_RT.with_borrow(|r| r.fkeyitem);

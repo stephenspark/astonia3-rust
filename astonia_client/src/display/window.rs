@@ -9,8 +9,7 @@ use std::io::Write;
 use std::ptr;
 
 use crate::display::cache::{dd_init_cache, CACHE};
-use crate::display::text::{dd_black, dd_create_font, dd_init_text, reset_clip_stack};
-use crate::font_data::DdFont;
+use crate::display::text::{dd_black, dd_init_text, reset_clip_stack};
 use crate::gui::layout::gui_update_top_layout;
 use crate::hd_spawn_popup;
 use crate::sprite_loader::gfx_init;
@@ -184,38 +183,13 @@ impl WinState {
     }
 }
 
-use std::cell::{Cell, RefCell};
-
-/// Derived shaded and framed font pointers initialized in dd_init_text.
-#[derive(Copy, Clone)]
-pub struct DdFonts {
-    pub fonta_shaded: *mut DdFont,
-    pub fonta_framed: *mut DdFont,
-    pub fontb_shaded: *mut DdFont,
-    pub fontb_framed: *mut DdFont,
-    pub fontc_shaded: *mut DdFont,
-    pub fontc_framed: *mut DdFont,
-}
-
-impl DdFonts {
-    const fn new() -> Self {
-        Self {
-            fonta_shaded: ptr::null_mut(),
-            fonta_framed: ptr::null_mut(),
-            fontb_shaded: ptr::null_mut(),
-            fontb_framed: ptr::null_mut(),
-            fontc_shaded: ptr::null_mut(),
-            fontc_framed: ptr::null_mut(),
-        }
-    }
-}
+use std::cell::RefCell;
 
 thread_local! {
     static DD_CFG: RefCell<DdConfig> = const { RefCell::new(DdConfig::new()) };
     static DD_STATS: RefCell<DdStats> = const { RefCell::new(DdStats::new()) };
     static VIEW: RefCell<ViewState> = const { RefCell::new(ViewState::new()) };
     static WIN: RefCell<WinState> = const { RefCell::new(WinState::new()) };
-    static DD_FONTS: Cell<DdFonts> = const { Cell::new(DdFonts::new()) };
 }
 
 #[inline]
@@ -249,16 +223,6 @@ pub fn with_view<R>(f: impl FnOnce(&mut ViewState) -> R) -> R {
 }
 
 #[inline]
-pub fn dd_fonts() -> DdFonts {
-    DD_FONTS.get()
-}
-
-#[inline]
-pub fn set_dd_fonts(f: DdFonts) {
-    DD_FONTS.set(f);
-}
-
-#[inline]
 fn dd_error(txt: &str, err: i32) -> i32 {
     DD_STATS.with_borrow_mut(|st| {
         let dst = &mut st.dderr;
@@ -281,18 +245,12 @@ fn compute_dst_rect(cw: i32, ch: i32, xres: i32, yres: i32) -> Rect2D {
     Rect2D { x: (cw - dw) / 2, y: (ch - dh) / 2, w: dw, h: dh }
 }
 
-fn compute_viewport_size(
-    cw: i32,
-    ch: i32,
-    widescreen: bool,
-    view_scale: f32,
-    modern_hud: bool,
-) -> (i32, i32) {
+fn compute_viewport_size(cw: i32, ch: i32, widescreen: bool, view_scale: f32) -> (i32, i32) {
     if !widescreen || cw <= 0 || ch <= 0 {
         return (800, 600);
     }
     let sc = view_scale.clamp(1.0, 2.5) as f64;
-    let min_h = if modern_hud { 540.0 } else { 600.0 };
+    let min_h = 540.0;
     let max_w = 1360.0;
     let max_h = 670.0;
     let mut fw = cw as f64 / sc;
@@ -334,8 +292,7 @@ fn dd_update_dst_rect(cw: i32, ch: i32) {
 
 fn dd_apply_viewport(cw: i32, ch: i32) {
     let rc = crate::render_cfg();
-    let (new_w, new_h) =
-        compute_viewport_size(cw, ch, rc.widescreen != 0, rc.view_scale, rc.modern_hud != 0);
+    let (new_w, new_h) = compute_viewport_size(cw, ch, rc.widescreen != 0, rc.view_scale);
 
     let (xres, yres, x_offset, y_offset) = VIEW.with_borrow_mut(|v| {
         if new_w != v.XRES || new_h != v.YRES {
@@ -354,13 +311,12 @@ fn dd_apply_viewport(cw: i32, ch: i32) {
         }
 
         let (ws_dx, ws_dy) = (v.XRES - 800, v.YRES - 600);
-        let modern = crate::with_render_cfg(|c| {
+        crate::with_render_cfg(|c| {
             c.widescreen_dx = ws_dx;
             c.widescreen_dy = ws_dy;
-            c.modern_hud != 0
         });
         v.x_offset = ws_dx / 2;
-        v.y_offset = if modern { (v.YRES / 2) - 270 } else { ws_dy };
+        v.y_offset = (v.YRES / 2) - 270;
         (v.XRES, v.YRES, v.x_offset, v.y_offset)
     });
 
@@ -599,7 +555,6 @@ pub fn dd_init(width: i32, height: i32) -> i32 {
     });
 
     gfx_init();
-    dd_create_font();
     dd_init_text();
     dd_black();
     0

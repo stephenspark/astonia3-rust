@@ -25,8 +25,6 @@ impl WgpuRenderer {
         self.frame_heat_zones.clear();
         self.water_verts.clear();
         self.water_batches.clear();
-        self.overlay_verts.clear();
-        self.overlay_batches.clear();
         self.minimap_dots.clear();
         self.next_highlight_kind = 0;
     }
@@ -518,114 +516,6 @@ impl WgpuRenderer {
         }
     }
 
-    /// Queue crisp native-res bevelled world-space HP / Shield / Mana / Cast bars (drawn after WorldPost!)
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_unit_bar(
-        &mut self,
-        scrx: f32,
-        scry: f32,
-        hp_pct: f32,
-        shield_pct: f32,
-        mana_pct: f32,
-        cast_pct: f32,
-        x_offset: i32,
-        y_offset: i32,
-        clipsx: i32,
-        clipsy: i32,
-        clipex: i32,
-        clipey: i32,
-    ) -> bool {
-        if !self.tuning.native_unit_bars {
-            return false;
-        }
-        let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
-        if sc[2] == 0 || sc[3] == 0 {
-            return true;
-        }
-        let cx = self.map_lx(scrx + x_offset as f32);
-        let mut cy = self.map_ly(scry + y_offset as f32);
-        let scale = (self.dst_w as f32 / self.log_w as f32).max(1.0);
-        let bar_w = (34.0 * scale).round();
-        let bar_h = (3.2 * scale).max(3.0);
-        let pad = (1.0 * scale).max(1.0);
-        let x0 = (cx - bar_w * 0.5).round();
-
-        let mut push_ov = |px0: f32, py0: f32, px1: f32, py1: f32, color: [f32; 4]| {
-            let nx0 = (px0 / self.targets.width.max(1) as f32) * 2.0 - 1.0;
-            let ny0 = 1.0 - (py0 / self.targets.height.max(1) as f32) * 2.0;
-            let nx1 = (px1 / self.targets.width.max(1) as f32) * 2.0 - 1.0;
-            let ny1 = 1.0 - (py1 / self.targets.height.max(1) as f32) * 2.0;
-            let params = [0.0, 0.0, 0.0, 0.0];
-            let start = self.overlay_verts.len() as u32;
-            self.overlay_verts.extend_from_slice(&[
-                QuadVertex { pos: [nx0, ny0], uv: [0.0, 0.0], color, params },
-                QuadVertex { pos: [nx1, ny0], uv: [1.0, 0.0], color, params },
-                QuadVertex { pos: [nx1, ny1], uv: [1.0, 1.0], color, params },
-                QuadVertex { pos: [nx0, ny0], uv: [0.0, 0.0], color, params },
-                QuadVertex { pos: [nx1, ny1], uv: [1.0, 1.0], color, params },
-                QuadVertex { pos: [nx0, ny1], uv: [0.0, 1.0], color, params },
-            ]);
-            if let Some(last) = self.overlay_batches.last_mut() {
-                if last.scissor == sc && last.start_vert + last.vert_count == start {
-                    last.vert_count += 6;
-                    return;
-                }
-            }
-            self.overlay_batches.push(DrawBatch {
-                tex_key: TexKey::White,
-                blend: BlendKind::Alpha,
-                scissor: sc,
-                start_vert: start,
-                vert_count: 6,
-            });
-        };
-
-        let mut draw_row = |frac: f32, col_hi: [f32; 4]| {
-            if frac <= 0.01 {
-                return;
-            }
-            let f = frac.clamp(0.0, 1.0);
-            // Dark bevel frame
-            push_ov(
-                x0 - pad,
-                cy - pad,
-                x0 + bar_w + pad,
-                cy + bar_h + pad,
-                [0.04, 0.04, 0.06, 0.86],
-            );
-            // Subtle inner track
-            push_ov(x0, cy, x0 + bar_w, cy + bar_h, [0.12, 0.12, 0.16, 0.82]);
-            // Fill bar
-            let fw = (bar_w * f).max(1.0);
-            push_ov(x0, cy, x0 + fw, cy + bar_h, col_hi);
-            // Crisp top specular highlight line
-            push_ov(x0, cy, x0 + fw, cy + (bar_h * 0.35).max(1.0), [1.0, 1.0, 1.0, 0.24]);
-            cy += bar_h + pad * 2.0;
-        };
-
-        // HP bar (green -> amber -> crimson)
-        if hp_pct > 0.01 {
-            let hp_col = if hp_pct > 0.55 {
-                [0.24, 0.86, 0.34, 0.96]
-            } else if hp_pct > 0.25 {
-                [0.95, 0.72, 0.18, 0.96]
-            } else {
-                [0.94, 0.22, 0.20, 0.98]
-            };
-            draw_row(hp_pct, hp_col);
-        }
-        if shield_pct > 0.01 {
-            draw_row(shield_pct, [0.88, 0.82, 0.42, 0.95]);
-        }
-        if mana_pct > 0.01 {
-            draw_row(mana_pct, [0.24, 0.56, 0.98, 0.95]);
-        }
-        if cast_pct > 0.01 {
-            draw_row(cast_pct, [0.95, 0.56, 0.18, 0.95]);
-        }
-        true
-    }
-
     pub fn draw_shadow(
         &mut self,
         pos: [f32; 2],
@@ -688,10 +578,10 @@ impl WgpuRenderer {
         self.batches.clear();
         self.water_verts.clear();
         self.water_batches.clear();
-        self.overlay_verts.clear();
-        self.overlay_batches.clear();
         self.world_labels.clear();
         self.world_unit_plates.clear();
         self.world_batch_end = 0;
+        self.citem_batch_start = None;
+        self.citem_batch_range = None;
     }
 }

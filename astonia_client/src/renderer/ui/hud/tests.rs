@@ -24,9 +24,11 @@ fn plate(is_self: bool, is_friendly: bool, vitals: [f32; 4], flags: [bool; 3]) -
 }
 
 #[test]
-fn idle_friendly_npc_hides_bars_but_keeps_name() {
-    let p = plate(false, true, [1.0, 0.0, 1.0, 0.0], [false, false, false]);
-    assert_eq!(WgpuRenderer::unit_plate_visibility(&p), (true, false, false, false, false));
+fn idle_npc_shows_name_and_hp_bar_without_pill_clutter() {
+    let friendly = plate(false, true, [1.0, 0.0, 1.0, 0.0], [false, false, false]);
+    assert_eq!(WgpuRenderer::unit_plate_visibility(&friendly), (true, false, true, false, false));
+    let hostile = plate(false, false, [1.0, 0.0, 0.0, 0.0], [false, false, false]);
+    assert_eq!(WgpuRenderer::unit_plate_visibility(&hostile), (true, false, true, false, false));
 }
 
 #[test]
@@ -49,4 +51,18 @@ fn damaged_hovered_and_locked_units_show_full_context() {
     assert_eq!(WgpuRenderer::unit_plate_visibility(&hov), (true, true, true, true, false));
     let lock = plate(false, false, [1.0, 0.0, 1.0, 0.0], [false, true, false]);
     assert_eq!(WgpuRenderer::unit_plate_visibility(&lock), (true, true, true, true, false));
+}
+
+#[test]
+fn spell_bar_slots_stay_centered_above_action_bar_without_overlap() {
+    let action_bar = [400.0, 513.0, 324.0, 66.0];
+    assert!(WgpuRenderer::spell_bar_slot_rects(action_bar, 0).is_empty());
+    let rects = WgpuRenderer::spell_bar_slot_rects(action_bar, 8);
+    assert_eq!(rects.len(), 8);
+    for w in rects.windows(2) {
+        assert!(w[0][0] + w[0][2] < w[1][0], "spell slots must not overlap");
+    }
+    for r in &rects {
+        assert!(r[1] + r[3] <= action_bar[1] - 20.0, "must clear top rail of action bar");
+    }
 }

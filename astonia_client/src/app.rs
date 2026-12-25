@@ -19,7 +19,6 @@ use crate::display::window::{
     dd_cfg, dd_exit, dd_init, dd_stats, dd_toggle_fullscreen, dd_toggle_widescreen, vid_init,
     with_dd_cfg, with_view,
 };
-use crate::game::overlays::UI_STATE;
 use crate::gui::cmd::update_user_keys;
 use crate::gui::event_loop::{
     handle_char, handle_key_down, handle_mouse_button, handle_mouse_move, handle_mouse_wheel,
@@ -287,7 +286,6 @@ impl ClientApp {
         vid_init();
 
         if APP.with_borrow(|app| app.largetext != 0) {
-            UI_STATE.with_borrow_mut(|ui| ui.namesize = 0);
             dd_set_textfont(1);
         }
 

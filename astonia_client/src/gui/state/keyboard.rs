@@ -20,36 +20,41 @@ pub fn insert_text() {
 pub fn gui_keyproc(mut wparam: i32) -> bool {
     match wparam {
         VK_ESCAPE => {
-            if render_cfg().modern_hud != 0 {
-                let dismissed = POPUP_STATE.with_borrow_mut(|pop| {
-                    if pop.show_color != 0 {
-                        pop.show_color = 0;
-                        true
-                    } else if pop.teleporter != 0 {
-                        pop.teleporter = 0;
-                        true
-                    } else if pop.show_tutor != 0 {
-                        pop.show_tutor = 0;
-                        true
-                    } else {
-                        false
-                    }
+            if crate::hd_armed_spell().is_some() {
+                crate::hd_set_armed_spell(None);
+                return true;
+            }
+            if crate::hd_close_info_card() || crate::hd_close_zone_map() {
+                return true;
+            }
+            let dismissed = POPUP_STATE.with_borrow_mut(|pop| {
+                if pop.show_color != 0 {
+                    pop.show_color = 0;
+                    true
+                } else if pop.teleporter != 0 {
+                    pop.teleporter = 0;
+                    true
+                } else if pop.show_tutor != 0 {
+                    pop.show_tutor = 0;
+                    true
+                } else {
+                    false
+                }
+            });
+            if dismissed {
+                return true;
+            }
+            let gp = gui_panel();
+            if gp.show_look != 0 {
+                with_gui_panel(|p| p.show_look = 0);
+                return true;
+            }
+            if gp.display_help != 0 || gp.display_quest != 0 {
+                with_gui_panel(|p| {
+                    p.display_help = 0;
+                    p.display_quest = 0;
                 });
-                if dismissed {
-                    return true;
-                }
-                let gp = gui_panel();
-                if gp.show_look != 0 {
-                    with_gui_panel(|p| p.show_look = 0);
-                    return true;
-                }
-                if gp.display_help != 0 || gp.display_quest != 0 {
-                    with_gui_panel(|p| {
-                        p.display_help = 0;
-                        p.display_quest = 0;
-                    });
-                    return true;
-                }
+                return true;
             }
             cmd_stop();
             with_gui_panel(|p| {
@@ -124,10 +129,6 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
             });
             true
         }
-        VK_F10 => {
-            with_gui_cfg(|c| c.display_vc ^= 1);
-            true
-        }
         VK_F11 => {
             with_gui_panel(|p| {
                 if p.display_help != 0 {
@@ -144,8 +145,7 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
             true
         }
         VK_RETURN => {
-            if render_cfg().modern_hud != 0
-                && POPUP_STATE.with_borrow(|p| p.show_color != 0)
+            if POPUP_STATE.with_borrow(|p| p.show_color != 0)
                 && render_cfg().chat_focused == 0
                 && crate::gui::cmd::CMD_STATE.with_borrow(|c| c.cmdline[0] == 0)
             {

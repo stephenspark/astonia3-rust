@@ -570,7 +570,10 @@ impl World {
             ch.inventory[slot] = None;
             return Ok(plain(format!("\u{00B0}c2Redeemed {} for {payout} Gold!", item.name)));
         }
-        // Torches (`driver == 12`, e.g. `torch`, `blue_torch`): toggle lit/unlit light radius.
+        // Torches (`driver == 12`, e.g. `torch`, `blue_torch`, `green_torch`): toggle lit/unlit.
+        // In classic `gfx.pak` + `sprite/anim.rs`, unlit torch sprites are odd (`50023`, `59799`,
+        // `59801`) and lit animated torch sprites are `unlit - 1` (`50022`, `59798`, `59800`).
+        // (`50024` is an apple!) Also self-heal any legacy saved torch stuck at `50024`.
         if item.driver == 12 {
             let mut torch = item;
             if torch.drdata.is_empty() {
@@ -578,10 +581,12 @@ impl World {
             }
             let lighting = torch.drdata[0] == 0;
             torch.drdata[0] = if lighting { 1 } else { 0 };
-            if lighting {
-                torch.sprite = torch.sprite.saturating_add(1);
-            } else {
+            if torch.sprite == 50024 {
+                torch.sprite = if lighting { 50022 } else { 50023 };
+            } else if lighting {
                 torch.sprite = torch.sprite.saturating_sub(1);
+            } else {
+                torch.sprite = torch.sprite.saturating_add(1);
             }
             let light_val: i16 = if lighting { 200 } else { 1 };
             let mut found_light = false;
