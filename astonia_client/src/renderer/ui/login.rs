@@ -545,7 +545,7 @@ impl WgpuRenderer {
             ),
             (lay.btn_widescreen, "Dynamic Native", state.widescreen),
             (lay.btn_sound, "Sound & Music", state.enable_sound),
-            (lay.btn_save_pwd, "Remember Login", state.save_pwd),
+            (lay.btn_save_pwd, "Remember Name", state.save_pwd),
         ];
         for (r, txt, on) in toggles {
             let hov = r.contains(hx, hy);

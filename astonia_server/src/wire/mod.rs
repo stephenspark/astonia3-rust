@@ -497,25 +497,25 @@ impl FrameEncoder {
         self.pending.push(shield);
     }
 
-    /// Flush one exact server tick frame. When quiet, emits the 1-byte empty-tick
-    /// heartbeat `[0x40]` matching `Astonia_3_Server/io.c:417` so the client's 24 Hz
+    /// Encode one exact server tick frame. When quiet, emits the 1-byte empty-tick
+    /// heartbeat `[0x40]` matching `Astonia_3_Server/io.c:417` so the client's
     /// `SYNC.queue` never starves.
-    pub fn flush_tick(&mut self, stream: &mut TcpStream) -> io::Result<()> {
+    pub fn encode_tick_bytes(&mut self) -> io::Result<Vec<u8>> {
         if self.pending.is_empty() {
-            stream.write_all(&[0x40])?;
-            return Ok(());
+            return Ok(vec![0x40]);
         }
-        self.flush(stream)
+        self.encode_pending_bytes()
     }
 
-    /// Flush buffered commands strictly on command boundaries so client `prefetch` never splits a packet.
-    pub fn flush(&mut self, stream: &mut TcpStream) -> io::Result<()> {
+    /// Encode buffered commands strictly on command boundaries so client `prefetch` never splits a packet.
+    pub fn encode_pending_bytes(&mut self) -> io::Result<Vec<u8>> {
         if self.pending.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let data = std::mem::take(&mut self.pending);
         let mut splits = std::mem::take(&mut self.frame_splits);
         splits.push(data.len());
+        let mut wire_out = Vec::with_capacity(data.len() + 32);
         let mut start = 0usize;
         for end in splits {
             if end <= start {
@@ -524,10 +524,8 @@ impl FrameEncoder {
             let chunk = &data[start..end];
             start = end;
             if chunk.len() <= 63 {
-                let mut frame = Vec::with_capacity(1 + chunk.len());
-                frame.push(0x40 | (chunk.len() as u8));
-                frame.extend_from_slice(chunk);
-                stream.write_all(&frame)?;
+                wire_out.push(0x40 | (chunk.len() as u8));
+                wire_out.extend_from_slice(chunk);
             } else {
                 let mut out = vec![0u8; chunk.len() + 256];
                 let before_out = self.zlib.total_out();
@@ -541,14 +539,29 @@ impl FrameEncoder {
                     && produced <= 0x3FFF
                 {
                     let hdr = (0x8000u16 | produced as u16).to_be_bytes();
-                    stream.write_all(&hdr)?;
-                    stream.write_all(&out[..produced])?;
+                    wire_out.extend_from_slice(&hdr);
+                    wire_out.extend_from_slice(&out[..produced]);
                 } else {
                     let hdr = (chunk.len() as u16 & 0x3FFF).to_be_bytes();
-                    stream.write_all(&hdr)?;
-                    stream.write_all(chunk)?;
+                    wire_out.extend_from_slice(&hdr);
+                    wire_out.extend_from_slice(chunk);
                 }
             }
+        }
+        Ok(wire_out)
+    }
+
+    #[cfg(test)]
+    pub fn flush_tick(&mut self, stream: &mut TcpStream) -> io::Result<()> {
+        let bytes = self.encode_tick_bytes()?;
+        stream.write_all(&bytes)
+    }
+
+    #[allow(dead_code)]
+    pub fn flush(&mut self, stream: &mut TcpStream) -> io::Result<()> {
+        let bytes = self.encode_pending_bytes()?;
+        if !bytes.is_empty() {
+            stream.write_all(&bytes)?;
         }
         Ok(())
     }

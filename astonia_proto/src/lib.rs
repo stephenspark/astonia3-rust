@@ -1,4 +1,6 @@
-//! Shared Astonia 3 wire-protocol constants, opcodes, password codec, and WorldRates.
+//! Shared Astonia 3 wire-protocol constants, opcodes, authenticated encryption, and WorldRates.
+
+pub mod crypto;
 
 use serde::{Deserialize, Serialize};
 
@@ -664,21 +666,6 @@ impl WorldRates {
     }
 }
 
-/// Reversible Astonia 3 login password XOR obfuscation (identical to client `decrypt`).
-pub fn xor_password(name: &[u8; MAX_USERNAME], password: &mut [u8; MAX_PASSWORD]) {
-    const SECRET: [[u8; MAX_PASSWORD]; 4] = [
-        *b"\x00cgf\x00de8etzdf\x00dx",
-        *b"jrfa\x00v7d\x00drt\x00edm",
-        *b"t6zh\x00dlr\x00fu4dms\x00",
-        *b"jkdm\x00u7z5g\x00j77\x00g",
-    ];
-    let idx = (name[1] % 4) as usize;
-    for i in 0..MAX_PASSWORD {
-        let k = SECRET[idx][i] ^ name[i % 3];
-        password[i] ^= k;
-    }
-}
-
 /// Read a null-terminated ASCII/Latin-1 string from a fixed buffer.
 pub fn read_cstr(buf: &[u8]) -> String {
     let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
@@ -699,19 +686,6 @@ mod tests {
         assert_eq!(r.skill_max, 500);
         assert!(r.auto_vip);
         assert!(r.no_fog_of_war);
-    }
-
-    #[test]
-    fn xor_password_is_involution() {
-        let mut name = [0u8; MAX_USERNAME];
-        name[..6].copy_from_slice(b"QAMage");
-        let mut pw = [0u8; MAX_PASSWORD];
-        pw[..6].copy_from_slice(b"qamage");
-        let orig = pw;
-        xor_password(&name, &mut pw);
-        assert_ne!(pw, orig);
-        xor_password(&name, &mut pw);
-        assert_eq!(pw, orig);
     }
 
     #[test]

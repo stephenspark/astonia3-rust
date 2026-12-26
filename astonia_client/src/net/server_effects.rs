@@ -33,17 +33,19 @@ const _: () = assert!(std::mem::size_of::<CPlayer>() == 96);
 const _: () = assert!(std::mem::size_of::<CCeffectSlot>() == 32);
 
 #[inline]
-unsafe fn read_u16(buf: *const u8, off: usize) -> u16 {
-    u16::from_le_bytes([*buf.add(off), *buf.add(off + 1)])
+fn read_u16(buf: &[u8], off: usize) -> Option<u16> {
+    let b = buf.get(off..off + 2)?;
+    Some(u16::from_le_bytes([b[0], b[1]]))
 }
 
 #[inline]
-unsafe fn read_i32(buf: *const u8, off: usize) -> i32 {
-    i32::from_le_bytes([*buf.add(off), *buf.add(off + 1), *buf.add(off + 2), *buf.add(off + 3)])
+fn read_i32(buf: &[u8], off: usize) -> Option<i32> {
+    let b = buf.get(off..off + 4)?;
+    Some(i32::from_le_bytes([b[0], b[1], b[2], b[3]]))
 }
 
 #[inline]
-fn ceffect_payload_len(effect_type: i32) -> Option<usize> {
+fn ceffect_payload_words(effect_type: i32) -> Option<usize> {
     let ints = match effect_type {
         1 => 4,  // cef_shield
         2 => 7,  // cef_ball
@@ -70,34 +72,37 @@ fn ceffect_payload_len(effect_type: i32) -> Option<usize> {
         24 => 3, // cef_bubble
         _ => return None,
     };
-    Some(ints * std::mem::size_of::<i32>())
+    Some(ints)
 }
 
-pub fn sv_name(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 13;
+pub fn sv_name(buf: &[u8]) -> Option<usize> {
+    let len = *buf.get(12)? as usize;
+    let total = 13usize.checked_add(len)?;
+    let name_bytes = buf.get(13..total)?;
+    let cn = read_u16(buf, 1)? as usize;
+    if !(1..MAXCHARS).contains(&cn) {
+        crate::log_addline!("illegal cn {} in sv_name", cn as i32);
+    } else {
+        let level = *buf.get(3)? as i16;
+        let c1 = read_u16(buf, 4)?;
+        let c2 = read_u16(buf, 6)?;
+        let c3 = read_u16(buf, 8)?;
+        let clan = *buf.get(10)?;
+        let pk_status = *buf.get(11)?;
+        WORLD.with_borrow_mut(|w| {
+            let p = &mut w.player[cn];
+            let copy_len = name_bytes.len().min(p.name.len() - 1);
+            p.name[..copy_len].copy_from_slice(&name_bytes[..copy_len]);
+            p.name[copy_len] = 0;
+            p.level = level;
+            p.c1 = c1;
+            p.c2 = c2;
+            p.c3 = c3;
+            p.clan = clan;
+            p.pk_status = pk_status;
+        });
     }
-    unsafe {
-        let len = *buf.add(12) as usize;
-        let cn = read_u16(buf, 1) as usize;
-        if !(1..MAXCHARS).contains(&cn) {
-            crate::log_addline!("illegal cn {} in sv_name", cn as i32);
-        } else {
-            WORLD.with_borrow_mut(|w| {
-                let p = &mut w.player[cn];
-                let copy_len = len.min(p.name.len() - 1);
-                std::ptr::copy_nonoverlapping(buf.add(13), p.name.as_mut_ptr(), copy_len);
-                p.name[copy_len] = 0;
-                p.level = *buf.add(3) as i16;
-                p.c1 = read_u16(buf, 4);
-                p.c2 = read_u16(buf, 6);
-                p.c3 = read_u16(buf, 8);
-                p.clan = *buf.add(10);
-                p.pk_status = *buf.add(11);
-            });
-        }
-        len as i32 + 13
-    }
+    Some(total)
 }
 
 pub fn find_cn_ceffect(cn: i32, mut skip: i32) -> i32 {
@@ -118,65 +123,62 @@ pub fn find_cn_ceffect(cn: i32, mut skip: i32) -> i32 {
     })
 }
 
-pub fn sv_ceffect(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 2;
+pub fn sv_ceffect(buf: &[u8]) -> Option<usize> {
+    let nr = *buf.get(1)? as usize;
+    if nr >= MAXEF {
+        crate::log_note!("sv_ceffect: invalid nr {nr}");
+        return None;
     }
-    unsafe {
-        let nr = *buf.add(1) as usize;
-        let effect_type = read_i32(buf, 6); // offsetof(cef_generic, type) == 4, + 2 header = 6
-        let len = match ceffect_payload_len(effect_type) {
-            Some(l) => l,
-            None => {
-                crate::log_note!("unknown effect {}", effect_type);
-                0
-            }
-        };
-        if nr >= MAXEF {
-            eprintln!("sv_ceffect: invalid nr {nr}");
-            std::process::exit(-1);
+    let effect_type = read_i32(buf, 6)?; // offsetof(cef_generic, type) == 4, + 2 header = 6
+    let words = match ceffect_payload_words(effect_type) {
+        Some(w) => w,
+        None => {
+            crate::log_note!("unknown effect {}", effect_type);
+            return None;
         }
-        WORLD.with_borrow_mut(|w| {
-            let dst = (&mut w.ceffect[nr]) as *mut CCeffectSlot as *mut u8;
-            std::ptr::copy_nonoverlapping(buf.add(2), dst, len);
-        });
-        len as i32 + 2
-    }
+    };
+    let payload_len = words * std::mem::size_of::<i32>();
+    let total = 2usize.checked_add(payload_len)?;
+    let payload = buf.get(2..total)?;
+    WORLD.with_borrow_mut(|w| {
+        let slot = &mut w.ceffect[nr];
+        slot.words = [0; 8];
+        for (i, chunk) in payload.as_chunks::<4>().0.iter().enumerate().take(8) {
+            slot.words[i] = i32::from_le_bytes(*chunk);
+        }
+    });
+    Some(total)
 }
 
-pub fn sv_ueffect(buf: *const u8) {
-    if buf.is_null() {
-        return;
-    }
-    unsafe {
-        WORLD.with_borrow_mut(|w| {
-            for (n, slot) in w.ueffect.iter_mut().enumerate() {
-                let byte = *buf.add(n / 8 + 1);
-                let bit = 1u8 << (n & 7);
-                *slot = if (byte & bit) != 0 { 1 } else { 0 };
-            }
-        });
-    }
+pub fn sv_ueffect(buf: &[u8]) -> Option<usize> {
+    let mask = buf.get(1..9)?;
+    WORLD.with_borrow_mut(|w| {
+        for (n, slot) in w.ueffect.iter_mut().enumerate() {
+            let byte = mask[n / 8];
+            let bit = 1u8 << (n & 7);
+            *slot = if (byte & bit) != 0 { 1 } else { 0 };
+        }
+    });
+    Some(9)
 }
 
-pub fn svl_ceffect(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 2;
+pub fn svl_ceffect(buf: &[u8]) -> Option<usize> {
+    let nr = *buf.get(1)? as usize;
+    if nr >= MAXEF {
+        crate::log_note!("svl_ceffect: invalid nr {nr}");
+        return None;
     }
-    unsafe {
-        let nr = *buf.add(1) as usize;
-        let effect_type = read_i32(buf, 6);
-        let len = match ceffect_payload_len(effect_type) {
-            Some(l) => l,
-            None => {
-                crate::log_note!("unknown effect {}", effect_type);
-                0
-            }
-        };
-        if nr >= MAXEF {
-            eprintln!("svl_ceffect: invalid nr {nr}");
-            std::process::exit(-1);
+    let effect_type = read_i32(buf, 6)?;
+    let words = match ceffect_payload_words(effect_type) {
+        Some(w) => w,
+        None => {
+            crate::log_note!("unknown effect {}", effect_type);
+            return None;
         }
-        len as i32 + 2
+    };
+    let total = 2usize.checked_add(words * std::mem::size_of::<i32>())?;
+    if buf.len() < total {
+        return None;
     }
+    Some(total)
 }

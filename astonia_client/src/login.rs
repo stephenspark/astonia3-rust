@@ -5,7 +5,6 @@
 //! and Character Deletion over the realm socket (`0xA3 0x01` prefix).
 
 use std::fs;
-use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
@@ -315,15 +314,9 @@ pub fn encode_create_packet(
     let nlen = nb.len().min(39);
     pkt[4..4 + nlen].copy_from_slice(&nb[..nlen]);
 
-    let mut pw = [0u8; 16];
     let pb = password.as_bytes();
     let plen = pb.len().min(15);
-    pw[..plen].copy_from_slice(&pb[..plen]);
-    crate::net::protocol::decrypt(
-        pkt[4..44].as_ptr() as *const std::ffi::c_char,
-        pw.as_mut_ptr() as *mut std::ffi::c_char,
-    );
-    pkt[44..60].copy_from_slice(&pw);
+    pkt[44..44 + plen].copy_from_slice(&pb[..plen]);
 
     let eb = email.as_bytes();
     let elen = eb.len().min(79);
@@ -342,15 +335,9 @@ pub fn encode_delete_packet(name: &str, password: &str) -> [u8; DELETE_PKT_LEN] 
     let nlen = nb.len().min(39);
     pkt[4..4 + nlen].copy_from_slice(&nb[..nlen]);
 
-    let mut pw = [0u8; 16];
     let pb = password.as_bytes();
     let plen = pb.len().min(15);
-    pw[..plen].copy_from_slice(&pb[..plen]);
-    crate::net::protocol::decrypt(
-        pkt[4..44].as_ptr() as *const std::ffi::c_char,
-        pw.as_mut_ptr() as *mut std::ffi::c_char,
-    );
-    pkt[44..60].copy_from_slice(&pw);
+    pkt[44..44 + plen].copy_from_slice(&pb[..plen]);
     pkt
 }
 
@@ -384,29 +371,27 @@ fn send_account_request(host: String, port: i32, packet: Vec<u8>) -> (bool, Stri
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(6)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(4)));
-    if stream.write_all(&packet).is_err() {
-        return (false, "Failed sending request to realm server.".to_string());
+    let Ok(mut chan) =
+        astonia_proto::crypto::EncryptedChannel::client_handshake_blocking(&mut stream)
+    else {
+        return (false, "Encrypted handshake with realm server failed.".to_string());
+    };
+    if chan.write_frame_blocking(&mut stream, &packet).is_err() {
+        return (false, "Failed sending encrypted request to realm server.".to_string());
     }
 
     let mut acc = Vec::with_capacity(256);
-    let mut chunk = [0u8; 256];
-    loop {
-        match stream.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => {
-                acc.extend_from_slice(&chunk[..n]);
-                if let Some((status, msg)) = parse_account_response(&acc) {
-                    return (status == 0, msg);
-                }
-                if acc.len() > 2048 {
-                    break;
-                }
-            }
-            Err(_) => break,
+    while let Ok(pt) = chan.read_frame_blocking(&mut stream) {
+        acc.extend_from_slice(&pt);
+        if let Some((status, msg)) = parse_account_response(&acc) {
+            return (status != 0, msg);
+        }
+        if acc.len() > 2048 {
+            break;
         }
     }
     if let Some((status, msg)) = parse_account_response(&acc) {
-        return (status == 0, msg);
+        return (status != 0, msg);
     }
     (false, "Server did not respond. Is the realm updated?".to_string())
 }
@@ -434,42 +419,37 @@ pub fn load_launcher_ini() -> Option<LauncherConfig> {
             "save_pwd" => cfg.save_pwd = v != "0",
             "last_char" => last_char = v.to_string(),
             "profile" => {
-                let (name, pwd) = v.split_once('|').unwrap_or((v, ""));
+                // Ignore any legacy `|password` segment so plaintext passwords are never loaded.
+                let (name, _) = v.split_once('|').unwrap_or((v, ""));
                 let name = name.trim();
                 if !name.is_empty()
                     && cfg.profiles.len() < MAX_PROFILES
                     && !cfg.profiles.iter().any(|p| p.name.eq_ignore_ascii_case(name))
                 {
-                    cfg.profiles.push(SavedProfile {
-                        name: name.to_string(),
-                        password: pwd.trim().to_string(),
-                    });
+                    cfg.profiles
+                        .push(SavedProfile { name: name.to_string(), password: String::new() });
                 }
             }
             _ => {}
         }
     }
 
+    // Never persist or auto-load plaintext passwords from disk.
+    cfg.password.clear();
     if !last_char.is_empty() {
         if let Some(p) = cfg.profiles.iter().find(|p| p.name.eq_ignore_ascii_case(&last_char)) {
             cfg.username = p.name.clone();
-            if cfg.save_pwd {
-                cfg.password = p.password.clone();
-            }
         } else {
             cfg.username = last_char;
         }
     } else if let Some(first) = cfg.profiles.first() {
         cfg.username = first.name.clone();
-        if cfg.save_pwd {
-            cfg.password = first.password.clone();
-        }
     }
 
     Some(cfg)
 }
 
-pub fn save_launcher_ini(cfg: &LauncherConfig) {
+pub fn format_launcher_ini(cfg: &LauncherConfig) -> String {
     let mut out = String::with_capacity(512);
     out.push_str("# Astonia 3 Remastered Launcher Configuration\n");
     out.push_str(&format!("server={}\n", cfg.server.trim()));
@@ -478,11 +458,17 @@ pub fn save_launcher_ini(cfg: &LauncherConfig) {
     out.push_str(&format!("sound={}\n", if cfg.enable_sound { 1 } else { 0 }));
     out.push_str(&format!("save_pwd={}\n", if cfg.save_pwd { 1 } else { 0 }));
     out.push_str(&format!("last_char={}\n", cfg.username.trim()));
-    for p in &cfg.profiles {
-        let pwd = if cfg.save_pwd { p.password.as_str() } else { "" };
-        out.push_str(&format!("profile={}|{}\n", p.name, pwd));
+    if cfg.save_pwd {
+        for p in &cfg.profiles {
+            // Persist character name only — never write plaintext passwords to disk.
+            out.push_str(&format!("profile={}\n", p.name));
+        }
     }
-    let _ = fs::write(Path::new(LAUNCHER_INI_PATH), out);
+    out
+}
+
+pub fn save_launcher_ini(cfg: &LauncherConfig) {
+    let _ = fs::write(Path::new(LAUNCHER_INI_PATH), format_launcher_ini(cfg));
 }
 
 pub struct LoginState {

@@ -22,14 +22,19 @@ RUN --mount=type=cache,id=astonia-cargo-reg,target=/usr/local/cargo/registry \
 
 FROM debian:bookworm-slim
 
+RUN addgroup --system astonia && \
+    adduser --system --ingroup astonia --no-create-home astonia
+
 WORKDIR /app
 COPY --from=builder /out/astonia_server /usr/local/bin/astonia_server
-COPY data/quests /app/data/quests
-COPY data/zones /app/data/zones
+COPY --chown=astonia:astonia data/quests /app/data/quests
+COPY --chown=astonia:astonia data/zones /app/data/zones
 
-RUN mkdir -p /data
+RUN mkdir -p /data && chown -R astonia:astonia /data /app
 VOLUME ["/data"]
 EXPOSE 5556
+
+USER astonia
 
 ENTRYPOINT ["/usr/local/bin/astonia_server"]
 CMD ["--port", "5556", "--db", "/data/astonia.db", "--map", "/app/data/zones/1/zone.toml", "--quests", "/app/data/quests"]

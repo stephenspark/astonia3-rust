@@ -1,4 +1,6 @@
 use super::*;
+use crate::net::server_dispatch::{prefetch, process};
+use crate::net::server_map::MAP_CELLS;
 
 fn build_sv_text_packet(payload: &[u8]) -> Vec<u8> {
     let mut pkt = Vec::with_capacity(3 + payload.len());
@@ -16,21 +18,22 @@ fn cbytes_to_str(buf: &[u8]) -> String {
 }
 
 #[test]
-fn sv_text_null_returns_header_size() {
-    assert_eq!(sv_text(std::ptr::null()), 3);
-    assert_eq!(sv_conname(std::ptr::null()), 2);
-    assert_eq!(sv_exit(std::ptr::null()), 2);
+fn truncated_variable_length_packets_return_none() {
+    assert_eq!(sv_text(&[]), None);
+    assert_eq!(sv_text(&[9, 5, 0, b'a', b'b']), None);
+    assert_eq!(sv_conname(&[40, 10, b'x']), None);
+    assert_eq!(sv_exit(&[19, 4, b'e']), None);
 }
 
 #[test]
 fn sv_text_parses_look_name_and_description() {
     let p1 = build_sv_text_packet(b"#1Iron Sword");
-    assert_eq!(sv_text(p1.as_ptr()), p1.len() as i32);
+    assert_eq!(sv_text(&p1), Some(p1.len()));
     let name = LOOK.with_borrow(|l| cbytes_to_str(&l.name));
     assert_eq!(name, "Iron Sword");
 
     let p2 = build_sv_text_packet(b"#2A sturdy blade.");
-    assert_eq!(sv_text(p2.as_ptr()), p2.len() as i32);
+    assert_eq!(sv_text(&p2), Some(p2.len()));
     let desc = LOOK.with_borrow(|l| cbytes_to_str(&l.desc));
     assert_eq!(desc, "A sturdy blade.");
 }
@@ -38,9 +41,9 @@ fn sv_text_parses_look_name_and_description() {
 #[test]
 fn sv_text_resets_and_updates_pent_strings() {
     let p3 = build_sv_text_packet(b"#3First");
-    sv_text(p3.as_ptr());
+    assert_eq!(sv_text(&p3), Some(p3.len()));
     let p4 = build_sv_text_packet(b"#4Second");
-    sv_text(p4.as_ptr());
+    assert_eq!(sv_text(&p4), Some(p4.len()));
 
     WORLD.with_borrow(|w| {
         assert_eq!(cbytes_to_str(&w.pent_str[0]), "First");
@@ -49,7 +52,7 @@ fn sv_text_resets_and_updates_pent_strings() {
 
     // #3 must clear slots 1..7
     let p3_reset = build_sv_text_packet(b"#3Fresh");
-    sv_text(p3_reset.as_ptr());
+    assert_eq!(sv_text(&p3_reset), Some(p3_reset.len()));
     WORLD.with_borrow(|w| {
         assert_eq!(cbytes_to_str(&w.pent_str[0]), "Fresh");
         assert_eq!(w.pent_str[1][0], 0);
@@ -59,19 +62,19 @@ fn sv_text_resets_and_updates_pent_strings() {
 #[test]
 fn sv_tickrate_sets_and_clamps() {
     let pkt60 = [54u8, 60u8];
-    sv_tickrate(pkt60.as_ptr());
+    assert_eq!(sv_tickrate(&pkt60), Some(2));
     assert_eq!(crate::net::current_tickrate(), 60);
 
     let pkt_hi = [54u8, 250u8];
-    sv_tickrate(pkt_hi.as_ptr());
+    assert_eq!(sv_tickrate(&pkt_hi), Some(2));
     assert_eq!(crate::net::current_tickrate(), 120);
 
     let pkt_lo = [54u8, 2u8];
-    sv_tickrate(pkt_lo.as_ptr());
+    assert_eq!(sv_tickrate(&pkt_lo), Some(2));
     assert_eq!(crate::net::current_tickrate(), 12);
 
     let pkt24 = [54u8, 24u8];
-    sv_tickrate(pkt24.as_ptr());
+    assert_eq!(sv_tickrate(&pkt24), Some(2));
     assert_eq!(crate::net::current_tickrate(), 24);
 }
 
@@ -79,10 +82,51 @@ fn sv_tickrate_sets_and_clamps() {
 fn sv_conname_copies_container_title() {
     let name = b"Wooden Chest";
     let mut pkt = Vec::with_capacity(2 + name.len());
-    pkt.push(0);
+    pkt.push(40);
     pkt.push(name.len() as u8);
     pkt.extend_from_slice(name);
-    assert_eq!(sv_conname(pkt.as_ptr()), pkt.len() as i32);
+    assert_eq!(sv_conname(&pkt), Some(pkt.len()));
     let stored = CON.with_borrow(|c| cbytes_to_str(&c.name));
     assert_eq!(stored, "Wooden Chest");
+}
+
+#[test]
+fn dispatch_rejects_truncated_and_oob_packets_without_ub() {
+    // Truncated fixed-length opcodes
+    assert!(!prefetch(&[12, 1])); // SV_SETHP needs 3
+    assert!(!process(&[12, 1]));
+    assert!(!prefetch(&[14, 0, 1, 2])); // SV_SETITEM needs 10
+    assert!(!process(&[14, 0, 1, 2]));
+
+    // SV_MAP11 with out-of-bounds cell index == MAP_CELLS (formerly off-by-one UB)
+    let oob_pos = (MAP_CELLS as u16).to_le_bytes();
+    let bad_map = [64 + 128 + 16 + 32 + 1, oob_pos[0], oob_pos[1], 1, 0, 0, 0];
+    assert!(!prefetch(&bad_map));
+    assert!(!process(&bad_map));
+
+    // SV_MAP11 truncated mid-payload
+    let trunc_map = [64 + 128 + 16 + 32 + 1, 0, 0, 1, 2];
+    assert!(!prefetch(&trunc_map));
+    assert!(!process(&trunc_map));
+
+    // SV_CEFFECT with invalid slot >= MAXEF (64)
+    let bad_ef = [34, 64, 0, 0, 0, 0, 1, 0, 0, 0];
+    assert!(!prefetch(&bad_ef));
+    assert!(!process(&bad_ef));
+
+    // SV_CONTAINER with out-of-range slot >= 110
+    let bad_con = [22, 200, 1, 0, 0, 0];
+    assert!(!process(&bad_con));
+
+    // SV_TEXT with claimed length larger than buffer
+    let bad_txt = [9, 50, 0, b'h', b'i'];
+    assert!(!prefetch(&bad_txt));
+    assert!(!process(&bad_txt));
+
+    // Unknown opcode
+    assert!(!prefetch(&[255]));
+    assert!(!process(&[255]));
+
+    // Reset kicked_out side effect for sibling tests on this thread
+    NET.with_borrow_mut(|n| n.kicked_out = 0);
 }

@@ -1,9 +1,9 @@
 //! Connected client session state, quest rewards, military ranks, and zone transitions.
 
 use std::collections::HashSet;
-use std::io::Write;
-use std::net::TcpStream;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::io::{self, Write};
+use std::net::{IpAddr, TcpStream};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::companion::CompanionState;
 use crate::db::{CharacterRecord, QuestState, SqliteStore, Store};
@@ -12,9 +12,10 @@ use crate::quests::QuestCatalog;
 use crate::wire::{ClientViewport, FrameEncoder, SFX_CHIME, SFX_TELEPORT};
 use crate::world::{PlayerIntent, World};
 use crate::zones::ZoneManager;
+use astonia_proto::crypto::{EncryptedChannel, HandshakeState, HANDSHAKE_LEN};
 use astonia_proto::{
-    read_cstr, xor_password, WorldRates, ACCT_RESP_MAGIC, AC_IDLE, MAX_PASSWORD, MAX_USERNAME,
-    PAC_IDLE, P_MERCENARY,
+    read_cstr, WorldRates, ACCT_RESP_MAGIC, AC_IDLE, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE,
+    P_MERCENARY,
 };
 pub(crate) const LOGIN_PKT_LEN: usize = MAX_USERNAME + MAX_PASSWORD + 4 + 12; // 72 bytes
 pub(crate) const PLAYER_CN_BASE: u16 = 100;
@@ -129,8 +130,16 @@ pub(crate) fn unix_now_u32() -> u32 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0)
 }
 
+pub(crate) enum SessionTransport {
+    Handshaking { state: Option<HandshakeState>, buf: Vec<u8> },
+    Encrypted(EncryptedChannel),
+}
+
 pub(crate) struct ClientSession {
     pub(crate) stream: TcpStream,
+    pub(crate) peer_ip: IpAddr,
+    pub(crate) connected_at: Instant,
+    pub(crate) transport: SessionTransport,
     pub(crate) enc: FrameEncoder,
     pub(crate) vp: ClientViewport,
     pub(crate) inbuf: Vec<u8>,
@@ -149,6 +158,8 @@ pub(crate) struct ClientSession {
     pub(crate) last_cmd_tick: u32,
     pub(crate) last_regen_tick: u32,
     pub(crate) last_save_tick: u32,
+    pub(crate) last_mail_at: Option<Instant>,
+    pub(crate) last_clan_create_at: Option<Instant>,
     pub(crate) bless: Option<(u32, i16)>,
     pub(crate) potion_buff: Option<(u32, i16)>,
     pub(crate) clan_bonus: i16,
@@ -165,16 +176,29 @@ pub(crate) struct ClientSession {
     pub(crate) sent_rage: i32,
     pub(crate) sent_act: (u16, u16, u16),
     pub(crate) container: OpenContainer,
+    pub(crate) teleporter_open: bool,
     pub(crate) ignored: HashSet<String>,
     pub(crate) greeted: bool,
 }
 
 impl ClientSession {
-    pub(crate) fn new(stream: TcpStream, cn: u16, companion_cn: u16) -> Self {
+    pub(crate) fn new(
+        stream: TcpStream,
+        peer_ip: IpAddr,
+        cn: u16,
+        companion_cn: u16,
+    ) -> Result<Self, &'static str> {
         let _ = stream.set_nodelay(true);
         let _ = stream.set_nonblocking(true);
-        Self {
+        let hs = HandshakeState::generate()?;
+        Ok(Self {
             stream,
+            peer_ip,
+            connected_at: Instant::now(),
+            transport: SessionTransport::Handshaking {
+                state: Some(hs),
+                buf: Vec::with_capacity(HANDSHAKE_LEN),
+            },
             enc: FrameEncoder::new(),
             vp: ClientViewport::new(),
             inbuf: Vec::with_capacity(512),
@@ -193,6 +217,8 @@ impl ClientSession {
             last_cmd_tick: 0,
             last_regen_tick: 0,
             last_save_tick: 0,
+            last_mail_at: None,
+            last_clan_create_at: None,
             bless: None,
             potion_buff: None,
             clan_bonus: 0,
@@ -209,8 +235,46 @@ impl ClientSession {
             sent_rage: 0,
             sent_act: (PAC_IDLE, 0, 0),
             container: OpenContainer::None,
+            teleporter_open: false,
             ignored: HashSet::new(),
             greeted: false,
+        })
+    }
+
+    pub(crate) fn is_encrypted(&self) -> bool {
+        matches!(self.transport, SessionTransport::Encrypted(_))
+    }
+
+    /// Encrypt and write pending wire bytes to the TCP stream.
+    pub(crate) fn flush_encrypted(&mut self, tick_heartbeat: bool) -> io::Result<()> {
+        let SessionTransport::Encrypted(ref mut chan) = self.transport else {
+            return Ok(());
+        };
+        let wire = if tick_heartbeat {
+            self.enc.encode_tick_bytes()?
+        } else {
+            self.enc.encode_pending_bytes()?
+        };
+        if wire.is_empty() {
+            return Ok(());
+        }
+        let frame = chan.encrypt_frame(&wire).map_err(io::Error::other)?;
+        self.stream.write_all(&frame)
+    }
+
+    /// Encrypt and send an account API response frame.
+    pub(crate) fn send_acct_reply(&mut self, ok: bool, msg: &str) {
+        let SessionTransport::Encrypted(ref mut chan) = self.transport else {
+            return;
+        };
+        let mut resp = vec![ACCT_RESP_MAGIC[0], ACCT_RESP_MAGIC[1], if ok { 1 } else { 0 }];
+        let b = msg.as_bytes();
+        let len = b.len().min(200);
+        resp.push(len as u8);
+        resp.extend_from_slice(&b[..len]);
+        if let Ok(frame) = chan.encrypt_frame(&resp) {
+            let _ = self.stream.write_all(&frame);
+            let _ = self.stream.flush();
         }
     }
 
@@ -241,23 +305,8 @@ impl ClientSession {
     }
 }
 
-pub(crate) fn send_acct_reply(stream: &mut TcpStream, ok: bool, msg: &str) {
-    let mut resp = vec![ACCT_RESP_MAGIC[0], ACCT_RESP_MAGIC[1], if ok { 1 } else { 0 }];
-    let b = msg.as_bytes();
-    let len = b.len().min(200);
-    resp.push(len as u8);
-    resp.extend_from_slice(&b[..len]);
-    let _ = stream.write_all(&resp);
-    let _ = stream.flush();
-}
-
 pub(crate) fn parse_login_name_pw(buf: &[u8]) -> (String, String) {
-    let mut name_arr = [0u8; MAX_USERNAME];
-    name_arr.copy_from_slice(&buf[..MAX_USERNAME]);
-    let mut pw_arr = [0u8; MAX_PASSWORD];
-    pw_arr.copy_from_slice(&buf[MAX_USERNAME..MAX_USERNAME + MAX_PASSWORD]);
-    xor_password(&name_arr, &mut pw_arr);
-    (read_cstr(&name_arr), read_cstr(&pw_arr))
+    (read_cstr(&buf[..MAX_USERNAME]), read_cstr(&buf[MAX_USERNAME..MAX_USERNAME + MAX_PASSWORD]))
 }
 
 pub(crate) fn push_rates_summary(enc: &mut FrameEncoder, rates: &WorldRates) {

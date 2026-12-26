@@ -6,7 +6,7 @@ fn sqlite_auth_create_delete_and_rates() {
     store.seed_defaults().unwrap();
 
     let (acc, ch) = store.authenticate("QAMage", "qamage").unwrap().unwrap();
-    assert!(acc.is_admin);
+    assert!(!acc.is_admin, "seeded QA accounts must not be admin by default");
     assert_eq!(ch.level, 23);
     assert!(store.authenticate("QAMage", "wrong").unwrap().is_none());
 
@@ -71,18 +71,34 @@ fn sqlite_auth_create_delete_and_rates() {
 
     let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);
-    assert_eq!(store.deposit_clan_vault(clan_id as i64, 5000).unwrap(), 5000);
-    assert_eq!(store.withdraw_clan_vault(clan_id as i64, 1000).unwrap(), 4000);
-    let (jewels, rem) = store.upgrade_clan_jewel(clan_id as i64, 2500).unwrap();
+    assert_eq!(store.deposit_clan_vault(reloaded.id, clan_id as i64, 5000).unwrap(), 5000);
+    assert_eq!(store.withdraw_clan_vault(reloaded.id, clan_id as i64, 1000).unwrap(), 4000);
+    let (jewels, rem) = store.upgrade_clan_jewel(reloaded.id, clan_id as i64, 2500).unwrap();
     assert_eq!((jewels, rem), (1, 1500));
     let cinfo = store.get_clan_info(clan_id as i64).unwrap().unwrap();
     assert_eq!(cinfo.name, "IronGuard");
     assert_eq!(cinfo.vault_gold, 1500);
     assert_eq!(cinfo.jewels, 1);
     assert_eq!(cinfo.members.len(), 1);
+
+    // Uninvited outsiders cannot join; invited rank-0 members cannot withdraw or forge jewels.
+    let outsider = store.create_character("Outsider", "secret2", "o@local", 1, false).unwrap();
+    assert!(store.join_clan(outsider, "IronGuard").is_err());
+    assert!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).is_err());
+    store.invite_to_clan(reloaded.id, clan_id as i64, "Outsider").unwrap();
+    assert_eq!(store.join_clan(outsider, "IronGuard").unwrap(), clan_id);
+    assert!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).is_err());
+    assert!(store.upgrade_clan_jewel(outsider, clan_id as i64, 100).is_err());
+    // Promoting to officer unlocks vault permissions.
+    store.set_clan_member_rank(reloaded.id, clan_id as i64, "Outsider", 2).unwrap();
+    assert_eq!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).unwrap(), 1400);
+    store.leave_clan(outsider).unwrap();
     store.leave_clan(reloaded.id).unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), 0);
 
+    // Mail requires an existing recipient and enforces length/inbox caps.
+    assert!(store.send_mail("Alice", "NoSuchPlayer", "hi").is_err());
+    assert!(store.send_mail("Alice", "HeroOne", &"x".repeat(300)).is_err());
     store.send_mail("Alice", "HeroOne", "Meet at Aston!").unwrap();
     let inbox = store.list_mail("heroone").unwrap();
     assert_eq!(inbox.len(), 1);
@@ -94,4 +110,19 @@ fn sqlite_auth_create_delete_and_rates() {
     assert!(reloaded.has_saved_inventory);
     assert!(store.delete_character("HeroOne", "secret1").unwrap());
     assert!(store.authenticate("HeroOne", "secret1").unwrap().is_none());
+}
+
+#[test]
+fn password_hashes_use_salted_argon2id_and_upgrade_legacy_hashes() {
+    let h1 = hash_password("hunter2").unwrap();
+    let h2 = hash_password("hunter2").unwrap();
+    assert!(h1.starts_with("$argon2id$"));
+    assert_ne!(h1, h2, "each hash must have a unique random salt");
+    assert_eq!(verify_password("Alice", "hunter2", &h1), (true, false));
+    assert_eq!(verify_password("Alice", "wrong", &h1), (false, false));
+
+    // Legacy hash verifies in constant time and signals transparent rehash.
+    let legacy = legacy_hash_password("Alice", "hunter2");
+    assert_eq!(verify_password("Alice", "hunter2", &legacy), (true, true));
+    assert_eq!(verify_password("Alice", "wrong", &legacy), (false, false));
 }

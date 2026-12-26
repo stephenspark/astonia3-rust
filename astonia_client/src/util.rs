@@ -98,11 +98,8 @@ pub fn save_options() {
     let ps = crate::net::player_state();
     let _ = f.write_all(&ps.username);
     APP.with_borrow(|app| {
-        if app.save_pwd != 0 {
-            let _ = f.write_all(&ps.password);
-        } else {
-            let _ = f.write_all(&[0u8; 16]);
-        }
+        // Never persist account passwords in plaintext on disk.
+        let _ = f.write_all(&[0u8; 16]);
         write_i32(&mut f, app.save_pwd);
         write_i32(&mut f, app.opt_res);
         write_i32(&mut f, app.reduce_light);
@@ -148,7 +145,9 @@ pub fn load_options() {
                 with_dd_cfg(|c| c.maxtile = v);
                 crate::net::with_player_state(|p| {
                     let _ = f.read_exact(&mut p.username);
-                    let _ = f.read_exact(&mut p.password);
+                    let mut ignored_pwd = [0u8; 16];
+                    let _ = f.read_exact(&mut ignored_pwd);
+                    p.password.fill(0);
                 });
                 read_i32(&mut f, &mut v);
                 app.save_pwd = v;
