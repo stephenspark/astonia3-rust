@@ -2699,6 +2699,7 @@ fn p0_parry_stances_door_chase_spells_depot_and_apple() {
     ch.max_hp = 5000;
     let ev = NpcAttackEvent {
         player_cn: 1,
+        npc_cn: 2001,
         npc_name: "Goblin".into(),
         dmg: 10,
         attack_skill: 25,
@@ -2914,11 +2915,13 @@ fn corpses_spawn_on_death_doors_sync_and_autoclose_and_lightning_arcs() {
     let close_at =
         world.items[&(20, 20)].auto_close_at_tick.expect("unlocked door should auto-close");
 
-    // Standing on the doorway defers auto-close; stepping off lets it close cleanly.
-    world.tick_world_items_with_occupied(close_at, &[(1, 20, 20)]);
+    // Standing on the doorway defers auto-close; stepping off lets it close cleanly and reports coords.
+    let closed_deferred = world.tick_world_items_with_occupied(close_at, &[(1, 20, 20)]);
+    assert!(closed_deferred.is_empty(), "deferred door must not report close sound");
     assert!(world.items[&(20, 20)].is_door_open, "door must not close on a standing player");
     let deferred_at = world.items[&(20, 20)].auto_close_at_tick.unwrap();
-    world.tick_world_items_with_occupied(deferred_at, &[(1, 19, 20)]);
+    let closed_now = world.tick_world_items_with_occupied(deferred_at, &[(1, 19, 20)]);
+    assert_eq!(closed_now, vec![(20, 20)], "auto-closed door must emit its coords for SFX");
     assert!(!world.items[&(20, 20)].is_door_open, "door must close once doorway is clear");
     assert_eq!(world.items[&(20, 20)].item.sprite, 59193);
 
@@ -2944,4 +2947,109 @@ fn corpses_spawn_on_death_doors_sync_and_autoclose_and_lightning_arcs() {
         world.effects.iter().any(|e| e.words[1] == CEF_STRIKE && e.words[2] == scn2 as i32),
         "MovingBall must arc CEF_STRIKE onto live enemy in range"
     );
+}
+
+#[test]
+fn wall_los_blocks_helper_aggro_and_ranged_spells_and_doors_auto_path() {
+    use crate::templates::CharTemplate;
+    let mut tpl = TemplateCatalog::default();
+    let mut caster = CharTemplate {
+        name: "Wall Mage".into(),
+        sprite: 301,
+        group: 7,
+        arg: "aggressive=1;helper=1;startdist=8;stopdist=16;".into(),
+        ..CharTemplate::default()
+    };
+    caster.base_values[V_HP] = 100;
+    caster.base_values[V_MANA] = 40;
+    caster.base_values[V_FIREBALL] = 20;
+    tpl.chars.insert("wall_mage".into(), caster);
+
+    let mut map = WorldMap::empty(32, 32);
+    // Solid north-south wall along x = 12 dividing room A (x < 12) and room B (x > 12).
+    for y in 4..=20 {
+        map.tiles[12 + y * 32].flags |= astonia_proto::MF_MOVEBLOCK | astonia_proto::MF_SIGHTBLOCK;
+    }
+    let mut world = World::from_map_and_templates(map, tpl);
+    let rates = WorldRates::default();
+
+    // 1. Helper aggro must NOT alert a same-faction ally behind the solid wall.
+    let v_cn = world.spawn_npc("wall_mage", 11, 10).unwrap();
+    let behind_wall_cn = world.spawn_npc("wall_mage", 14, 10).unwrap();
+    let mut ch = make_test_char(1, 20);
+    ch.x = 10;
+    ch.y = 10;
+    let mut rage = 0;
+    let _ = world.player_melee_attack(&mut ch, 1, v_cn, &mut rage, &rates, 100);
+    let b_idx = world.npc_idx_by_cn(behind_wall_cn).unwrap();
+    assert_eq!(
+        world.npcs[b_idx].target_player_cn, None,
+        "ally behind solid wall must not aggro from helper call"
+    );
+
+    // 2. Even if previously alerted, a caster behind a wall cannot cast Fireball through it.
+    world.npcs[b_idx].target_player_cn = Some(1);
+    world.npcs[b_idx].aggro_ready_tick = 0;
+    let atks = world.tick_npcs(200, &[(1, 10, 10)]);
+    assert!(
+        atks.iter().all(|a| a.npc_cn != behind_wall_cn),
+        "NPC behind wall must not fire spells through the wall"
+    );
+
+    // 3. Melee attack events include `npc_cn` so idle players can auto-retaliate.
+    let v_idx = world.npc_idx_by_cn(v_cn).unwrap();
+    world.npcs[v_idx].target_player_cn = Some(1);
+    world.npcs[v_idx].aggro_ready_tick = 0;
+    world.npcs[v_idx].cooldown_until_tick = 0;
+    world.npcs[v_idx].action = AC_IDLE;
+    let melee_atks = world.tick_npcs(300, &[(1, 10, 10)]);
+    assert!(
+        melee_atks.iter().any(|a| a.is_melee && a.npc_cn == v_cn),
+        "melee NpcAttackEvent must carry attacker npc_cn"
+    );
+
+    // 4. `can_auto_open_door` allows pathing through unlocked/keyed doors and blocks locked ones.
+    // Carve a doorway at (12, 15) and place an unlocked door there.
+    world.map.tiles[12 + 15 * 32].flags = 0;
+    world.items.insert(
+        (12, 15),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "walldoor".into(),
+                name: "Wood Door".into(),
+                sprite: 59193,
+                flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR | IF_USE,
+                driver: 2,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 59193,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    assert!(world.can_auto_open_door(&ch, 12, 15));
+    let path = world.map.find_path((10, 15), (14, 15), 0, 800, |x, y| {
+        world
+            .items
+            .get(&(x, y))
+            .map(|wi| {
+                (wi.item.flags & IF_MOVEBLOCK) != 0
+                    && !wi.is_door_open
+                    && !world.can_auto_open_door(&ch, x, y)
+            })
+            .unwrap_or(false)
+    });
+    assert!(path.is_some(), "player must be able to path through an unlocked closed door");
+    assert!(path.unwrap().contains(&(12, 15)));
+
+    // Lock the door with a key the player lacks -> cannot auto-open.
+    world.items.get_mut(&(12, 15)).unwrap().item.drdata = vec![0, 0x77, 0x00, 0x00, 0x01];
+    assert!(!world.can_auto_open_door(&ch, 12, 15));
+    // Give player the matching key -> can auto-open again!
+    ch.inventory[BAG_START] =
+        Some(ItemInstance { id: 0x0100_0077, name: "Key".into(), ..ItemInstance::default() });
+    assert!(world.can_auto_open_door(&ch, 12, 15));
 }

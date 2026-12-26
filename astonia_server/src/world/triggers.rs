@@ -286,13 +286,19 @@ impl World {
 
     /// Auto-close expired doors and regrow harvested herbs/berries/mushrooms.
     pub fn tick_world_items(&mut self, tick: u32) {
-        self.tick_world_items_with_occupied(tick, &[]);
+        let _ = self.tick_world_items_with_occupied(tick, &[]);
     }
 
     /// Auto-close expired doors (deferring if a player or live NPC stands on the doorway)
-    /// and regrow harvested herbs/berries/mushrooms.
-    pub fn tick_world_items_with_occupied(&mut self, tick: u32, players: &[(u16, i32, i32)]) {
+    /// and regrow harvested herbs/berries/mushrooms. Returns the `(x, y)` coordinates of
+    /// doors that closed on this tick so callers can emit spatial close sounds.
+    pub fn tick_world_items_with_occupied(
+        &mut self,
+        tick: u32,
+        players: &[(u16, i32, i32)],
+    ) -> Vec<(i32, i32)> {
         let mut changed = false;
+        let mut closed_doors = Vec::new();
         let npc_pos = &self.npc_pos;
         for (&(ix, iy), wi) in &mut self.items {
             if let Some(close_at) = wi.auto_close_at_tick {
@@ -306,6 +312,7 @@ impl World {
                         wi.item.sprite = wi.closed_sprite;
                         wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
                         wi.auto_close_at_tick = None;
+                        closed_doors.push((ix, iy));
                         changed = true;
                     }
                 }
@@ -321,6 +328,7 @@ impl World {
         if changed {
             self.mark_items_dirty();
         }
+        closed_doors
     }
 
     pub fn has_key(ch: &CharacterRecord, key_id: u32) -> bool {

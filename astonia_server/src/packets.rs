@@ -1345,7 +1345,10 @@ pub(crate) fn step_player_intent(
         } else {
             let extra_blocked = |x: i32, y: i32| {
                 if let Some(wi) = world.items.get(&(x, y)) {
-                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0
+                        && !wi.is_door_open
+                        && !world.can_auto_open_door(ch, x, y)
+                    {
                         return true;
                     }
                 }
@@ -1370,38 +1373,66 @@ pub(crate) fn step_player_intent(
                 sess.cached_path.clear();
                 sess.cached_path_goal = Some(goal_key);
                 if let Some(mut path) =
-                    world.map.find_path((ch.x, ch.y), goal, stop_dist, 400, extra_blocked)
+                    world.map.find_path((ch.x, ch.y), goal, stop_dist, 800, extra_blocked)
                 {
                     next_step = path.pop_front();
                     sess.cached_path = path;
                 }
             }
             if let Some((nx, ny)) = next_step {
-                let dx = nx - ch.x;
-                let dy = ny - ch.y;
-                ch.dir = dir_from_delta(dx, dy);
-                let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
-                let stat_speed_bonus = ((ch.eff_values[V_SPEED].max(0) as u32 / 12)
-                    + (ch.prof[P_ATHLETE] as u32 / 8))
-                    .min(5);
-                let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
-                    ch.endurance = (ch.endurance - 1).max(0);
-                    2
+                if world.can_auto_open_door(ch, nx, ny) {
+                    ch.dir = dir_from_delta(nx - ch.x, ny - ch.y);
+                    let outcome = world.use_world_item(ch, nx, ny, rates, tick);
+                    let opened =
+                        world.items.get(&(nx, ny)).map(|wi| wi.is_door_open).unwrap_or(false);
+                    if let WorldUseOutcome::Messages(msgs) = outcome {
+                        for m in msgs {
+                            sess.enc.push_text(&m);
+                        }
+                    }
+                    if opened {
+                        if let Some((v, p)) = sound_vol_pan(ch.x, ch.y, nx, ny) {
+                            sess.enc.push_sound(SFX_DOOR_OPEN, v, p);
+                        }
+                        // Keep the doorway tile queued so the player walks right through
+                        // on the very next beat after swinging it open.
+                        sess.cached_path.push_front((nx, ny));
+                        let d = ticks_from_legacy(4);
+                        sess.action = World::npc_action_anim(true);
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
+                    } else {
+                        sess.clear_cached_path();
+                        sess.intent = PlayerIntent::Idle;
+                    }
                 } else {
-                    0
-                };
-                let stealth_slow = if ch.speed_mode == 2 { 2 } else { 0 };
-                let dur = ticks_from_legacy(6)
-                    .saturating_sub(bonus_ticks)
-                    .saturating_sub(stat_speed_bonus)
-                    .saturating_sub(speed_mode_bonus)
-                    .saturating_add(stealth_slow)
-                    .clamp(5, 22);
-                // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
-                sess.walk_to = Some((nx, ny));
-                sess.action = AC_WALK;
-                sess.duration = dur as u8;
-                sess.step = 0;
+                    let dx = nx - ch.x;
+                    let dy = ny - ch.y;
+                    ch.dir = dir_from_delta(dx, dy);
+                    let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
+                    let stat_speed_bonus = ((ch.eff_values[V_SPEED].max(0) as u32 / 12)
+                        + (ch.prof[P_ATHLETE] as u32 / 8))
+                        .min(5);
+                    let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
+                        ch.endurance = (ch.endurance - 1).max(0);
+                        2
+                    } else {
+                        0
+                    };
+                    let stealth_slow = if ch.speed_mode == 2 { 2 } else { 0 };
+                    let dur = ticks_from_legacy(6)
+                        .saturating_sub(bonus_ticks)
+                        .saturating_sub(stat_speed_bonus)
+                        .saturating_sub(speed_mode_bonus)
+                        .saturating_add(stealth_slow)
+                        .clamp(5, 22);
+                    // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
+                    sess.walk_to = Some((nx, ny));
+                    sess.action = AC_WALK;
+                    sess.duration = dur as u8;
+                    sess.step = 0;
+                }
             } else {
                 sess.clear_cached_path();
                 sess.intent = PlayerIntent::Idle;

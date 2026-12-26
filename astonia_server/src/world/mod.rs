@@ -154,6 +154,7 @@ pub enum PlayerIntent {
 
 pub struct NpcAttackEvent {
     pub player_cn: u16,
+    pub npc_cn: u16,
     pub npc_name: String,
     pub dmg: i32,
     pub attack_skill: i32,
@@ -472,7 +473,13 @@ impl World {
 
     #[inline]
     pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
-        self.items.get(&(x, y)).map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0).unwrap_or(false)
+        self.items
+            .get(&(x, y))
+            .map(|wi| {
+                (wi.item.flags & IF_SIGHTBLOCK) != 0
+                    || (!wi.is_door_open && Self::is_door_item(&wi.item))
+            })
+            .unwrap_or(false)
     }
 
     pub fn spawn_npc(&mut self, template_key: &str, x: i32, y: i32) -> Option<u16> {

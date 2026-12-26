@@ -1345,12 +1345,23 @@ fn main() {
             if let Some(world) = zones.zone_mut(*zid) {
                 world.tick_effects(tick);
                 let plist = players_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
-                world.tick_world_items_with_occupied(tick, plist);
+                let closed_doors = world.tick_world_items_with_occupied(tick, plist);
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);
                 let aggro_sfx = world.take_aggro_sounds();
                 let npc_speech = world.tick_npc_ambient(tick, plist, &quests);
+                for (dx, dy) in closed_doors {
+                    for sess in sessions.iter_mut() {
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.area_id == *zid {
+                                if let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, dx, dy) {
+                                    sess.enc.push_sound(crate::wire::SFX_DOOR_CLOSE, vol, pan);
+                                }
+                            }
+                        }
+                    }
+                }
                 for (ax, ay) in aggro_sfx {
                     for sess in sessions.iter_mut() {
                         if let Some(ch) = sess.char_rec.as_ref() {
@@ -1377,6 +1388,12 @@ fn main() {
                 for ev in npc_attacks {
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
                         if let Some(ch) = sess.char_rec.as_mut() {
+                            // Classic auto-retaliate in melee: when idle and attacked at melee
+                            // range (even on a parry), automatically strike back without
+                            // overriding active movement or explicit target selection.
+                            if ev.is_melee && ch.hp > 0 && sess.intent == PlayerIntent::Idle {
+                                sess.intent = PlayerIntent::AttackNpc(ev.npc_cn);
+                            }
                             let Some(dmg_dealt) = world.resolve_npc_attack(ch, &ev) else {
                                 sess.enc.push_sound(crate::wire::SFX_PARRY, -220, 0);
                                 sess.enc.push_text(&format!(
@@ -1441,6 +1458,7 @@ fn main() {
                                 }
                             }
                             if ch.hp <= 0 {
+                                sess.intent = PlayerIntent::Idle;
                                 let death_sid =
                                     if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
                                 pending_respawns.push((sess.cn, death_sid));

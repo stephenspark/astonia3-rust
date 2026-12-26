@@ -107,8 +107,8 @@ impl WgpuRenderer {
     }
 
     pub fn trigger_shake(&mut self, intensity: f32) {
-        if self.tuning.distortion_fx {
-            self.shake_mag = (self.shake_mag + intensity).min(14.0);
+        if self.tuning.distortion_fx && intensity > 0.0 {
+            self.shake_mag = self.shake_mag.max(intensity).min(2.2);
         }
     }
 

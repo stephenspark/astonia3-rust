@@ -333,7 +333,7 @@ pub fn display_game_spells() {
                                             1.0,
                                             10,
                                         );
-                                        hd_trigger_shake(1.8);
+                                        hd_trigger_shake(0.45);
                                     }
                                     dl_call_strike(GME_LAY, x1, y1, h1, x2, y2, h2);
                                 }
@@ -380,7 +380,7 @@ pub fn display_game_spells() {
                                             1.20,
                                             0,
                                         );
-                                        hd_trigger_shake(4.5);
+                                        hd_trigger_shake(1.4);
                                     }
 
                                     let dl = dl_next_set(
@@ -1022,12 +1022,22 @@ pub fn display_game_map() {
                             0
                         };
 
+                        let is_ground_loot = it_kind == 1 && cell.rlight > 0;
+                        let item_light = if sel().itmsel == mn || it_locked {
+                            DDFX_BRIGHT
+                        } else if is_ground_loot {
+                            // Keep takeable ground loot crisp and readable even on dark dungeon floors
+                            light.min(2)
+                        } else {
+                            light
+                        };
+
                         let dl = dl_next_set(
                             get_lay_sprite(cell.isprite as i32, GME_LAY),
                             cell.ri.sprite as i32,
                             scrx,
                             scry - 8,
-                            if sel().itmsel == mn || it_locked { DDFX_BRIGHT } else { light },
+                            item_light,
                         );
                         if dl.is_null() {
                             crate::log_note!(
@@ -1039,22 +1049,38 @@ pub fn display_game_map() {
                         }
                         if sel().itmsel == mn
                             || it_locked
+                            || is_ground_loot
                             || (crate::render_cfg().highlight_all != 0
                                 && it_kind != 0
                                 && cell.rlight > 0)
                         {
                             (*dl).highlight = if it_kind != 0 { it_kind as u8 } else { 1 };
                         }
-                        // On Alt, only show floating tags for ground loot (CMF_TAKE) — keep usable chests/props
-                        // quiet (subtle emerald outline only) unless actively hovered or Tab-locked.
+                        if is_main_map && is_ground_loot && it_dist2 <= 196 {
+                            // Subtle warm-gold floor shimmer so dropped items never vanish into dark tiles.
+                            hd_add_light(
+                                scrx as f32,
+                                (scry - 10) as f32,
+                                view().x_offset,
+                                48.0,
+                                1.0,
+                                0.84,
+                                0.36,
+                                0.42,
+                                0.0,
+                            );
+                        }
+                        // Show clean ground-loot tags automatically for nearby CMF_TAKE drops (<= 9 tiles)
+                        // and up to 14 tiles when holding Alt; keep usable chests/props quiet unless
+                        // hovered or Tab-locked.
                         if is_main_map
                             && it_kind != 0
                             && (sel().itmsel == mn
                                 || it_locked
-                                || (crate::render_cfg().highlight_all != 0
-                                    && it_kind == 1
-                                    && it_dist2 <= 196
-                                    && cell.rlight > 0))
+                                || (is_ground_loot
+                                    && (it_dist2 <= 81
+                                        || (crate::render_cfg().highlight_all != 0
+                                            && it_dist2 <= 196))))
                         {
                             let ilbl = if it_kind == 1 {
                                 match cell.isprite {
@@ -1078,8 +1104,8 @@ pub fn display_game_map() {
                                 view().y_offset,
                             );
                         }
-                        if (gui_cfg().lightquality & 1) != 0 {
-                            apply_neighbor_lights(&mut (*dl).ddfx, &q.mn, cells, light);
+                        if (gui_cfg().lightquality & 1) != 0 && !is_ground_loot {
+                            apply_neighbor_lights(&mut (*dl).ddfx, &q.mn, cells, item_light);
                         }
                         (*dl).h += heightadd - 8;
                         apply_complex_sprite(&mut (*dl).ddfx, &cell.ri);

@@ -441,23 +441,39 @@ impl World {
             self.npcs[idx].target_player_cn = Some(attacker_cn);
             self.npcs[idx].aggro_ready_tick = 0;
 
-            // Faction/helper aggro: alert nearby hostile allies in the same group.
+            // Faction/helper aggro: alert nearby hostile allies in the same group that have
+            // clear line-of-sight so combat never pulls enemies through solid walls or closed doors.
             let victim_group = self.npcs[idx].group;
             if self.npcs[idx].is_helper || victim_group > 0 {
-                for other in &mut self.npcs {
-                    let same_faction = victim_group == 0 || other.group == victim_group;
-                    if other.is_alive()
-                        && other.is_hostile
-                        && same_faction
-                        && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
-                    {
-                        if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
-                            self.pending_aggro_sfx.push((other.x, other.y));
-                            other.last_aggro_sfx_tick = tick + 8 * TICKS;
+                let allies: Vec<usize> = self
+                    .npcs
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, other)| {
+                        let same_faction = victim_group == 0 || other.group == victim_group;
+                        if i != idx
+                            && other.is_alive()
+                            && other.is_hostile
+                            && same_faction
+                            && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
+                            && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                        {
+                            Some(i)
+                        } else {
+                            None
                         }
-                        other.target_player_cn = Some(attacker_cn);
-                        other.aggro_ready_tick = 0;
+                    })
+                    .collect();
+                for aidx in allies {
+                    let other = &mut self.npcs[aidx];
+                    if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
+                        self.pending_aggro_sfx.push((other.x, other.y));
+                        other.last_aggro_sfx_tick = tick + 8 * TICKS;
                     }
+                    other.target_player_cn = Some(attacker_cn);
+                    other.aggro_ready_tick = 0;
                 }
             }
 
@@ -735,6 +751,9 @@ impl World {
 
             if let Some((dist, pcn, px, py)) = target {
                 self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);
+                let has_los =
+                    self.map.has_los(nx, ny, px, py, |bx, by| self.tile_blocks_sight(bx, by));
+                let npc_cn = self.npcs[idx].cn;
                 // Caster monster AI: heal when wounded, or cast Fireball/Lightning at range.
                 if self.npcs[idx].heal_skill > 0
                     && self.npcs[idx].mana >= 3
@@ -749,7 +768,7 @@ impl World {
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(36);
-                    let ncn = self.npcs[idx].cn as i32;
+                    let ncn = npc_cn as i32;
                     self.spawn_char_effect(
                         CEF_HEAL,
                         &[ncn, tick as i32],
@@ -758,18 +777,20 @@ impl World {
                     continue;
                 }
                 // Boss & elite caster AI: Warcry stun, Freeze lock, FireRing burst, or ranged Fireball/Lightning.
-                if self.npcs[idx].warcry_skill > 0 && dist <= 2 && tick.is_multiple_of(5) {
+                if has_los && self.npcs[idx].warcry_skill > 0 && dist <= 2 && tick.is_multiple_of(5)
+                {
                     let dmg = (2 + self.npcs[idx].warcry_skill / 4).max(2);
                     let d = ticks_from_legacy(12);
                     self.npcs[idx].action = AC_WARCRY;
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(48);
-                    let ncn = self.npcs[idx].cn as i32;
+                    let ncn = npc_cn as i32;
                     let until = tick + 2 * TICKS;
                     self.spawn_char_effect(CEF_WARCRY, &[ncn, until as i32], until);
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
+                        npc_cn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
                         attack_skill: self.npcs[idx].attack_skill,
@@ -781,7 +802,8 @@ impl World {
                     });
                     continue;
                 }
-                if self.npcs[idx].freeze_skill > 0
+                if has_los
+                    && self.npcs[idx].freeze_skill > 0
                     && self.npcs[idx].mana >= 2
                     && dist <= 3
                     && tick.is_multiple_of(7)
@@ -801,6 +823,7 @@ impl World {
                     );
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
+                        npc_cn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
                         attack_skill: self.npcs[idx].attack_skill,
@@ -812,7 +835,8 @@ impl World {
                     });
                     continue;
                 }
-                if self.npcs[idx].fireball_skill >= 25
+                if has_los
+                    && self.npcs[idx].fireball_skill >= 25
                     && self.npcs[idx].mana >= 4
                     && dist <= 2
                     && tick.is_multiple_of(3)
@@ -824,7 +848,7 @@ impl World {
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(38);
-                    let ncn = self.npcs[idx].cn as i32;
+                    let ncn = npc_cn as i32;
                     self.spawn_char_effect(
                         CEF_FIRERING,
                         &[ncn, tick as i32],
@@ -832,6 +856,7 @@ impl World {
                     );
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
+                        npc_cn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
                         attack_skill: self.npcs[idx].attack_skill,
@@ -843,7 +868,8 @@ impl World {
                     });
                     continue;
                 }
-                if (self.npcs[idx].fireball_skill > 0 || self.npcs[idx].flash_skill > 0)
+                if has_los
+                    && (self.npcs[idx].fireball_skill > 0 || self.npcs[idx].flash_skill > 0)
                     && self.npcs[idx].mana >= 3
                     && (2..=5).contains(&dist)
                 {
@@ -860,7 +886,7 @@ impl World {
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(34);
-                    let ncn = self.npcs[idx].cn as i32;
+                    let ncn = npc_cn as i32;
                     if use_fire {
                         self.spawn_tile_effect(
                             px,
@@ -877,6 +903,7 @@ impl World {
                     }
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
+                        npc_cn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
                         attack_skill: self.npcs[idx].attack_skill,
@@ -888,7 +915,7 @@ impl World {
                     });
                     continue;
                 }
-                if dist <= 1 {
+                if has_los && dist <= 1 {
                     let dmg = (2 + self.npcs[idx].weapon_dmg / 3 + self.npcs[idx].level / 3).max(1);
                     let d = ticks_from_legacy(12);
                     self.npcs[idx].action = AC_ATTACK1;
@@ -906,6 +933,7 @@ impl World {
                     );
                     attacks.push(NpcAttackEvent {
                         player_cn: pcn,
+                        npc_cn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
                         attack_skill: self.npcs[idx].attack_skill,
@@ -932,6 +960,11 @@ impl World {
                             ticks_from_legacy(14),
                             tick,
                         );
+                    } else if !has_los {
+                        // Target is behind a closed door or solid wall with no walkable step:
+                        // drop aggro cleanly instead of staring through the barrier.
+                        self.npcs[idx].target_player_cn = None;
+                        self.npcs[idx].aggro_ready_tick = 0;
                     }
                 }
             } else if (nx, ny) != (hx, hy) {

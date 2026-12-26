@@ -1046,6 +1046,50 @@ impl World {
         Ok(format!("Dropped {name}."))
     }
 
+    /// Returns `true` if `item` is a door that can open/close.
+    pub fn is_door_item(item: &ItemInstance) -> bool {
+        matches!(
+            item.driver,
+            2 | 31 | 38 | 41 | 47 | 58 | 62 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+        ) || (item.flags & IF_DOOR) != 0
+    }
+
+    /// Returns `true` if `(x, y)` holds a closed door that `ch` can automatically open while
+    /// walking along a path (unlocked standard doors, keyed doors for which `ch` carries the
+    /// key or has sufficient Thief lockpicking skill, and non-puzzle toggle doors).
+    pub fn can_auto_open_door(&self, ch: &CharacterRecord, x: i32, y: i32) -> bool {
+        let Some(wi) = self.items.get(&(x, y)) else {
+            return false;
+        };
+        if wi.is_door_open {
+            return false;
+        }
+        if wi.item.driver == 2 {
+            if wi.item.drdata.len() >= 5 {
+                let key_id = u32::from_le_bytes([
+                    wi.item.drdata[1],
+                    wi.item.drdata[2],
+                    wi.item.drdata[3],
+                    wi.item.drdata[4],
+                ]);
+                if key_id != 0 && !Self::has_key(ch, key_id) {
+                    let can_pick = ch.prof[P_THIEF] >= 5
+                        && (key_id & 0xFF) > 0
+                        && (key_id & 0xFF) <= (ch.prof[P_THIEF] as u32 * 2);
+                    return can_pick;
+                }
+            }
+            return true;
+        }
+        if matches!(
+            wi.item.driver,
+            31 | 38 | 41 | 47 | 58 | 62 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+        ) {
+            return true;
+        }
+        wi.item.driver == 0 && (wi.item.flags & IF_DOOR) != 0
+    }
+
     /// Interact with a world item (doors, chests, mines, pentagrams, puzzle torches/levers, teleporters, depots, shrines, signs).
     pub fn use_world_item(
         &mut self,
