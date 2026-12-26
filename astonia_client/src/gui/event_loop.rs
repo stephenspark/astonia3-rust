@@ -135,26 +135,37 @@ pub fn handle_mouse_move(sx: i32, sy: i32) {
         hd_login_mouse(lx, ly, 0);
         return;
     }
-    let (mut mx, mut my) = (0, 0);
-    dd_window_to_logical(sx, sy, &mut mx, &mut my);
-    mx -= view().x_offset;
-    my -= view().y_offset;
+    let (mut lx, mut ly) = (0, 0);
+    dd_window_to_logical(sx, sy, &mut lx, &mut ly);
+    let mx = lx - view().x_offset;
+    let my = ly - view().y_offset;
     with_input(|i| {
         i.mousex = mx;
         i.mousey = my;
     });
-    if hd_mouse_event(mx + view().x_offset, my + view().y_offset, 0) != 0 {
+    let s = sel();
+    if s.capbut != -1 {
+        let anchor_x = view().XRES / 2;
+        let anchor_y = view().YRES / 2;
+        if lx != anchor_x || ly != anchor_y {
+            with_input(|i| {
+                i.mousedx += lx - anchor_x;
+                i.mousedy += ly - anchor_y;
+            });
+            let (mut wx, mut wy) = (0, 0);
+            dd_logical_to_window(anchor_x, anchor_y, &mut wx, &mut wy);
+            platform::set_cursor_position_px(wx, wy);
+        }
+        if s.butsel != -1
+            && input().vk_lbut != 0
+            && GUI_BUFS.with_borrow(|b| (b.but_vec[s.butsel as usize].flags & BUTF_MOVEEXEC) != 0)
+        {
+            exec_cmd(s.lcmd, 0);
+        }
         return;
     }
-    let s = sel();
-    if s.capbut != -1 && (mx != 400 || my != 300) {
-        with_input(|i| {
-            i.mousedx += mx - 400;
-            i.mousedy += my - 300;
-        });
-        let (mut wx, mut wy) = (0, 0);
-        dd_logical_to_window(400 + view().x_offset, 300 + view().y_offset, &mut wx, &mut wy);
-        platform::set_cursor_position_px(wx, wy);
+    if hd_mouse_event(lx, ly, 0) != 0 {
+        return;
     }
     if s.butsel != -1
         && input().vk_lbut != 0
@@ -279,16 +290,11 @@ fn cast_armed_spell_at_cursor(op: u8) {
 
 fn handle_lbutton_up() {
     let inp = input();
-    if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 2) != 0 {
-        with_input(|i| i.vk_lbut = 0);
-        return;
-    }
-    if inp.vk_lbut == 0 {
-        return;
-    }
-    with_input(|i| i.vk_lbut = 0);
     let s = sel();
+    // Always complete active scrollbar/gold drag capture before forwarding to Modern HUD overlays,
+    // otherwise releasing LMB over a HUD bar leaves the cursor hidden and trapped.
     if s.capbut != -1 {
+        with_input(|i| i.vk_lbut = 0);
         let b = GUI_BUFS.with_borrow(|bufs| bufs.but_vec[s.capbut as usize]);
         let (mut wx, mut wy) = (0, 0);
         dd_logical_to_window(b.x + view().x_offset, b.y + view().y_offset, &mut wx, &mut wy);
@@ -298,9 +304,17 @@ fn handle_lbutton_up() {
             exec_cmd(s.lcmd, 0);
         }
         with_sel(|sl| sl.capbut = -1);
-    } else {
-        exec_cmd(s.lcmd, 0);
+        return;
     }
+    if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 2) != 0 {
+        with_input(|i| i.vk_lbut = 0);
+        return;
+    }
+    if inp.vk_lbut == 0 {
+        return;
+    }
+    with_input(|i| i.vk_lbut = 0);
+    exec_cmd(s.lcmd, 0);
 }
 
 /// `delta`: normalized wheel units where one notch is `120`.
@@ -361,24 +375,20 @@ pub fn handle_mouse_wheel(delta: i32) {
             &mut sx0, &mut sy0, &mut sx1, &mut sy1,
         );
         let con_open = CON.with_borrow(|c| c.cnt > 0);
-        let in_bag = (render_cfg().drawer_mode == 1 || con_open)
-            && (bx0..=bx1).contains(&mx)
-            && (by0..=by1).contains(&my);
-        let in_con = con_open && (cx0..=cx1).contains(&mx) && (cy0..=cy1).contains(&my);
-        let in_skl = render_cfg().drawer_mode == 2
-            && !con_open
-            && gui_panel().display_help == 0
-            && gui_panel().display_quest == 0
-            && (sx0..=sx1).contains(&mx)
-            && (sy0..=sy1).contains(&my);
+        let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+        let (bag_visible, con_visible, skl_visible) =
+            crate::gui::pick::active_gui_panels(render_cfg().drawer_mode, con_open, help_or_quest);
+        let in_bag = bag_visible && (bx0..=bx1).contains(&mx) && (by0..=by1).contains(&my);
+        let in_con = con_visible && (cx0..=cx1).contains(&mx) && (cy0..=cy1).contains(&my);
+        let in_skl = skl_visible && (sx0..=sx1).contains(&mx) && (sy0..=sy1).contains(&my);
 
         if in_bag {
             while wheel_delta >= 120 {
-                set_invoff(1, -1);
+                set_invoff(0, gui_panel().invoff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_invoff(1, 1);
+                set_invoff(0, gui_panel().invoff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);
@@ -386,11 +396,11 @@ pub fn handle_mouse_wheel(delta: i32) {
         }
         if in_con {
             while wheel_delta >= 120 {
-                set_conoff(1, -1);
+                set_conoff(0, gui_panel().conoff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_conoff(1, 1);
+                set_conoff(0, gui_panel().conoff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);
@@ -398,11 +408,11 @@ pub fn handle_mouse_wheel(delta: i32) {
         }
         if in_skl {
             while wheel_delta >= 120 {
-                set_skloff(1, -1);
+                set_skloff(0, gui_panel().skloff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_skloff(1, 1);
+                set_skloff(0, gui_panel().skloff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);
@@ -504,11 +514,31 @@ pub fn handle_key_down(vk: i32) -> bool {
             return true;
         }
         if vk == b'I' as i32 {
-            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
+            let mut opened = false;
+            with_render_cfg(|c| {
+                c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
+                opened = c.drawer_mode != 0;
+            });
+            if opened {
+                with_gui_panel(|p| {
+                    p.display_help = 0;
+                    p.display_quest = 0;
+                });
+            }
             return true;
         }
         if vk == b'K' as i32 {
-            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
+            let mut opened = false;
+            with_render_cfg(|c| {
+                c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                opened = c.drawer_mode != 0;
+            });
+            if opened {
+                with_gui_panel(|p| {
+                    p.display_help = 0;
+                    p.display_quest = 0;
+                });
+            }
             return true;
         }
         if vk == b'E' as i32 || vk == VK_SPACE {
@@ -536,15 +566,45 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'I' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'K' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'C' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'M' as i32 {
@@ -830,7 +890,6 @@ impl GameLoop {
             if NET.with_borrow(|n| n.sockstate > 2) {
                 while next_tick() != 0 {}
                 ticked = do_tick() != 0;
-                crate::autotest::tick();
                 self.ltick += 1;
 
                 if self.ltick == crate::net::current_tickrate() * 10 {
@@ -848,6 +907,7 @@ impl GameLoop {
                     cl_ticker();
                 }
             }
+            crate::autotest::tick();
 
             // Never rewind subtick_alpha back to 0.0 on a queue underrun (when no new server tick
             // arrived yet) — holding at 1.0 prevents visible backwards tile-to-tile snaps!

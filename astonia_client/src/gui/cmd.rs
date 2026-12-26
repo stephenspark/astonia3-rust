@@ -42,6 +42,7 @@ const GEN_SET_LIGHTEFFECT: i32 = 5;
 const GEN_FORCE_DH: i32 = 6;
 
 #[inline]
+#[allow(dead_code)]
 const fn irgb(r: i32, g: i32, b: i32) -> usize {
     (((r) << 10) | ((g) << 5) | (b)) as usize
 }
@@ -455,6 +456,7 @@ pub fn cmd_add_text(mut buf: *mut c_char) {
     }
 }
 
+#[allow(dead_code)]
 pub fn display_cmd() {
     CMD_STATE.with_borrow_mut(|st| {
         let cl = &st.cmdline;

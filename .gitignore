@@ -8,6 +8,7 @@
 /conflict.dat
 /unique.dat
 /astonia_launcher.ini
+/astonia_settings.ini
 *.db
 *.db-wal
 *.db-shm

@@ -107,8 +107,8 @@ impl WgpuRenderer {
     }
 
     pub fn trigger_shake(&mut self, intensity: f32) {
-        if self.tuning.distortion_fx {
-            self.shake_mag = (self.shake_mag + intensity).min(14.0);
+        if self.tuning.distortion_fx && intensity > 0.0 {
+            self.shake_mag = self.shake_mag.max(intensity).min(2.2);
         }
     }
 
@@ -592,5 +592,39 @@ impl WgpuRenderer {
         self.world_batch_end = 0;
         self.citem_batch_start = None;
         self.citem_batch_range = None;
+        self.bag_sort_rect = None;
+        self.bag_loot_rect = None;
+        self.shop_sell_junk_rect = None;
+    }
+
+    /// Clear all per-character / per-session UI and FX state on logout, reconnect, or character switch.
+    pub fn reset_session(&mut self) {
+        self.in_game_frame = false;
+        self.is_admin = false;
+        self.auto_loot_enabled = false;
+        self.actions_tab = 0;
+        self.companion = ui::companion::CompanionUiState::default();
+        self.info_card = None;
+        self.zone_map_open = false;
+        self.armed_spell = None;
+        self.pending_spell_cast = None;
+        self.spell_bar.clear();
+        self.target_frame = TargetFrameState::default();
+        self.hud_state = ModernHudState::default();
+        self.hud_chat_lines.clear();
+        self.hud_last_chat_sig = 0;
+        self.hud_pending_action = 0;
+        self.hud_mouse_captured = false;
+        self.pending_slash_cmd = None;
+        self.bag_sort_rect = None;
+        self.bag_loot_rect = None;
+        self.shop_sell_junk_rect = None;
+        self.active_quests.clear();
+        self.popups.clear();
+        self.shockwaves.clear();
+        self.shake_mag = 0.0;
+        self.rt_origin_init = false;
+        self.player_frozen = false;
+        self.player_hp_pct = 1.0;
     }
 }

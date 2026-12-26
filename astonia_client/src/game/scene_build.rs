@@ -284,6 +284,26 @@ pub fn display_game_spells() {
                                         + (ang.sin() * 8.0) as i32;
                                     50
                                 } else {
+                                    // Snap Lightning Ball arcs directly to the flying `CEF_BALL` orb
+                                    // when one is near `(x1, y1)` so the bolt leaps right out of the ball.
+                                    let mut best_d = 120i32;
+                                    for b_idx in 0..MAXEF {
+                                        if uef[b_idx] != 0 && cef[b_idx].words[1] == 2 {
+                                            let bef = &cef[b_idx].words;
+                                            let bx = trans_x(
+                                                bef[3], bef[4], bef[5], bef[6], 128, bef[2],
+                                            );
+                                            let by = trans_y(
+                                                bef[3], bef[4], bef[5], bef[6], 128, bef[2],
+                                            );
+                                            let d = (bx - x1).abs() + (by - y1).abs();
+                                            if d < best_d {
+                                                best_d = d;
+                                                x1 = bx;
+                                                y1 = by;
+                                            }
+                                        }
+                                    }
                                     20
                                 };
 
@@ -291,7 +311,7 @@ pub fn display_game_spells() {
                                 let y2 = scry + myadd;
                                 let h2 = 25;
 
-                                if (x1 - x2).abs() + (y1 - y2).abs() <= 200 {
+                                if (x1 - x2).abs() + (y1 - y2).abs() <= 480 {
                                     hd_add_light(
                                         x2 as f32,
                                         (y2 - 18) as f32,
@@ -313,7 +333,7 @@ pub fn display_game_spells() {
                                             1.0,
                                             10,
                                         );
-                                        hd_trigger_shake(1.8);
+                                        hd_trigger_shake(0.45);
                                     }
                                     dl_call_strike(GME_LAY, x1, y1, h1, x2, y2, h2);
                                 }
@@ -360,7 +380,7 @@ pub fn display_game_spells() {
                                             1.20,
                                             0,
                                         );
-                                        hd_trigger_shake(4.5);
+                                        hd_trigger_shake(1.4);
                                     }
 
                                     let dl = dl_next_set(
@@ -681,6 +701,17 @@ pub fn display_game_spells2() {
                             crate::log_note!("error in ball #1");
                             continue;
                         }
+                        hd_add_light(
+                            x as f32,
+                            (y - 16) as f32,
+                            view().x_offset,
+                            135.0,
+                            0.35,
+                            0.82,
+                            1.0,
+                            0.95,
+                            1.0,
+                        );
                         let dl = dl_next_set(GME_LAY, 1000, x, y, DDFX_NLIGHT);
                         if dl.is_null() {
                             crate::log_note!("error in ball #2");
@@ -991,12 +1022,22 @@ pub fn display_game_map() {
                             0
                         };
 
+                        let is_ground_loot = it_kind == 1 && cell.rlight > 0;
+                        let item_light = if sel().itmsel == mn || it_locked {
+                            DDFX_BRIGHT
+                        } else if is_ground_loot {
+                            // Keep takeable ground loot crisp and readable even on dark dungeon floors
+                            light.min(2)
+                        } else {
+                            light
+                        };
+
                         let dl = dl_next_set(
                             get_lay_sprite(cell.isprite as i32, GME_LAY),
                             cell.ri.sprite as i32,
                             scrx,
                             scry - 8,
-                            if sel().itmsel == mn || it_locked { DDFX_BRIGHT } else { light },
+                            item_light,
                         );
                         if dl.is_null() {
                             crate::log_note!(
@@ -1008,22 +1049,38 @@ pub fn display_game_map() {
                         }
                         if sel().itmsel == mn
                             || it_locked
+                            || is_ground_loot
                             || (crate::render_cfg().highlight_all != 0
                                 && it_kind != 0
                                 && cell.rlight > 0)
                         {
                             (*dl).highlight = if it_kind != 0 { it_kind as u8 } else { 1 };
                         }
-                        // On Alt, only show floating tags for ground loot (CMF_TAKE) — keep usable chests/props
-                        // quiet (subtle emerald outline only) unless actively hovered or Tab-locked.
+                        if is_main_map && is_ground_loot && it_dist2 <= 196 {
+                            // Subtle warm-gold floor shimmer so dropped items never vanish into dark tiles.
+                            hd_add_light(
+                                scrx as f32,
+                                (scry - 10) as f32,
+                                view().x_offset,
+                                48.0,
+                                1.0,
+                                0.84,
+                                0.36,
+                                0.42,
+                                0.0,
+                            );
+                        }
+                        // Show clean ground-loot tags automatically for nearby CMF_TAKE drops (<= 9 tiles)
+                        // and up to 14 tiles when holding Alt; keep usable chests/props quiet unless
+                        // hovered or Tab-locked.
                         if is_main_map
                             && it_kind != 0
                             && (sel().itmsel == mn
                                 || it_locked
-                                || (crate::render_cfg().highlight_all != 0
-                                    && it_kind == 1
-                                    && it_dist2 <= 196
-                                    && cell.rlight > 0))
+                                || (is_ground_loot
+                                    && (it_dist2 <= 81
+                                        || (crate::render_cfg().highlight_all != 0
+                                            && it_dist2 <= 196))))
                         {
                             let ilbl = if it_kind == 1 {
                                 match cell.isprite {
@@ -1047,8 +1104,8 @@ pub fn display_game_map() {
                                 view().y_offset,
                             );
                         }
-                        if (gui_cfg().lightquality & 1) != 0 {
-                            apply_neighbor_lights(&mut (*dl).ddfx, &q.mn, cells, light);
+                        if (gui_cfg().lightquality & 1) != 0 && !is_ground_loot {
+                            apply_neighbor_lights(&mut (*dl).ddfx, &q.mn, cells, item_light);
                         }
                         (*dl).h += heightadd - 8;
                         apply_complex_sprite(&mut (*dl).ddfx, &cell.ri);
@@ -1144,60 +1201,22 @@ pub fn display_game_map() {
                             tl.player_frozen = 0;
                             TARGET_LOCK.set(tl);
 
-                            // Held / carried lit torch: emit warm dynamic HDR point light and
-                            // render a flickering held torch in the character's off-hand.
+                            // Equipped/carried light source (lit torch or V_LIGHT gear): emit warm
+                            // flickering dynamic HDR point light around the character without
+                            // stamping a disembodied torch sprite next to the body.
                             let (lhand_spr, player_light_val) =
                                 WORLD.with_borrow(|w| (w.item[8], w.value[0][9]));
-                            let torch_visual = match lhand_spr {
-                                50022 => Some((50022i32, 1.0f32, 0.66f32, 0.26f32)),
-                                59798 => Some((59798i32, 0.34f32, 0.96f32, 0.44f32)),
-                                59800 => Some((59800i32, 0.38f32, 0.72f32, 1.0f32)),
-                                _ if player_light_val >= 50 => {
-                                    Some((50022i32, 1.0f32, 0.68f32, 0.30f32))
-                                }
+                            let torch_light = match lhand_spr {
+                                50022 => Some((1.0f32, 0.66f32, 0.26f32)),
+                                59798 => Some((0.34f32, 0.96f32, 0.44f32)),
+                                59800 => Some((0.38f32, 0.72f32, 1.0f32)),
+                                _ if player_light_val >= 50 => Some((1.0f32, 0.68f32, 0.30f32)),
                                 _ => None,
                             };
-                            if let Some((tspr, tr, tg, tb)) = torch_visual {
-                                // Offset torch to character's left/off-hand according to facing dir
-                                // (DX_RIGHT=1, DX_LEFT=2, DX_DOWN=3, DX_UP=4, diagonals 5..=8).
-                                let (hand_ox, hand_oy) = match cell.dir {
-                                    1 => (8, -22),   // facing right
-                                    2 => (-8, -22),  // facing left
-                                    3 => (-9, -18),  // facing down (toward camera)
-                                    4 => (9, -24),   // facing up (away)
-                                    5 => (10, -24),  // right-up
-                                    6 => (7, -18),   // right-down
-                                    7 => (-10, -24), // left-up
-                                    8 => (-7, -18),  // left-down
-                                    _ => (-8, -20),
-                                };
-                                let mut aout = crate::sprite::AspriteOut::default();
-                                let torch_anim = crate::sprite::trans_asprite(
-                                    mn,
-                                    tspr,
-                                    SYNC.with_borrow(|s| s.tick),
-                                    &mut aout,
-                                );
-                                let t_dl = dl_next_set(
-                                    GME_LAY,
-                                    torch_anim,
-                                    cx + hand_ox,
-                                    cy + hand_oy,
-                                    DDFX_BRIGHT,
-                                );
-                                if !t_dl.is_null() {
-                                    (*t_dl).sub_x = sub_x;
-                                    (*t_dl).sub_y = sub_y;
-                                    (*t_dl).ddfx.scale = 78;
-                                    (*t_dl).ddfx.cr = aout.cr as i8;
-                                    (*t_dl).ddfx.cg = aout.cg as i8;
-                                    (*t_dl).ddfx.cb = aout.cb as i8;
-                                    // Draw slightly in front when facing down, behind when facing up
-                                    (*t_dl).h = if matches!(cell.dir, 4 | 5 | 7) { -4 } else { 4 };
-                                }
+                            if let Some((tr, tg, tb)) = torch_light {
                                 hd_add_light(
-                                    cx as f32 + sub_x + hand_ox as f32,
-                                    cy as f32 + sub_y + hand_oy as f32 - 8.0,
+                                    cx as f32 + sub_x,
+                                    cy as f32 + sub_y - 24.0,
                                     view().x_offset,
                                     215.0,
                                     tr,
@@ -1215,17 +1234,20 @@ pub fn display_game_map() {
                             let ef = &cef[nr].words;
                             if (ef[2] as u32) == mcn && ef[1] == 11 {
                                 // freeze: [2]=cn, [3]=start, [4]=stop
-                                let diff_s = SYNC.with_borrow(|s| s.tick) - ef[3];
-                                let diff_e = ef[4] - SYNC.with_borrow(|s| s.tick);
-                                if diff_s < DDFX_MAX_FREEZE * 4 {
-                                    (*dl).ddfx.freeze = (diff_s / 4) as i8;
-                                } else if ef[4] < SYNC.with_borrow(|s| s.tick) {
+                                let cur_tick = SYNC.with_borrow(|s| s.tick);
+                                if cur_tick < ef[3] || cur_tick >= ef[4] {
                                     continue;
-                                } else if diff_e < DDFX_MAX_FREEZE * 4 {
-                                    (*dl).ddfx.freeze = (diff_e / 4) as i8;
-                                } else {
-                                    (*dl).ddfx.freeze = (DDFX_MAX_FREEZE - 1) as i8;
                                 }
+                                let diff_s = cur_tick - ef[3];
+                                let diff_e = ef[4] - cur_tick;
+                                let ramp = if diff_s < DDFX_MAX_FREEZE * 4 {
+                                    diff_s / 4
+                                } else if diff_e < DDFX_MAX_FREEZE * 4 {
+                                    diff_e / 4
+                                } else {
+                                    DDFX_MAX_FREEZE - 1
+                                };
+                                (*dl).ddfx.freeze = ramp.clamp(0, DDFX_MAX_FREEZE - 1) as i8;
                                 if is_self && (*dl).ddfx.freeze > 0 {
                                     let mut tl = TARGET_LOCK.get();
                                     tl.player_frozen = 1;

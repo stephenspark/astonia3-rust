@@ -2566,7 +2566,7 @@ fn wave13_stealth_ambush_and_auto_loot_work() {
         msgs.iter().any(|m| m.contains("AMBUSH!")),
         "attacking unaware foe from Stealth must trigger AMBUSH! got: {msgs:?}"
     );
-    assert_eq!(ch.speed_mode, 1, "ambush must break Stealth back to Walk");
+    assert_eq!(ch.speed_mode, 0, "ambush must break Stealth back to Normal");
 
     // Auto-loot picks up decayed mob drops (and silver coins) while ignoring permanent zone fixtures.
     world.items.insert(
@@ -2648,4 +2648,535 @@ fn wave14_sell_junk_protects_quickslots_potions_and_magic_gear() {
     assert!(ch.inventory[BAG_START + 4].is_none(), "common junk item should be sold");
     assert!(ch.inventory[BAG_START + 5].is_some(), "Mythic item must be preserved");
     assert!(ch.inventory[BAG_START + 6].is_some(), "Potion must be preserved");
+}
+
+#[test]
+fn p0_no_ghost_james_in_populated_zone_and_driver_classifications_fixed() {
+    let mut map = WorldMap::empty(32, 32);
+    map.char_spawns.push(crate::map::MapCharSpawn { template: "thief_guard".into(), x: 10, y: 10 });
+    let mut tpl = TemplateCatalog::default();
+    tpl.chars.insert(
+        "thief_guard".into(),
+        CharTemplate {
+            key: "thief_guard".into(),
+            name: "Thief Guard".into(),
+            flags: astonia_proto::CF_ALIVE,
+            driver: 7,
+            arg: "helpid=3;".into(),
+            ..CharTemplate::default()
+        },
+    );
+    let world = World::from_map_and_templates(map, tpl);
+    assert!(
+        !world.npcs.iter().any(|n| n.name.eq_ignore_ascii_case("James")),
+        "populated non-Cameron zones must not spawn a ghost James"
+    );
+    assert!(world.npcs[0].is_hostile, "driver 7 non-immortal mobs must be hostile");
+    assert!(!is_banker_npc("Clanmaster", 27), "driver 27 Clanmaster must not be a banker");
+    assert!(!npc_ai::is_guard_npc("Arena Fighter", 49));
+}
+
+#[test]
+fn p0_parry_stances_door_chase_spells_depot_and_apple() {
+    let mut tpl = TemplateCatalog::default();
+    let mut boss = CharTemplate {
+        key: "immune_boss".into(),
+        name: "Ancient Boss".into(),
+        flags: astonia_proto::CF_ALIVE,
+        driver: 7,
+        arg: "aggressive=1;chardist=10;".into(),
+        ..CharTemplate::default()
+    };
+    boss.base_values[V_HP] = 200;
+    boss.base_values[V_IMMUNITY] = 80;
+    tpl.chars.insert("immune_boss".into(), boss);
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+
+    // 1. Parry + fight_mode stances govern incoming melee hit rate.
+    let mut ch = make_test_char(1, 20);
+    ch.eff_values[V_PARRY] = 40;
+    ch.hp = 5000;
+    ch.max_hp = 5000;
+    let ev = NpcAttackEvent {
+        player_cn: 1,
+        npc_cn: 2001,
+        npc_name: "Goblin".into(),
+        dmg: 10,
+        attack_skill: 25,
+        is_melee: true,
+        inflict_poison: false,
+        inflict_burn: false,
+        inflict_freeze: false,
+        inflict_stun: false,
+    };
+    ch.fight_mode = 2; // Defensive
+    let mut def_parries = 0;
+    for _ in 0..80 {
+        if world.resolve_npc_attack(&mut ch, &ev).is_none() {
+            def_parries += 1;
+        }
+    }
+    ch.fight_mode = 1; // Aggressive
+    let mut agg_parries = 0;
+    for _ in 0..80 {
+        if world.resolve_npc_attack(&mut ch, &ev).is_none() {
+            agg_parries += 1;
+        }
+    }
+    assert!(
+        def_parries > agg_parries,
+        "defensive stance ({def_parries} parries) must outperform aggressive ({agg_parries})"
+    );
+
+    // 2. Hostile chase respects closed IF_MOVEBLOCK doors and slides around 1-tile corners.
+    let mob_cn = world.spawn_npc("immune_boss", 10, 10).unwrap();
+    let mob_idx = world.npc_idx_by_cn(mob_cn).unwrap();
+    world.npcs[mob_idx].target_player_cn = Some(1);
+    world.npcs[mob_idx].aggro_ready_tick = 0;
+    world.items.insert(
+        (11, 10),
+        WorldItem {
+            item: ItemInstance {
+                name: "Closed Door".into(),
+                flags: IF_DOOR | IF_MOVEBLOCK,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 1,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.tick_npcs_with_stealth(100, &[(1, 13, 10, 0)]);
+    assert_ne!(
+        world.npcs[mob_idx].walk_dest,
+        Some((11, 10)),
+        "hostile mob must not step through a closed door"
+    );
+
+    // 3. Spell fixes: Ball single-hit (travels via MovingBall, no instant AoE double-hit),
+    // Pulse costs 4 MP & never nets mana, Freeze/Warcry resisted by high-immunity bosses,
+    // and MF_PEACE blocks offensive spells.
+    let mut mage = make_test_char(2, 10);
+    mage.x = 10;
+    mage.y = 12;
+    mage.eff_values[V_FLASH] = 10;
+    mage.eff_values[V_PULSE] = 10;
+    mage.eff_values[V_FREEZE] = 10;
+    mage.mana = 20;
+    mage.max_mana = 20;
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    let hp_before = world.npcs[mob_idx].hp;
+    let (bmsgs, _, _) = world.cast_spell(
+        &mut mage,
+        1,
+        SpellCast::Ball { x: 10, y: 10, target_cn: None },
+        &rates,
+        200,
+        &mut bless,
+    );
+    assert!(bmsgs.iter().any(|m| m.contains("Lightning Ball")));
+    assert_eq!(
+        world.npcs[mob_idx].hp, hp_before,
+        "Ball must travel via MovingBall rather than double-hitting instantly on tick 0"
+    );
+
+    let mp_before_pulse = mage.mana;
+    let _ = world.cast_spell(&mut mage, 1, SpellCast::Pulse, &rates, 210, &mut bless);
+    assert!(
+        mage.mana < mp_before_pulse,
+        "Pulse (4 MP cost, capped refund) must never be mana-positive"
+    );
+
+    let (fmsgs, _, _) = world.cast_spell(&mut mage, 1, SpellCast::Freeze, &rates, 220, &mut bless);
+    assert!(
+        fmsgs.iter().any(|m| m.contains("resisted")),
+        "high-immunity boss must resist Lv.10 Freeze: {fmsgs:?}"
+    );
+    assert!(world.npcs[mob_idx].frozen_until_tick <= 220);
+
+    let tile_idx = mage.y as usize * world.map.width + mage.x as usize;
+    world.map.tiles[tile_idx].flags |= astonia_proto::MF_PEACE;
+    let (pmsgs, panim, _) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 230, &mut bless);
+    assert_eq!(panim, AC_IDLE);
+    assert!(pmsgs.iter().any(|m| m.contains("peaceful")));
+
+    // 4. Depot fast-deposit + edible village_apple.
+    ch.hp = 10;
+    ch.max_hp = 30;
+    ch.endurance = 2;
+    ch.max_endurance = 12;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "village_apple".into(),
+        name: "Apple".into(),
+        flags: IF_TAKE | IF_USE,
+        ..ItemInstance::default()
+    });
+    let apple_out = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(apple_out.msg.contains("eat the Apple"));
+    assert_eq!(ch.hp, 20);
+    assert_eq!(ch.endurance, 12);
+    assert!(ch.inventory[BAG_START].is_none());
+
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        name: "Steel Shield".into(),
+        flags: IF_TAKE | IF_WEAR,
+        ..ItemInstance::default()
+    });
+    let dep_msg = World::depot_fast_deposit(&mut ch, BAG_START).unwrap();
+    assert!(dep_msg.contains("Stored Steel Shield"));
+    assert!(ch.inventory[BAG_START].is_none());
+    assert_eq!(ch.depot[0].as_ref().unwrap().name, "Steel Shield");
+}
+
+#[test]
+fn corpses_spawn_on_death_doors_sync_and_autoclose_and_lightning_arcs() {
+    let mut tpl = TemplateCatalog::default();
+    let mut skel = CharTemplate {
+        key: "test_skel".into(),
+        name: "Skeleton".into(),
+        sprite: 8,
+        flags: astonia_proto::CF_ALIVE,
+        driver: 7,
+        arg: "aggressive=1;chardist=8;".into(),
+        ..CharTemplate::default()
+    };
+    skel.base_values[V_HP] = 10;
+    tpl.chars.insert("test_skel".into(), skel);
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+    let rates = WorldRates::default();
+
+    // 1. Slaying an enemy spawns a walkable `dead_body` corpse with action-50 corpse sprite.
+    let scn = world.spawn_npc("test_skel", 14, 10).unwrap();
+    let sidx = world.npc_idx_by_cn(scn).unwrap();
+    let mut mage = make_test_char(2, 10);
+    mage.x = 12;
+    mage.y = 10;
+    mage.eff_values[V_FLASH] = 20;
+    mage.mana = 30;
+    mage.max_mana = 30;
+
+    // Cast Flash on an enemy within 3 tiles that dies on the hit:
+    // corpse spawns AND tile-anchored CEF_STRIKE arcs onto the slain tile!
+    let mut bless = None;
+    let (_msgs, _anim, kills) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 100, &mut bless);
+    assert_eq!(kills.len(), 1);
+    let corpse = world.items.get(&(14, 10)).expect("dead body must spawn on slain tile");
+    assert_eq!(corpse.item.template_key, "dead_body");
+    assert!(corpse.item.sprite >= 100_000 + 8 * 1000 + 328);
+    assert_eq!(corpse.item.flags & IF_MOVEBLOCK, 0);
+    assert!(
+        world.effects.iter().any(|e| e.words[1] == CEF_STRIKE && e.tile == Some((14, 10))),
+        "killing Flash hit must emit a tile-anchored CEF_STRIKE arc to the slain tile"
+    );
+    let _ = sidx;
+
+    // Casting Flash with NO enemies in range spawns CEF_FLASH but zero CEF_STRIKE hits.
+    world.effects.clear();
+    let (_fmsgs, _fanim, fkills) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 200, &mut bless);
+    assert!(fkills.is_empty());
+    assert!(world.effects.iter().any(|e| e.words[1] == CEF_FLASH));
+    assert!(
+        world.effects.iter().all(|e| e.words[1] != CEF_STRIKE),
+        "empty Flash cast must not spawn a strike hit"
+    );
+
+    // 2. Doors bump `items_gen` on open & manual close, auto-close after 20s, and defer if occupied.
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "walldoor".into(),
+                name: "".into(),
+                sprite: 59193,
+                flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR | IF_USE,
+                driver: 2,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 59193,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let gen0 = world.items_gen;
+    let _ = world.use_world_item(&mut mage, 20, 20, &rates, 300);
+    assert!(world.items[&(20, 20)].is_door_open);
+    assert!(world.items_gen > gen0, "opening a door must bump items_gen");
+    let close_at =
+        world.items[&(20, 20)].auto_close_at_tick.expect("unlocked door should auto-close");
+
+    // Standing on the doorway defers auto-close; stepping off lets it close cleanly and reports coords.
+    let closed_deferred = world.tick_world_items_with_occupied(close_at, &[(1, 20, 20)]);
+    assert!(closed_deferred.is_empty(), "deferred door must not report close sound");
+    assert!(world.items[&(20, 20)].is_door_open, "door must not close on a standing player");
+    let deferred_at = world.items[&(20, 20)].auto_close_at_tick.unwrap();
+    let closed_now = world.tick_world_items_with_occupied(deferred_at, &[(1, 19, 20)]);
+    assert_eq!(closed_now, vec![(20, 20)], "auto-closed door must emit its coords for SFX");
+    assert!(!world.items[&(20, 20)].is_door_open, "door must close once doorway is clear");
+    assert_eq!(world.items[&(20, 20)].item.sprite, 59193);
+
+    // 3. MovingBall arcs onto a nearby enemy during flight and at destination.
+    world.effects.clear();
+    world.spell_fields.clear();
+    let scn2 = world.spawn_npc("test_skel", 16, 10).unwrap();
+    let sidx2 = world.npc_idx_by_cn(scn2).unwrap();
+    world.npcs[sidx2].hp = 100;
+    world.npcs[sidx2].max_hp = 100;
+    let _ = world.cast_spell(
+        &mut mage,
+        1,
+        SpellCast::Ball { x: 16, y: 10, target_cn: None },
+        &rates,
+        500,
+        &mut bless,
+    );
+    let (_bmsgs, _bkills, bsfx) =
+        world.tick_spell_fields_for_player(&mut mage, 1, &rates, 500 + ticks_from_legacy(6));
+    assert_eq!(bsfx, Some(crate::wire::SFX_LIGHTNING));
+    assert!(
+        world.effects.iter().any(|e| e.words[1] == CEF_STRIKE && e.words[2] == scn2 as i32),
+        "MovingBall must arc CEF_STRIKE onto live enemy in range"
+    );
+}
+
+#[test]
+fn wall_los_blocks_helper_aggro_and_ranged_spells_and_doors_auto_path() {
+    use crate::templates::CharTemplate;
+    let mut tpl = TemplateCatalog::default();
+    let mut caster = CharTemplate {
+        name: "Wall Mage".into(),
+        sprite: 301,
+        group: 7,
+        arg: "aggressive=1;helper=1;startdist=8;stopdist=16;".into(),
+        ..CharTemplate::default()
+    };
+    caster.base_values[V_HP] = 100;
+    caster.base_values[V_MANA] = 40;
+    caster.base_values[V_FIREBALL] = 20;
+    tpl.chars.insert("wall_mage".into(), caster);
+
+    let mut map = WorldMap::empty(32, 32);
+    // Solid north-south wall along x = 12 dividing room A (x < 12) and room B (x > 12).
+    for y in 4..=20 {
+        map.tiles[12 + y * 32].flags |= astonia_proto::MF_MOVEBLOCK | astonia_proto::MF_SIGHTBLOCK;
+    }
+    let mut world = World::from_map_and_templates(map, tpl);
+    let rates = WorldRates::default();
+
+    // 1. Helper aggro must NOT alert a same-faction ally behind the solid wall.
+    let v_cn = world.spawn_npc("wall_mage", 11, 10).unwrap();
+    let behind_wall_cn = world.spawn_npc("wall_mage", 14, 10).unwrap();
+    let mut ch = make_test_char(1, 20);
+    ch.x = 10;
+    ch.y = 10;
+    let mut rage = 0;
+    let _ = world.player_melee_attack(&mut ch, 1, v_cn, &mut rage, &rates, 100);
+    let b_idx = world.npc_idx_by_cn(behind_wall_cn).unwrap();
+    assert_eq!(
+        world.npcs[b_idx].target_player_cn, None,
+        "ally behind solid wall must not aggro from helper call"
+    );
+
+    // 2. Even if previously alerted, a caster behind a wall cannot cast Fireball through it.
+    world.npcs[b_idx].target_player_cn = Some(1);
+    world.npcs[b_idx].aggro_ready_tick = 0;
+    let atks = world.tick_npcs(200, &[(1, 10, 10)]);
+    assert!(
+        atks.iter().all(|a| a.npc_cn != behind_wall_cn),
+        "NPC behind wall must not fire spells through the wall"
+    );
+
+    // 3. Melee attack events include `npc_cn` so idle players can auto-retaliate.
+    let v_idx = world.npc_idx_by_cn(v_cn).unwrap();
+    world.npcs[v_idx].target_player_cn = Some(1);
+    world.npcs[v_idx].aggro_ready_tick = 0;
+    world.npcs[v_idx].cooldown_until_tick = 0;
+    world.npcs[v_idx].action = AC_IDLE;
+    let melee_atks = world.tick_npcs(300, &[(1, 10, 10)]);
+    assert!(
+        melee_atks.iter().any(|a| a.is_melee && a.npc_cn == v_cn),
+        "melee NpcAttackEvent must carry attacker npc_cn"
+    );
+
+    // 4. `can_auto_open_door` allows pathing through unlocked/keyed doors and blocks locked ones.
+    // Carve a doorway at (12, 15) and place an unlocked door there.
+    world.map.tiles[12 + 15 * 32].flags = 0;
+    world.items.insert(
+        (12, 15),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "walldoor".into(),
+                name: "Wood Door".into(),
+                sprite: 59193,
+                flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR | IF_USE,
+                driver: 2,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 59193,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    assert!(world.can_auto_open_door(&ch, 12, 15));
+    let path = world.map.find_path((10, 15), (14, 15), 0, 800, |x, y| {
+        world
+            .items
+            .get(&(x, y))
+            .map(|wi| {
+                (wi.item.flags & IF_MOVEBLOCK) != 0
+                    && !wi.is_door_open
+                    && !world.can_auto_open_door(&ch, x, y)
+            })
+            .unwrap_or(false)
+    });
+    assert!(path.is_some(), "player must be able to path through an unlocked closed door");
+    assert!(path.unwrap().contains(&(12, 15)));
+
+    // Lock the door with a key the player lacks -> cannot auto-open.
+    world.items.get_mut(&(12, 15)).unwrap().item.drdata = vec![0, 0x77, 0x00, 0x00, 0x01];
+    assert!(!world.can_auto_open_door(&ch, 12, 15));
+    // Give player the matching key -> can auto-open again!
+    ch.inventory[BAG_START] =
+        Some(ItemInstance { id: 0x0100_0077, name: "Key".into(), ..ItemInstance::default() });
+    assert!(world.can_auto_open_door(&ch, 12, 15));
+}
+
+#[test]
+fn bug_hunt_fixes_regressions() {
+    use crate::templates::CharTemplate;
+    let mut tpl = TemplateCatalog::default();
+    let mut mob = CharTemplate {
+        name: "Sniped Mob".into(),
+        sprite: 301,
+        arg: "aggressive=1;startdist=3;stopdist=16;".into(),
+        ..CharTemplate::default()
+    };
+    mob.base_values[V_HP] = 200;
+    tpl.chars.insert("sniped_mob".into(), mob);
+
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+    let rates = WorldRates::default();
+
+    // 1. V_SPEED derives from AGI/STR + V_SPEEDSKILL on vanilla rates, and V_MAGICSHIELD clamps down.
+    let mut ch = make_test_char(1, 20);
+    ch.base_values[astonia_proto::V_AGI] = 20;
+    ch.base_values[astonia_proto::V_STR] = 15;
+    ch.base_values[astonia_proto::V_SPEEDSKILL] = 10;
+    ch.base_values[astonia_proto::V_MAGICSHIELD] = 10;
+    ch.lifeshield = 500;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    assert!(ch.eff_values[V_SPEED] >= 20, "V_SPEED must reflect AGI/STR + V_SPEEDSKILL");
+    assert_eq!(ch.lifeshield, ch.eff_values[astonia_proto::V_MAGICSHIELD] as i32 * 2);
+
+    // 2. Offensive spells break Stealth and aggro hit enemies even beyond aggro_dist.
+    let mcn = world.spawn_npc("sniped_mob", 18, 10).unwrap();
+    let midx = world.npc_idx_by_cn(mcn).unwrap();
+    ch.x = 10;
+    ch.y = 10;
+    ch.speed_mode = 2; // Stealth
+    ch.eff_values[V_FIREBALL] = 12;
+    ch.mana = 40;
+    ch.max_mana = 40;
+    let mut bless = None;
+    let _ = world.cast_spell(
+        &mut ch,
+        101,
+        SpellCast::Fireball { x: 18, y: 10, target_cn: Some(mcn) },
+        &rates,
+        100,
+        &mut bless,
+    );
+    assert_eq!(ch.speed_mode, 0, "offensive spell must break Stealth");
+    assert_eq!(world.npcs[midx].target_player_cn, Some(101), "Fireball must aggro target NPC");
+
+    // 3. SpellCast::Heal charges mana from `heal` rather than full `missing`.
+    ch.max_hp = 200;
+    ch.hp = 100; // missing = 100
+    ch.eff_values[V_HEAL] = 4; // max heal = 8 -> cost = 2 (NOT 25!)
+    ch.mana = 30;
+    let _ = world.cast_spell(&mut ch, 101, SpellCast::Heal, &rates, 110, &mut bless);
+    assert_eq!(ch.mana, 28, "low-skill Heal should cost 2 mana, not missing/4");
+    assert_eq!(ch.hp, 108);
+
+    // 4. tick_spell_fields_for_player does not expire another player's MovingBall.
+    world.spell_fields.push(ActiveSpellField {
+        owner_cn: 102,
+        kind: SpellFieldKind::MovingBall {
+            start_x: 10,
+            start_y: 10,
+            end_x: 15,
+            end_y: 10,
+            start_tick: 100,
+            flight: 20,
+            power: 10,
+        },
+        next_tick: 104,
+        expires_at_tick: 120,
+    });
+    let _ = world.tick_spell_fields_for_player(&mut ch, 101, &rates, 125);
+    assert_eq!(
+        world.spell_fields.iter().filter(|f| f.owner_cn == 102).count(),
+        1,
+        "player 101 must not delete player 102's expiring MovingBall"
+    );
+
+    // 5. clear_player_state purges spell_fields, effects, and NPC aggro for that cn.
+    world.clear_player_state(101);
+    assert_eq!(world.npcs[midx].target_player_cn, None);
+
+    // 6. brew_potion refuses to overwrite filled Alchemy buff potions (`driver == 32` with mods).
+    let mut alch = make_test_char(2, 10);
+    alch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "ambrosia".into(),
+        name: "Ambrosia".into(),
+        driver: 32,
+        mods: [(V_STR as i16, 12), (-1, 0), (-1, 0), (-1, 0), (-1, 0)],
+        ..ItemInstance::default()
+    });
+    alch.inventory[BAG_START + 1] = Some(ItemInstance {
+        template_key: "alc_flower1".into(),
+        name: "Herb".into(),
+        ..ItemInstance::default()
+    });
+    assert!(
+        World::brew_potion(&mut alch, "healing", &world.templates).is_err(),
+        "brew_potion must not destroy a filled alchemy buff potion"
+    );
+
+    // 7. MF_PEACE protects players from hostile NPC targeting.
+    let p_idx = 10 + 10 * world.map.width;
+    world.map.tiles[p_idx].flags |= astonia_proto::MF_PEACE;
+    world.npcs[midx].x = 11;
+    world.npcs[midx].y = 10;
+    world.npcs[midx].target_player_cn = Some(101);
+    let atks = world.tick_npcs(300, &[(101, 10, 10)]);
+    assert!(atks.is_empty(), "hostile NPC must not attack player standing on MF_PEACE");
+    assert_eq!(world.npcs[midx].target_player_cn, None);
+
+    // 8. IF_MONEY pouch returns to gold purse on bag swap and is rejected by depot_swap.
+    ch.gold = 50;
+    ch.citem = Some(ItemInstance {
+        name: "100 Silver".into(),
+        value: 100,
+        flags: IF_TAKE | IF_MONEY | astonia_proto::IF_NOJUNK | IF_NODEPOT,
+        ..ItemInstance::default()
+    });
+    assert!(World::depot_swap(&mut ch, 0).is_err());
+    World::swap_item(&mut ch, BAG_START, &rates, 0).unwrap();
+    assert_eq!(ch.gold, 150);
+    assert!(ch.citem.is_none());
+    assert!(ch.inventory[BAG_START].is_none());
 }

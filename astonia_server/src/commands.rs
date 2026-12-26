@@ -203,7 +203,8 @@ pub(crate) fn handle_command(
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
                                 match store.kick_clan_member(ch.id, ch.clan_id as i64, target) {
-                                    Ok((_, canonical)) => {
+                                    Ok((kicked_id, canonical)) => {
+                                        social.push(SocialEvent::ClanKicked { char_id: kicked_id });
                                         sess.enc.push_text(&format!(
                                             "\u{00B0}c2Removed {canonical} from your clan."
                                         ));
@@ -253,14 +254,8 @@ pub(crate) fn handle_command(
                                         .map(|i| i.jewels as i16)
                                         .unwrap_or(0);
                                     sess.clan_bonus = bonus;
-                                    let total = sess
-                                        .bless
-                                        .map(|(_, b)| b)
-                                        .unwrap_or(0)
-                                        .saturating_add(
-                                            sess.potion_buff.map(|(_, b)| b).unwrap_or(0),
-                                        )
-                                        .saturating_add(bonus);
+                                    let total = sess.bless_bonus();
+                                    let ch = sess.char_rec.as_mut()?;
                                     World::recalc_char_stats(ch, rates, total);
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Joined clan '{nm}'! (Clan Jewel bonus: +{bonus})"
@@ -276,11 +271,8 @@ pub(crate) fn handle_command(
                             let _ = store.leave_clan(ch.id);
                             ch.clan_id = 0;
                             sess.clan_bonus = 0;
-                            let total = sess
-                                .bless
-                                .map(|(_, b)| b)
-                                .unwrap_or(0)
-                                .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0));
+                            let total = sess.bless_bonus();
+                            let ch = sess.char_rec.as_mut()?;
                             World::recalc_char_stats(ch, rates, total);
                             sess.enc.push_text("You have left your clan.");
                             push_clan_card_sync(&mut sess.enc, store, ch);
@@ -349,10 +341,15 @@ pub(crate) fn handle_command(
                                 match store.upgrade_clan_jewel(ch.id, ch.clan_id as i64, jewel_cost)
                                 {
                                     Ok((jewels, rem_vault)) => {
+                                        let clan_id = ch.clan_id;
                                         sess.clan_bonus = jewels as i16;
                                         let total = sess.bless_bonus();
                                         let ch = sess.char_rec.as_mut()?;
                                         World::recalc_char_stats(ch, rates, total);
+                                        social.push(SocialEvent::ClanJewelUpdated {
+                                            clan_id,
+                                            jewels: jewels as i16,
+                                        });
                                         sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                                         sess.enc.push_text(&format!(
                                             "\u{00B0}c2Forged Clan Jewel #{jewels}/10 (-{jewel_cost}G)! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
@@ -495,6 +492,29 @@ pub(crate) fn handle_command(
                 if let Some(ch) = sess.char_rec.as_mut() {
                     let n = World::sort_backpack(ch, include_quick);
                     let _ = store.save_character(ch);
+                    if matches!(sess.container, OpenContainer::Merchant(_)) {
+                        let barter = ch.eff_values[astonia_proto::V_BARTER];
+                        let trader = ch.prof[astonia_proto::P_TRADER];
+                        for (slot, item_opt) in ch
+                            .inventory
+                            .iter()
+                            .enumerate()
+                            .take(astonia_proto::INVENTORYSIZE)
+                            .skip(astonia_proto::BAG_START)
+                        {
+                            let sp = item_opt
+                                .as_ref()
+                                .filter(|it| {
+                                    (it.flags
+                                        & (astonia_proto::IF_QUEST | astonia_proto::IF_NODROP))
+                                        == 0
+                                        && it.value > 0
+                                })
+                                .map(|it| World::shop_sell_price(it, barter, trader))
+                                .unwrap_or(0);
+                            sess.enc.push_itemprice(slot as u8, sp);
+                        }
+                    }
                     sess.enc.push_sound(crate::wire::SFX_CHIME, -250, 0);
                     sess.enc.push_text(&format!(
                         "\u{00B0}c2Sorted {n} backpack item(s){}.",
@@ -535,6 +555,29 @@ pub(crate) fn handle_command(
                         );
                     } else {
                         let _ = store.save_character(ch);
+                        if matches!(sess.container, OpenContainer::Merchant(_)) {
+                            let barter = ch.eff_values[astonia_proto::V_BARTER];
+                            let trader = ch.prof[astonia_proto::P_TRADER];
+                            for (slot, item_opt) in ch
+                                .inventory
+                                .iter()
+                                .enumerate()
+                                .take(astonia_proto::INVENTORYSIZE)
+                                .skip(astonia_proto::BAG_START)
+                            {
+                                let sp = item_opt
+                                    .as_ref()
+                                    .filter(|it| {
+                                        (it.flags
+                                            & (astonia_proto::IF_QUEST | astonia_proto::IF_NODROP))
+                                            == 0
+                                            && it.value > 0
+                                    })
+                                    .map(|it| World::shop_sell_price(it, barter, trader))
+                                    .unwrap_or(0);
+                                sess.enc.push_itemprice(slot as u8, sp);
+                            }
+                        }
                         sess.enc.push_sound(crate::wire::SFX_CHIME, -180, 0);
                         sess.enc.push_text(&format!(
                             "\u{00B0}c2Sold {count} common item(s) for {total} silver!"
@@ -957,6 +1000,7 @@ pub(crate) fn handle_command(
                         if let Some(ch) = sess.char_rec.as_mut() {
                             World::recalc_char_stats(ch, rates, bless);
                         }
+                        social.push(SocialEvent::RatesChanged);
                         push_rates_summary(&mut sess.enc, rates);
                     }
                 } else if parts[1].eq_ignore_ascii_case("set") && parts.len() >= 4 {
@@ -971,6 +1015,7 @@ pub(crate) fn handle_command(
                                 if let Some(ch) = sess.char_rec.as_mut() {
                                     World::recalc_char_stats(ch, rates, bless);
                                 }
+                                social.push(SocialEvent::RatesChanged);
                                 push_rates_summary(&mut sess.enc, rates);
                             }
                             Err(e) => sess.enc.push_text(&format!("\u{00B0}c3Rate error: {e}")),
@@ -1101,6 +1146,15 @@ pub(crate) fn handle_command(
                                     } else if ch.citem.is_none() {
                                         ch.citem = Some(inst);
                                         got_names.push(nm);
+                                    } else if let Some(dslot) =
+                                        ch.depot.iter().position(|s| s.is_none())
+                                    {
+                                        ch.depot[dslot] = Some(inst);
+                                        got_names.push(format!("{nm} (sent to Depot)"));
+                                    } else {
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c3Warning: backpack & depot full — could not store {nm}."
+                                        ));
                                     }
                                 }
                             }

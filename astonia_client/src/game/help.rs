@@ -30,14 +30,14 @@ pub const HELP_CONTROLS: [(&str, &str); 12] = [
     ("LMB / RMB", "Walk, Use / Look"),
     ("Shift+LMB", "Take / Drop / Use"),
     ("Ctrl+LMB", "Attack / Give"),
-    ("E / G", "Interact / Quick-Loot"),
+    ("E / G / M", "Interact / Loot / Map"),
     ("I / K / C", "Bag / Skills / Actions"),
-    ("F1 - F4", "Bag Quickslots"),
-    ("F5 / F6 / F7", "Fast / Walk / Stealth"),
-    ("Tab", "Lock Target / Tell"),
-    ("PgUp / PgDn", "Scroll Chat"),
-    ("F8 / Alt", "Walls / Loot Labels"),
-    ("F11 / F12", "Help / Menu"),
+    ("1-4 / F1-F4", "Bag Quickslots"),
+    ("F5 / F6 / F7", "Sprint / Walk / Stealth"),
+    ("Tab / Space", "Target / Attack Lock"),
+    ("Enter / Esc", "Chat Focus / Close UI"),
+    ("F8 / F9 / Alt", "Walls / View / Labels"),
+    ("F11 / F12", "Help / Menu & Logout"),
     ("/sortbag", "Sort Bag (/autoloot)"),
 ];
 
@@ -93,7 +93,7 @@ pub fn help_page_sections(nr: i32) -> &'static [(&'static str, &'static str)] {
             ("Karma", "Karma measures rule compliance. All players begin at 0; punishments lower karma (e.g., Level 1 punishment drops karma to -1)."),
         ],
         14 => &[
-            ("Leaving the Game", "Stand on a blue rest tile and press F12 to log out safely. Logging out elsewhere leaves your character vulnerable for 5 minutes."),
+            ("Leaving the Game", "Press F12 and click Logout (Return to Login) or Quit Game. Press Esc to close any open menu or drawer."),
             ("Light", "Equip a torch and LEFT CLICK it to light your way in dark dungeons. Carry extras."),
             ("Looking", "CTRL + RIGHT CLICK inspects a character. SHIFT + RIGHT CLICK inspects ground items. RIGHT CLICK inspects bag, equipment, or shop items."),
         ],
@@ -120,16 +120,16 @@ pub fn help_page_sections(nr: i32) -> &'static [(&'static str, &'static str)] {
             ("Scamming", "Never share your password or drop items on the ground to trade. Always trade using an NPC Trader near town banks. Hold onto valuable welds until you know their worth."),
         ],
         21 => &[
-            ("Shops", "Say \"trade <merchant>\" to open a shop. RIGHT CLICK to inspect, LEFT CLICK shop items to buy, or LEFT CLICK bag items to sell."),
-            ("Skills & Stats", "Blue tracks mean you have enough XP to raise a stat (click the emerald/diamond pip). Red tracks show progress toward the next raise."),
-            ("Spells", "Hold ALT and press the spell hotkey number shown on screen. Mages can cast Bless on allies with CTRL + 6. Warriors trigger Warcry with ALT + 8."),
+            ("Shops", "Right-click or interact with a merchant to open their shop. LEFT CLICK a shop slot to buy, LEFT CLICK a shop slot while holding an item to sell it, or SHIFT + LEFT CLICK bag items to fast-sell."),
+            ("Skills & Stats", "Blue tracks mean you have enough XP to raise a stat (click any skill row). Red tracks show progress toward the next raise."),
+            ("Spells", "Press ALT + 1..9 (or click the Spell Bar) to cast spells. Mages can cast Heal/Bless on allies, and Warriors trigger Warcry with ALT + 8."),
         ],
         22 => &[
             ("Staffers", "Staffers help keep the game running smoothly and answer player questions. Real admins have ALL CAPS names."),
         ],
         23 => &[
-            ("Talking", "Type normally to speak nearby, /c2 <msg> for global Gossip, and PAGE UP / PAGE DOWN to scroll chat."),
-            ("Teleport Stations", "SHIFT + LEFT CLICK a Teleport Station to open the map and travel to any station you have previously visited on foot."),
+            ("Talking", "Press ENTER to focus chat, type to speak nearby, /shout <msg> globally, /tell <player> <msg> privately, or PAGE UP / PAGE DOWN to scroll chat."),
+            ("Teleport Stations", "SHIFT + LEFT CLICK a Teleport Station to open the map and travel to any unlocked station."),
         ],
         24 => &[
             ("Walking", "Move your cursor to your destination and LEFT CLICK to walk."),

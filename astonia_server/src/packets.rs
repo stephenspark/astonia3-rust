@@ -25,8 +25,18 @@ use astonia_proto::{
     CL_JUNK_ITEM, CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM,
     CL_LOOK_MAP, CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE, CL_REOPENQUEST,
     CL_SPEED, CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE,
-    CL_USE_INV, CL_WARCRY, IF_NODROP, IF_NOJUNK, IF_QUEST, INVENTORYSIZE, P_TRADER, TICKS,
+    CL_USE_INV, CL_WARCRY, IF_NODROP, IF_NOJUNK, IF_QUEST, INVENTORYSIZE, P_ATHLETE, P_TRADER,
+    TICKS, V_SPEED,
 };
+
+pub(crate) type LocalSpeech = (u16, i32, i32, String, String);
+
+fn combat_cooldown_ticks(ch: &crate::db::CharacterRecord, base_legacy_ticks: u32) -> u32 {
+    let speed_stat = ch.eff_values[V_SPEED].max(0) as u32;
+    let athlete = ch.prof[P_ATHLETE] as u32;
+    let reduction = (speed_stat / 10 + athlete / 6).min(12);
+    ticks_from_legacy(base_legacy_ticks).saturating_sub(reduction).max(ticks_from_legacy(8))
+}
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn consume_client_commands(
@@ -38,7 +48,7 @@ pub(crate) fn consume_client_commands(
     quest_dir: &PathBuf,
     tick: u32,
     online_names: &[String],
-    broadcasts: &mut Vec<(String, String)>,
+    broadcasts: &mut Vec<LocalSpeech>,
     social: &mut Vec<SocialEvent>,
 ) {
     let mut processed = 0usize;
@@ -141,18 +151,17 @@ pub(crate) fn consume_client_commands(
             }
             CL_KILL => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
-                if sess.duel_opponent == Some(cn) && sess.combat_cooldown == 0 {
+                if sess.duel_opponent == Some(cn)
+                    && sess.combat_cooldown == 0
+                    && tick >= sess.frozen_until_tick
+                {
                     if let Some(ch) = sess.char_rec.as_ref() {
                         let raw_dmg = (4
                             + ch.eff_values[astonia_proto::V_WEAPON] as i32 / 2
                             + ch.eff_values[astonia_proto::V_STR] as i32 / 4
                             + ch.eff_values[astonia_proto::V_FIREBALL] as i32 / 3)
                             .max(3);
-                        sess.combat_cooldown = ticks_from_legacy(18);
-                        sess.action = astonia_proto::AC_ATTACK1;
-                        sess.duration = ticks_from_legacy(10) as u8;
-                        sess.step = 0;
-                        sess.enc.push_sound(SFX_HIT, -200, 0);
+                        sess.walk_to = None;
                         social.push(SocialEvent::DuelStrike {
                             attacker_cn: sess_cn,
                             target_cn: cn,
@@ -184,6 +193,24 @@ pub(crate) fn consume_client_commands(
                 if let Some(ch) = sess.char_rec.as_mut() {
                     if let Err(e) = World::swap_item(ch, slot, rates, bless_bonus) {
                         sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+                    } else if matches!(sess.container, OpenContainer::Merchant(_)) {
+                        let barter = ch.eff_values[astonia_proto::V_BARTER];
+                        let trader = ch.prof[P_TRADER];
+                        let sp = ch
+                            .inventory
+                            .get(slot)
+                            .and_then(|o| o.as_ref())
+                            .filter(|i| (i.flags & (IF_QUEST | IF_NODROP)) == 0 && i.value > 0)
+                            .map(|i| World::shop_sell_price(i, barter, trader))
+                            .unwrap_or(0);
+                        sess.enc.push_itemprice(slot as u8, sp);
+                        let cp = ch
+                            .citem
+                            .as_ref()
+                            .filter(|i| (i.flags & (IF_QUEST | IF_NODROP)) == 0 && i.value > 0)
+                            .map(|i| World::shop_sell_price(i, barter, trader))
+                            .unwrap_or(0);
+                        sess.enc.push_cprice(cp);
                     }
                 }
             }
@@ -281,7 +308,10 @@ pub(crate) fn consume_client_commands(
                             description: format!("A pouch containing {amount} silver coins."),
                             value: amount,
                             sprite,
-                            flags: astonia_proto::IF_TAKE | astonia_proto::IF_MONEY,
+                            flags: astonia_proto::IF_TAKE
+                                | astonia_proto::IF_MONEY
+                                | astonia_proto::IF_NOJUNK
+                                | astonia_proto::IF_NODEPOT,
                             ..crate::items::ItemInstance::default()
                         });
                         sess.enc.push_sound(SFX_PICKUP1 + (tick % 3), -300, 0);
@@ -303,7 +333,7 @@ pub(crate) fn consume_client_commands(
             CL_JUNK_ITEM => {
                 if let Some(ch) = sess.char_rec.as_mut() {
                     if let Some(it) = ch.citem.clone() {
-                        if (it.flags & (IF_QUEST | IF_NOJUNK)) != 0 {
+                        if (it.flags & (IF_QUEST | IF_NOJUNK | astonia_proto::IF_MONEY)) != 0 {
                             sess.enc.push_text("\u{00B0}c3Cannot junk that item.");
                         } else {
                             ch.citem = None;
@@ -387,7 +417,32 @@ pub(crate) fn consume_client_commands(
                                     && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
                             });
                             if let Some(npc) = near_npc {
-                                if let Some(ware) = npc.wares.get(slot).cloned() {
+                                // Clicking any merchant slot while holding a cursor item sells it.
+                                if op == CL_CONTAINER && ch.citem.is_some() {
+                                    let held = ch.citem.as_ref().unwrap();
+                                    if (held.flags
+                                        & (IF_QUEST | IF_NODROP | astonia_proto::IF_MONEY))
+                                        != 0
+                                    {
+                                        sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
+                                    } else if held.value == 0 {
+                                        sess.enc
+                                            .push_text("\u{00B0}c3That item has no resale value.");
+                                    } else {
+                                        let item = ch.citem.take().unwrap();
+                                        let price = World::shop_sell_price(
+                                            &item,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
+                                        ch.gold = ch.gold.saturating_add(price);
+                                        sess.enc.push_cprice(0);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Sold {} for {price} gold.",
+                                            item.name
+                                        ));
+                                    }
+                                } else if let Some(ware) = npc.wares.get(slot).cloned() {
                                     let price = World::shop_buy_price(
                                         &ware,
                                         ch.eff_values[astonia_proto::V_BARTER],
@@ -402,7 +457,13 @@ pub(crate) fn consume_client_commands(
                                         if let Some(bag_slot) = World::find_free_bag_slot(ch) {
                                             ch.gold -= price;
                                             let name = ware.name.clone();
+                                            let sp = World::shop_sell_price(
+                                                &ware,
+                                                ch.eff_values[astonia_proto::V_BARTER],
+                                                ch.prof[P_TRADER],
+                                            );
                                             ch.inventory[bag_slot] = Some(ware);
+                                            sess.enc.push_itemprice(bag_slot as u8, sp);
                                             sess.enc.push_text(&format!(
                                                 "\u{00B0}c2Bought {name} for {price} gold."
                                             ));
@@ -412,7 +473,13 @@ pub(crate) fn consume_client_commands(
                                     } else if ch.citem.is_none() {
                                         ch.gold -= price;
                                         let name = ware.name.clone();
+                                        let cp = World::shop_sell_price(
+                                            &ware,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
                                         ch.citem = Some(ware);
+                                        sess.enc.push_cprice(cp);
                                         sess.enc.push_text(&format!(
                                             "\u{00B0}c2Bought {name} for {price} gold."
                                         ));
@@ -436,59 +503,92 @@ pub(crate) fn consume_client_commands(
             }
             CL_FASTSELL => {
                 let slot = pkt[1] as usize;
-                if let OpenContainer::Merchant(mcn) = sess.container {
-                    if !(12..INVENTORYSIZE).contains(&slot) {
-                        sess.enc.push_text("\u{00B0}c3Unequip an item before selling it.");
-                    } else {
-                        let mut out_of_range = false;
-                        if let (Some(ch), Some(world)) =
-                            (sess.char_rec.as_mut(), zones.zone(cur_area))
-                        {
-                            let near_merchant = world
-                                .npc_by_cn(mcn)
-                                .map(|npc| {
-                                    npc.is_alive()
-                                        && npc.is_merchant
-                                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
-                                })
-                                .unwrap_or(false);
-                            if !near_merchant {
-                                out_of_range = true;
-                            } else if let Some(item) =
-                                ch.inventory.get(slot).and_then(|o| o.clone())
-                            {
-                                if (item.flags & (IF_QUEST | IF_NODROP)) != 0 {
-                                    sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
-                                } else if item.value == 0 {
-                                    sess.enc.push_text("\u{00B0}c3That item has no resale value.");
-                                } else {
-                                    let price = World::shop_sell_price(
-                                        &item,
-                                        ch.eff_values[astonia_proto::V_BARTER],
-                                        ch.prof[P_TRADER],
-                                    );
-                                    ch.inventory[slot] = None;
-                                    ch.gold = ch.gold.saturating_add(price);
-                                    sess.enc.push_text(&format!(
-                                        "\u{00B0}c2Sold {} for {price} gold.",
-                                        item.name
-                                    ));
+                match sess.container {
+                    OpenContainer::Depot => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            match World::depot_fast_deposit(ch, slot) {
+                                Ok(m) => {
+                                    sess.enc.push_text(&m);
+                                    open_depot_window(&mut sess.enc, ch);
+                                    let _ = store.save_character(ch);
                                 }
+                                Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
                         }
-                        if out_of_range {
-                            sess.close_container();
-                            sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                    }
+                    OpenContainer::Merchant(mcn) => {
+                        if !(12..INVENTORYSIZE).contains(&slot) {
+                            sess.enc.push_text("\u{00B0}c3Unequip an item before selling it.");
+                        } else {
+                            let mut out_of_range = false;
+                            if let (Some(ch), Some(world)) =
+                                (sess.char_rec.as_mut(), zones.zone(cur_area))
+                            {
+                                let near_merchant = world
+                                    .npc_by_cn(mcn)
+                                    .map(|npc| {
+                                        npc.is_alive()
+                                            && npc.is_merchant
+                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                    })
+                                    .unwrap_or(false);
+                                if !near_merchant {
+                                    out_of_range = true;
+                                } else if let Some(item) =
+                                    ch.inventory.get(slot).and_then(|o| o.clone())
+                                {
+                                    if (item.flags
+                                        & (IF_QUEST | IF_NODROP | astonia_proto::IF_MONEY))
+                                        != 0
+                                    {
+                                        sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
+                                    } else if item.value == 0 {
+                                        sess.enc
+                                            .push_text("\u{00B0}c3That item has no resale value.");
+                                    } else {
+                                        let price = World::shop_sell_price(
+                                            &item,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
+                                        ch.inventory[slot] = None;
+                                        ch.gold = ch.gold.saturating_add(price);
+                                        sess.enc.push_itemprice(slot as u8, 0);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Sold {} for {price} gold.",
+                                            item.name
+                                        ));
+                                    }
+                                }
+                            }
+                            if out_of_range {
+                                sess.close_container();
+                                sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                            }
                         }
                     }
+                    OpenContainer::None => {}
                 }
             }
             CL_HEAL | CL_BLESS | CL_MAGICSHIELD | CL_FIREBALL | CL_BALL | CL_FLASH | CL_FREEZE
             | CL_WARCRY | CL_PULSE => {
+                if tick < sess.frozen_until_tick || sess.combat_cooldown > 0 {
+                    continue;
+                }
                 // Ally targeting for Heal & Bless (Companion or another online player).
                 if matches!(op, CL_HEAL | CL_BLESS) {
                     let target_cn = u16::from_le_bytes([pkt[1], pkt[2]]);
                     if target_cn != 0 && target_cn != sess_cn {
+                        let in_nomagic =
+                            sess.char_rec.as_ref().zip(zones.zone(cur_area)).is_some_and(
+                                |(c, w)| {
+                                    (w.map.get(c.x, c.y).flags & astonia_proto::MF_NOMAGIC) != 0
+                                },
+                            );
+                        if in_nomagic {
+                            sess.enc.push_text("\u{00B0}c3Magic is suppressed in this area.");
+                            continue;
+                        }
                         let is_comp = sess
                             .companion
                             .as_ref()
@@ -500,6 +600,7 @@ pub(crate) fn consume_client_commands(
                                 sess.companion.as_mut(),
                                 zones.zone_mut(cur_area),
                             ) {
+                                let mut cast_anim = AC_IDLE;
                                 if op == CL_HEAL {
                                     if ch.eff_values[astonia_proto::V_HEAL] <= 0 {
                                         sess.enc.push_text("You do not know the Heal spell.");
@@ -514,8 +615,8 @@ pub(crate) fn consume_client_commands(
                                         } else {
                                             let heal =
                                                 (ch.eff_values[astonia_proto::V_HEAL] as i32 * 2)
-                                                    .min(missing)
-                                                    .max(2);
+                                                    .max(2)
+                                                    .min(missing);
                                             ch.mana -= 2;
                                             comp.hp = (comp.hp + heal).min(comp.max_hp);
                                             world.spawn_char_effect(
@@ -528,6 +629,7 @@ pub(crate) fn consume_client_commands(
                                                 "\u{00B0}c2You heal {} for +{heal} HP (-2 mana).",
                                                 comp.display_name()
                                             ));
+                                            cast_anim = astonia_proto::AC_HEAL_SELF;
                                         }
                                     }
                                 } else if ch.eff_values[astonia_proto::V_BLESS] <= 0 {
@@ -553,22 +655,31 @@ pub(crate) fn consume_client_commands(
                                         "\u{00B0}c2You bless {} (+{bonus} power for {dur_secs}s).",
                                         comp.display_name()
                                     ));
+                                    cast_anim = astonia_proto::AC_BLESS_SELF;
+                                }
+                                if cast_anim != AC_IDLE {
+                                    let d = ticks_from_legacy(10);
+                                    sess.action = cast_anim;
+                                    sess.duration = d as u8;
+                                    sess.step = 0;
+                                    sess.walk_to = None;
+                                    sess.combat_cooldown = combat_cooldown_ticks(ch, 16);
                                 }
                                 continue;
                             }
                         } else if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&target_cn) {
-                            if let Some(ch) = sess.char_rec.as_mut() {
+                            if let Some(ch) = sess.char_rec.as_ref() {
                                 if op == CL_HEAL {
                                     if ch.eff_values[astonia_proto::V_HEAL] <= 0 {
                                         sess.enc.push_text("You do not know the Heal spell.");
                                     } else if ch.mana < 2 {
                                         sess.enc.push_text("Not enough mana.");
                                     } else {
-                                        ch.mana -= 2;
                                         let power = (ch.eff_values[astonia_proto::V_HEAL] as i32
                                             * 2)
                                         .max(2);
-                                        sess.enc.push_sound(SFX_CHIME, -150, 0);
+                                        // Defer mana deduction, cooldown & SFX to SocialEvent delivery
+                                        // so invalid/out-of-range/full-HP targets never burn mana.
                                         social.push(SocialEvent::HealPlayer {
                                             caster_cn: sess_cn,
                                             target_cn,
@@ -580,13 +691,11 @@ pub(crate) fn consume_client_commands(
                                 } else if ch.mana < 2 {
                                     sess.enc.push_text("Not enough mana.");
                                 } else {
-                                    ch.mana -= 2;
                                     let bonus = (ch.eff_values[astonia_proto::V_BLESS] / 4).max(2);
                                     let dur_secs = (120
                                         + ch.eff_values[astonia_proto::V_DURATION].max(0) as u32
                                             * 3)
                                     .min(300);
-                                    sess.enc.push_sound(SFX_BUFF, -150, 0);
                                     social.push(SocialEvent::BlessPlayer {
                                         caster_cn: sess_cn,
                                         target_cn,
@@ -628,8 +737,24 @@ pub(crate) fn consume_client_commands(
                 let spell_kills = if let (Some(ch), Some(world)) =
                     (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
                 {
+                    let strikes_before = world
+                        .effects
+                        .iter()
+                        .filter(|e| e.words[1] == astonia_proto::CEF_STRIKE)
+                        .count();
+                    let prev_speed = ch.speed_mode;
                     let (msgs, anim, ks) =
                         world.cast_spell(ch, sess_cn, spell, rates, tick, &mut sess.bless);
+                    if ch.speed_mode != prev_speed {
+                        sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                    }
+                    let strike_hit = !ks.is_empty()
+                        || world
+                            .effects
+                            .iter()
+                            .filter(|e| e.words[1] == astonia_proto::CEF_STRIKE)
+                            .count()
+                            > strikes_before;
                     if op == CL_BLESS && anim != AC_IDLE {
                         let combined = sess
                             .bless
@@ -674,20 +799,24 @@ pub(crate) fn consume_client_commands(
                     }
                     if anim != AC_IDLE {
                         let sid = match op {
-                            CL_HEAL => SFX_CHIME,
-                            CL_BLESS | CL_MAGICSHIELD | CL_PULSE => SFX_BUFF,
-                            CL_FIREBALL => SFX_FIREBALL,
-                            CL_BALL | CL_FLASH => SFX_LIGHTNING,
-                            CL_FREEZE => SFX_FREEZE,
-                            CL_WARCRY => SFX_WARCRY,
-                            _ => SFX_BUFF,
+                            CL_HEAL => Some(SFX_CHIME),
+                            CL_BLESS | CL_MAGICSHIELD | CL_PULSE => Some(SFX_BUFF),
+                            CL_FIREBALL => Some(SFX_FIREBALL),
+                            // Flash & Ball only emit the lightning damage zap when they strike a target.
+                            CL_BALL | CL_FLASH => strike_hit.then_some(SFX_LIGHTNING),
+                            CL_FREEZE => Some(SFX_FREEZE),
+                            CL_WARCRY => Some(SFX_WARCRY),
+                            _ => Some(SFX_BUFF),
                         };
-                        sess.enc.push_sound(sid, -150, 0);
+                        if let Some(s) = sid {
+                            sess.enc.push_sound(s, -150, 0);
+                        }
                         let d = ticks_from_legacy(10);
                         sess.action = anim;
                         sess.duration = d as u8;
                         sess.step = 0;
                         sess.walk_to = None;
+                        sess.combat_cooldown = combat_cooldown_ticks(ch, 14);
                     }
                     ks
                 } else {
@@ -770,7 +899,17 @@ pub(crate) fn consume_client_commands(
                             npc.name
                         ));
                         sess.intent = PlayerIntent::OpenMerchant(cn);
-                    } else if let Some(hint) = quests.greeting_for_npc(&npc.name) {
+                    } else if let Some(hint) = quests.greeting_for_npc_progress(
+                        &npc.name,
+                        sess.char_rec.as_ref().map(|c| c.level).unwrap_or(1),
+                        &sess.flags,
+                        |qid| {
+                            sess.quest_progress
+                                .get(qid)
+                                .copied()
+                                .unwrap_or((QuestState::NotStarted, 0))
+                        },
+                    ) {
                         sess.enc.push_text(&format!(
                             "\u{00B0}c5{} says: \u{00B0}c0\"{hint}\"",
                             npc.name
@@ -833,7 +972,7 @@ pub(crate) fn consume_client_commands(
             }
             CL_TEXT => {
                 let text = read_cstr(&pkt[2..]);
-                if let Some(msg) = handle_command(
+                if let Some((speaker, msg)) = handle_command(
                     sess,
                     &text,
                     store,
@@ -844,7 +983,12 @@ pub(crate) fn consume_client_commands(
                     online_names,
                     social,
                 ) {
-                    broadcasts.push(msg);
+                    let (area, sx, sy) = sess
+                        .char_rec
+                        .as_ref()
+                        .map(|c| (c.area_id, c.x, c.y))
+                        .unwrap_or((cur_area, 0, 0));
+                    broadcasts.push((area, sx, sy, speaker, msg));
                 }
             }
             CL_PING => {
@@ -933,60 +1077,73 @@ pub(crate) fn step_player_intent(
             return;
         }
         if let Some((nx, ny)) = sess.walk_to.take() {
+            let mut died_on_step: Option<u32> = None;
             if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
-                ch.x = nx;
-                ch.y = ny;
-                if (world.map.get(ch.x, ch.y).flags & astonia_proto::MF_RESTAREA) != 0 {
-                    let moved_far = ch.rest_area != ch.area_id
-                        || (ch.rest_x - ch.x).abs().max((ch.rest_y - ch.y).abs()) > 6;
-                    if moved_far {
-                        ch.rest_area = ch.area_id;
-                        ch.rest_x = ch.x;
-                        ch.rest_y = ch.y;
-                        let _ = store.save_character(ch);
-                        sess.enc.push_text("\u{00B0}c5Checkpoint bound to this blue rest square.");
+                // Re-verify walk destination before committing so a closing door or an NPC
+                // stepping onto `(nx, ny)` mid-animation never overlaps and hides the player.
+                let dest_blocked = world.map.is_blocked(nx, ny)
+                    || world
+                        .items
+                        .get(&(nx, ny))
+                        .map(|wi| {
+                            (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open
+                        })
+                        .unwrap_or(false)
+                    || world
+                        .npc_pos
+                        .get(&(nx, ny))
+                        .map(|&idx| world.npcs[idx].is_alive())
+                        .unwrap_or(false);
+                if dest_blocked {
+                    sess.clear_cached_path();
+                } else {
+                    ch.x = nx;
+                    ch.y = ny;
+                    if (world.map.get(ch.x, ch.y).flags & astonia_proto::MF_RESTAREA) != 0 {
+                        let moved_far = ch.rest_area != ch.area_id
+                            || (ch.rest_x - ch.x).abs().max((ch.rest_y - ch.y).abs()) > 6;
+                        if moved_far {
+                            ch.rest_area = ch.area_id;
+                            ch.rest_x = ch.x;
+                            ch.rest_y = ch.y;
+                            let _ = store.save_character(ch);
+                            sess.enc
+                                .push_text("\u{00B0}c5Checkpoint bound to this blue rest square.");
+                        }
                     }
-                }
-                if let Some(step_out) = world.trigger_step_action(ch.x, ch.y, tick) {
-                    match step_out {
-                        StepActionOutcome::Message(msg) => {
-                            sess.enc.push_text(&format!("\u{00B0}c5{msg}"));
-                        }
-                        StepActionOutcome::Teleport { area, x, y } => {
-                            let target_area = if area == 0 { ch.area_id } else { area };
-                            pending_tp = Some((
-                                target_area,
-                                x,
-                                y,
-                                "\u{00B0}c5You step through the passage.".into(),
-                            ));
-                        }
-                        StepActionOutcome::Damage { dmg, msg } => {
-                            let dealt = World::apply_npc_attack(ch, dmg);
-                            sess.enc.push_text(&format!("\u{00B0}c3{msg} (-{dealt} HP)"));
-                            sess.enc.push_sound(SFX_HIT, -180, 0);
-                            if ch.hp <= 0 {
-                                sess.enc.push_sound(SFX_DEATH_MALE, -100, 0);
-                                ch.hp = ch.max_hp;
-                                ch.mana = ch.max_mana;
-                                ch.endurance = ch.max_endurance;
-                                sess.poison = None;
-                                sess.burn = None;
-                                sess.frozen_until_tick = 0;
-                                let ra = ch.rest_area.max(1);
-                                let rx = ch.rest_x.clamp(1, 254);
-                                let ry = ch.rest_y.clamp(1, 254);
+                    if let Some(step_out) = world.trigger_step_action(ch.x, ch.y, tick) {
+                        match step_out {
+                            StepActionOutcome::Message(msg) => {
+                                sess.enc.push_text(&format!("\u{00B0}c5{msg}"));
+                            }
+                            StepActionOutcome::Teleport { area, x, y } => {
+                                let target_area = if area == 0 { ch.area_id } else { area };
                                 pending_tp = Some((
-                                    ra,
-                                    rx,
-                                    ry,
-                                    "\u{00B0}c3You have been defeated! Returning to your bound rest square."
-                                        .into(),
+                                    target_area,
+                                    x,
+                                    y,
+                                    "\u{00B0}c5You step through the passage.".into(),
                                 ));
+                            }
+                            StepActionOutcome::Damage { dmg, msg } => {
+                                let dealt = World::apply_npc_attack(ch, dmg);
+                                sess.enc.push_text(&format!("\u{00B0}c3{msg} (-{dealt} HP)"));
+                                sess.enc.push_sound(SFX_HIT, -180, 0);
+                                if ch.hp <= 0 {
+                                    died_on_step = Some(if ch.is_female {
+                                        crate::wire::SFX_DEATH_FEMALE
+                                    } else {
+                                        SFX_DEATH_MALE
+                                    });
+                                }
                             }
                         }
                     }
                 }
+            }
+            if let Some(death_sid) = died_on_step {
+                crate::session::respawn_player_at_rest(sess, zones, store, death_sid);
+                return;
             }
         }
         sess.action = AC_IDLE;
@@ -1136,7 +1293,11 @@ pub(crate) fn step_player_intent(
                                 .map(|(_, b)| b)
                                 .unwrap_or(0)
                                 .saturating_add(sess.potion_buff.map(|(_, b)| b).unwrap_or(0))
-                                .saturating_add(sess.clan_bonus);
+                                .saturating_add(sess.clan_bonus)
+                                .saturating_add(World::passive_prof_attr_bonus(
+                                    ch,
+                                    World::is_daytime(crate::session::unix_now_u32()),
+                                ));
                             World::recalc_char_stats(ch, rates, attr_bonus);
                             ch.hp = ch.max_hp;
                             ch.mana = ch.max_mana;
@@ -1170,8 +1331,12 @@ pub(crate) fn step_player_intent(
                 PlayerIntent::AttackNpc(cn) => {
                     if sess.combat_cooldown == 0 {
                         let tpos = world.npc_by_cn(cn).map(|n| (n.x, n.y)).unwrap_or((ch.x, ch.y));
+                        let prev_speed = ch.speed_mode;
                         let (msgs, anim, killed) =
                             world.player_melee_attack(ch, sess.cn, cn, &mut sess.rage, rates, tick);
+                        if ch.speed_mode != prev_speed {
+                            sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                        }
                         if anim != AC_IDLE {
                             let (v, p) =
                                 sound_vol_pan(ch.x, ch.y, tpos.0, tpos.1).unwrap_or((-200, 0));
@@ -1198,7 +1363,7 @@ pub(crate) fn step_player_intent(
                         sess.duration = d as u8;
                         sess.step = 0;
                         sess.walk_to = None;
-                        sess.combat_cooldown = ticks_from_legacy(16);
+                        sess.combat_cooldown = combat_cooldown_ticks(ch, 16);
                     }
                 }
                 PlayerIntent::GiveNpc(cn) => {
@@ -1234,7 +1399,10 @@ pub(crate) fn step_player_intent(
         } else {
             let extra_blocked = |x: i32, y: i32| {
                 if let Some(wi) = world.items.get(&(x, y)) {
-                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0
+                        && !wi.is_door_open
+                        && !world.can_auto_open_door(ch, x, y)
+                    {
                         return true;
                     }
                 }
@@ -1259,32 +1427,66 @@ pub(crate) fn step_player_intent(
                 sess.cached_path.clear();
                 sess.cached_path_goal = Some(goal_key);
                 if let Some(mut path) =
-                    world.map.find_path((ch.x, ch.y), goal, stop_dist, 400, extra_blocked)
+                    world.map.find_path((ch.x, ch.y), goal, stop_dist, 800, extra_blocked)
                 {
                     next_step = path.pop_front();
                     sess.cached_path = path;
                 }
             }
             if let Some((nx, ny)) = next_step {
-                let dx = nx - ch.x;
-                let dy = ny - ch.y;
-                ch.dir = dir_from_delta(dx, dy);
-                let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
-                let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
-                    ch.endurance = (ch.endurance - 1).max(0);
-                    2
+                if world.can_auto_open_door(ch, nx, ny) {
+                    ch.dir = dir_from_delta(nx - ch.x, ny - ch.y);
+                    let outcome = world.use_world_item(ch, nx, ny, rates, tick);
+                    let opened =
+                        world.items.get(&(nx, ny)).map(|wi| wi.is_door_open).unwrap_or(false);
+                    if let WorldUseOutcome::Messages(msgs) = outcome {
+                        for m in msgs {
+                            sess.enc.push_text(&m);
+                        }
+                    }
+                    if opened {
+                        if let Some((v, p)) = sound_vol_pan(ch.x, ch.y, nx, ny) {
+                            sess.enc.push_sound(SFX_DOOR_OPEN, v, p);
+                        }
+                        // Keep the doorway tile queued so the player walks right through
+                        // on the very next beat after swinging it open.
+                        sess.cached_path.push_front((nx, ny));
+                        let d = ticks_from_legacy(4);
+                        sess.action = World::npc_action_anim(true);
+                        sess.duration = d as u8;
+                        sess.step = 0;
+                        sess.walk_to = None;
+                    } else {
+                        sess.clear_cached_path();
+                        sess.intent = PlayerIntent::Idle;
+                    }
                 } else {
-                    0
-                };
-                let dur = ticks_from_legacy(6)
-                    .saturating_sub(bonus_ticks)
-                    .saturating_sub(speed_mode_bonus)
-                    .clamp(6, 20);
-                // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
-                sess.walk_to = Some((nx, ny));
-                sess.action = AC_WALK;
-                sess.duration = dur as u8;
-                sess.step = 0;
+                    let dx = nx - ch.x;
+                    let dy = ny - ch.y;
+                    ch.dir = dir_from_delta(dx, dy);
+                    let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
+                    let stat_speed_bonus = ((ch.eff_values[V_SPEED].max(0) as u32 / 12)
+                        + (ch.prof[P_ATHLETE] as u32 / 8))
+                        .min(5);
+                    let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
+                        ch.endurance = (ch.endurance - 1).max(0);
+                        2
+                    } else {
+                        0
+                    };
+                    let stealth_slow = if ch.speed_mode == 2 { 2 } else { 0 };
+                    let dur = ticks_from_legacy(6)
+                        .saturating_sub(bonus_ticks)
+                        .saturating_sub(stat_speed_bonus)
+                        .saturating_sub(speed_mode_bonus)
+                        .saturating_add(stealth_slow)
+                        .clamp(5, 22);
+                    // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
+                    sess.walk_to = Some((nx, ny));
+                    sess.action = AC_WALK;
+                    sess.duration = dur as u8;
+                    sess.step = 0;
+                }
             } else {
                 sess.clear_cached_path();
                 sess.intent = PlayerIntent::Idle;

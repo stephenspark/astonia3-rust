@@ -63,7 +63,7 @@ pub struct ClientViewport {
     last_static_key: Option<StaticViewportKey>,
     active_char_cells: Vec<usize>,
     active_ef_cells: Vec<usize>,
-    known_names: HashSet<u16>,
+    known_names: HashMap<u16, (u8, String, u8, u8)>,
     sent_val: [[i16; V_MAX]; 2],
     sent_items: [(u32, u32); INVENTORYSIZE],
     sent_citem: (u32, u32),
@@ -101,7 +101,7 @@ impl ClientViewport {
             last_static_key: None,
             active_char_cells: Vec::new(),
             active_ef_cells: Vec::new(),
-            known_names: HashSet::new(),
+            known_names: HashMap::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
             sent_items: [(u32::MAX, u32::MAX); INVENTORYSIZE],
             sent_citem: (u32::MAX, u32::MAX),
@@ -145,6 +145,7 @@ impl ClientViewport {
         self.last_static_key = None;
         self.active_char_cells.clear();
         self.active_ef_cells.clear();
+        self.known_names.clear();
         if self.sent_ueffect != 0 {
             self.sent_ueffect = 0;
             enc.push_ueffect(0);
@@ -308,9 +309,10 @@ impl ClientViewport {
                     continue;
                 }
                 let prev = self.cells[cell_idx];
-                if !self.known_names.contains(&vc.cn) {
+                let name_key = (vc.level, vc.name.clone(), vc.clan, vc.pk_status);
+                if self.known_names.get(&vc.cn) != Some(&name_key) {
                     enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
-                    self.known_names.insert(vc.cn);
+                    self.known_names.insert(vc.cn, name_key);
                 }
                 let c_changed = prev.cn != vc.cn
                     || prev.csprite != vc.sprite
@@ -362,6 +364,38 @@ impl ClientViewport {
         }
         self.active_ef_cells.clear();
         self.active_char_cells.clear();
+
+        // Clear any stale tiles/chars that scrolled beyond `[-r, r]` into the outer ring
+        // (`r+1..=DIST`) so wide zoom never displays frozen ghost NPCs or wrapped tiles.
+        let empty = ViewportCell::default();
+        for cy in 0..MAPDX {
+            let dy = cy as i32 - DIST as i32;
+            for cx in 0..MAPDX {
+                let dx = cx as i32 - DIST as i32;
+                if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
+                    continue;
+                }
+                let cell_idx = cx + cy * MAPDX;
+                let prev = self.cells[cell_idx];
+                if prev == empty {
+                    continue;
+                }
+                let dg = (prev.gsprite != 0 || prev.gsprite2 != 0).then_some((0, 0));
+                let df = (prev.fsprite != 0 || prev.fsprite2 != 0).then_some((0, 0));
+                let di = (prev.isprite != 0).then_some(0);
+                let dfl = (prev.flags != 0).then_some(0);
+                if dg.is_some() || df.is_some() || di.is_some() || dfl.is_some() {
+                    enc.push_tile_diff(cell_idx, dg, df, di, dfl);
+                }
+                if prev.ef0 != 0 {
+                    enc.push_tile_ef0(cell_idx, 0);
+                }
+                if prev.cn != 0 || prev.csprite != 0 {
+                    enc.push_tile_char_clear(cell_idx);
+                }
+                self.cells[cell_idx] = empty;
+            }
+        }
 
         for dy in -r..=r {
             for dx in -r..=r {
@@ -482,9 +516,10 @@ impl ClientViewport {
                 let vc_opt = if visible { char_grid.get(&cell_idx) } else { None };
                 if let Some(vc) = vc_opt {
                     self.active_char_cells.push(cell_idx);
-                    if !self.known_names.contains(&vc.cn) {
+                    let name_key = (vc.level, vc.name.clone(), vc.clan, vc.pk_status);
+                    if self.known_names.get(&vc.cn) != Some(&name_key) {
                         enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
-                        self.known_names.insert(vc.cn);
+                        self.known_names.insert(vc.cn, name_key);
                     }
                     let c_changed = prev.cn != vc.cn
                         || prev.csprite != vc.sprite

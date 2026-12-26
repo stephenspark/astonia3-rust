@@ -42,9 +42,9 @@ impl WgpuRenderer {
         let has_world = self.world_batch_end > 0;
         let shader_mode = crate::render_cfg().shader_mode;
 
-        // Decay micro camera shake
+        // Decay micro camera shake crisply so hits never wobble
         if self.shake_mag > 0.01 {
-            self.shake_mag *= (-14.0 * dt).exp();
+            self.shake_mag *= (-18.0 * dt).exp();
         } else {
             self.shake_mag = 0.0;
         }

@@ -776,6 +776,15 @@ static STATE: Mutex<QuestState> = Mutex::new(QuestState {
     questonscreen: [-1; 10],
 });
 
+pub fn reset() {
+    if let Ok(mut st) = STATE.lock() {
+        st.havequest = false;
+        st.questinit = false;
+        st.questlist = [0; MAXQUEST];
+        st.questonscreen = [-1; 10];
+    }
+}
+
 fn questproz(cnt: u8) -> i32 {
     let mut val = 100.0f32;
     for _ in 0..cnt {

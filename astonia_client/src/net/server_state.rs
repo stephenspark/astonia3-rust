@@ -77,8 +77,8 @@ pub fn sv_sethp(buf: &[u8]) -> Option<usize> {
         let py = 252 + render_cfg().widescreen_dy / 2;
         if diff < 0 {
             spawn_popup(&format!("{diff} HP"), 255, 90, 90, px, py);
-            if diff <= -4 {
-                hd_trigger_shake(if diff <= -25 { 6.0 } else { 3.0 });
+            if new_hp > 0 && diff <= -8 {
+                hd_trigger_shake(if diff <= -25 { 1.3 } else { 0.7 });
             }
         } else if diff >= 5 {
             spawn_popup(&format!("+{diff} HP"), 100, 255, 130, px, py);
@@ -445,7 +445,10 @@ pub fn sv_exit(buf: &[u8]) -> Option<usize> {
     if len <= 200 {
         crate::log_addline!("Server demands exit: {}", String::from_utf8_lossy(src));
     }
-    NET.with_borrow_mut(|n| n.kicked_out = 1);
+    NET.with_borrow_mut(|n| {
+        n.kicked_out = 1;
+        copy_cstr(&mut n.disconnect_reason, src);
+    });
     Some(total)
 }
 

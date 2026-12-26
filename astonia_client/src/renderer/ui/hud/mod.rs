@@ -92,11 +92,7 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -60.0
-            || lx > self.log_w as f32 + 60.0
-            || ly < -20.0
-            || ly > self.log_h as f32 + 20.0
-        {
+        if lx < 4.0 || lx > self.log_w as f32 - 4.0 || ly < 4.0 || ly > self.log_h as f32 - 4.0 {
             return;
         }
         self.world_labels.push(WorldLabel { lx, ly, text, kind });

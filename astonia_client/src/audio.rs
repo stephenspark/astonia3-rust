@@ -1064,6 +1064,12 @@ fn get_or_load_sound(cache: &mut [CachedSound], nr: usize) -> Option<(u32, Arc<V
     None
 }
 
+use std::sync::atomic::{AtomicI32, Ordering};
+
+static SAVED_SFX_VOL: AtomicI32 = AtomicI32::new(100);
+static SAVED_MUSIC_VOL: AtomicI32 = AtomicI32::new(55);
+static SAVED_REVERB_PCT: AtomicI32 = AtomicI32::new(45);
+
 pub fn get_sfx_vol() -> i32 {
     if let Ok(guard) = audio_cell().lock() {
         if let Some(eng) = guard.as_ref() {
@@ -1072,7 +1078,7 @@ pub fn get_sfx_vol() -> i32 {
             }
         }
     }
-    100
+    SAVED_SFX_VOL.load(Ordering::Relaxed)
 }
 
 pub fn get_music_vol() -> i32 {
@@ -1083,7 +1089,7 @@ pub fn get_music_vol() -> i32 {
             }
         }
     }
-    55
+    SAVED_MUSIC_VOL.load(Ordering::Relaxed)
 }
 
 pub fn get_reverb_pct() -> i32 {
@@ -1094,34 +1100,40 @@ pub fn get_reverb_pct() -> i32 {
             }
         }
     }
-    45
+    SAVED_REVERB_PCT.load(Ordering::Relaxed)
 }
 
 pub fn set_sfx_vol(pct: i32) {
+    let v = pct.clamp(0, 100);
+    SAVED_SFX_VOL.store(v, Ordering::Relaxed);
     if let Ok(guard) = audio_cell().lock() {
         if let Some(eng) = guard.as_ref() {
             if let Ok(mut m) = eng.mixer.lock() {
-                m.sfx_vol_pct = pct.clamp(0, 100);
+                m.sfx_vol_pct = v;
             }
         }
     }
 }
 
 pub fn set_music_vol(pct: i32) {
+    let v = pct.clamp(0, 100);
+    SAVED_MUSIC_VOL.store(v, Ordering::Relaxed);
     if let Ok(guard) = audio_cell().lock() {
         if let Some(eng) = guard.as_ref() {
             if let Ok(mut m) = eng.mixer.lock() {
-                m.music_vol_pct = pct.clamp(0, 100);
+                m.music_vol_pct = v;
             }
         }
     }
 }
 
 pub fn set_reverb_pct(pct: i32) {
+    let v = pct.clamp(0, 100);
+    SAVED_REVERB_PCT.store(v, Ordering::Relaxed);
     if let Ok(guard) = audio_cell().lock() {
         if let Some(eng) = guard.as_ref() {
             if let Ok(mut m) = eng.mixer.lock() {
-                m.reverb_pct = pct.clamp(0, 100);
+                m.reverb_pct = v;
             }
         }
     }
@@ -1156,7 +1168,11 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     let mix_freq = cfg.sample_rate.0.max(8000);
     let channels = cfg.channels.max(1) as usize;
 
-    let mixer = Arc::new(Mutex::new(MixerState::new(mix_freq, channels)));
+    let mut initial_mixer = MixerState::new(mix_freq, channels);
+    initial_mixer.sfx_vol_pct = SAVED_SFX_VOL.load(Ordering::Relaxed);
+    initial_mixer.music_vol_pct = SAVED_MUSIC_VOL.load(Ordering::Relaxed);
+    initial_mixer.reverb_pct = SAVED_REVERB_PCT.load(Ordering::Relaxed);
+    let mixer = Arc::new(Mutex::new(initial_mixer));
     let mixer_cb = Arc::clone(&mixer);
     let err_fn = |err| eprintln!("Rust audio stream error: {err}");
 

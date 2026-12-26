@@ -353,6 +353,7 @@ pub fn display_screen() {
     hd_set_player_status(hp_pct, mn_pct, sh_pct, TARGET_LOCK.get().player_frozen);
 }
 
+#[allow(dead_code)]
 pub fn display_text() {
     dd_display_text();
     let inp = input();

@@ -27,7 +27,6 @@ const MAPDX: i32 = (DIST as i32) * 2 + 1;
 const MAPDY: i32 = (DIST as i32) * 2 + 1;
 
 const MAXHELP: i32 = 24;
-const MAXQUEST2: i32 = 10;
 
 const CL_FIREBALL: i32 = 11;
 const CL_BALL: i32 = 18;
@@ -251,40 +250,59 @@ pub fn exec_cmd(cmd: i32, a: i32) {
         CMD_COLOR => cmd_color(sel().colsel),
         CMD_SKL_LOOK => cmd_look_skill(sel().skl_look_sel),
 
-        CMD_HELP_NEXT => with_gui_panel(|p| {
-            if p.display_help != 0 {
-                p.display_help += 1;
-                if p.display_help > MAXHELP {
-                    p.display_help = 1;
+        CMD_HELP_NEXT => {
+            let max_q = crate::questlog::get_quest_page_snapshot(
+                1,
+                crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
+            )
+            .total_pages
+            .clamp(1, 9);
+            with_gui_panel(|p| {
+                if p.display_help != 0 {
+                    p.display_help += 1;
+                    if p.display_help > MAXHELP {
+                        p.display_help = 1;
+                    }
                 }
-            }
-            if p.display_quest != 0 {
-                p.display_quest += 1;
-                if p.display_quest > MAXQUEST2 {
-                    p.display_quest = 1;
+                if (1..10).contains(&p.display_quest) {
+                    p.display_quest += 1;
+                    if p.display_quest > max_q {
+                        p.display_quest = 1;
+                    }
                 }
-            }
-        }),
-        CMD_HELP_PREV => with_gui_panel(|p| {
-            if p.display_help != 0 {
-                p.display_help -= 1;
-                if p.display_help < 1 {
-                    p.display_help = MAXHELP;
+            });
+        }
+        CMD_HELP_PREV => {
+            let max_q = crate::questlog::get_quest_page_snapshot(
+                1,
+                crate::gui::layout::MODERN_QUEST_CARDS_PER_PAGE,
+            )
+            .total_pages
+            .clamp(1, 9);
+            with_gui_panel(|p| {
+                if p.display_help != 0 {
+                    p.display_help -= 1;
+                    if p.display_help < 1 {
+                        p.display_help = MAXHELP;
+                    }
                 }
-            }
-            if p.display_quest != 0 {
-                p.display_quest -= 1;
-                if p.display_quest < 1 {
-                    p.display_quest = MAXQUEST2;
+                if (1..10).contains(&p.display_quest) {
+                    p.display_quest -= 1;
+                    if p.display_quest < 1 {
+                        p.display_quest = max_q;
+                    }
                 }
-            }
-        }),
+            });
+        }
         CMD_HELP_CLOSE => with_gui_panel(|p| {
             p.display_help = 0;
             p.display_quest = 0;
         }),
         CMD_HELP_MISC => {
             let s = sel();
+            if s.helpsel == -99 {
+                crate::gui::popups::POPUP_STATE.with_borrow_mut(|pop| pop.show_tutor = 0);
+            }
             if s.helpsel > 0 && s.helpsel <= MAXHELP && gui_panel().display_help != 0 {
                 with_gui_panel(|p| p.display_help = s.helpsel);
             }

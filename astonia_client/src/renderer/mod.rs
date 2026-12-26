@@ -622,6 +622,7 @@ pub struct WgpuRenderer {
     active_quests: Vec<(String, String)>,
     info_card: Option<ui::cards::InfoCard>,
     companion: ui::companion::CompanionUiState,
+    disconnect_overlay: Option<(bool, String)>,
 }
 
 /// Detect animated water/lava sprites by verified Astonia 3 tileset IDs (from ice.pre / final_lava.pre / sprite.c)

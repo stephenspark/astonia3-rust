@@ -199,7 +199,7 @@ impl World {
         // Labyrinth Demon Traps (`driver == 195`, `drdata[0] == 1` warn, `2` lethal flare)
         if driver == 195 {
             let mode = drdata.first().copied().unwrap_or(1);
-            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
             if mode >= 2 {
                 return Some(StepActionOutcome::Damage {
                     dmg: 35,
@@ -278,7 +278,7 @@ impl World {
         }
         let mut out = Vec::with_capacity(trap_hits.len());
         for (cn, px, py, dmg) in trap_hits {
-            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
             out.push((cn, dmg));
         }
         out
@@ -286,15 +286,35 @@ impl World {
 
     /// Auto-close expired doors and regrow harvested herbs/berries/mushrooms.
     pub fn tick_world_items(&mut self, tick: u32) {
+        let _ = self.tick_world_items_with_occupied(tick, &[]);
+    }
+
+    /// Auto-close expired doors (deferring if a player or live NPC stands on the doorway)
+    /// and regrow harvested herbs/berries/mushrooms. Returns the `(x, y)` coordinates of
+    /// doors that closed on this tick so callers can emit spatial close sounds.
+    pub fn tick_world_items_with_occupied(
+        &mut self,
+        tick: u32,
+        players: &[(u16, i32, i32)],
+    ) -> Vec<(i32, i32)> {
         let mut changed = false;
-        for wi in self.items.values_mut() {
+        let mut closed_doors = Vec::new();
+        let npc_pos = &self.npc_pos;
+        for (&(ix, iy), wi) in &mut self.items {
             if let Some(close_at) = wi.auto_close_at_tick {
                 if tick >= close_at && wi.is_door_open {
-                    wi.is_door_open = false;
-                    wi.item.sprite = wi.closed_sprite;
-                    wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
-                    wi.auto_close_at_tick = None;
-                    changed = true;
+                    let occupied = players.iter().any(|&(_, px, py)| px == ix && py == iy)
+                        || npc_pos.contains_key(&(ix, iy));
+                    if occupied {
+                        wi.auto_close_at_tick = Some(tick + 2 * TICKS);
+                    } else {
+                        wi.is_door_open = false;
+                        wi.item.sprite = wi.closed_sprite;
+                        wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
+                        wi.auto_close_at_tick = None;
+                        closed_doors.push((ix, iy));
+                        changed = true;
+                    }
                 }
             }
             if let Some(respawn_at) = wi.respawn_at_tick {
@@ -308,6 +328,7 @@ impl World {
         if changed {
             self.mark_items_dirty();
         }
+        closed_doors
     }
 
     pub fn has_key(ch: &CharacterRecord, key_id: u32) -> bool {
