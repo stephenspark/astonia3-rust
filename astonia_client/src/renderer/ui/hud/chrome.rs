@@ -560,17 +560,19 @@ impl WgpuRenderer {
             2 => ("Sneak", [0.44, 0.78, 0.98, 1.0]),
             _ => ("Walk", [0.50, 0.82, 0.54, 1.0]),
         };
-        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 52.0, slot_h]) {
+        let spd_w = 66.0f32;
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, spd_w, slot_h]) {
             tip = Some((
-                "Movement Stance — Click to cycle Walk / Fast / Sneak".to_string(),
-                px + 26.0,
+                "Movement Stance — Walk | Fast (faster, -1 EN/step) | Sneak (stealth + Ambush)"
+                    .to_string(),
+                px + spd_w * 0.5,
                 dock_tip_y,
             ));
         }
         self.draw_ornate_button(
             px,
             r1_y,
-            52.0,
+            spd_w,
             slot_h,
             false,
             [0.52, 0.45, 0.34, 0.78],
@@ -578,51 +580,32 @@ impl WgpuRenderer {
             spd_lbl,
             sc,
         );
-        px += 56.0;
+        px += spd_w + 6.0;
 
         let pcombat = crate::net::player_state().pcombat;
         let (cmb_lbl, cmb_pip) = match pcombat {
-            1 => ("Aggr", [0.94, 0.34, 0.28, 1.0]),
-            2 => ("Def", [0.40, 0.76, 0.96, 1.0]),
-            _ => ("Norm", [0.84, 0.76, 0.56, 1.0]),
+            1 => ("Offense", [0.94, 0.34, 0.28, 1.0]),
+            2 => ("Defense", [0.40, 0.76, 0.96, 1.0]),
+            _ => ("Normal", [0.84, 0.76, 0.56, 1.0]),
         };
-        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 52.0, slot_h]) {
+        let cmb_w = (ax + aw - 10.0 - px).max(66.0);
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, cmb_w, slot_h]) {
             tip = Some((
-                "Combat Stance — Click to cycle Normal / Aggressive / Defensive".to_string(),
-                px + 26.0,
+                "Combat Stance — Normal | Offense (+12% Atk, -10% Parry) | Defense (+18% Parry, -9% Atk)"
+                    .to_string(),
+                px + cmb_w * 0.5,
                 dock_tip_y,
             ));
         }
         self.draw_ornate_button(
             px,
             r1_y,
-            52.0,
+            cmb_w,
             slot_h,
             pcombat != 0,
             [0.64, 0.44, 0.32, 0.82],
             Some(cmb_pip),
             cmb_lbl,
-            sc,
-        );
-        px += 56.0;
-
-        let act_w = (ax + aw - 10.0 - px).max(38.0);
-        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
-            tip = Some((
-                "Interact [E] — Loot, open doors, or talk nearby".to_string(),
-                px + act_w * 0.5,
-                dock_tip_y,
-            ));
-        }
-        self.draw_ornate_button(
-            px,
-            r1_y,
-            act_w,
-            slot_h,
-            false,
-            [0.42, 0.72, 0.50, 0.82],
-            Some([0.38, 0.86, 0.54, 1.0]),
-            if act_w >= 54.0 { "Interact" } else { "Use" },
             sc,
         );
 

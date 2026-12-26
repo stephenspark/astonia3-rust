@@ -546,12 +546,10 @@ impl WgpuRenderer {
                                 if (0..4).contains(&slot) {
                                     self.hud_pending_action = 1 + slot;
                                 }
-                            } else if (158.0..210.0).contains(&rx) {
+                            } else if (158.0..224.0).contains(&rx) {
                                 self.hud_pending_action = 10; // Movement stance cycle
-                            } else if (214.0..266.0).contains(&rx) {
+                            } else if rx >= 230.0 {
                                 self.hud_pending_action = 18; // Combat stance cycle
-                            } else if rx >= 270.0 {
-                                self.hud_pending_action = 13; // Smart Interact [E]
                             }
                         }
                     }
