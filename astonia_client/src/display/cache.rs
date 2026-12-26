@@ -1245,6 +1245,19 @@ pub fn dd_copysprite_fx(ddfx: *mut CDdfx, mut scrx: i32, mut scry: i32) -> i32 {
             }
         }
 
+        let shade = crate::upscale::SpriteShade {
+            ml: sc.ml,
+            ll: sc.ll,
+            rl: sc.rl,
+            ul: sc.ul,
+            dl: sc.dl,
+            cr: sc.cr,
+            cg: sc.cg,
+            cb: sc.cb,
+            clight: sc.light,
+            sat: sc.sat,
+            gamma: dd_cfg().gamma,
+        };
         hd_draw_sprite(
             sidx,
             sc.sprite,
@@ -1268,6 +1281,7 @@ pub fn dd_copysprite_fx(ddfx: *mut CDdfx, mut scrx: i32, mut scry: i32) -> i32 {
             dd_cfg().clipey,
             scr2rgb_ptr as *mut u16,
             freeze_ptrs as *const *const u16,
+            shade,
         );
 
         if extra_clip {

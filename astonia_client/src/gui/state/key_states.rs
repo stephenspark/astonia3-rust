@@ -349,8 +349,11 @@ pub unsafe fn set_cmd_states() {
         }
         let mx = inp.mousex;
         let my = inp.mousey;
-        if gui_panel().show_look != 0 && (432..=456).contains(&mx) && (58..=82).contains(&my) {
-            with_sel(|s| s.butsel = BUT_NOLOOK);
+        if gui_panel().show_look != 0 && (148..=466).contains(&mx) && (46..=378).contains(&my) {
+            in_modern_drawer = true;
+            if (432..=456).contains(&mx) && (58..=82).contains(&my) {
+                with_sel(|s| s.butsel = BUT_NOLOOK);
+            }
         }
 
         let hit_map = !in_modern_drawer

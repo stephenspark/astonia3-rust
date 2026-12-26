@@ -20,6 +20,10 @@ pub fn insert_text() {
 pub fn gui_keyproc(mut wparam: i32) -> bool {
     match wparam {
         VK_ESCAPE => {
+            if crate::render_cfg().show_overlay != 0 {
+                with_render_cfg(|c| c.show_overlay = 0);
+                return true;
+            }
             if crate::hd_armed_spell().is_some() {
                 crate::hd_set_armed_spell(None);
                 return true;

@@ -37,6 +37,7 @@ const IDC_RES1280: i32 = 119;
 /// Application lifecycle and user options previously in `main.c`.
 pub struct AppState {
     pub quit: i32,
+    pub return_to_login: i32,
     pub quickstart: i32,
     pub opt_res: i32,
     pub reduce_light: i32,
@@ -62,6 +63,7 @@ impl AppState {
         }
         Self {
             quit: 0,
+            return_to_login: 0,
             quickstart: 0,
             opt_res: 800,
             reduce_light: 0,
@@ -280,7 +282,8 @@ impl ClientApp {
             srv_host
         );
 
-        if !crate::autotest::is_hidden() {
+        let enable_sound = APP.with_borrow(|app| app.enable_sound != 0);
+        if !crate::autotest::is_hidden() && enable_sound {
             init_sound(std::ptr::null_mut());
         }
         vid_init();
@@ -299,7 +302,54 @@ impl ClientApp {
         true
     }
 
+    fn return_to_login_screen(&mut self) {
+        crate::util::save_modern_settings();
+        if let ClientPhase::Game(ref mut gl) = self.phase {
+            gl.shutdown();
+        }
+        if self.game_initialized {
+            main_exit();
+            sound_exit();
+            self.game_initialized = false;
+        }
+        crate::hd_clear_disconnect_overlay();
+        crate::with_render_cfg(|c| {
+            c.show_overlay = 0;
+            c.drawer_mode = 0;
+            c.chat_focused = 0;
+        });
+        NET.with_borrow_mut(|n| {
+            n.kicked_out = 0;
+            n.sockstate = 0;
+            n.socktime = 0;
+            n.login_done = 0;
+            n.disconnect_reason.fill(0);
+        });
+        with_player_state(|p| {
+            p.originx = 0;
+            p.originy = 0;
+        });
+        APP.with_borrow_mut(|app| app.return_to_login = 0);
+        let (launcher_server, save_pwd, enable_sound) =
+            APP.with_borrow(|app| (app.launcher_server, app.save_pwd, app.enable_sound));
+        let ps = player_state();
+        unsafe {
+            crate::hd_login_open(
+                ps.username.as_ptr() as *const c_char,
+                ps.password.as_ptr() as *const c_char,
+                launcher_server.as_ptr() as *const c_char,
+                save_pwd,
+                dd_cfg().windowed,
+                crate::render_cfg().widescreen,
+                enable_sound,
+            );
+        }
+        self.phase = ClientPhase::Login;
+        self.next_login_ms = Instant::now();
+    }
+
     fn cleanup(&mut self) {
+        crate::util::save_modern_settings();
         if let ClientPhase::Game(ref mut gl) = self.phase {
             gl.shutdown();
         }
@@ -375,6 +425,7 @@ impl ApplicationHandler for ClientApp {
             return;
         }
         self.dd_initialized = true;
+        crate::util::load_modern_settings();
 
         unsafe {
             if self.login_shot.is_some() {
@@ -567,6 +618,11 @@ impl ApplicationHandler for ClientApp {
                 if APP.with_borrow(|app| app.quit != 0) {
                     self.cleanup();
                     event_loop.exit();
+                    return;
+                }
+                if APP.with_borrow(|app| app.return_to_login != 0) {
+                    self.return_to_login_screen();
+                    event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_login_ms));
                     return;
                 }
                 event_loop.set_control_flow(ControlFlow::WaitUntil(wake));

@@ -200,10 +200,19 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
         }
     }
     GUI_BUFS.with_borrow(|bufs| {
+        // Horizontal row hit-test for Skills drawer rows (matches `get_skl_look` bounds).
+        for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_SKL_END + 1).skip(BUT_SKL_BEG) {
+            if (bt.flags & BUTF_NOHIT) != 0 {
+                continue;
+            }
+            if x >= bt.x - 5 && x <= bt.x + 195 && y >= bt.y - 5 && y <= bt.y + 11 {
+                return b as i32;
+            }
+        }
         let mut n = -1i32;
         let mut ndist = 1_000_000i32;
         for (b, bt) in bufs.but_vec.iter().enumerate().take(MAX_BUT) {
-            if (bt.flags & BUTF_NOHIT) != 0 {
+            if (bt.flags & BUTF_NOHIT) != 0 || (BUT_SKL_BEG..=BUT_SKL_END).contains(&b) {
                 continue;
             }
             let dx = bt.x - x;

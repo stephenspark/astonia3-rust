@@ -190,6 +190,20 @@ impl WgpuRenderer {
         self.hover_mx = lx;
         self.hover_my = ly;
 
+        if self.disconnect_overlay.is_some() {
+            if event == 1 {
+                let (_card, retry_r, login_r, quit_r) = self.disconnect_overlay_rects();
+                if Self::point_in_rect(lx, ly, retry_r) {
+                    self.hud_pending_action = 42;
+                } else if Self::point_in_rect(lx, ly, login_r) {
+                    self.hud_pending_action = 40;
+                } else if Self::point_in_rect(lx, ly, quit_r) {
+                    self.hud_pending_action = 41;
+                }
+            }
+            return true;
+        }
+
         if crate::render_cfg().show_overlay == 0 {
             self.dragging_slider = None;
             self.panel_mouse_captured = false;
@@ -215,8 +229,12 @@ impl WgpuRenderer {
             if event == 2
                 && (self.panel_mouse_captured || self.dragging_slider.is_some() || in_panel)
             {
+                let was_dragging = self.dragging_slider.is_some();
                 self.dragging_slider = None;
                 self.panel_mouse_captured = false;
+                if was_dragging {
+                    crate::util::save_modern_settings();
+                }
                 return true;
             }
             if event == 0 {
@@ -232,6 +250,14 @@ impl WgpuRenderer {
             if event == 1 && in_panel {
                 self.panel_mouse_captured = true;
 
+                // Header [X] close button
+                if Self::point_in_rect(lx, ly, self.f12_close_rect(ox, oy, pw)) {
+                    crate::with_render_cfg(|c| c.show_overlay = 0);
+                    self.dragging_slider = None;
+                    self.panel_mouse_captured = false;
+                    return true;
+                }
+
                 // Check 4 Tab buttons
                 let tab_gap = 4.0;
                 let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
@@ -246,45 +272,50 @@ impl WgpuRenderer {
                     }
                 }
 
-                // Check 8 Toggle buttons (2 columns x 4 rows)
+                // Check 8 Toggle buttons (2 columns x 4 rows), skipped on read-only World Rates
                 let col_gap = 10.0;
                 let col_w = (inner_w - col_gap) * 0.5;
-                for row in 0..4 {
-                    let by = btn_y0 + row as f32 * btn_gap;
-                    if ly >= by && ly <= by + btn_h {
-                        if lx >= inner_x && lx <= inner_x + col_w {
-                            self.trigger_toggle(row * 2);
-                            return true;
+                let read_only_rates = self.tuning.f12_tab == 3 && !self.is_admin;
+                if !read_only_rates {
+                    for row in 0..4 {
+                        let by = btn_y0 + row as f32 * btn_gap;
+                        if ly >= by && ly <= by + btn_h {
+                            if lx >= inner_x && lx <= inner_x + col_w {
+                                self.trigger_toggle(row * 2);
+                                crate::util::save_modern_settings();
+                                return true;
+                            }
+                            if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
+                                self.trigger_toggle(row * 2 + 1);
+                                crate::util::save_modern_settings();
+                                return true;
+                            }
                         }
-                        if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
-                            self.trigger_toggle(row * 2 + 1);
+                    }
+
+                    // Check sliders for active tab
+                    let slider_count = match self.tuning.f12_tab {
+                        0 => 6,
+                        1 => 6,
+                        2 => 3,
+                        _ => 5,
+                    };
+                    for idx in 0..slider_count {
+                        let sy = slider_y0 + idx as f32 * slider_step;
+                        if ly >= sy - 2.0
+                            && ly <= sy + 16.0
+                            && lx >= slider_x - 6.0
+                            && lx <= slider_x + slider_w + 6.0
+                        {
+                            self.dragging_slider = Some(idx);
+                            let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
+                            self.apply_slider(idx, t);
                             return true;
                         }
                     }
                 }
 
-                // Check sliders for active tab
-                let slider_count = match self.tuning.f12_tab {
-                    0 => 6,
-                    1 => 7,
-                    2 => 3,
-                    _ => 5,
-                };
-                for idx in 0..slider_count {
-                    let sy = slider_y0 + idx as f32 * slider_step;
-                    if ly >= sy - 2.0
-                        && ly <= sy + 16.0
-                        && lx >= slider_x - 6.0
-                        && lx <= slider_x + slider_w + 6.0
-                    {
-                        self.dragging_slider = Some(idx);
-                        let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
-                        self.apply_slider(idx, t);
-                        return true;
-                    }
-                }
-
-                // Bottom action buttons
+                // Bottom action buttons (Row 1: Reload Shaders / Reset Defaults)
                 let half_act = (inner_w - col_gap) * 0.5;
                 if ly >= act_y && ly <= act_y + act_h {
                     if lx >= inner_x && lx <= inner_x + half_act {
@@ -295,15 +326,21 @@ impl WgpuRenderer {
                         let keep_tab = self.tuning.f12_tab;
                         self.tuning = RenderTuning::default();
                         self.tuning.f12_tab = keep_tab;
-                        if keep_tab == 3 {
+                        if keep_tab == 3 && self.is_admin {
                             Self::send_raw_cmd("/rates reset");
                         }
                         self.apply_hdr_swapchain();
                         crate::with_render_cfg(|c| {
                             c.zoom = 0.75;
                             c.shader_mode = 2;
+                            c.action_keys = 1;
+                            c.view_scale = 1.0;
+                            c.viewport_dirty = 1;
                         });
+                        crate::audio::set_sfx_vol(100);
+                        crate::audio::set_music_vol(55);
                         crate::audio::set_reverb_pct(45);
+                        crate::util::save_modern_settings();
                         self.spawn_popup(
                             "Settings Reset!",
                             255,
@@ -312,6 +349,20 @@ impl WgpuRenderer {
                             self.log_w / 2 - 45,
                             120,
                         );
+                        return true;
+                    }
+                }
+
+                // Bottom session row (Row 2: Logout to Login / Quit Game)
+                let act_y2 = act_y + 30.0;
+                if ly >= act_y2 && ly <= act_y2 + act_h {
+                    if lx >= inner_x && lx <= inner_x + half_act {
+                        crate::with_render_cfg(|c| c.show_overlay = 0);
+                        self.hud_pending_action = 40;
+                        return true;
+                    }
+                    if lx >= inner_x + half_act + col_gap && lx <= inner_x + inner_w {
+                        self.hud_pending_action = 41;
                         return true;
                     }
                 }
@@ -579,9 +630,18 @@ impl WgpuRenderer {
         if crate::render_cfg().show_overlay != 0 {
             self.render_f12_panel(sc);
         }
+
+        // 6. Connection / Disconnected Recovery Modal (always topmost)
+        if self.disconnect_overlay.is_some() {
+            self.render_disconnect_overlay(sc);
+        }
     }
 
     pub fn logical_size(&self) -> (f32, f32) {
         (self.log_w as f32, self.log_h as f32)
+    }
+
+    pub fn set_disconnect_overlay(&mut self, state: Option<(bool, String)>) {
+        self.disconnect_overlay = state;
     }
 }

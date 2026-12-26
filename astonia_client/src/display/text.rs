@@ -22,7 +22,9 @@ const DDT_BYTE: u8 = 0xB0;
 
 const MAXTEXTLINES: usize = 256;
 const MAXTEXTLETTERS: usize = 256;
+#[allow(dead_code)]
 const TEXTDISPLAY_X: i32 = 230;
+#[allow(dead_code)]
 const TEXTDISPLAY_Y: i32 = 438;
 const TEXTDISPLAY_SX: i32 = 396;
 const TEXTDISPLAY_SY: i32 = 150;
@@ -191,6 +193,7 @@ pub fn dd_black() {
     hd_clear_frame();
 }
 
+#[allow(dead_code)]
 pub fn dd_shaded_rect(sx: i32, sy: i32, ex: i32, ey: i32) {
     hd_shaded_rect(
         sx,
@@ -505,6 +508,7 @@ pub fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text_ptr: *const c_
 
 // --- Chat Text Buffer ---
 
+#[allow(dead_code)]
 pub fn dd_drawtext_char(sx: i32, sy: i32, c: i32, color: u16) -> i32 {
     unsafe {
         let is_big = if std::ptr::eq(active_textfont(), fontc.as_ptr()) { 1 } else { 0 };
@@ -541,6 +545,7 @@ pub fn dd_text_len(text_ptr: *const c_char) -> i32 {
     }
 }
 
+#[allow(dead_code)]
 pub fn dd_char_len(c: c_char) -> i32 {
     unsafe {
         let tf = active_textfont();
@@ -597,6 +602,7 @@ pub fn dd_set_textfont(nr: i32) {
     });
 }
 
+#[allow(dead_code)]
 pub fn dd_display_text() {
     unsafe {
         let tf = active_textfont();
@@ -878,6 +884,7 @@ pub fn recent_chat_lines(max_lines: usize) -> Vec<(String, Vec<u8>)> {
     })
 }
 
+#[allow(dead_code)]
 pub fn dd_scantext(x: i32, y: i32, hit: *mut c_char) -> i32 {
     if hit.is_null() {
         return 0;

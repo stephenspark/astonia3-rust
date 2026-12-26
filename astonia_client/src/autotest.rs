@@ -580,8 +580,8 @@ pub fn tick() {
         return;
     }
     poll_control_channel(&mut st);
-    // Wait until the client is actually in-game before executing script steps.
-    if NET.with_borrow(|n| n.sockstate != 4) {
+    // Wait until the client is in-game (or cleanly disconnected/kicked) before executing steps.
+    if NET.with_borrow(|n| n.sockstate != 4 && n.kicked_out == 0) {
         return;
     }
     if !st.logged_in_seen {

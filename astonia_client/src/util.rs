@@ -201,4 +201,249 @@ pub fn load_options() {
             crate::with_render_cfg(|c| c.widescreen = ws);
         });
     }
+    load_modern_settings();
+}
+
+/// Persisted modern client preferences stored in `astonia_settings.ini`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModernSettings {
+    pub sfx_vol: i32,
+    pub music_vol: i32,
+    pub reverb_pct: i32,
+    pub zoom: f32,
+    pub shader_mode: i32,
+    pub action_keys: i32,
+    pub sprites_enabled: i32,
+    pub show_fps: i32,
+    pub view_scale: f32,
+    pub show_minimap: bool,
+    pub rtgi_enabled: bool,
+    pub sun_shadows: bool,
+    pub water_fx: bool,
+    pub shadows_enabled: bool,
+    pub weather_mode: u32,
+    pub dof_strength: f32,
+    pub bloom_intensity: f32,
+    pub cas_sharpness: f32,
+}
+
+impl Default for ModernSettings {
+    fn default() -> Self {
+        Self {
+            sfx_vol: 100,
+            music_vol: 55,
+            reverb_pct: 45,
+            zoom: 0.75,
+            shader_mode: 2,
+            action_keys: 1,
+            sprites_enabled: 1,
+            show_fps: 1,
+            view_scale: 1.0,
+            show_minimap: true,
+            rtgi_enabled: true,
+            sun_shadows: true,
+            water_fx: true,
+            shadows_enabled: true,
+            weather_mode: 0,
+            dof_strength: 0.48,
+            bloom_intensity: 0.28,
+            cas_sharpness: 0.48,
+        }
+    }
+}
+
+pub fn format_modern_settings(s: &ModernSettings) -> String {
+    format!(
+        "sfx_vol={}\nmusic_vol={}\nreverb_pct={}\nzoom={:.3}\nshader_mode={}\naction_keys={}\nsprites_enabled={}\nshow_fps={}\nview_scale={:.3}\nshow_minimap={}\nrtgi_enabled={}\nsun_shadows={}\nwater_fx={}\nshadows_enabled={}\nweather_mode={}\ndof_strength={:.3}\nbloom_intensity={:.3}\ncas_sharpness={:.3}\n",
+        s.sfx_vol.clamp(0, 100),
+        s.music_vol.clamp(0, 100),
+        s.reverb_pct.clamp(0, 100),
+        s.zoom.clamp(0.75, 2.0),
+        s.shader_mode.clamp(0, 2),
+        if s.action_keys != 0 { 1 } else { 0 },
+        if s.sprites_enabled != 0 { 1 } else { 0 },
+        if s.show_fps != 0 { 1 } else { 0 },
+        s.view_scale.clamp(1.0, 2.0),
+        if s.show_minimap { 1 } else { 0 },
+        if s.rtgi_enabled { 1 } else { 0 },
+        if s.sun_shadows { 1 } else { 0 },
+        if s.water_fx { 1 } else { 0 },
+        if s.shadows_enabled { 1 } else { 0 },
+        s.weather_mode.min(3),
+        s.dof_strength.clamp(0.0, 1.0),
+        s.bloom_intensity.clamp(0.0, 1.0),
+        s.cas_sharpness.clamp(0.0, 1.0),
+    )
+}
+
+pub fn parse_modern_settings(text: &str) -> ModernSettings {
+    let mut s = ModernSettings::default();
+    for line in text.lines() {
+        let line = line.trim();
+        let Some((k, v)) = line.split_once('=') else { continue };
+        let k = k.trim();
+        let v = v.trim();
+        match k {
+            "sfx_vol" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.sfx_vol = n.clamp(0, 100);
+                }
+            }
+            "music_vol" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.music_vol = n.clamp(0, 100);
+                }
+            }
+            "reverb_pct" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.reverb_pct = n.clamp(0, 100);
+                }
+            }
+            "zoom" => {
+                if let Ok(n) = v.parse::<f32>() {
+                    if n.is_finite() {
+                        s.zoom = n.clamp(0.75, 2.0);
+                    }
+                }
+            }
+            "shader_mode" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.shader_mode = n.clamp(0, 2);
+                }
+            }
+            "action_keys" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.action_keys = if n != 0 { 1 } else { 0 };
+                }
+            }
+            "sprites_enabled" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.sprites_enabled = if n != 0 { 1 } else { 0 };
+                }
+            }
+            "show_fps" => {
+                if let Ok(n) = v.parse::<i32>() {
+                    s.show_fps = if n != 0 { 1 } else { 0 };
+                }
+            }
+            "view_scale" => {
+                if let Ok(n) = v.parse::<f32>() {
+                    if n.is_finite() {
+                        s.view_scale = n.clamp(1.0, 2.0);
+                    }
+                }
+            }
+            "show_minimap" => s.show_minimap = v != "0",
+            "rtgi_enabled" => s.rtgi_enabled = v != "0",
+            "sun_shadows" => s.sun_shadows = v != "0",
+            "water_fx" => s.water_fx = v != "0",
+            "shadows_enabled" => s.shadows_enabled = v != "0",
+            "weather_mode" => {
+                if let Ok(n) = v.parse::<u32>() {
+                    s.weather_mode = n.min(3);
+                }
+            }
+            "dof_strength" => {
+                if let Ok(n) = v.parse::<f32>() {
+                    if n.is_finite() {
+                        s.dof_strength = n.clamp(0.0, 1.0);
+                    }
+                }
+            }
+            "bloom_intensity" => {
+                if let Ok(n) = v.parse::<f32>() {
+                    if n.is_finite() {
+                        s.bloom_intensity = n.clamp(0.0, 1.0);
+                    }
+                }
+            }
+            "cas_sharpness" => {
+                if let Ok(n) = v.parse::<f32>() {
+                    if n.is_finite() {
+                        s.cas_sharpness = n.clamp(0.0, 1.0);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    s
+}
+
+pub fn load_modern_settings() {
+    let Ok(text) = std::fs::read_to_string("astonia_settings.ini") else {
+        return;
+    };
+    let s = parse_modern_settings(&text);
+    crate::audio::set_sfx_vol(s.sfx_vol);
+    crate::audio::set_music_vol(s.music_vol);
+    crate::audio::set_reverb_pct(s.reverb_pct);
+    crate::with_render_cfg(|c| {
+        c.zoom = s.zoom;
+        c.shader_mode = s.shader_mode;
+        c.action_keys = s.action_keys;
+        c.sprites_enabled = s.sprites_enabled;
+        c.show_fps = s.show_fps;
+        c.view_scale = s.view_scale;
+    });
+    crate::hd_apply_modern_settings(&s);
+}
+
+pub fn save_modern_settings() {
+    let rcfg = crate::render_cfg();
+    let mut s = ModernSettings {
+        sfx_vol: crate::audio::get_sfx_vol(),
+        music_vol: crate::audio::get_music_vol(),
+        reverb_pct: crate::audio::get_reverb_pct(),
+        zoom: rcfg.zoom,
+        shader_mode: rcfg.shader_mode,
+        action_keys: rcfg.action_keys,
+        sprites_enabled: rcfg.sprites_enabled,
+        show_fps: rcfg.show_fps,
+        view_scale: rcfg.view_scale,
+        ..ModernSettings::default()
+    };
+    crate::hd_collect_modern_settings(&mut s);
+    let _ = std::fs::write("astonia_settings.ini", format_modern_settings(&s));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn modern_settings_roundtrip_and_clamping() {
+        let s = ModernSettings {
+            sfx_vol: 72,
+            music_vol: 34,
+            reverb_pct: 60,
+            zoom: 1.25,
+            shader_mode: 1,
+            action_keys: 0,
+            sprites_enabled: 1,
+            show_fps: 0,
+            view_scale: 1.5,
+            show_minimap: false,
+            rtgi_enabled: false,
+            sun_shadows: true,
+            water_fx: false,
+            shadows_enabled: true,
+            weather_mode: 2,
+            dof_strength: 0.25,
+            bloom_intensity: 0.40,
+            cas_sharpness: 0.65,
+        };
+        let encoded = format_modern_settings(&s);
+        let decoded = parse_modern_settings(&encoded);
+        assert_eq!(decoded, s);
+
+        let clamped = parse_modern_settings(
+            "sfx_vol=999\nmusic_vol=-5\nzoom=9.0\nshader_mode=7\nweather_mode=99\n",
+        );
+        assert_eq!(clamped.sfx_vol, 100);
+        assert_eq!(clamped.music_vol, 0);
+        assert_eq!(clamped.zoom, 2.0);
+        assert_eq!(clamped.shader_mode, 2);
+        assert_eq!(clamped.weather_mode, 3);
+    }
 }

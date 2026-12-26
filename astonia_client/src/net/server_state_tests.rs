@@ -130,3 +130,29 @@ fn dispatch_rejects_truncated_and_oob_packets_without_ub() {
     // Reset kicked_out side effect for sibling tests on this thread
     NET.with_borrow_mut(|n| n.kicked_out = 0);
 }
+
+#[test]
+fn sv_exit_records_disconnect_reason_and_esc_closes_f12() {
+    let msg = b"Wrong username or password.";
+    let mut pkt = Vec::with_capacity(2 + msg.len());
+    pkt.push(19); // SV_EXIT
+    pkt.push(msg.len() as u8);
+    pkt.extend_from_slice(msg);
+    assert_eq!(sv_exit(&pkt), Some(pkt.len()));
+    let (kicked, reason) = NET.with_borrow(|n| {
+        let end = n.disconnect_reason.iter().position(|&b| b == 0).unwrap_or(200);
+        (n.kicked_out, String::from_utf8_lossy(&n.disconnect_reason[..end]).into_owned())
+    });
+    assert_eq!(kicked, 1);
+    assert_eq!(reason, "Wrong username or password.");
+    NET.with_borrow_mut(|n| {
+        n.kicked_out = 0;
+        n.disconnect_reason.fill(0);
+    });
+
+    // Default RenderConfig enables Action Keys, and Esc closes F12 overlay first.
+    assert_eq!(crate::RenderConfig::new().action_keys, 1);
+    crate::with_render_cfg(|c| c.show_overlay = 1);
+    assert!(crate::gui::state::gui_keyproc(0x1B));
+    assert_eq!(crate::render_cfg().show_overlay, 0);
+}

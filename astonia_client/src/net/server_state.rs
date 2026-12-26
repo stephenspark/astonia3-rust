@@ -445,7 +445,10 @@ pub fn sv_exit(buf: &[u8]) -> Option<usize> {
     if len <= 200 {
         crate::log_addline!("Server demands exit: {}", String::from_utf8_lossy(src));
     }
-    NET.with_borrow_mut(|n| n.kicked_out = 1);
+    NET.with_borrow_mut(|n| {
+        n.kicked_out = 1;
+        copy_cstr(&mut n.disconnect_reason, src);
+    });
     Some(total)
 }
 

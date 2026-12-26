@@ -830,7 +830,6 @@ impl GameLoop {
             if NET.with_borrow(|n| n.sockstate > 2) {
                 while next_tick() != 0 {}
                 ticked = do_tick() != 0;
-                crate::autotest::tick();
                 self.ltick += 1;
 
                 if self.ltick == crate::net::current_tickrate() * 10 {
@@ -848,6 +847,7 @@ impl GameLoop {
                     cl_ticker();
                 }
             }
+            crate::autotest::tick();
 
             // Never rewind subtick_alpha back to 0.0 on a queue underrun (when no new server tick
             // arrived yet) — holding at 1.0 prevents visible backwards tile-to-tile snaps!

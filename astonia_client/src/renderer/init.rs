@@ -789,6 +789,7 @@ impl WgpuRenderer {
             active_quests: Vec::new(),
             info_card: None,
             companion: ui::companion::CompanionUiState::default(),
+            disconnect_overlay: None,
         })
     }
 

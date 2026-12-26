@@ -1,8 +1,9 @@
 //! Top-level frame display orchestrator (`display()`).
 //! Direct ABI-compatible port of `display()` in `Astonia_3_Client/moac/gui.c`.
 
+use crate::app::APP;
 use crate::display::window::{view, with_dd_stats};
-use crate::gui::state::{gui_colors, gui_is_alt_down, gui_panel, input, with_gui_panel, GUI_RT};
+use crate::gui::state::{gui_is_alt_down, gui_panel, input, with_gui_panel, GUI_RT};
 use crate::net::{player_state, vitals, CON, NET, SYNC, WORLD};
 use crate::{
     hd_begin_world_pass, hd_draw_frosted_panel, hd_end_world_pass, hd_hud_poll_action,
@@ -12,16 +13,12 @@ use std::ffi::{c_char, CStr};
 use std::io::Write;
 
 use crate::display::cache::CACHE_STATS;
-use crate::display::color::dd_copysprite;
-use crate::display::text::{
-    dd_drawtext, dd_more_clip, dd_pop_clip, dd_push_clip, dd_rect, dd_sync_modern_chat,
-};
+use crate::display::text::{dd_more_clip, dd_pop_clip, dd_push_clip, dd_sync_modern_chat};
 use crate::game::display_list::{DL_STATS, TARGET_LOCK};
 use crate::game::overlays::display_game;
 use crate::gui::cmd::CMD_STATE;
 use crate::gui::hud::{
-    display_game_special, display_gold, display_screen, display_text, gui_rank_name,
-    hd_smart_interact,
+    display_game_special, display_gold, display_screen, gui_rank_name, hd_smart_interact,
 };
 use crate::gui::layout::{gui_get_modern_drawer_rects, gui_update_top_layout};
 use crate::gui::math::{mil_rank, trans_date};
@@ -44,14 +41,6 @@ const MAXCHARS: usize = 2048;
 const V_HP: usize = 0;
 const V_ENDURANCE: usize = 1;
 const V_MANA: usize = 2;
-
-const DD_CENTER: i32 = 1;
-const DD_LARGE: i32 = 0;
-const DD_SMALL: i32 = 8;
-const DD_FRAME: i32 = 16;
-
-const DDFX_BRIGHT: i32 = 0;
-const DDFX_NLIGHT: i32 = 15;
 
 pub struct PerfState {
     unique24: i32,
@@ -107,53 +96,33 @@ pub fn display() {
     unsafe {
         let start = crate::util::ticks_ms();
         let t = (crate::util::unix_time() - NET.with_borrow(|n| n.socktimeout) as i64) as i32;
-        if NET.with_borrow(|n| n.sockstate) < 4 && (t > 10 || player_state().originx == 0) {
-            dd_rect(0, 0, 800, 600, gui_colors().black);
-            display_screen();
-            display_text();
-            if ((GUI_RT.with_borrow(|r| r.now) / 1000) & 1) != 0 {
-                dd_drawtext(
-                    400,
-                    240,
-                    gui_colors().red,
-                    DD_CENTER | DD_LARGE,
-                    c"not connected".as_ptr(),
-                );
-            }
-            dd_copysprite(60, 400, (600 - 240) / 2, DDFX_NLIGHT, DD_CENTER);
-            dd_copysprite(1, input().mousex, input().mousey + 5, DDFX_BRIGHT, DD_CENTER);
-            if NET.with_borrow(|n| n.kicked_out) == 0 {
-                let mut buf = [0u8; 96];
-                let mut w = &mut buf[..95];
-                let _ = write!(w, "Trying to establish connection. {t} seconds...");
-                let len = 95 - w.len();
-                buf[len] = 0;
-                dd_drawtext(
-                    400,
-                    260,
-                    gui_colors().text,
-                    DD_SMALL | DD_CENTER | DD_FRAME,
-                    buf.as_ptr() as *const c_char,
-                );
-                if t > 15 {
-                    dd_drawtext(
-                        400,
-                        280,
-                        gui_colors().text,
-                        DD_LARGE | DD_CENTER | DD_FRAME,
-                        c"If you have connection problems, please try a different connection in the lower left of the client startup screen.".as_ptr(),
-                    );
-                    dd_drawtext(
-                        400,
-                        300,
-                        gui_colors().text,
-                        DD_LARGE | DD_CENTER | DD_FRAME,
-                        c"Additional information can be found at www.astonia.com.".as_ptr(),
-                    );
+        let (sockstate, kicked_out, reason_bytes) =
+            NET.with_borrow(|n| (n.sockstate, n.kicked_out, n.disconnect_reason));
+        if sockstate < 4 && (t > 10 || player_state().originx == 0 || kicked_out != 0) {
+            let reason = if kicked_out != 0 {
+                let end = reason_bytes.iter().position(|&b| b == 0).unwrap_or(reason_bytes.len());
+                String::from_utf8_lossy(&reason_bytes[..end]).into_owned()
+            } else {
+                format!("Trying to establish connection... ({}s)", t.max(0))
+            };
+            crate::hd_set_disconnect_overlay(kicked_out != 0, &reason);
+            match hd_hud_poll_action() {
+                40 => APP.with_borrow_mut(|app| app.return_to_login = 1),
+                41 => APP.with_borrow_mut(|app| app.quit = 1),
+                42 => {
+                    NET.with_borrow_mut(|n| {
+                        n.kicked_out = 0;
+                        n.sockstate = 0;
+                        n.socktime = 0;
+                        n.socktimeout = crate::util::unix_time() as i32;
+                        n.disconnect_reason.fill(0);
+                    });
                 }
+                _ => {}
             }
             return;
         }
+        crate::hd_clear_disconnect_overlay();
 
         dd_push_clip();
         crate::with_render_cfg(|c| c.highlight_all = gui_is_alt_down());
@@ -225,6 +194,8 @@ pub fn display() {
             35 => cmd_text(c"/companion dismiss".as_ptr()),
             36 => cmd_text(c"/companion seyan".as_ptr()),
             37 => cmd_text(c"/sortbag".as_ptr()),
+            40 => APP.with_borrow_mut(|app| app.return_to_login = 1),
+            41 => APP.with_borrow_mut(|app| app.quit = 1),
             _ => {}
         }
         if let Some((cmd, prefill)) = crate::hd_poll_slash_cmd() {

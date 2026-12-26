@@ -167,6 +167,7 @@ pub struct NetConn {
     pub socktimeout: i32,
     pub change_area: i32,
     pub kicked_out: i32,
+    pub disconnect_reason: [u8; 200],
     pub target_port: i32,
     pub backup_server: i32,
     pub developer_server: i32,
@@ -206,6 +207,7 @@ impl NetConn {
             socktimeout: 0,
             change_area: 0,
             kicked_out: 0,
+            disconnect_reason: [0; 200],
             target_port: 5556,
             backup_server: 0,
             developer_server: 0,
@@ -973,15 +975,12 @@ pub fn poll_network() -> i32 {
     // Receive encrypted incoming bytes and decrypt frames into `inbuf`
     let mut raw_tmp = [0u8; 8192];
     let mut got_bytes = false;
+    let mut read_closed: Option<String> = None;
     loop {
         match stream.read(&mut raw_tmp) {
             Ok(0) => {
-                crate::log_addline!("connection lost during read (EOF)\n");
-                NET.with_borrow_mut(|n| {
-                    n.sockstate = 0;
-                    n.socktimeout = unix_now();
-                });
-                return -1;
+                read_closed = Some("connection lost during read (EOF)".into());
+                break;
             }
             Ok(nread) => {
                 got_bytes = true;
@@ -994,13 +993,8 @@ pub fn poll_network() -> i32 {
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock => break,
             Err(e) => {
-                let msg = format!("connection lost during read ({e})\n\0");
-                crate::log::addline_str(&msg);
-                NET.with_borrow_mut(|n| {
-                    n.sockstate = 0;
-                    n.socktimeout = unix_now();
-                });
-                return -1;
+                read_closed = Some(format!("connection lost during read ({e})"));
+                break;
             }
         }
     }
@@ -1032,10 +1026,21 @@ pub fn poll_network() -> i32 {
         }
     }
     if !got_bytes {
+        if let Some(reason) = read_closed {
+            let msg = format!("{reason}\n\0");
+            crate::log::addline_str(&msg);
+            NET.with_borrow_mut(|n| {
+                n.sockstate = 0;
+                n.socktime = crate::util::ticks_ms().wrapping_add(3000);
+                n.socktimeout = unix_now();
+            });
+            return -1;
+        }
         return 0;
     }
 
-    // Count complete ticks currently buffered in `inbuf`
+    // Count complete ticks currently buffered in `inbuf` (even if the server closed right after
+    // sending `SV_EXIT`, so `do_tick()` processes the exit reason before closing).
     NET.with_borrow(|n| {
         let total = n.inused as usize;
         SYNC.with_borrow_mut(|s| loop {
