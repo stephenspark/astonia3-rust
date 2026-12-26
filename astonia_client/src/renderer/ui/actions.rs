@@ -473,7 +473,13 @@ pub fn compute_actions_drawer_layout(
 
 impl WgpuRenderer {
     pub(in crate::renderer) fn actions_drawer_open(&self) -> bool {
-        !self.tuning.photo_mode && self.in_game_frame && crate::render_cfg().drawer_mode == 3
+        let gp = crate::gui::state::gui_panel();
+        !self.tuning.photo_mode
+            && self.in_game_frame
+            && crate::render_cfg().drawer_mode == 3
+            && self.hud_state.con_cnt == 0
+            && gp.display_help == 0
+            && gp.display_quest == 0
     }
 
     pub(in crate::renderer) fn actions_captures_point(&self, lx: f32, ly: f32) -> bool {

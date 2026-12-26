@@ -33,6 +33,10 @@ const V_MAX: usize = 63;
 const IF_USE: u32 = 1 << 4;
 
 const MAX_BUT: usize = 86;
+const BUT_WEA_BEG: usize = 1;
+const BUT_WEA_END: usize = 12;
+const BUT_INV_BEG: usize = 13;
+const BUT_INV_END: usize = 28;
 const BUT_CON_BEG: usize = 29;
 const BUT_CON_END: usize = 44;
 const BUT_SCL_UP: usize = 45;
@@ -171,19 +175,83 @@ pub fn get_near_char(x: i32, y: i32) -> i32 {
     nearest
 }
 
+/// Single source of truth for which right-side GUI drawers are currently visible and interactive.
+/// Returns `(bag_visible, con_visible, skl_visible)`.
+#[inline]
+pub fn active_gui_panels(
+    drawer_mode: i32,
+    con_open: bool,
+    help_or_quest_open: bool,
+) -> (bool, bool, bool) {
+    if help_or_quest_open {
+        return (false, false, false);
+    }
+    let bag_visible = drawer_mode == 1 || con_open;
+    let con_visible = con_open;
+    let skl_visible = !con_open && drawer_mode == 2;
+    (bag_visible, con_visible, skl_visible)
+}
+
+/// Returns `true` if button index `b` belongs to a currently visible Modern HUD drawer.
+/// Legacy 800x600-only buttons (`BUT_MOD_*`, etc.) are never returned so hidden controls
+/// cannot steal clicks from active drawers.
+#[inline]
+pub fn is_button_active_in_modern_hud(
+    b: usize,
+    bag_visible: bool,
+    con_visible: bool,
+    skl_visible: bool,
+) -> bool {
+    if bag_visible
+        && ((BUT_WEA_BEG..=BUT_WEA_END).contains(&b)
+            || (BUT_INV_BEG..=BUT_INV_END).contains(&b)
+            || matches!(b, 67 | 68) // BUT_GLD, BUT_JNK
+            || b == BUT_SCR_UP
+            || b == BUT_SCR_TR
+            || b == BUT_SCR_DW)
+    {
+        return true;
+    }
+    if con_visible
+        && ((BUT_CON_BEG..=BUT_CON_END).contains(&b)
+            || b == BUT_SCL_UP
+            || b == BUT_SCL_TR
+            || b == BUT_SCL_DW)
+    {
+        return true;
+    }
+    if skl_visible
+        && ((BUT_SKL_BEG..=BUT_SKL_END).contains(&b)
+            || b == BUT_SCL_UP
+            || b == BUT_SCL_TR
+            || b == BUT_SCL_DW)
+    {
+        return true;
+    }
+    false
+}
+
 pub fn get_near_button(x: i32, y: i32) -> i32 {
     if x < -view().x_offset
         || y < -view().y_offset
         || x >= view().XRES - view().x_offset
-        || y >= 600
+        || y >= view().YRES - view().y_offset
     {
         return -1;
     }
     if GUI_BUFS.with_borrow(|b| b.but_vec.is_empty()) {
         return -1;
     }
-    // Exact rect hit-tests for Modern HUD Gold & Junk footer buttons
-    if crate::render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt > 0) {
+    let con_open = CON.with_borrow(|c| c.cnt > 0);
+    let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+    let (bag_visible, con_visible, skl_visible) =
+        active_gui_panels(crate::render_cfg().drawer_mode, con_open, help_or_quest);
+    if !bag_visible && !con_visible && !skl_visible {
+        return -1;
+    }
+
+    // Exact rect hit-tests for Modern HUD Gold & Junk footer buttons (Bag drawer only)
+    if bag_visible {
         let ([bx0, by0, _, _], _, _) = crate::gui::layout::compute_modern_drawer_rects(
             view().XRES,
             view().YRES,
@@ -200,19 +268,48 @@ pub fn get_near_button(x: i32, y: i32) -> i32 {
         }
     }
     GUI_BUFS.with_borrow(|bufs| {
-        // Horizontal row hit-test for Skills drawer rows (matches `get_skl_look` bounds).
-        for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_SKL_END + 1).skip(BUT_SKL_BEG) {
-            if (bt.flags & BUTF_NOHIT) != 0 {
-                continue;
+        // Horizontal row hit-test for Skills drawer rows ONLY when Skills drawer is active.
+        if skl_visible {
+            for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_SKL_END + 1).skip(BUT_SKL_BEG) {
+                if (bt.flags & BUTF_NOHIT) != 0 {
+                    continue;
+                }
+                if x >= bt.x - 5 && x <= bt.x + 195 && y >= bt.y - 5 && y <= bt.y + 11 {
+                    return b as i32;
+                }
             }
-            if x >= bt.x - 5 && x <= bt.x + 195 && y >= bt.y - 5 && y <= bt.y + 11 {
-                return b as i32;
+        }
+        // Exact 36x36 square slot-well hit-tests for visible Bag/Equipment/Container grids so
+        // every pixel inside a slot well (including corners) responds cleanly.
+        if bag_visible {
+            for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_INV_END + 1).skip(BUT_INV_BEG) {
+                if (bt.flags & BUTF_NOHIT) == 0 && (x - bt.x).abs() <= 18 && (y - bt.y).abs() <= 18
+                {
+                    return b as i32;
+                }
+            }
+            for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_WEA_END + 1).skip(BUT_WEA_BEG) {
+                if (bt.flags & BUTF_NOHIT) == 0 && (x - bt.x).abs() <= 18 && (y - bt.y).abs() <= 18
+                {
+                    return b as i32;
+                }
+            }
+        }
+        if con_visible {
+            for (b, bt) in bufs.but_vec.iter().enumerate().take(BUT_CON_END + 1).skip(BUT_CON_BEG) {
+                if (bt.flags & BUTF_NOHIT) == 0 && (x - bt.x).abs() <= 18 && (y - bt.y).abs() <= 18
+                {
+                    return b as i32;
+                }
             }
         }
         let mut n = -1i32;
         let mut ndist = 1_000_000i32;
         for (b, bt) in bufs.but_vec.iter().enumerate().take(MAX_BUT) {
-            if (bt.flags & BUTF_NOHIT) != 0 || (BUT_SKL_BEG..=BUT_SKL_END).contains(&b) {
+            if (bt.flags & BUTF_NOHIT) != 0
+                || (BUT_SKL_BEG..=BUT_SKL_END).contains(&b)
+                || !is_button_active_in_modern_hud(b, bag_visible, con_visible, skl_visible)
+            {
                 continue;
             }
             let dx = bt.x - x;
@@ -431,16 +528,30 @@ pub fn is_fkey_use_item(i: i32) -> i32 {
 
 pub fn get_skl_look(x: i32, y: i32) -> i32 {
     let p = gui_panel();
+    let con_open = CON.with_borrow(|c| c.cnt > 0);
+    let help_or_quest = p.display_help != 0 || p.display_quest != 0;
+    let (_, _, skl_visible) =
+        active_gui_panels(crate::render_cfg().drawer_mode, con_open, help_or_quest);
+    if !skl_visible {
+        return -1;
+    }
     let (dy_up, dy_dn) = (5, 11);
     GUI_BUFS.with_borrow(|bufs| {
+        if bufs.but_vec.len() <= BUT_SKL_END {
+            return -1;
+        }
         for b in BUT_SKL_BEG..=BUT_SKL_END {
             let i = (p.skloff as usize) + b - BUT_SKL_BEG;
             if i as i32 >= p.skltab_cnt {
                 continue;
             }
+            let v = bufs.skltab_vec[i].v;
+            if v < 0 {
+                continue;
+            }
             let bt = &bufs.but_vec[b];
             if x > bt.x - 5 && x < bt.x + 190 && y > bt.y - dy_up && y < bt.y + dy_dn {
-                return bufs.skltab_vec[i].v;
+                return v;
             }
         }
         -1
@@ -460,3 +571,7 @@ pub fn cmd_look_skill(nr: i32) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "pick_tests.rs"]
+mod tests;

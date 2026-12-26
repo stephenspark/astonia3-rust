@@ -313,6 +313,12 @@ pub unsafe fn set_cmd_states() {
         }
     }
 
+    let con_open = CON.with_borrow(|c| c.cnt) > 0;
+    let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+    let (bag_visible, con_visible, skl_visible) =
+        crate::gui::pick::active_gui_panels(render_cfg().drawer_mode, con_open, help_or_quest);
+    let mut in_look_card = false;
+
     {
         let mut in_modern_drawer = false;
         let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
@@ -322,7 +328,7 @@ pub unsafe fn set_cmd_states() {
             &mut bx0, &mut by0, &mut bx1, &mut by1, &mut cx0, &mut cy0, &mut cx1, &mut cy1,
             &mut sx0, &mut sy0, &mut sx1, &mut sy1,
         );
-        if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
+        if bag_visible
             && inp.mousex >= bx0
             && inp.mousex <= bx1
             && inp.mousey >= by0
@@ -330,7 +336,7 @@ pub unsafe fn set_cmd_states() {
         {
             in_modern_drawer = true;
         }
-        if CON.with_borrow(|c| c.cnt) > 0
+        if con_visible
             && inp.mousex >= cx0
             && inp.mousex <= cx1
             && inp.mousey >= cy0
@@ -338,8 +344,7 @@ pub unsafe fn set_cmd_states() {
         {
             in_modern_drawer = true;
         }
-        if CON.with_borrow(|c| c.cnt) == 0
-            && render_cfg().drawer_mode == 2
+        if skl_visible
             && inp.mousex >= sx0
             && inp.mousex <= sx1
             && inp.mousey >= sy0
@@ -351,6 +356,7 @@ pub unsafe fn set_cmd_states() {
         let my = inp.mousey;
         if gui_panel().show_look != 0 && (148..=466).contains(&mx) && (46..=378).contains(&my) {
             in_modern_drawer = true;
+            in_look_card = true;
             if (432..=456).contains(&mx) && (58..=82).contains(&my) {
                 with_sel(|s| s.butsel = BUT_NOLOOK);
             }
@@ -390,47 +396,10 @@ pub unsafe fn set_cmd_states() {
 
     if GUI_RT.with_borrow(|r| r.hitsel[0]) == 0
         && sel().butsel == -1
-        && (render_cfg().drawer_mode != 0 || CON.with_borrow(|c| c.cnt) > 0)
+        && !in_look_card
+        && (bag_visible || con_visible || skl_visible)
     {
-        let mut bs = get_near_button(inp.mousex, inp.mousey);
-        if bs != -1 {
-            let mut allow = false;
-            if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
-                && (BUT_WEA_BEG..=BUT_WEA_END).contains(&bs)
-            {
-                allow = true;
-            }
-            if (render_cfg().drawer_mode == 1 || CON.with_borrow(|c| c.cnt) > 0)
-                && ((BUT_INV_BEG..=BUT_INV_END).contains(&bs)
-                    || bs == BUT_GLD
-                    || bs == BUT_JNK
-                    || bs == BUT_SCR_UP
-                    || bs == BUT_SCR_TR
-                    || bs == BUT_SCR_DW)
-            {
-                allow = true;
-            }
-            if CON.with_borrow(|c| c.cnt) > 0
-                && ((BUT_CON_BEG..=BUT_CON_END).contains(&bs)
-                    || bs == BUT_SCL_UP
-                    || bs == BUT_SCL_TR
-                    || bs == BUT_SCL_DW)
-            {
-                allow = true;
-            }
-            if CON.with_borrow(|c| c.cnt) == 0
-                && render_cfg().drawer_mode == 2
-                && ((BUT_SKL_BEG..=BUT_SKL_END).contains(&bs)
-                    || bs == BUT_SCL_UP
-                    || bs == BUT_SCL_TR
-                    || bs == BUT_SCL_DW)
-            {
-                allow = true;
-            }
-            if !allow {
-                bs = -1;
-            }
-        }
+        let bs = get_near_button(inp.mousex, inp.mousey);
         let gp = gui_panel();
         with_sel(|s| {
             s.butsel = bs;
@@ -447,7 +416,18 @@ pub unsafe fn set_cmd_states() {
     }
 
     let hitsel0 = GUI_RT.with_borrow(|r| r.hitsel[0]);
-    let skl_look_sel = get_skl_look(inp.mousex, inp.mousey);
+    let skl_look_sel = if skl_visible
+        && !in_look_card
+        && sel().telsel == -1
+        && sel().colsel == -1
+        && !matches!(
+            sel().butsel,
+            BUT_HELP_MISC | BUT_HELP_PREV | BUT_HELP_NEXT | BUT_HELP_CLOSE | BUT_NOLOOK
+        ) {
+        get_skl_look(inp.mousex, inp.mousey)
+    } else {
+        -1
+    };
     with_sel(|s| {
         // set s.lcmd
         s.lcmd = CMD_NONE;
@@ -721,7 +701,7 @@ pub unsafe fn set_cmd_states() {
         // set s.rcmd
         s.rcmd = CMD_NONE;
         s.skl_look_sel = skl_look_sel;
-        if CON.with_borrow(|c| c.cnt) == 0 && s.skl_look_sel != -1 {
+        if skl_visible && s.skl_look_sel != -1 {
             s.rcmd = CMD_SKL_LOOK;
         } else if inp.vk_spell == 0 {
             if s.mapsel != -1 {

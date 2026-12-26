@@ -168,15 +168,19 @@ impl WgpuRenderer {
             if self.quest_tracker_rect().is_some_and(|r| Self::point_in_rect(lx, ly, r)) {
                 return true;
             }
-            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            let gp = crate::gui::state::gui_panel();
+            let (bag_open, con_open, _) = crate::gui::pick::active_gui_panels(
+                crate::render_cfg().drawer_mode,
+                self.hud_state.con_cnt > 0,
+                gp.display_help != 0 || gp.display_quest != 0,
+            );
             if bag_open
                 && (self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
                     || self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r)))
             {
                 return true;
             }
-            if self.hud_state.con_cnt > 0
-                && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+            if con_open && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
             {
                 return true;
             }
@@ -389,12 +393,17 @@ impl WgpuRenderer {
             let in_tf = self.target_frame.active
                 && self.target_frame.locked
                 && Self::point_in_rect(lx, ly, target_frame);
-            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            let gp = crate::gui::state::gui_panel();
+            let (bag_open, con_open, _) = crate::gui::pick::active_gui_panels(
+                crate::render_cfg().drawer_mode,
+                self.hud_state.con_cnt > 0,
+                gp.display_help != 0 || gp.display_quest != 0,
+            );
             let in_sort =
                 bag_open && self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_loot =
                 bag_open && self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
-            let in_sell_junk = self.hud_state.con_cnt > 0
+            let in_sell_junk = con_open
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_spell_bar =
                 self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r));

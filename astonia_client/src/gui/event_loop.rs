@@ -361,16 +361,12 @@ pub fn handle_mouse_wheel(delta: i32) {
             &mut sx0, &mut sy0, &mut sx1, &mut sy1,
         );
         let con_open = CON.with_borrow(|c| c.cnt > 0);
-        let in_bag = (render_cfg().drawer_mode == 1 || con_open)
-            && (bx0..=bx1).contains(&mx)
-            && (by0..=by1).contains(&my);
-        let in_con = con_open && (cx0..=cx1).contains(&mx) && (cy0..=cy1).contains(&my);
-        let in_skl = render_cfg().drawer_mode == 2
-            && !con_open
-            && gui_panel().display_help == 0
-            && gui_panel().display_quest == 0
-            && (sx0..=sx1).contains(&mx)
-            && (sy0..=sy1).contains(&my);
+        let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+        let (bag_visible, con_visible, skl_visible) =
+            crate::gui::pick::active_gui_panels(render_cfg().drawer_mode, con_open, help_or_quest);
+        let in_bag = bag_visible && (bx0..=bx1).contains(&mx) && (by0..=by1).contains(&my);
+        let in_con = con_visible && (cx0..=cx1).contains(&mx) && (cy0..=cy1).contains(&my);
+        let in_skl = skl_visible && (sx0..=sx1).contains(&mx) && (sy0..=sy1).contains(&my);
 
         if in_bag {
             while wheel_delta >= 120 {
@@ -504,11 +500,31 @@ pub fn handle_key_down(vk: i32) -> bool {
             return true;
         }
         if vk == b'I' as i32 {
-            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
+            let mut opened = false;
+            with_render_cfg(|c| {
+                c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
+                opened = c.drawer_mode != 0;
+            });
+            if opened {
+                with_gui_panel(|p| {
+                    p.display_help = 0;
+                    p.display_quest = 0;
+                });
+            }
             return true;
         }
         if vk == b'K' as i32 {
-            with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
+            let mut opened = false;
+            with_render_cfg(|c| {
+                c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                opened = c.drawer_mode != 0;
+            });
+            if opened {
+                with_gui_panel(|p| {
+                    p.display_help = 0;
+                    p.display_quest = 0;
+                });
+            }
             return true;
         }
         if vk == b'E' as i32 || vk == VK_SPACE {
@@ -536,15 +552,45 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'I' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'K' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'C' as i32 {
-                with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 });
+                let mut opened = false;
+                with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
                 return true;
             }
             if vk == b'M' as i32 {

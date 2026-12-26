@@ -151,10 +151,30 @@ pub fn display() {
             }
             10 => cmd_speed((player_state().pspeed + 1) % 3),
             11 => {
-                crate::with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 })
+                let mut opened = false;
+                crate::with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
             }
             12 => {
-                crate::with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 })
+                let mut opened = false;
+                crate::with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
             }
             13 => hd_smart_interact(),
             14 => {
@@ -168,23 +188,43 @@ pub fn display() {
                 TARGET_LOCK.set(tl);
             }
             17 => {
-                crate::with_render_cfg(|c| c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 })
+                let mut opened = false;
+                crate::with_render_cfg(|c| {
+                    c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
+                    opened = c.drawer_mode != 0;
+                });
+                if opened {
+                    with_gui_panel(|p| {
+                        p.display_help = 0;
+                        p.display_quest = 0;
+                    });
+                }
             }
             20 => {
+                let mut opened = false;
                 with_gui_panel(|p| {
                     p.display_help = if p.display_help == 0 { 1 } else { 0 };
                     if p.display_help != 0 {
                         p.display_quest = 0;
+                        opened = true;
                     }
                 });
+                if opened {
+                    crate::with_render_cfg(|c| c.drawer_mode = 0);
+                }
             }
             21 => {
+                let mut opened = false;
                 with_gui_panel(|p| {
                     p.display_quest = if p.display_quest == 0 { 1 } else { 0 };
                     if p.display_quest != 0 {
                         p.display_help = 0;
+                        opened = true;
                     }
                 });
+                if opened {
+                    crate::with_render_cfg(|c| c.drawer_mode = 0);
+                }
             }
             30 => cmd_text(c"/companion warrior".as_ptr()),
             31 => cmd_text(c"/companion mage".as_ptr()),
@@ -522,10 +562,13 @@ pub fn display() {
             );
 
             let (con_cnt, con_kind, con_name) = CON.with_borrow(|c| (c.cnt, c.kind, c.name));
-            if (crate::render_cfg().drawer_mode == 1 || con_cnt > 0)
-                && gui_panel().display_help == 0
-                && gui_panel().display_quest == 0
-            {
+            let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+            let (bag_visible, con_visible, skl_visible) = crate::gui::pick::active_gui_panels(
+                crate::render_cfg().drawer_mode,
+                con_cnt > 0,
+                help_or_quest,
+            );
+            if bag_visible {
                 hd_draw_frosted_panel(
                     bx0,
                     by0,
@@ -539,7 +582,7 @@ pub fn display() {
                 display_inventory();
                 display_gold();
             }
-            if con_cnt > 0 {
+            if con_visible {
                 let name_bytes = CStr::from_ptr(con_name.as_ptr() as *const c_char).to_bytes();
                 let mut shop_buf = [0u8; 100];
                 let title = if name_bytes.is_empty() {
@@ -556,10 +599,7 @@ pub fn display() {
                 };
                 hd_draw_frosted_panel(cx0, cy0, cx1, cy1, title, view().x_offset, view().y_offset);
                 display_container();
-            } else if crate::render_cfg().drawer_mode == 2
-                && gui_panel().display_help == 0
-                && gui_panel().display_quest == 0
-            {
+            } else if skl_visible {
                 hd_draw_frosted_panel(
                     sx0,
                     sy0,
@@ -571,11 +611,7 @@ pub fn display() {
                 );
                 display_skill();
             }
-            if (matches!(crate::render_cfg().drawer_mode, 1 | 2)
-                && !(crate::render_cfg().drawer_mode == 2
-                    && (gui_panel().display_help != 0 || gui_panel().display_quest != 0)))
-                || con_cnt > 0
-            {
+            if bag_visible || con_visible || skl_visible {
                 display_scrollbars();
             }
             if gui_panel().display_help != 0 || gui_panel().display_quest != 0 {

@@ -591,12 +591,15 @@ unsafe fn draw_modern_scrollbar(
 
 pub fn display_scrollbars() {
     unsafe {
-        let con_cnt = CON.with_borrow(|c| c.cnt);
-        let show_left = con_cnt > 0
-            || (crate::render_cfg().drawer_mode == 2
-                && gui_panel().display_help == 0
-                && gui_panel().display_quest == 0);
-        let show_right = con_cnt > 0 || crate::render_cfg().drawer_mode == 1;
+        let con_open = CON.with_borrow(|c| c.cnt > 0);
+        let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+        let (bag_visible, con_visible, skl_visible) = crate::gui::pick::active_gui_panels(
+            crate::render_cfg().drawer_mode,
+            con_open,
+            help_or_quest,
+        );
+        let show_left = con_visible || skl_visible;
+        let show_right = bag_visible;
 
         if show_left {
             let (up, tr, dw) = GUI_BUFS.with_borrow(|b| {
