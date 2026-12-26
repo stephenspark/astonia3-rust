@@ -221,6 +221,7 @@ pub struct ModernSettings {
     pub sun_shadows: bool,
     pub water_fx: bool,
     pub shadows_enabled: bool,
+    pub hdr_output: bool,
     pub weather_mode: u32,
     pub dof_strength: f32,
     pub bloom_intensity: f32,
@@ -244,6 +245,7 @@ impl Default for ModernSettings {
             sun_shadows: true,
             water_fx: true,
             shadows_enabled: true,
+            hdr_output: false,
             weather_mode: 0,
             dof_strength: 0.48,
             bloom_intensity: 0.28,
@@ -254,7 +256,7 @@ impl Default for ModernSettings {
 
 pub fn format_modern_settings(s: &ModernSettings) -> String {
     format!(
-        "sfx_vol={}\nmusic_vol={}\nreverb_pct={}\nzoom={:.3}\nshader_mode={}\naction_keys={}\nsprites_enabled={}\nshow_fps={}\nview_scale={:.3}\nshow_minimap={}\nrtgi_enabled={}\nsun_shadows={}\nwater_fx={}\nshadows_enabled={}\nweather_mode={}\ndof_strength={:.3}\nbloom_intensity={:.3}\ncas_sharpness={:.3}\n",
+        "sfx_vol={}\nmusic_vol={}\nreverb_pct={}\nzoom={:.3}\nshader_mode={}\naction_keys={}\nsprites_enabled={}\nshow_fps={}\nview_scale={:.3}\nshow_minimap={}\nrtgi_enabled={}\nsun_shadows={}\nwater_fx={}\nshadows_enabled={}\nhdr_output={}\nweather_mode={}\ndof_strength={:.3}\nbloom_intensity={:.3}\ncas_sharpness={:.3}\n",
         s.sfx_vol.clamp(0, 100),
         s.music_vol.clamp(0, 100),
         s.reverb_pct.clamp(0, 100),
@@ -269,6 +271,7 @@ pub fn format_modern_settings(s: &ModernSettings) -> String {
         if s.sun_shadows { 1 } else { 0 },
         if s.water_fx { 1 } else { 0 },
         if s.shadows_enabled { 1 } else { 0 },
+        if s.hdr_output { 1 } else { 0 },
         s.weather_mode.min(3),
         s.dof_strength.clamp(0.0, 1.0),
         s.bloom_intensity.clamp(0.0, 1.0),
@@ -338,6 +341,7 @@ pub fn parse_modern_settings(text: &str) -> ModernSettings {
             "sun_shadows" => s.sun_shadows = v != "0",
             "water_fx" => s.water_fx = v != "0",
             "shadows_enabled" => s.shadows_enabled = v != "0",
+            "hdr_output" => s.hdr_output = v != "0",
             "weather_mode" => {
                 if let Ok(n) = v.parse::<u32>() {
                     s.weather_mode = n.min(3);
@@ -436,6 +440,7 @@ mod tests {
             sun_shadows: true,
             water_fx: false,
             shadows_enabled: true,
+            hdr_output: true,
             weather_mode: 2,
             dof_strength: 0.25,
             bloom_intensity: 0.40,

@@ -63,9 +63,8 @@ impl WgpuRenderer {
                 *f == wgpu::TextureFormat::Bgra8Unorm || *f == wgpu::TextureFormat::Rgba8Unorm
             })
             .unwrap_or(caps.formats[0]);
-        let hdr_format_opt = caps.formats.iter().copied().find(|f| {
-            *f == wgpu::TextureFormat::Rgba16Float || *f == wgpu::TextureFormat::Rgb10a2Unorm
-        });
+        let hdr_format_opt =
+            caps.formats.iter().copied().find(|f| *f == wgpu::TextureFormat::Rgba16Float);
         let swap_format = sdr_format;
 
         let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
@@ -1140,7 +1139,7 @@ impl WgpuRenderer {
         }
     }
 
-    pub(super) fn apply_hdr_swapchain(&mut self) {
+    pub(crate) fn apply_hdr_swapchain(&mut self) {
         let target_fmt = if self.tuning.hdr_output {
             self.hdr_format_opt.unwrap_or(self.sdr_format)
         } else {

@@ -1512,10 +1512,12 @@ pub fn hd_apply_modern_settings(s: &util::ModernSettings) {
             r.tuning.sun_shadows = s.sun_shadows;
             r.tuning.water_fx = s.water_fx;
             r.tuning.shadows_enabled = s.shadows_enabled;
+            r.tuning.hdr_output = s.hdr_output;
             r.tuning.weather_mode = s.weather_mode;
             r.tuning.dof_strength = s.dof_strength;
             r.tuning.bloom_intensity = s.bloom_intensity;
             r.tuning.cas_sharpness = s.cas_sharpness;
+            r.apply_hdr_swapchain();
         }
     }
 }
@@ -1528,6 +1530,7 @@ pub fn hd_collect_modern_settings(s: &mut util::ModernSettings) {
             s.sun_shadows = r.tuning.sun_shadows;
             s.water_fx = r.tuning.water_fx;
             s.shadows_enabled = r.tuning.shadows_enabled;
+            s.hdr_output = r.tuning.hdr_output;
             s.weather_mode = r.tuning.weather_mode;
             s.dof_strength = r.tuning.dof_strength;
             s.bloom_intensity = r.tuning.bloom_intensity;

@@ -1403,21 +1403,49 @@ fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
     return clamp(min(x, compressed), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-// Wide-headroom HDR curve (preserves bright spell/crystal highlights above 1.0 on HDR displays)
+// Exact IEC 61966-2-1 sRGB EOTF for a single [0, 1] channel.
+fn srgb_to_linear_channel(c: f32) -> f32 {
+    if (c <= 0.04045) {
+        return c / 12.92;
+    }
+    return pow((c + 0.055) / 1.055, 2.4);
+}
+
+// Convert gamma-encoded sRGB scene/UI color (with >1.0 emissive highlights) to linear scRGB
+// (Rgba16Float where 1.0 = 80 nits):
+//   - [0..1] maps to 0..200 nits (paper_white = 2.5) with deep blacks and faithful SDR contrast
+//   - >1.0 emissive highlights (torches, fireballs, lightning, bloom) boost smoothly to ~550 nits
+fn srgb_to_linear_scrgb(x: vec3<f32>) -> vec3<f32> {
+    let base = clamp(x, vec3<f32>(0.0), vec3<f32>(1.0));
+    let lin_base = vec3<f32>(
+        srgb_to_linear_channel(base.r),
+        srgb_to_linear_channel(base.g),
+        srgb_to_linear_channel(base.b),
+    );
+    let over = max(x - vec3<f32>(1.0), vec3<f32>(0.0));
+    let paper_white = 2.5;
+    let hdr_boost = (over * 4.5) / (vec3<f32>(1.0) + over * 0.8);
+    return lin_base * paper_white + hdr_boost;
+}
+
+// Wide-headroom HDR curve (preserves bright spell/crystal highlights above 1.0 before scRGB output)
 fn hdr_filmic(x: vec3<f32>) -> vec3<f32> {
-    let knee = vec3<f32>(1.15);
-    let headroom = vec3<f32>(0.85);
+    let knee = vec3<f32>(1.05);
+    let headroom = vec3<f32>(1.45);
     let over = max(x - knee, vec3<f32>(0.0));
     let compressed = knee + (over * headroom) / (headroom + over);
-    return max(min(x, compressed), vec3<f32>(0.0));
+    return srgb_to_linear_scrgb(max(min(x, compressed), vec3<f32>(0.0)));
 }
 
 @fragment
 fn fs_composite(in: FsOut) -> @location(0) vec4<f32> {
     // Debug View 5: Inspect 4-Level Dual-Kawase Bloom Pyramid directly
     if (i32(params.extra_flags.y + 0.5) == 5) {
-        let bloom_dbg = textureSample(t_bloom, s_linear, in.uv).rgb;
-        return vec4<f32>(aces_filmic(bloom_dbg * 1.4), 1.0);
+        let bloom_dbg = textureSample(t_bloom, s_linear, in.uv).rgb * 1.4;
+        if (params.extra_flags.z > 0.5) {
+            return vec4<f32>(hdr_filmic(bloom_dbg), 1.0);
+        }
+        return vec4<f32>(aces_filmic(bloom_dbg), 1.0);
     }
 
     let ts = params.texel_size;

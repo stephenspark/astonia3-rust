@@ -21,6 +21,7 @@ impl WgpuRenderer {
         s.sun_shadows = self.tuning.sun_shadows;
         s.water_fx = self.tuning.water_fx;
         s.shadows_enabled = self.tuning.shadows_enabled;
+        s.hdr_output = self.tuning.hdr_output;
         s.weather_mode = self.tuning.weather_mode;
         s.dof_strength = self.tuning.dof_strength;
         s.bloom_intensity = self.tuning.bloom_intensity;
