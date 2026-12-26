@@ -154,6 +154,7 @@ pub fn sv_mirror(buf: &[u8]) -> Option<usize> {
         s.mirror = m;
         s.newmirror = m;
     });
+    POPUP_STATE.with_borrow_mut(|p| p.teleporter = 0);
     if m > 0 {
         sound_set_area_music(m);
     }
@@ -253,7 +254,16 @@ pub fn sv_concnt(buf: &[u8]) -> Option<usize> {
         crate::log_note!("illegal nr {nr} in sv_concnt!");
         return None;
     }
-    CON.with_borrow_mut(|c| c.cnt = nr as i32);
+    if nr > 0 {
+        crate::hd_close_info_card();
+    }
+    CON.with_borrow_mut(|c| {
+        c.cnt = nr as i32;
+        if nr == 0 {
+            c.kind = 0;
+            c.cprice = 0;
+        }
+    });
     Some(2)
 }
 
@@ -477,7 +487,18 @@ pub fn sv_teleport(buf: &[u8]) -> Option<usize> {
             *slot = if (byte & bit) != 0 { 1 } else { 0 };
         }
     });
-    POPUP_STATE.with_borrow_mut(|p| p.teleporter = 1);
+    crate::hd_close_info_card();
+    crate::hd_close_zone_map();
+    crate::with_render_cfg(|c| c.drawer_mode = 0);
+    with_gui_panel(|p| {
+        p.display_help = 0;
+        p.display_quest = 0;
+    });
+    POPUP_STATE.with_borrow_mut(|p| {
+        p.show_color = 0;
+        p.show_tutor = 0;
+        p.teleporter = 1;
+    });
     SYNC.with_borrow_mut(|s| s.newmirror = s.mirror);
     Some(13)
 }

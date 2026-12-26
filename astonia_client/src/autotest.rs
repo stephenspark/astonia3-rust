@@ -29,18 +29,36 @@ use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::app::APP;
+use crate::display::window::{dd_logical_to_window, view};
+use crate::gui::event_loop::{
+    handle_char, handle_key_down, handle_mouse_button, handle_mouse_move, handle_mouse_wheel,
+    handle_resize,
+};
+use crate::gui::layout::gui_get_modern_drawer_rects;
+use crate::gui::math::mtos;
+use crate::gui::state::{gui_panel, sel, set_cmd_states};
 use crate::net::protocol::{
     cmd_getquestlog, cmd_give, cmd_kill, cmd_move, cmd_raise, cmd_some_spell, cmd_swap, cmd_take,
     cmd_text, cmd_use, cmd_use_inv, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL,
     CL_MAGICSHIELD, CL_WARCRY,
 };
 use crate::net::server_map::{DIST, MAPDX, MAPDY};
-use crate::net::{player_state, NET, SYNC, WORLD};
+use crate::net::{player_state, CON, NET, SYNC, WORLD};
+use crate::platform::{
+    VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_F10, VK_F11, VK_F12, VK_F2, VK_F3,
+    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_HOME, VK_INSERT, VK_LEFT, VK_NEXT, VK_PRIOR,
+    VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP,
+};
 use crate::{render_cfg, with_render_cfg};
+
+static FORCE_SHIFT: AtomicBool = AtomicBool::new(false);
+static FORCE_CTRL: AtomicBool = AtomicBool::new(false);
+static FORCE_ALT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, PartialEq)]
 enum Step {
@@ -61,8 +79,21 @@ enum Step {
     Help(i32),
     Quest(i32),
     GetQuestLog,
+    Shift(bool),
     Alt(bool),
     Ctrl(bool),
+    Mouse(i32, i32),
+    Click(i32, i32),
+    RClick(i32, i32),
+    LDown(i32, i32),
+    LUp(i32, i32),
+    RDown(i32, i32),
+    RUp(i32, i32),
+    Drag(i32, i32, i32, i32),
+    Wheel(i32, i32, i32),
+    Key(i32),
+    TypeText(String),
+    Resize(i32, i32),
     Trace(u64),
     Popup(String),
     Hover(String),
@@ -79,8 +110,6 @@ struct AutoTestState {
     steps: VecDeque<Step>,
     wait_until: Option<Instant>,
     logged_in_seen: bool,
-    force_alt: bool,
-    force_ctrl: bool,
     trace_until: Option<Instant>,
     trace_lines: Vec<String>,
     listener: Option<TcpListener>,
@@ -97,8 +126,6 @@ impl AutoTestState {
             steps: VecDeque::new(),
             wait_until: None,
             logged_in_seen: false,
-            force_alt: false,
-            force_ctrl: false,
             trace_until: None,
             trace_lines: Vec::new(),
             listener: None,
@@ -222,6 +249,11 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
                 }
             }
             "getquestlog" => out.push_back(Step::GetQuestLog),
+            "shift" => {
+                if let Ok(v) = rest.parse::<i32>() {
+                    out.push_back(Step::Shift(v != 0));
+                }
+            }
             "alt" => {
                 if let Ok(v) = rest.parse::<i32>() {
                     out.push_back(Step::Alt(v != 0));
@@ -230,6 +262,111 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
             "ctrl" => {
                 if let Ok(v) = rest.parse::<i32>() {
                     out.push_back(Step::Ctrl(v != 0));
+                }
+            }
+            "mouse" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Mouse(x, y));
+                }
+            }
+            "click" | "lclick" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Click(x, y));
+                }
+            }
+            "rclick" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::RClick(x, y));
+                }
+            }
+            "ldown" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::LDown(x, y));
+                }
+            }
+            "lup" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::LUp(x, y));
+                }
+            }
+            "rdown" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::RDown(x, y));
+                }
+            }
+            "rup" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::RUp(x, y));
+                }
+            }
+            "drag" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x1), Some(y1), Some(x2), Some(y2)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Drag(x1, y1, x2, y2));
+                }
+            }
+            "wheel" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(x), Some(y), Some(d)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Wheel(x, y, d));
+                }
+            }
+            "key" => {
+                if let Some(vk) = parse_key_name(rest) {
+                    out.push_back(Step::Key(vk));
+                } else {
+                    log_line(&format!("autotest: unknown key '{rest}'"));
+                }
+            }
+            "type" => {
+                if !rest.is_empty() {
+                    out.push_back(Step::TypeText(rest.to_string()));
+                }
+            }
+            "resize" => {
+                let mut coords = rest.split_whitespace();
+                if let (Some(w), Some(h)) = (
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                    coords.next().and_then(|s| s.parse::<i32>().ok()),
+                ) {
+                    out.push_back(Step::Resize(w.max(320), h.max(240)));
                 }
             }
             "trace" => {
@@ -272,9 +409,16 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
     out
 }
 
+fn log_path() -> String {
+    std::env::var("MOAC_AUTOTEST_LOG")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "autotest.log".to_string())
+}
+
 fn log_line(msg: &str) {
     println!("{msg}");
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("autotest.log") {
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(log_path()) {
         let _ = writeln!(f, "{msg}");
     }
 }
@@ -290,13 +434,14 @@ pub fn init_from_env() {
     st.hidden = std::env::var("MOAC_HIDDEN")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let lp = log_path();
     let mut cleared_log = false;
     if let Ok(spec) = std::env::var("MOAC_AUTOTEST") {
         let steps = parse_script(&spec);
         if !steps.is_empty() {
             st.enabled = true;
             st.steps = steps;
-            let _ = std::fs::remove_file("autotest.log");
+            let _ = std::fs::remove_file(&lp);
             cleared_log = true;
             log_line(&format!("autotest: loaded {} steps (hidden={})", st.steps.len(), st.hidden));
         }
@@ -305,7 +450,7 @@ pub fn init_from_env() {
         let trimmed = addr.trim();
         if !trimmed.is_empty() {
             if !cleared_log {
-                let _ = std::fs::remove_file("autotest.log");
+                let _ = std::fs::remove_file(&lp);
             }
             match TcpListener::bind(trimmed) {
                 Ok(listener) => {
@@ -336,12 +481,84 @@ pub fn is_hidden() -> bool {
     state().lock().map(|st| st.hidden).unwrap_or(false)
 }
 
+pub fn force_shift() -> bool {
+    FORCE_SHIFT.load(Ordering::Relaxed)
+}
+
 pub fn force_alt() -> bool {
-    state().lock().map(|st| st.enabled && st.force_alt).unwrap_or(false)
+    FORCE_ALT.load(Ordering::Relaxed)
 }
 
 pub fn force_ctrl() -> bool {
-    state().lock().map(|st| st.enabled && st.force_ctrl).unwrap_or(false)
+    FORCE_CTRL.load(Ordering::Relaxed)
+}
+
+fn parse_key_name(raw: &str) -> Option<i32> {
+    let k = raw.trim().to_ascii_lowercase();
+    match k.as_str() {
+        "esc" | "escape" => Some(VK_ESCAPE),
+        "tab" => Some(VK_TAB),
+        "enter" | "return" => Some(VK_RETURN),
+        "space" => Some(VK_SPACE),
+        "backspace" | "bs" => Some(VK_BACK),
+        "delete" | "del" => Some(VK_DELETE),
+        "home" => Some(VK_HOME),
+        "end" => Some(VK_END),
+        "ins" | "insert" => Some(VK_INSERT),
+        "left" => Some(VK_LEFT),
+        "right" => Some(VK_RIGHT),
+        "up" => Some(VK_UP),
+        "down" => Some(VK_DOWN),
+        "pgup" | "pageup" => Some(VK_PRIOR),
+        "pgdn" | "pagedown" => Some(VK_NEXT),
+        "f1" => Some(VK_F1),
+        "f2" => Some(VK_F2),
+        "f3" => Some(VK_F3),
+        "f4" => Some(VK_F4),
+        "f5" => Some(VK_F5),
+        "f6" => Some(VK_F6),
+        "f7" => Some(VK_F7),
+        "f8" => Some(VK_F8),
+        "f9" => Some(VK_F9),
+        "f10" => Some(VK_F10),
+        "f11" => Some(VK_F11),
+        "f12" => Some(VK_F12),
+        _ => {
+            if k.len() == 1 {
+                let b = k.as_bytes()[0];
+                if b.is_ascii_lowercase() {
+                    return Some((b - b'a' + b'A') as i32);
+                }
+                if b.is_ascii_digit() {
+                    return Some(b as i32);
+                }
+            }
+            k.parse::<i32>().ok()
+        }
+    }
+}
+
+fn synthetic_mouse_move_logical(lx: i32, ly: i32) {
+    let (mut sx, mut sy) = (lx, ly);
+    dd_logical_to_window(lx, ly, &mut sx, &mut sy);
+    handle_mouse_move(sx, sy);
+    unsafe {
+        set_cmd_states();
+    }
+}
+
+fn project_tile_logical(mx: i32, my: i32, y_lift: f32) -> (i32, i32) {
+    let (mut scrx, mut scry) = (0, 0);
+    mtos(mx, my, &mut scrx, &mut scry);
+    let v = view();
+    let z = render_cfg().zoom;
+    let bx = (scrx + v.x_offset) as f32;
+    let by = (scry + v.y_offset) as f32 - y_lift;
+    let px = 400.0 + v.x_offset as f32;
+    let py = 270.0 + v.y_offset as f32 * 0.5;
+    let lx = (px + (bx - px) * z).round() as i32;
+    let ly = (py + (by - py) * z).round() as i32;
+    (lx, ly)
 }
 
 pub fn record_cam_sample(
@@ -457,8 +674,9 @@ pub(crate) fn build_state_json() -> String {
                         } else {
                             (String::new(), 0, 0)
                         };
+                        let (lx, ly) = project_tile_logical(mx as i32, my as i32, 18.0);
                         vis_chars.push(format!(
-                            "{{\"cn\":{},\"x\":{wx},\"y\":{wy},\"name\":\"{}\",\"sprite\":{},\"level\":{level},\"hp_pct\":{},\"pk_status\":{pk_status}}}",
+                            "{{\"cn\":{},\"x\":{wx},\"y\":{wy},\"lx\":{lx},\"ly\":{ly},\"name\":\"{}\",\"sprite\":{},\"level\":{level},\"hp_pct\":{},\"pk_status\":{pk_status}}}",
                             cell.cn,
                             json_escape(&name),
                             cell.csprite,
@@ -469,8 +687,9 @@ pub(crate) fn build_state_json() -> String {
                         && (wx - ps.originx).abs() <= 25
                         && (wy - ps.originy).abs() <= 25
                     {
+                        let (lx, ly) = project_tile_logical(mx as i32, my as i32, 4.0);
                         vis_items.push(format!(
-                            "{{\"x\":{wx},\"y\":{wy},\"sprite\":{},\"flags\":{}}}",
+                            "{{\"x\":{wx},\"y\":{wy},\"lx\":{lx},\"ly\":{ly},\"sprite\":{},\"flags\":{}}}",
                             cell.isprite, cell.flags
                         ));
                     }
@@ -487,10 +706,53 @@ pub(crate) fn build_state_json() -> String {
         })
         .collect();
 
+    let vinfo = view();
+    let rc = render_cfg();
+    let gp = gui_panel();
+    let sl = sel();
+    let (con_kind, con_cnt) = CON.with_borrow(|c| (c.kind, c.cnt));
+    let kicked_out = NET.with_borrow(|n| n.kicked_out);
+    let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
+    let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
+    let (mut sx0, mut sy0, mut sx1, mut sy1) = (0, 0, 0, 0);
+    gui_get_modern_drawer_rects(
+        &mut bx0, &mut by0, &mut bx1, &mut by1, &mut cx0, &mut cy0, &mut cx1, &mut cy1, &mut sx0,
+        &mut sy0, &mut sx1, &mut sy1,
+    );
+    let xo = vinfo.x_offset;
+    let yo = vinfo.y_offset;
+
     format!(
-        "{{\"in_game\":{in_game},\"sockstate\":{sockstate},\"area\":{area},\"mirror\":{mirror},\"change_area\":{change_area},\"tick\":{tick},\"tickrate\":{tickrate},\"x\":{},\"y\":{},\"zoom\":{z:.2},\"hp\":{},\"mana\":{},\"endurance\":{},\"lifeshield\":{},\"rage\":{},\"exp\":{},\"exp_used\":{},\"mil_exp\":{},\"gold\":{},\"citem\":{{\"sprite\":{},\"flags\":{}}},\"inventory\":[{}],\"questlog\":[{qlog}],\"visible_chars\":[{}],\"visible_items\":[{}],\"chat\":[{}]}}",
+        "{{\"in_game\":{in_game},\"sockstate\":{sockstate},\"kicked_out\":{kicked_out},\"area\":{area},\"mirror\":{mirror},\"change_area\":{change_area},\"tick\":{tick},\"tickrate\":{tickrate},\"x\":{},\"y\":{},\"zoom\":{z:.2},\"view\":{{\"xres\":{},\"yres\":{},\"x_offset\":{xo},\"y_offset\":{yo}}},\"ui\":{{\"drawer_mode\":{},\"show_overlay\":{},\"display_help\":{},\"display_quest\":{},\"show_look\":{},\"chat_focused\":{},\"con_kind\":{con_kind},\"con_cnt\":{con_cnt},\"capbut\":{},\"butsel\":{},\"lcmd\":{},\"rcmd\":{},\"invoff\":{},\"conoff\":{},\"skloff\":{}}},\"drawer_rects\":{{\"bag\":[{},{},{},{}],\"con\":[{},{},{},{}],\"skl\":[{},{},{},{}]}},\"hp\":{},\"mana\":{},\"endurance\":{},\"lifeshield\":{},\"rage\":{},\"exp\":{},\"exp_used\":{},\"mil_exp\":{},\"gold\":{},\"citem\":{{\"sprite\":{},\"flags\":{}}},\"inventory\":[{}],\"questlog\":[{qlog}],\"visible_chars\":[{}],\"visible_items\":[{}],\"chat\":[{}]}}",
         ps.originx,
         ps.originy,
+        vinfo.XRES,
+        vinfo.YRES,
+        rc.drawer_mode,
+        rc.show_overlay,
+        gp.display_help,
+        gp.display_quest,
+        gp.show_look,
+        rc.chat_focused,
+        sl.capbut,
+        sl.butsel,
+        sl.lcmd,
+        sl.rcmd,
+        gp.invoff,
+        gp.conoff,
+        gp.skloff,
+        bx0 + xo,
+        by0 + yo,
+        bx1 + xo,
+        by1 + yo,
+        cx0 + xo,
+        cy0 + yo,
+        cx1 + xo,
+        cy1 + yo,
+        sx0 + xo,
+        sy0 + yo,
+        sx1 + xo,
+        sy1 + yo,
         v.hp,
         v.mana,
         v.endurance,
@@ -573,36 +835,48 @@ fn poll_control_channel(st: &mut AutoTestState) {
 }
 
 pub fn tick() {
-    let Ok(mut st) = state().lock() else {
-        return;
-    };
-    if !st.enabled || APP.with_borrow(|app| app.quit != 0) {
-        return;
-    }
-    poll_control_channel(&mut st);
-    // Wait until the client is in-game (or cleanly disconnected/kicked) before executing steps.
-    if NET.with_borrow(|n| n.sockstate != 4 && n.kicked_out == 0) {
-        return;
-    }
-    if !st.logged_in_seen {
-        st.logged_in_seen = true;
-        let ox = player_state().originx;
-        let oy = player_state().originy;
-        let z = render_cfg().zoom;
-        log_line(&format!("autotest: in-game at ({ox}, {oy}) zoom={z:.2}"));
-    }
-
-    if let Some(until) = st.wait_until {
-        if Instant::now() < until {
+    {
+        let Ok(mut st) = state().lock() else {
+            return;
+        };
+        if !st.enabled || APP.with_borrow(|app| app.quit != 0) {
             return;
         }
-        st.wait_until = None;
+        poll_control_channel(&mut st);
+        // Wait until the client is in-game (or cleanly disconnected/kicked) before executing steps.
+        if NET.with_borrow(|n| n.sockstate != 4 && n.kicked_out == 0) {
+            return;
+        }
+        if !st.logged_in_seen {
+            st.logged_in_seen = true;
+            let ox = player_state().originx;
+            let oy = player_state().originy;
+            let z = render_cfg().zoom;
+            log_line(&format!("autotest: in-game at ({ox}, {oy}) zoom={z:.2}"));
+        }
+        if let Some(until) = st.wait_until {
+            if Instant::now() < until {
+                return;
+            }
+            st.wait_until = None;
+        }
     }
 
-    while let Some(step) = st.steps.pop_front() {
+    loop {
+        let step = {
+            let Ok(mut st) = state().lock() else {
+                return;
+            };
+            st.steps.pop_front()
+        };
+        let Some(step) = step else {
+            return;
+        };
         match step {
             Step::Wait(ms) => {
-                st.wait_until = Some(Instant::now() + Duration::from_millis(ms));
+                if let Ok(mut st) = state().lock() {
+                    st.wait_until = Some(Instant::now() + Duration::from_millis(ms));
+                }
                 return;
             }
             Step::Move(dx, dy) => {
@@ -659,7 +933,9 @@ pub fn tick() {
                 log_line(&format!("autotest: shot {path}"));
                 crate::hd_request_screenshot(&path);
                 // Wait one frame for present() to flush the PNG before quitting/moving on.
-                st.wait_until = Some(Instant::now() + Duration::from_millis(120));
+                if let Ok(mut st) = state().lock() {
+                    st.wait_until = Some(Instant::now() + Duration::from_millis(120));
+                }
                 return;
             }
             Step::Stats => {
@@ -702,17 +978,113 @@ pub fn tick() {
                 cmd_getquestlog();
                 log_line("autotest: getquestlog");
             }
+            Step::Shift(on) => {
+                FORCE_SHIFT.store(on, Ordering::Relaxed);
+                log_line(&format!("autotest: shift {on}"));
+            }
             Step::Alt(on) => {
-                st.force_alt = on;
+                FORCE_ALT.store(on, Ordering::Relaxed);
                 log_line(&format!("autotest: alt {on}"));
             }
             Step::Ctrl(on) => {
-                st.force_ctrl = on;
+                FORCE_CTRL.store(on, Ordering::Relaxed);
                 log_line(&format!("autotest: ctrl {on}"));
             }
+            Step::Mouse(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                log_line(&format!("autotest: mouse ({lx}, {ly})"));
+            }
+            Step::Click(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(0, true);
+                unsafe {
+                    set_cmd_states();
+                }
+                handle_mouse_button(0, false);
+                log_line(&format!("autotest: click ({lx}, {ly})"));
+            }
+            Step::RClick(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(1, true);
+                unsafe {
+                    set_cmd_states();
+                }
+                handle_mouse_button(1, false);
+                log_line(&format!("autotest: rclick ({lx}, {ly})"));
+            }
+            Step::LDown(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(0, true);
+                log_line(&format!("autotest: ldown ({lx}, {ly})"));
+            }
+            Step::LUp(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(0, false);
+                log_line(&format!("autotest: lup ({lx}, {ly})"));
+            }
+            Step::RDown(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(1, true);
+                log_line(&format!("autotest: rdown ({lx}, {ly})"));
+            }
+            Step::RUp(lx, ly) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_button(1, false);
+                log_line(&format!("autotest: rup ({lx}, {ly})"));
+            }
+            Step::Drag(x1, y1, x2, y2) => {
+                synthetic_mouse_move_logical(x1, y1);
+                handle_mouse_button(0, true);
+                let steps = 5i32;
+                if sel().capbut != -1 {
+                    let ax = view().XRES / 2;
+                    let ay = view().YRES / 2;
+                    let mut acc_x = 0;
+                    let mut acc_y = 0;
+                    for i in 1..=steps {
+                        let tx = (x2 - x1) * i / steps;
+                        let ty = (y2 - y1) * i / steps;
+                        let dx = tx - acc_x;
+                        let dy = ty - acc_y;
+                        acc_x = tx;
+                        acc_y = ty;
+                        synthetic_mouse_move_logical(ax + dx, ay + dy);
+                    }
+                } else {
+                    for i in 1..=steps {
+                        let mx = x1 + (x2 - x1) * i / steps;
+                        let my = y1 + (y2 - y1) * i / steps;
+                        synthetic_mouse_move_logical(mx, my);
+                    }
+                }
+                handle_mouse_button(0, false);
+                log_line(&format!("autotest: drag ({x1}, {y1}) -> ({x2}, {y2})"));
+            }
+            Step::Wheel(lx, ly, delta) => {
+                synthetic_mouse_move_logical(lx, ly);
+                handle_mouse_wheel(delta);
+                log_line(&format!("autotest: wheel ({lx}, {ly}) {delta}"));
+            }
+            Step::Key(vk) => {
+                handle_key_down(vk);
+                log_line(&format!("autotest: key {vk}"));
+            }
+            Step::TypeText(ref txt) => {
+                for ch in txt.chars() {
+                    handle_char(ch);
+                }
+                log_line(&format!("autotest: type {txt}"));
+            }
+            Step::Resize(w, h) => {
+                crate::platform::set_inner_size(w, h);
+                handle_resize(w, h);
+                log_line(&format!("autotest: resize {w}x{h}"));
+            }
             Step::Trace(ms) => {
-                st.trace_lines.clear();
-                st.trace_until = Some(Instant::now() + Duration::from_millis(ms));
+                if let Ok(mut st) = state().lock() {
+                    st.trace_lines.clear();
+                    st.trace_until = Some(Instant::now() + Duration::from_millis(ms));
+                }
                 log_line(&format!("autotest: trace {ms}ms"));
             }
             Step::Popup(kind) => {
@@ -764,6 +1136,7 @@ pub fn tick() {
                                 w.quest[1].bits = 2 | (2 << 6); // Done, 2 done (Re-Open)
                                 w.quest[2].bits = 1 | (2 << 6); // Done, 1 done
                             });
+                            with_render_cfg(|c| c.drawer_mode = 0);
                             crate::gui::state::with_gui_panel(|p| {
                                 p.display_help = 0;
                                 p.display_quest = 1;
@@ -828,8 +1201,14 @@ pub fn tick() {
                 let tx = player_state().originx + dx;
                 let ty = player_state().originy + dy;
                 match spell.as_str() {
-                    "bless" => cmd_some_spell(CL_BLESS as i32, 0, 0, 0),
-                    "heal" => cmd_some_spell(CL_HEAL as i32, 0, 0, 0),
+                    "bless" => {
+                        let cn = if dx != 0 || dy != 0 { world_cn_at(tx, ty) } else { 0 };
+                        cmd_some_spell(CL_BLESS as i32, 0, 0, cn);
+                    }
+                    "heal" => {
+                        let cn = if dx != 0 || dy != 0 { world_cn_at(tx, ty) } else { 0 };
+                        cmd_some_spell(CL_HEAL as i32, 0, 0, cn);
+                    }
                     "shield" | "magicshield" => cmd_some_spell(CL_MAGICSHIELD as i32, 0, 0, 0),
                     "fireball" | "fire" => cmd_some_spell(CL_FIREBALL as i32, tx, ty, 0),
                     "freeze" => cmd_some_spell(CL_FREEZE as i32, 0, 0, 0),

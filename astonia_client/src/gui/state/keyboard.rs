@@ -20,6 +20,13 @@ pub fn insert_text() {
 pub fn gui_keyproc(mut wparam: i32) -> bool {
     match wparam {
         VK_ESCAPE => {
+            // Release any active scrollbar/gold drag capture before closing UI so the OS cursor
+            // can never remain hidden and warped to screen center.
+            if sel().capbut != -1 {
+                with_sel(|s| s.capbut = -1);
+                with_input(|i| i.vk_lbut = 0);
+                platform::set_cursor_visible(true);
+            }
             if crate::render_cfg().chat_focused != 0 {
                 crate::gui::cmd::CMD_STATE.with_borrow_mut(|c| {
                     c.cmdline[0] = 0;
@@ -66,6 +73,14 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
                     p.display_quest = 0;
                 });
                 return true;
+            }
+            let had_con = CON.with_borrow(|c| c.cnt > 0);
+            if had_con {
+                CON.with_borrow_mut(|c| {
+                    c.cnt = 0;
+                    c.kind = 0;
+                    c.cprice = 0;
+                });
             }
             cmd_stop();
             with_gui_panel(|p| {
@@ -127,32 +142,6 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
         }
         VK_F8 => {
             with_gui_cfg(|c| c.nocut ^= 1);
-            true
-        }
-        VK_F9 => {
-            with_gui_panel(|p| {
-                if p.display_quest != 0 {
-                    p.display_quest = 0;
-                } else {
-                    p.display_help = 0;
-                    p.display_quest = 1;
-                }
-            });
-            true
-        }
-        VK_F11 => {
-            with_gui_panel(|p| {
-                if p.display_help != 0 {
-                    p.display_help = 0;
-                } else {
-                    p.display_quest = 0;
-                    p.display_help = 1;
-                }
-            });
-            true
-        }
-        VK_F12 => {
-            APP.with_borrow_mut(|app| app.quit = 1);
             true
         }
         VK_RETURN => {

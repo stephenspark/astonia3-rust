@@ -101,7 +101,9 @@ pub fn dd_clear_text() {
         }
         ts.textnextline = 0;
         ts.textdisplayline = 0;
-        ts.textdisplay_dy = 0;
+        if ts.textdisplay_dy <= 0 {
+            ts.textdisplay_dy = 10;
+        }
         ts.chat_gen = ts.chat_gen.wrapping_add(1);
         ts.last_synced_gen = 0;
     });
@@ -826,9 +828,11 @@ pub fn dd_add_text_bytes(bytes: &[u8]) {
                     ts.text_vec[pos] = CLetter { c: ch as i8, color, link };
                     pos += 1;
                 }
-                ts.text_vec[pos] = CLetter { c: 32, color, link };
-                x += (*tf.add(32)).dim as i32;
-                pos += 1;
+                if *p == b' ' || *p == 0 {
+                    ts.text_vec[pos] = CLetter { c: 32, color, link };
+                    x += (*tf.add(32)).dim as i32;
+                    pos += 1;
+                }
             });
         }
 

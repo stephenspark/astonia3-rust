@@ -149,16 +149,34 @@ pub fn exec_cmd(cmd: i32, a: i32) {
         CMD_ITM_LOOK => cmd_look_item(wx(sel().itmsel), wy(sel().itmsel)),
         CMD_CHR_LOOK => cmd_look_char(cells_cn(sel().chrsel)),
         CMD_INV_LOOK => {
-            crate::gui::tooltip::mark_manual_look();
-            cmd_look_inv(sel().invsel);
+            let slot = sel().invsel;
+            if slot >= 0
+                && !crate::gui::tooltip::mark_manual_look_for(crate::gui::tooltip::ItemTipKey::Inv(
+                    slot as usize,
+                ))
+            {
+                cmd_look_inv(slot);
+            }
         }
         CMD_WEA_LOOK => {
-            crate::gui::tooltip::mark_manual_look();
-            cmd_look_inv(wt[sel().weasel as usize]);
+            let slot = wt[sel().weasel as usize];
+            if slot >= 0
+                && !crate::gui::tooltip::mark_manual_look_for(crate::gui::tooltip::ItemTipKey::Inv(
+                    slot as usize,
+                ))
+            {
+                cmd_look_inv(slot);
+            }
         }
         CMD_CON_LOOK => {
-            crate::gui::tooltip::mark_manual_look();
-            cmd_look_con(sel().consel);
+            let slot = sel().consel;
+            if slot >= 0
+                && !crate::gui::tooltip::mark_manual_look_for(crate::gui::tooltip::ItemTipKey::Con(
+                    slot as usize,
+                ))
+            {
+                cmd_look_con(slot);
+            }
         }
 
         CMD_MAP_CAST_L => cmd_some_spell(CL_FIREBALL, wx(sel().mapsel), wy(sel().mapsel), 0),
@@ -203,7 +221,12 @@ pub fn exec_cmd(cmd: i32, a: i32) {
         }
 
         CMD_DROP_GOLD => cmd_drop_gold(),
-        CMD_TAKE_GOLD => cmd_take_gold(sel().takegold),
+        CMD_TAKE_GOLD => {
+            let amt = sel().takegold;
+            if amt > 0 {
+                cmd_take_gold(amt);
+            }
+        }
         CMD_JUNK_ITEM => cmd_junk_item(),
 
         CMD_SPEED0 => {
@@ -243,9 +266,13 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             1042 => POPUP_STATE.with_borrow_mut(|p| p.clan_offset = 16 - p.clan_offset),
             64..=100 => {
                 let off = POPUP_STATE.with_borrow(|p| p.clan_offset);
+                POPUP_STATE.with_borrow_mut(|p| p.teleporter = 0);
                 cmd_teleport(sel().telsel + off);
             }
-            ts => cmd_teleport(ts),
+            ts => {
+                POPUP_STATE.with_borrow_mut(|p| p.teleporter = 0);
+                cmd_teleport(ts);
+            }
         },
         CMD_COLOR => cmd_color(sel().colsel),
         CMD_SKL_LOOK => cmd_look_skill(sel().skl_look_sel),

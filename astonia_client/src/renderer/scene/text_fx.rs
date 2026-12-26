@@ -309,6 +309,9 @@ impl WgpuRenderer {
         if text.is_empty() {
             return;
         }
+        if self.popups.is_empty() {
+            self.popups.resize_with(24, Popup::default);
+        }
         let now = crate::util::ticks_ms();
         let mut slot = 0usize;
         let mut oldest = u32::MAX;

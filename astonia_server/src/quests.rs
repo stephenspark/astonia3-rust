@@ -128,6 +128,7 @@ impl QuestCatalog {
     }
 
     /// Evaluate player chat against declarative quests for nearby NPCs.
+    #[cfg(test)]
     pub fn handle_speech(
         &self,
         said: &str,
@@ -137,15 +138,36 @@ impl QuestCatalog {
         npc_near: impl Fn(&str) -> bool,
         progress_lookup: impl Fn(&str) -> (QuestState, u32),
     ) -> Option<QuestOutcome> {
+        self.handle_speech_ranked(
+            said,
+            player_level,
+            flags,
+            rates,
+            |npc| npc_near(npc).then_some(0),
+            progress_lookup,
+        )
+    }
+
+    /// Evaluate player chat against declarative quests, preferring the closest LOS-visible NPC.
+    pub fn handle_speech_ranked(
+        &self,
+        said: &str,
+        player_level: i32,
+        flags: &HashSet<String>,
+        rates: &WorldRates,
+        npc_dist: impl Fn(&str) -> Option<i32>,
+        progress_lookup: impl Fn(&str) -> (QuestState, u32),
+    ) -> Option<QuestOutcome> {
         let lower = said.to_ascii_lowercase();
         let words: Vec<&str> =
             lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
 
+        let mut ranked: Vec<(i32, &QuestDef)> =
+            self.quests.iter().filter_map(|q| npc_dist(&q.npc).map(|d| (d, q))).collect();
+        ranked.sort_by_key(|(d, _)| *d);
+
         // First check active quests matching completion words near that quest's NPC.
-        for q in &self.quests {
-            if !npc_near(&q.npc) {
-                continue;
-            }
+        for &(_, q) in &ranked {
             let (st, prog) = progress_lookup(&q.id);
             if st != QuestState::Active {
                 continue;
@@ -199,10 +221,7 @@ impl QuestCatalog {
         // (e.g. Gwendylon, Guiwynn, Seymour, Sir Jones) never deadlock on an earlier
         // completed quest sharing `"hello"` / `"quest"`.
         let mut already_done_fallback: Option<QuestOutcome> = None;
-        for q in &self.quests {
-            if !npc_near(&q.npc) {
-                continue;
-            }
+        for &(_, q) in &ranked {
             let matches =
                 q.trigger_words.iter().any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
             if !matches || player_level < q.requires_level {

@@ -73,6 +73,10 @@ pub(crate) enum SocialEvent {
     PartyLeave {
         member_cn: u16,
     },
+    PartyKick {
+        leader_cn: u16,
+        target_name: String,
+    },
     PartySay {
         sender_cn: u16,
         msg: String,
@@ -311,6 +315,14 @@ impl ClientSession {
             self.container = OpenContainer::None;
             self.enc.push_concnt(0);
             self.enc.push_contype(0);
+            let is_money = self
+                .char_rec
+                .as_ref()
+                .and_then(|c| c.citem.as_ref())
+                .is_some_and(|it| (it.flags & astonia_proto::IF_MONEY) != 0);
+            if !is_money {
+                self.enc.push_cprice(0);
+            }
         }
     }
 
@@ -490,8 +502,10 @@ pub(crate) fn complete_quest_rewards(
     }
     let _ = store.save_character(ch);
     sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
-    let mut reward_line =
-        format!("\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{gold_awarded} Gold");
+    let mut reward_line = format!(
+        "\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{}",
+        World::format_currency(gold_awarded)
+    );
     if !got_names.is_empty() {
         reward_line.push_str(&format!(", received {}", got_names.join(", ")));
     }
@@ -533,6 +547,24 @@ pub(crate) fn transition_player_zone(
             comp.reposition_for_zone(ch.area_id, ch.x, ch.y, dst_world);
         }
         let _ = store.save_character(ch);
+    }
+    // Re-emit active character buff auras (Bless / Elixir) in the destination zone so HUD pills
+    // and visual effects persist seamlessly across zone transitions.
+    if let Some(dst_world) = zones.zone_mut(target_area) {
+        if let Some((until, bonus)) = sess.bless {
+            dst_world.spawn_char_effect(
+                astonia_proto::CEF_BLESS,
+                &[sess.cn as i32, bonus as i32, until as i32],
+                until,
+            );
+        }
+        if let Some((until, _)) = sess.potion_buff {
+            dst_world.spawn_char_effect(
+                astonia_proto::CEF_POTION,
+                &[sess.cn as i32, until as i32],
+                until,
+            );
+        }
     }
     sess.vp.clear_cells(&mut sess.enc);
     sess.enc.push_mirror(target_area as u32);
@@ -578,9 +610,19 @@ pub(crate) fn respawn_player_at_rest(
     sess.poison = None;
     sess.burn = None;
     sess.frozen_until_tick = 0;
+    sess.bless = None;
+    sess.potion_buff = None;
     sess.rage = 0;
     sess.combat_cooldown = 0;
     sess.duel_opponent = None;
+    let total_buff = sess.bless_bonus();
+    let rates = store.load_rates().unwrap_or_default();
+    if let Some(ch) = sess.char_rec.as_mut() {
+        World::recalc_char_stats(ch, &rates, total_buff);
+        ch.hp = ch.max_hp;
+        ch.mana = ch.max_mana;
+        ch.endurance = ch.max_endurance;
+    }
     if let Some(w) = zones.zone_mut(cur_area) {
         w.clear_player_state(sess.cn);
     }

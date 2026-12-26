@@ -28,8 +28,8 @@ use crate::gui::panels::{
 };
 use crate::gui::popups::{display_color, display_teleport, display_tutor};
 use crate::net::protocol::{
-    cmd_some_spell, cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp, CL_BALL, CL_BLESS,
-    CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE, CL_WARCRY,
+    cmd_combat, cmd_some_spell, cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp, CL_BALL,
+    CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE, CL_WARCRY,
 };
 use crate::net::server_effects::find_cn_ceffect;
 
@@ -150,6 +150,7 @@ pub fn display() {
                 }
             }
             10 => cmd_speed((player_state().pspeed + 1) % 3),
+            18 => cmd_combat((player_state().pcombat + 1) % 3),
             11 => {
                 let mut opened = false;
                 crate::with_render_cfg(|c| {

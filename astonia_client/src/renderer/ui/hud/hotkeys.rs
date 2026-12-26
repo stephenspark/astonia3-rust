@@ -35,10 +35,12 @@ impl WgpuRenderer {
         false
     }
 
-    /// Computes centered clickable spell-slot rects directly above the bottom action bar.
-    pub(in crate::renderer) fn spell_bar_slot_rects(
+    /// Computes clickable spell-slot rects directly above the bottom action bar, shifting left
+    /// if necessary so a docked Container/Shop drawer never overlaps the rightmost spell slot.
+    pub(in crate::renderer) fn spell_bar_slot_rects_clamped(
         action_bar: [f32; 4],
         count: usize,
+        max_right_x: Option<f32>,
     ) -> Vec<[f32; 4]> {
         if count == 0 {
             return Vec::new();
@@ -49,9 +51,33 @@ impl WgpuRenderer {
         let slot_w =
             ((max_total - gap * count.saturating_sub(1) as f32) / count as f32).clamp(36.0, 52.0);
         let total_w = slot_w * count as f32 + gap * count.saturating_sub(1) as f32;
-        let x0 = (action_bar[0] + (action_bar[2] - total_w) * 0.5).floor();
+        let mut x0 = (action_bar[0] + (action_bar[2] - total_w) * 0.5).floor();
+        if let Some(lim) = max_right_x {
+            let max_x0 = (lim - total_w - 8.0).floor();
+            if x0 > max_x0 {
+                x0 = max_x0.max(12.0);
+            }
+        }
         let y0 = (action_bar[1] - 43.0).floor();
         (0..count).map(|i| [x0 + i as f32 * (slot_w + gap), y0, slot_w, slot_h]).collect()
+    }
+
+    #[cfg(test)]
+    pub(in crate::renderer) fn spell_bar_slot_rects(
+        action_bar: [f32; 4],
+        count: usize,
+    ) -> Vec<[f32; 4]> {
+        Self::spell_bar_slot_rects_clamped(action_bar, count, None)
+    }
+
+    fn spell_bar_right_limit(&self) -> Option<f32> {
+        if self.hud_state.con_cnt <= 0 {
+            return None;
+        }
+        let v = crate::display::window::view();
+        let (_, [cx0, _, _, _], _) =
+            crate::gui::layout::compute_modern_drawer_rects(v.XRES, v.YRES, v.x_offset, v.y_offset);
+        Some((cx0 + v.x_offset) as f32)
     }
 
     pub(in crate::renderer) fn spell_bar_bounds(&self) -> Option<[f32; 4]> {
@@ -59,7 +85,11 @@ impl WgpuRenderer {
             return None;
         }
         let (_, _, action_bar, _) = self.modern_hud_rects();
-        let rects = Self::spell_bar_slot_rects(action_bar, self.spell_bar.len());
+        let rects = Self::spell_bar_slot_rects_clamped(
+            action_bar,
+            self.spell_bar.len(),
+            self.spell_bar_right_limit(),
+        );
         let first = rects.first()?;
         let last = rects.last()?;
         Some([first[0] - 4.0, first[1] - 3.0, (last[0] + last[2] - first[0]) + 8.0, first[3] + 6.0])
@@ -70,7 +100,11 @@ impl WgpuRenderer {
             return None;
         }
         let (_, _, action_bar, _) = self.modern_hud_rects();
-        let rects = Self::spell_bar_slot_rects(action_bar, self.spell_bar.len());
+        let rects = Self::spell_bar_slot_rects_clamped(
+            action_bar,
+            self.spell_bar.len(),
+            self.spell_bar_right_limit(),
+        );
         for (i, r) in rects.iter().enumerate() {
             if Self::point_in_rect(lx, ly, *r) {
                 return Some(self.spell_bar[i].opcode);
@@ -88,8 +122,15 @@ impl WgpuRenderer {
         if self.spell_bar.is_empty() {
             return None;
         }
+        if crate::gui::popups::POPUP_STATE.with_borrow(|p| p.teleporter != 0 || p.show_color != 0) {
+            return None;
+        }
         let slots = self.spell_bar.clone();
-        let rects = Self::spell_bar_slot_rects(action_bar, slots.len());
+        let rects = Self::spell_bar_slot_rects_clamped(
+            action_bar,
+            slots.len(),
+            self.spell_bar_right_limit(),
+        );
         if let (Some(first), Some(last)) = (rects.first(), rects.last()) {
             let bx = first[0] - 4.0;
             let by = first[1] - 3.0;

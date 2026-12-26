@@ -395,6 +395,12 @@ fn main() {
             .filter(|s| s.logged_in)
             .filter_map(|s| s.char_rec.as_ref().map(|c| c.account_id))
             .collect();
+        let mut active_positions: HashMap<u16, Vec<(i32, i32)>> = HashMap::new();
+        for s in sessions.iter().filter(|s| s.logged_in) {
+            if let Some(c) = s.char_rec.as_ref() {
+                active_positions.entry(c.area_id).or_default().push((c.x, c.y));
+            }
+        }
         let mut broadcasts: Vec<packets::LocalSpeech> = Vec::new();
         let mut social: Vec<SocialEvent> = Vec::new();
         let mut dead: Vec<usize> = Vec::new();
@@ -594,15 +600,26 @@ fn main() {
                             world.ensure_starter_gear(&mut ch);
                         }
                         World::recalc_char_stats(&mut ch, &rates, sess.bless_bonus());
-                        if ch.hp <= 0 {
+                        if ch.hp <= 0 || ch.hp > ch.max_hp {
                             ch.hp = ch.max_hp;
                         }
+                        // Avoid spawning directly on top of another online player in the same zone.
+                        let occ = active_positions.entry(ch.area_id).or_default();
+                        if occ.contains(&(ch.x, ch.y)) {
+                            if let Some(world) = zones.zone(ch.area_id) {
+                                let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
+                                ch.x = fx;
+                                ch.y = fy;
+                            }
+                        }
+                        occ.push((ch.x, ch.y));
                         sess.auto_loot = ch.auto_loot;
                         if ch.companion_kind > 0 {
-                            let mut comp = crate::companion::CompanionState::summon(
+                            let mut comp = crate::companion::CompanionState::summon_in_world(
                                 &ch,
                                 sess.companion_cn,
                                 ch.companion_kind,
+                                zones.zone(ch.area_id),
                             );
                             comp.stance = ch.companion_stance;
                             sess.companion = Some(comp);
@@ -697,6 +714,28 @@ fn main() {
                     db_worker.save_char_async(ch);
                 }
                 sess.last_save_tick = tick;
+            }
+        }
+
+        // Prevent co-teleported / co-spawned players from stacking on the exact same tile
+        // (client CMap holds a single `cn` per tile, so overlapping players hide each other).
+        {
+            let mut seen_by_zone: HashMap<u16, Vec<(i32, i32)>> = HashMap::new();
+            for sess in sessions.iter_mut() {
+                if !sess.logged_in {
+                    continue;
+                }
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    let occ = seen_by_zone.entry(ch.area_id).or_default();
+                    if occ.contains(&(ch.x, ch.y)) {
+                        if let Some(world) = zones.zone(ch.area_id) {
+                            let (nx, ny) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
+                            ch.x = nx;
+                            ch.y = ny;
+                        }
+                    }
+                    occ.push((ch.x, ch.y));
+                }
             }
         }
 
@@ -816,6 +855,12 @@ fn main() {
                                     false
                                 };
                                 if gave {
+                                    if let Some(fc) = sessions[fi].char_rec.as_ref() {
+                                        let _ = store.save_character(fc);
+                                    }
+                                    if let Some(tc) = sessions[ti].char_rec.as_ref() {
+                                        let _ = store.save_character(tc);
+                                    }
                                     let fname = sessions[fi]
                                         .char_rec
                                         .as_ref()
@@ -1052,6 +1097,43 @@ fn main() {
                         }
                     } else if let Some(m) = sessions.iter_mut().find(|s| s.cn == member_cn) {
                         m.enc.push_text("You are not in a party.");
+                    }
+                }
+                SocialEvent::PartyKick { leader_cn, target_name } => {
+                    let is_leader = sessions
+                        .iter()
+                        .find(|s| s.cn == leader_cn)
+                        .is_some_and(|s| s.party_leader == Some(leader_cn));
+                    if !is_leader {
+                        if let Some(l) = sessions.iter_mut().find(|s| s.cn == leader_cn) {
+                            l.enc.push_text("\u{00B0}c3Only the party leader can kick members.");
+                        }
+                        continue;
+                    }
+                    let target_info = sessions
+                        .iter()
+                        .find(|s| {
+                            s.party_leader == Some(leader_cn)
+                                && s.cn != leader_cn
+                                && s.char_rec
+                                    .as_ref()
+                                    .is_some_and(|c| c.name.eq_ignore_ascii_case(&target_name))
+                        })
+                        .and_then(|s| Some((s.cn, s.char_rec.as_ref()?.name.clone())));
+                    if let Some((tcn, tname)) = target_info {
+                        if let Some(t) = sessions.iter_mut().find(|s| s.cn == tcn) {
+                            t.party_leader = None;
+                            t.enc.push_text("\u{00B0}c3You were removed from the party.");
+                        }
+                        for s in sessions.iter_mut().filter(|s| s.party_leader == Some(leader_cn)) {
+                            s.enc.push_text(&format!(
+                                "\u{00B0}c5[Party] {tname} was removed from the party."
+                            ));
+                        }
+                    } else if let Some(l) = sessions.iter_mut().find(|s| s.cn == leader_cn) {
+                        l.enc.push_text(&format!(
+                            "\u{00B0}c3'{target_name}' is not a member of your party."
+                        ));
                     }
                 }
                 SocialEvent::PartySay { sender_cn, msg } => {
@@ -1364,6 +1446,9 @@ fn main() {
                                 World::recalc_char_stats(ch, &rates, total);
                             }
                             sess.enc.push_text("\u{00B0}c3You have been removed from your clan.");
+                            if let Some(ch) = sess.char_rec.as_ref() {
+                                crate::commands::push_clan_card_sync(&mut sess.enc, &store, ch);
+                            }
                         }
                     }
                 }
@@ -1454,7 +1539,22 @@ fn main() {
                 let closed_doors = world.tick_world_items_with_occupied(tick, &door_occ);
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
-                let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);
+                let mut npc_targets: Vec<(u16, i32, i32, i32)> = plist_stealth.to_vec();
+                for s in &sessions {
+                    if let Some(comp) = s.companion.as_ref() {
+                        if comp.is_alive()
+                            && comp.area_id == *zid
+                            && comp.stance != astonia_proto::COMP_STANCE_PASSIVE
+                            && matches!(
+                                comp.kind,
+                                astonia_proto::COMP_TYPE_WARRIOR | astonia_proto::COMP_TYPE_SEYAN
+                            )
+                        {
+                            npc_targets.push((comp.cn, comp.x, comp.y, 0));
+                        }
+                    }
+                }
+                let npc_attacks = world.tick_npcs_with_stealth(tick, &npc_targets);
                 let aggro_sfx = world.take_aggro_sounds();
                 let npc_speech = world.tick_npc_ambient(tick, plist, &quests);
                 for (dx, dy) in closed_doors {
@@ -1492,6 +1592,34 @@ fn main() {
                     }
                 }
                 for ev in npc_attacks {
+                    if ev.player_cn >= crate::session::COMP_CN_BASE {
+                        if let Some(sess) = sessions.iter_mut().find(|s| {
+                            s.companion
+                                .as_ref()
+                                .is_some_and(|c| c.cn == ev.player_cn && c.is_alive())
+                        }) {
+                            if let Some(comp) = sess.companion.as_mut() {
+                                let mut rem = (ev.dmg * 3 / 4).max(1);
+                                if comp.shield > 0 {
+                                    let absorbed = rem.min(comp.shield);
+                                    comp.shield -= absorbed;
+                                    rem -= absorbed;
+                                }
+                                comp.hp = (comp.hp - rem).max(0);
+                                if comp.hp == 0 {
+                                    comp.rally_until_tick = Some(tick + 15 * TICKS);
+                                    comp.action = astonia_proto::AC_IDLE;
+                                    comp.walk_dest = None;
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c3{} was overwhelmed by {} and will rally in 15s!",
+                                        comp.display_name(),
+                                        ev.npc_name
+                                    ));
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
                         if let Some(ch) = sess.char_rec.as_mut() {
                             // Classic auto-retaliate in melee: when idle and attacked at melee
@@ -1804,7 +1932,7 @@ fn main() {
                     level: c.level.clamp(1, 255) as u8,
                     name: c.name.clone(),
                     clan: c.clan_id,
-                    pk_status: 0,
+                    pk_status: if s.duel_opponent.is_some() { 0 } else { 6 },
                 });
             }
             if let Some(comp) = s.companion.as_ref() {

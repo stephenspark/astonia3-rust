@@ -6,8 +6,9 @@ use std::collections::VecDeque;
 use astonia_proto::{
     dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
     AC_WALK, AC_WARCRY, CEF_EXPLODE, CEF_FREEZE, CEF_HEAL, CEF_WARCRY, COMPANION_PKT_LEN,
-    COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE, COMP_STATE_ALIVE, COMP_STATE_DISMISSED,
-    COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, SV_COMPANION, TICKS,
+    COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE, COMP_STATE_ALIVE,
+    COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR,
+    SV_COMPANION, TICKS,
 };
 
 use crate::db::CharacterRecord;
@@ -42,7 +43,17 @@ pub struct CompanionState {
 }
 
 impl CompanionState {
+    #[cfg(test)]
     pub fn summon(owner: &CharacterRecord, cn: u16, kind: u8) -> Self {
+        Self::summon_in_world(owner, cn, kind, None)
+    }
+
+    pub fn summon_in_world(
+        owner: &CharacterRecord,
+        cn: u16,
+        kind: u8,
+        world: Option<&World>,
+    ) -> Self {
         let lvl = owner.level.max(1);
         let norm_kind = match kind {
             COMP_TYPE_MAGE => COMP_TYPE_MAGE,
@@ -54,6 +65,9 @@ impl CompanionState {
             COMP_TYPE_SEYAN => (28 + lvl * 4, 20 + lvl * 3, 12 + lvl * 2),
             _ => (32 + lvl * 5, 0, 0),
         };
+        let (sx, sy) = world
+            .map(|w| Self::open_tile_near(w, owner.x, owner.y))
+            .unwrap_or((owner.x + 1, owner.y));
 
         Self {
             active: true,
@@ -61,8 +75,8 @@ impl CompanionState {
             stance: COMP_STANCE_AGGRESSIVE,
             cn,
             area_id: owner.area_id,
-            x: owner.x + 1,
-            y: owner.y,
+            x: sx,
+            y: sy,
             dir: owner.dir,
             level: lvl,
             hp: max_hp,
@@ -84,16 +98,23 @@ impl CompanionState {
     }
 
     /// Pop the next cached A* step toward `goal`, recomputing only when the goal moves or the path blocks.
-    fn next_step_cached(&mut self, world: &World, goal: (i32, i32)) -> Option<(i32, i32)> {
+    /// Allows stepping through closed unlocked doors so companions open doors instead of getting trapped.
+    fn next_step_cached(
+        &mut self,
+        world: &World,
+        owner: &CharacterRecord,
+        goal: (i32, i32),
+    ) -> Option<(i32, i32)> {
         let blocked = |x: i32, y: i32| {
             world.npc_pos.contains_key(&(x, y))
-                || world
+                || (world
                     .items
                     .get(&(x, y))
                     .map(|wi| {
                         (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open
                     })
                     .unwrap_or(false)
+                    && !world.can_auto_open_door(owner, x, y))
         };
         if self.cached_goal == Some(goal) {
             if let Some(&(nx, ny)) = self.cached_path.front() {
@@ -356,6 +377,8 @@ impl CompanionState {
         let in_nomagic = (world.map.get(self.x, self.y).flags & astonia_proto::MF_NOMAGIC) != 0;
         if self.stance != COMP_STANCE_PASSIVE && !in_peace {
             let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE { 6 } else { 4 };
+            let defensive = self.stance == COMP_STANCE_DEFENSIVE;
+            let comp_cn = self.cn;
             let target = world
                 .npcs
                 .iter()
@@ -363,6 +386,9 @@ impl CompanionState {
                 .filter(|(_, n)| {
                     n.is_alive()
                         && n.is_hostile
+                        && (!defensive
+                            || n.target_player_cn == Some(owner_cn)
+                            || n.target_player_cn == Some(comp_cn))
                         && (n.x - owner.x).abs().max((n.y - owner.y).abs()) <= scan_range
                         && world.map.has_los(self.x, self.y, n.x, n.y, |bx, by| {
                             world.tile_blocks_sight(bx, by)
@@ -479,7 +505,10 @@ impl CompanionState {
                     return (msgs, kills);
                 }
 
-                if let Some((nx, ny)) = self.next_step_cached(world, (tx, ty)) {
+                if let Some((nx, ny)) = self.next_step_cached(world, owner, (tx, ty)) {
+                    if world.can_auto_open_door(owner, nx, ny) {
+                        world.open_door_at(nx, ny, tick);
+                    }
                     self.dir = dir_from_delta(nx - self.x, ny - self.y);
                     self.walk_dest = Some((nx, ny));
                     let d = ticks_from_legacy(6);
@@ -495,7 +524,10 @@ impl CompanionState {
 
         // Follow owner if further than 2 tiles
         if dist_owner > 2 {
-            if let Some((nx, ny)) = self.next_step_cached(world, (owner.x, owner.y)) {
+            if let Some((nx, ny)) = self.next_step_cached(world, owner, (owner.x, owner.y)) {
+                if world.can_auto_open_door(owner, nx, ny) {
+                    world.open_door_at(nx, ny, tick);
+                }
                 self.dir = dir_from_delta(nx - self.x, ny - self.y);
                 self.walk_dest = Some((nx, ny));
                 let d = ticks_from_legacy(6);

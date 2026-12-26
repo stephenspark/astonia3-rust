@@ -647,8 +647,10 @@ pub fn display_citem() {
             crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
             dd_copysprite_fx(&mut fx, x, y);
         }
-        let cprice = CON.with_borrow(|c| c.cprice);
-        if cprice != 0 {
+        let (cprice, shop_open) = CON.with_borrow(|c| (c.cprice, c.cnt > 0 && c.kind == 2));
+        let is_gold_pouch = (crate::gui::state::SPR_GOLD_BEG..=crate::gui::state::SPR_GOLD_END)
+            .contains(&player_state().csprite);
+        if cprice != 0 && (shop_open || is_gold_pouch) {
             dx_drawtext_gold(x, y + 5 + 12, gui_colors().text, cprice);
         }
         crate::hd_end_cursor_item();

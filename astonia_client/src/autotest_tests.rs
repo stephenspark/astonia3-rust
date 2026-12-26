@@ -60,6 +60,29 @@ fn parse_script_handles_interaction_verbs() {
 }
 
 #[test]
+fn parse_script_handles_ui_input_verbs() {
+    let steps = parse_script(
+        "shift 1; mouse 100 200; click 300 400; rclick 310 410; ldown 10 20; lup 30 40; rdown 50 60; rup 70 80; drag 100 200 150 260; wheel 500 300 -120; key esc; key f12; key i; type hello world; resize 1024 768",
+    );
+    assert_eq!(steps.len(), 15);
+    assert_eq!(steps[0], Step::Shift(true));
+    assert_eq!(steps[1], Step::Mouse(100, 200));
+    assert_eq!(steps[2], Step::Click(300, 400));
+    assert_eq!(steps[3], Step::RClick(310, 410));
+    assert_eq!(steps[4], Step::LDown(10, 20));
+    assert_eq!(steps[5], Step::LUp(30, 40));
+    assert_eq!(steps[6], Step::RDown(50, 60));
+    assert_eq!(steps[7], Step::RUp(70, 80));
+    assert_eq!(steps[8], Step::Drag(100, 200, 150, 260));
+    assert_eq!(steps[9], Step::Wheel(500, 300, -120));
+    assert_eq!(steps[10], Step::Key(VK_ESCAPE));
+    assert_eq!(steps[11], Step::Key(VK_F12));
+    assert_eq!(steps[12], Step::Key(b'I' as i32));
+    assert_eq!(steps[13], Step::TypeText("hello world".to_string()));
+    assert_eq!(steps[14], Step::Resize(1024, 768));
+}
+
+#[test]
 fn json_escape_and_state_snapshot_format() {
     assert_eq!(json_escape("a\"b\\c\nd\x01"), "a\\\"b\\\\c\\nd\\u0001");
     let snap = build_state_json();
@@ -68,6 +91,9 @@ fn json_escape_and_state_snapshot_format() {
         "\"in_game\":",
         "\"x\":",
         "\"y\":",
+        "\"view\":",
+        "\"ui\":",
+        "\"drawer_rects\":",
         "\"hp\":",
         "\"mana\":",
         "\"citem\":",

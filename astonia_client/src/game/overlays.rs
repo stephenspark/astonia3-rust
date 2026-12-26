@@ -306,7 +306,7 @@ pub fn display_game_names() {
                 let is_friendly = crate::game::map::hd_is_friendly_char(mn as i32) != 0;
                 let pname = CStr::from_ptr(p.name.as_ptr() as *const c_char).to_bytes();
                 let name_s = String::from_utf8_lossy(pname).into_owned();
-                let is_companion = name_s.starts_with("Companion ");
+                let is_companion = name_s.contains("Companion");
                 let pk_sign = match p.pk_status {
                     5 => "**",
                     4 => "*",

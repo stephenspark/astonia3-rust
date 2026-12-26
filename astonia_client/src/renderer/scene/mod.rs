@@ -620,7 +620,9 @@ impl WgpuRenderer {
         self.bag_loot_rect = None;
         self.shop_sell_junk_rect = None;
         self.active_quests.clear();
-        self.popups.clear();
+        for p in &mut self.popups {
+            p.active = false;
+        }
         self.shockwaves.clear();
         self.shake_mag = 0.0;
         self.rt_origin_init = false;

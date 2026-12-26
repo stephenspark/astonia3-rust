@@ -3180,3 +3180,39 @@ fn bug_hunt_fixes_regressions() {
     assert!(ch.citem.is_none());
     assert!(ch.inventory[BAG_START].is_none());
 }
+
+#[test]
+fn chaos_qa_fixes_currency_spawn_avoidance_and_quest_wall_los() {
+    assert_eq!(World::format_currency(0), "0s");
+    assert_eq!(World::format_currency(11), "11s");
+    assert_eq!(World::format_currency(100), "1.00G");
+    assert_eq!(World::format_currency(250), "2.50G");
+
+    let mut map = WorldMap::empty(32, 32);
+    // Solid sight-blocking wall at x=12, y=8..=14
+    for y in 8..=14 {
+        let idx = 12 + y * map.width;
+        map.tiles[idx].flags |= astonia_proto::MF_MOVEBLOCK | astonia_proto::MF_SIGHTBLOCK;
+    }
+    let mut tpl = TemplateCatalog::default();
+    tpl.chars.insert(
+        "gwendylon".into(),
+        CharTemplate {
+            key: "gwendylon".into(),
+            name: "Gwendylon".into(),
+            ..CharTemplate::default()
+        },
+    );
+    let mut world = World::from_map_and_templates(map, tpl);
+    world.spawn_npc("gwendylon", 14, 10).unwrap();
+
+    // Player on other side of wall at (10, 10): distance 4 <= 10, but blocked by wall LOS!
+    assert_eq!(world.nearby_quest_npc_dist(10, 10, "Gwendylon", 10), None);
+    // Player on same side of wall at (16, 10): clear LOS, distance 2.
+    assert_eq!(world.nearby_quest_npc_dist(16, 10, "Gwendylon", 10), Some(2));
+
+    // Co-spawn / co-teleport tile avoidance picks an open neighbor instead of stacking.
+    let p2 = world.find_open_tile_avoiding(16, 10, &[(16, 10)]);
+    assert_ne!(p2, (16, 10));
+    assert!(!world.map.is_blocked(p2.0, p2.1));
+}

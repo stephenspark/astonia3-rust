@@ -389,9 +389,9 @@ pub fn load_modern_settings() {
     crate::hd_apply_modern_settings(&s);
 }
 
-pub fn save_modern_settings() {
+pub fn build_base_modern_settings() -> ModernSettings {
     let rcfg = crate::render_cfg();
-    let mut s = ModernSettings {
+    ModernSettings {
         sfx_vol: crate::audio::get_sfx_vol(),
         music_vol: crate::audio::get_music_vol(),
         reverb_pct: crate::audio::get_reverb_pct(),
@@ -402,9 +402,17 @@ pub fn save_modern_settings() {
         show_fps: rcfg.show_fps,
         view_scale: rcfg.view_scale,
         ..ModernSettings::default()
-    };
+    }
+}
+
+pub fn write_modern_settings(s: &ModernSettings) {
+    let _ = std::fs::write("astonia_settings.ini", format_modern_settings(s));
+}
+
+pub fn save_modern_settings() {
+    let mut s = build_base_modern_settings();
     crate::hd_collect_modern_settings(&mut s);
-    let _ = std::fs::write("astonia_settings.ini", format_modern_settings(&s));
+    write_modern_settings(&s);
 }
 
 #[cfg(test)]

@@ -180,3 +180,13 @@ fn help_or_quest_open_does_not_shift_world_picking_and_edge_sink_is_safe() {
     let ty = crate::game::overlays::trans_y(100, 100, 100, 100, 128, 0);
     assert!(tx.abs() < 50_000 && ty.abs() < 50_000, "trans_x/y leaked fixed-point ({tx},{ty})");
 }
+
+#[test]
+fn chaos_fixes_teleport_labels_match_server() {
+    use crate::gui::layout::modern_teleport_world_label;
+    assert_eq!(modern_teleport_world_label(3), Some("Isara"));
+    assert_eq!(modern_teleport_world_label(8), Some("Zalina"));
+    assert_eq!(modern_teleport_world_label(20), Some("Forest"));
+    assert_eq!(modern_teleport_world_label(21), Some("Exkordon"));
+    assert_eq!(modern_teleport_world_label(25), Some("Arkhata"));
+}

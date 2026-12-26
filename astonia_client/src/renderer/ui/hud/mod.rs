@@ -246,7 +246,7 @@ impl WgpuRenderer {
         let target_frame = [((lw - tf_w) * 0.5).floor(), 10.0, tf_w, tf_h];
 
         // Keep top-left strip generous for longer rank/gold labels without overlapping Target Frame.
-        let top_w = (target_frame[0] - 24.0).clamp(320.0, 408.0);
+        let top_w = (target_frame[0] - 20.0).clamp(220.0, 408.0);
         let top_strip = [12.0, 10.0, top_w, 26.0];
 
         // Focused combat dock flanked by circular refractive HP & MP globes (108px each)

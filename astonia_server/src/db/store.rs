@@ -516,7 +516,7 @@ impl Store for SqliteStore {
             email: "qamage@local",
             class_id: 2,
             level: 23,
-            hp: 22,
+            hp: 32,
             mana: 32,
             gold: 526,
             sprite: 76,

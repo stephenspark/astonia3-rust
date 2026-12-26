@@ -794,12 +794,81 @@ impl World {
         }
     }
 
+    /// Format raw silver units consistently with the client HUD (`11s`, `2.50G`).
+    pub fn format_currency(silver: u32) -> String {
+        if silver >= 100 {
+            format!("{}.{:02}G", silver / 100, silver % 100)
+        } else {
+            format!("{silver}s")
+        }
+    }
+
+    /// Find the nearest walkable tile at or around `(tx, ty)` not occupied by any NPC, blocking
+    /// item, or coordinates in `occupied`.
+    pub fn find_open_tile_avoiding(&self, tx: i32, ty: i32, occupied: &[(i32, i32)]) -> (i32, i32) {
+        let is_free = |x: i32, y: i32| -> bool {
+            if !(1..255).contains(&x) || !(1..255).contains(&y) {
+                return false;
+            }
+            if self.map.is_blocked(x, y) || self.npc_pos.contains_key(&(x, y)) {
+                return false;
+            }
+            if occupied.contains(&(x, y)) {
+                return false;
+            }
+            if let Some(wi) = self.items.get(&(x, y)) {
+                if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                    return false;
+                }
+            }
+            true
+        };
+        let cx = tx.clamp(1, 254);
+        let cy = ty.clamp(1, 254);
+        if is_free(cx, cy) {
+            return (cx, cy);
+        }
+        for r in 1i32..=5 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let (nx, ny) = (cx + dx, cy + dy);
+                    if is_free(nx, ny) {
+                        return (nx, ny);
+                    }
+                }
+            }
+        }
+        (cx, cy)
+    }
+
+    pub fn nearby_quest_npc_dist(
+        &self,
+        x: i32,
+        y: i32,
+        npc_name: &str,
+        max_dist: i32,
+    ) -> Option<i32> {
+        self.npcs
+            .iter()
+            .filter(|n| n.is_alive() && n.name.eq_ignore_ascii_case(npc_name))
+            .filter_map(|n| {
+                let d = (n.x - x).abs() + (n.y - y).abs();
+                if d <= max_dist
+                    && self.map.has_los(x, y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                {
+                    Some(d)
+                } else {
+                    None
+                }
+            })
+            .min()
+    }
+
     pub fn find_nearby_quest_npc(&self, x: i32, y: i32, npc_name: &str, max_dist: i32) -> bool {
-        self.npcs.iter().any(|n| {
-            n.is_alive()
-                && n.name.eq_ignore_ascii_case(npc_name)
-                && (n.x - x).abs() + (n.y - y).abs() <= max_dist
-        })
+        self.nearby_quest_npc_dist(x, y, npc_name, max_dist).is_some()
     }
 
     pub fn find_free_bag_slot(ch: &CharacterRecord) -> Option<usize> {

@@ -356,7 +356,9 @@ impl WgpuRenderer {
                 ActiveBuffPill { pct: b.pct, col: b.col, border: b.border, bw, txt }
             })
             .collect();
-        let has_active_buff = !active_buffs.is_empty();
+        let legacy_modal_open =
+            crate::gui::popups::POPUP_STATE.with_borrow(|p| p.teleporter != 0 || p.show_color != 0);
+        let has_active_buff = !active_buffs.is_empty() && !legacy_modal_open;
         if has_active_buff {
             let total_bw: f32 = active_buffs.iter().map(|b| b.bw).sum::<f32>()
                 + 6.0 * (active_buffs.len().saturating_sub(1) as f32);
@@ -558,17 +560,17 @@ impl WgpuRenderer {
             2 => ("Sneak", [0.44, 0.78, 0.98, 1.0]),
             _ => ("Walk", [0.50, 0.82, 0.54, 1.0]),
         };
-        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 66.0, slot_h]) {
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 52.0, slot_h]) {
             tip = Some((
                 "Movement Stance — Click to cycle Walk / Fast / Sneak".to_string(),
-                px + 33.0,
+                px + 26.0,
                 dock_tip_y,
             ));
         }
         self.draw_ornate_button(
             px,
             r1_y,
-            66.0,
+            52.0,
             slot_h,
             false,
             [0.52, 0.45, 0.34, 0.78],
@@ -576,9 +578,35 @@ impl WgpuRenderer {
             spd_lbl,
             sc,
         );
-        px += 70.0;
+        px += 56.0;
 
-        let act_w = (ax + aw - 10.0 - px).max(62.0);
+        let pcombat = crate::net::player_state().pcombat;
+        let (cmb_lbl, cmb_pip) = match pcombat {
+            1 => ("Aggr", [0.94, 0.34, 0.28, 1.0]),
+            2 => ("Def", [0.40, 0.76, 0.96, 1.0]),
+            _ => ("Norm", [0.84, 0.76, 0.56, 1.0]),
+        };
+        if Self::point_in_rect(hm.0, hm.1, [px, r1_y, 52.0, slot_h]) {
+            tip = Some((
+                "Combat Stance — Click to cycle Normal / Aggressive / Defensive".to_string(),
+                px + 26.0,
+                dock_tip_y,
+            ));
+        }
+        self.draw_ornate_button(
+            px,
+            r1_y,
+            52.0,
+            slot_h,
+            pcombat != 0,
+            [0.64, 0.44, 0.32, 0.82],
+            Some(cmb_pip),
+            cmb_lbl,
+            sc,
+        );
+        px += 56.0;
+
+        let act_w = (ax + aw - 10.0 - px).max(38.0);
         if Self::point_in_rect(hm.0, hm.1, [px, r1_y, act_w, slot_h]) {
             tip = Some((
                 "Interact [E] — Loot, open doors, or talk nearby".to_string(),
@@ -594,7 +622,7 @@ impl WgpuRenderer {
             false,
             [0.42, 0.72, 0.50, 0.82],
             Some([0.38, 0.86, 0.54, 1.0]),
-            "Interact",
+            if act_w >= 54.0 { "Interact" } else { "Use" },
             sc,
         );
 
@@ -672,9 +700,11 @@ impl WgpuRenderer {
 
         // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Actions | Menu
         let nav = self.nav_strip_rect();
-        let bag_on = crate::render_cfg().drawer_mode == 1 || st.con_cnt > 0;
-        let skl_on = crate::render_cfg().drawer_mode == 2;
-        let act_on = crate::render_cfg().drawer_mode == 3;
+        let gp = crate::gui::state::gui_panel();
+        let hq = gp.display_help != 0 || gp.display_quest != 0;
+        let bag_on = !hq && (crate::render_cfg().drawer_mode == 1 || st.con_cnt > 0);
+        let skl_on = !hq && st.con_cnt == 0 && crate::render_cfg().drawer_mode == 2;
+        let act_on = !hq && st.con_cnt == 0 && crate::render_cfg().drawer_mode == 3;
         let f12_on = crate::render_cfg().show_overlay != 0;
         if Self::point_in_rect(hm.0, hm.1, [nav[0], nav[1], 60.0, nav[3]]) {
             tip = Some(("Inventory & Equipment [I]".to_string(), nav[0] + 30.0, nav[1] - 24.0));
@@ -739,26 +769,29 @@ impl WgpuRenderer {
         );
 
         // Contextual hover tooltip anchored over the hovered element (clamped to screen bounds)
-        if let Some((txt, anchor_cx, anchor_y)) = tip {
-            let tw = self.measure_ttf_text(0, &txt) + 20.0;
-            let tx =
-                (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
-            let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
-            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(
-                [tx, ty, tw, 18.0],
-                [0.032, 0.028, 0.030, 0.94],
-                [0.66, 0.54, 0.34, 0.84],
-                sc,
-            );
-            self.draw_overlay_text_centered(
-                0,
-                tx + tw * 0.5,
-                ty + 4.0,
-                [0.97, 0.91, 0.76, 1.0],
-                sc,
-                &txt,
-            );
+        if !legacy_modal_open {
+            if let Some((txt, anchor_cx, anchor_y)) = tip {
+                let tw = self.measure_ttf_text(0, &txt) + 20.0;
+                let tx = (anchor_cx - tw * 0.5)
+                    .clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0))
+                    .floor();
+                let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
+                self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
+                self.draw_ui_box(
+                    [tx, ty, tw, 18.0],
+                    [0.032, 0.028, 0.030, 0.94],
+                    [0.66, 0.54, 0.34, 0.84],
+                    sc,
+                );
+                self.draw_overlay_text_centered(
+                    0,
+                    tx + tw * 0.5,
+                    ty + 4.0,
+                    [0.97, 0.91, 0.76, 1.0],
+                    sc,
+                    &txt,
+                );
+            }
         }
     }
 }

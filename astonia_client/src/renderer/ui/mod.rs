@@ -14,6 +14,20 @@ mod login;
 mod widgets;
 
 impl WgpuRenderer {
+    fn save_modern_settings_unlocked(&self) {
+        let mut s = crate::util::build_base_modern_settings();
+        s.show_minimap = self.tuning.show_minimap;
+        s.rtgi_enabled = self.tuning.rtgi_enabled;
+        s.sun_shadows = self.tuning.sun_shadows;
+        s.water_fx = self.tuning.water_fx;
+        s.shadows_enabled = self.tuning.shadows_enabled;
+        s.weather_mode = self.tuning.weather_mode;
+        s.dof_strength = self.tuning.dof_strength;
+        s.bloom_intensity = self.tuning.bloom_intensity;
+        s.cas_sharpness = self.tuning.cas_sharpness;
+        crate::util::write_modern_settings(&s);
+    }
+
     pub fn draw_frosted_panel_hud(&mut self, bounds: [i32; 4], title: &str, offset: [i32; 2]) {
         let [sx, sy, ex, ey] = bounds;
         let [x_offset, y_offset] = offset;
@@ -239,7 +253,7 @@ impl WgpuRenderer {
                 self.dragging_slider = None;
                 self.panel_mouse_captured = false;
                 if was_dragging {
-                    crate::util::save_modern_settings();
+                    self.save_modern_settings_unlocked();
                 }
                 return true;
             }
@@ -288,12 +302,12 @@ impl WgpuRenderer {
                         if ly >= by && ly <= by + btn_h {
                             if lx >= inner_x && lx <= inner_x + col_w {
                                 self.trigger_toggle(row * 2);
-                                crate::util::save_modern_settings();
+                                self.save_modern_settings_unlocked();
                                 return true;
                             }
                             if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
                                 self.trigger_toggle(row * 2 + 1);
-                                crate::util::save_modern_settings();
+                                self.save_modern_settings_unlocked();
                                 return true;
                             }
                         }
@@ -346,7 +360,7 @@ impl WgpuRenderer {
                         crate::audio::set_sfx_vol(100);
                         crate::audio::set_music_vol(55);
                         crate::audio::set_reverb_pct(45);
-                        crate::util::save_modern_settings();
+                        self.save_modern_settings_unlocked();
                         self.spawn_popup(
                             "Settings Reset!",
                             255,
@@ -380,6 +394,14 @@ impl WgpuRenderer {
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
         if !self.tuning.photo_mode && self.in_game_frame {
+            let legacy_modal_open = crate::gui::popups::POPUP_STATE
+                .with_borrow(|p| p.teleporter != 0 || p.show_color != 0);
+            if legacy_modal_open {
+                if event == 2 {
+                    self.hud_mouse_captured = false;
+                }
+                return false;
+            }
             if self.handle_info_card_mouse(lx, ly, event)
                 || self.handle_companion_mouse(lx, ly, event)
                 || self.handle_actions_mouse(lx, ly, event)
@@ -524,9 +546,11 @@ impl WgpuRenderer {
                                 if (0..4).contains(&slot) {
                                     self.hud_pending_action = 1 + slot;
                                 }
-                            } else if (158.0..224.0).contains(&rx) {
+                            } else if (158.0..210.0).contains(&rx) {
                                 self.hud_pending_action = 10; // Movement stance cycle
-                            } else if rx >= 228.0 {
+                            } else if (214.0..266.0).contains(&rx) {
+                                self.hud_pending_action = 18; // Combat stance cycle
+                            } else if rx >= 270.0 {
                                 self.hud_pending_action = 13; // Smart Interact [E]
                             }
                         }

@@ -6,7 +6,6 @@ mod keyboard;
 pub use key_states::*;
 pub use keyboard::*;
 
-use crate::app::APP;
 use crate::game::display_list::TARGET_LOCK;
 use crate::game::map::set_map_values;
 use crate::net::protocol::{cmd_speed, cmd_stop};
@@ -215,9 +214,6 @@ const VK_F5: i32 = 0x74;
 const VK_F6: i32 = 0x75;
 const VK_F7: i32 = 0x76;
 const VK_F8: i32 = 0x77;
-const VK_F9: i32 = 0x78;
-const VK_F11: i32 = 0x7A;
-const VK_F12: i32 = 0x7B;
 
 const fn name40(s: &[u8]) -> [u8; 40] {
     let mut out = [0u8; 40];

@@ -9,7 +9,7 @@ use crate::items::ItemInstance;
 use crate::quests::{QuestCatalog, QuestOutcome};
 use crate::security::{CLAN_CREATE_COOLDOWN, MAIL_SEND_COOLDOWN};
 use crate::session::*;
-use crate::world::{open_depot_window, World};
+use crate::world::{open_depot_window, PlayerIntent, World};
 use crate::zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
 use astonia_proto::{
     find_prof_by_name, WorldRates, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE,
@@ -100,6 +100,12 @@ pub(crate) fn handle_command(
                     }
                     "leave" | "quit" => {
                         social.push(SocialEvent::PartyLeave { member_cn: sess.cn });
+                    }
+                    "kick" if parts.len() >= 3 => {
+                        social.push(SocialEvent::PartyKick {
+                            leader_cn: sess.cn,
+                            target_name: parts[2].to_string(),
+                        });
                     }
                     "say" if parts.len() >= 3 => {
                         social.push(SocialEvent::PartySay {
@@ -296,7 +302,9 @@ pub(crate) fn handle_command(
                                             ch.gold -= amt;
                                             let _ = store.save_character(ch);
                                             sess.enc.push_text(&format!(
-                                                "\u{00B0}c2Deposited {amt} Gold into Clan Vault (balance: {bal} Gold)."
+                                                "\u{00B0}c2Deposited {} into Clan Vault (balance: {}).",
+                                                World::format_currency(amt),
+                                                World::format_currency(bal)
                                             ));
                                             push_clan_card_sync(&mut sess.enc, store, ch);
                                         }
@@ -319,13 +327,18 @@ pub(crate) fn handle_command(
                                             ch.gold = ch.gold.saturating_add(amt);
                                             let _ = store.save_character(ch);
                                             sess.enc.push_text(&format!(
-                                                "\u{00B0}c2Withdrew {amt} Gold from Clan Vault (balance: {bal} Gold)."
+                                                "\u{00B0}c2Withdrew {} from Clan Vault (balance: {}).",
+                                                World::format_currency(amt),
+                                                World::format_currency(bal)
                                             ));
                                             push_clan_card_sync(&mut sess.enc, store, ch);
                                         }
                                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                                     }
                                 }
+                            } else {
+                                sess.enc
+                                    .push_text("\u{00B0}c3Usage: /clan withdraw <positive amount>");
                             }
                         }
                     }
@@ -352,7 +365,9 @@ pub(crate) fn handle_command(
                                         });
                                         sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Forged Clan Jewel #{jewels}/10 (-{jewel_cost}G)! All clan members gain +{jewels} attributes (Vault: {rem_vault} Gold)."
+                                            "\u{00B0}c2Forged Clan Jewel #{jewels}/10 (-{})! All clan members gain +{jewels} attributes (Vault: {}).",
+                                            World::format_currency(jewel_cost),
+                                            World::format_currency(rem_vault)
                                         ));
                                         push_clan_card_sync(&mut sess.enc, store, ch);
                                     }
@@ -700,8 +715,11 @@ pub(crate) fn handle_command(
                         ch.lifeshield
                     ));
                     sess.enc.push_text(&format!(
-                        "Gold: {} (Bank: {})  |  EXP: {}/{}  |  Melee Crit: {crit}%  Spell Crit: {spell_crit}%",
-                        ch.gold, ch.bank_gold, ch.exp_used, ch.exp
+                        "Coin: {} (Bank: {})  |  EXP: {}/{}  |  Melee Crit: {crit}%  Spell Crit: {spell_crit}%",
+                        World::format_currency(ch.gold),
+                        World::format_currency(ch.bank_gold),
+                        ch.exp_used,
+                        ch.exp
                     ));
                     sess.enc.push_text(&format!(
                         "Active Buffs: +{total_buff} (Bless +{bless_v}, Elixir +{pot_v}, Clan +{clan_v}, Prof +{prof_v})  |  Companion: {comp_str}"
@@ -784,8 +802,9 @@ pub(crate) fn handle_command(
                 if let Some(ch) = sess.char_rec.as_ref() {
                     sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                     sess.enc.push_text(&format!(
-                        "\u{00B0}c5Bank Balance:\u{00B0}c0 {} Gold (carrying {} Gold). Use /deposit <n|all> or /withdraw <n|all>.",
-                        ch.bank_gold, ch.gold
+                        "\u{00B0}c5Bank Balance:\u{00B0}c0 {} (carrying {}). Use /deposit <n|all> or /withdraw <n|all>.",
+                        World::format_currency(ch.bank_gold),
+                        World::format_currency(ch.gold)
                     ));
                 }
             }
@@ -804,8 +823,9 @@ pub(crate) fn handle_command(
                         let _ = store.save_character(ch);
                         sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
-                            "\u{00B0}c2Deposited {amt} Gold. Bank balance: {} Gold.",
-                            ch.bank_gold
+                            "\u{00B0}c2Deposited {}. Bank balance: {}.",
+                            World::format_currency(amt),
+                            World::format_currency(ch.bank_gold)
                         ));
                     }
                 }
@@ -825,19 +845,25 @@ pub(crate) fn handle_command(
                         let _ = store.save_character(ch);
                         sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
-                            "\u{00B0}c2Withdrew {amt} Gold. Bank balance: {} Gold.",
-                            ch.bank_gold
+                            "\u{00B0}c2Withdrew {}. Bank balance: {}.",
+                            World::format_currency(amt),
+                            World::format_currency(ch.bank_gold)
                         ));
                     }
                 }
             }
             "companion" => {
                 let sub = parts.get(1).copied().unwrap_or("").to_ascii_lowercase();
+                let area_id = sess.area_id();
                 match sub.as_str() {
                     "warrior" | "knight" => {
                         if let Some(ch) = sess.char_rec.as_mut() {
-                            let c =
-                                CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_WARRIOR);
+                            let c = CompanionState::summon_in_world(
+                                ch,
+                                sess.companion_cn,
+                                COMP_TYPE_WARRIOR,
+                                zones.zone(area_id),
+                            );
                             ch.companion_kind = COMP_TYPE_WARRIOR;
                             ch.companion_stance = c.stance;
                             let _ = store.save_character(ch);
@@ -848,7 +874,12 @@ pub(crate) fn handle_command(
                     }
                     "mage" => {
                         if let Some(ch) = sess.char_rec.as_mut() {
-                            let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_MAGE);
+                            let c = CompanionState::summon_in_world(
+                                ch,
+                                sess.companion_cn,
+                                COMP_TYPE_MAGE,
+                                zones.zone(area_id),
+                            );
                             ch.companion_kind = COMP_TYPE_MAGE;
                             ch.companion_stance = c.stance;
                             let _ = store.save_character(ch);
@@ -859,7 +890,12 @@ pub(crate) fn handle_command(
                     }
                     "seyan" | "seyandu" => {
                         if let Some(ch) = sess.char_rec.as_mut() {
-                            let c = CompanionState::summon(ch, sess.companion_cn, COMP_TYPE_SEYAN);
+                            let c = CompanionState::summon_in_world(
+                                ch,
+                                sess.companion_cn,
+                                COMP_TYPE_SEYAN,
+                                zones.zone(area_id),
+                            );
                             ch.companion_kind = COMP_TYPE_SEYAN;
                             ch.companion_stance = c.stance;
                             let _ = store.save_character(ch);
@@ -1097,16 +1133,16 @@ pub(crate) fn handle_command(
         return None;
     }
 
-    // Plain speech -> evaluate declarative TOML quests near each quest's own NPC + return broadcast.
+    // Plain speech -> evaluate declarative TOML quests near each quest's closest visible NPC.
     let (speaker, outcome) = {
         let ch = sess.char_rec.as_ref()?;
         let out = if let Some(w) = zones.zone(ch.area_id) {
-            quests.handle_speech(
+            quests.handle_speech_ranked(
                 trimmed,
                 ch.level,
                 &sess.flags,
                 rates,
-                |npc_name| w.find_nearby_quest_npc(ch.x, ch.y, npc_name, 10),
+                |npc_name| w.nearby_quest_npc_dist(ch.x, ch.y, npc_name, 10),
                 |qid| sess.quest_progress_of(qid),
             )
         } else {
@@ -1207,8 +1243,33 @@ pub(crate) fn handle_command(
             }
         }
     } else {
-        // Check Seyan'Du promotion speech near James, Gwendylon, or Carlos.
+        // Greeting/trade speech next to a merchant opens their shop cleanly (so `E` Smart Interact
+        // or typing "hi"/"trade"/"buy" next to Fred/merchants opens their wares).
         let lower_speech = trimmed.to_ascii_lowercase();
+        if matches!(lower_speech.as_str(), "hi" | "hello" | "trade" | "buy" | "sell" | "wares") {
+            let near_merchant = sess.char_rec.as_ref().and_then(|ch| {
+                let w = zones.zone(ch.area_id)?;
+                w.npcs
+                    .iter()
+                    .filter(|n| {
+                        n.is_alive()
+                            && n.is_merchant
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                            && w.map
+                                .has_los(ch.x, ch.y, n.x, n.y, |bx, by| w.tile_blocks_sight(bx, by))
+                    })
+                    .min_by_key(|n| (n.x - ch.x).abs() + (n.y - ch.y).abs())
+                    .map(|n| (n.cn, n.name.clone()))
+            });
+            if let Some((mcn, mname)) = near_merchant {
+                sess.enc.push_text(&format!(
+                    "\u{00B0}c5{mname} says: \u{00B0}c0\"Welcome! Browse my wares or sell your loot.\""
+                ));
+                sess.intent = PlayerIntent::OpenMerchant(mcn);
+                return Some((speaker, trimmed.to_string()));
+            }
+        }
+        // Check Seyan'Du promotion speech near James, Gwendylon, or Carlos.
         let seyan_npc = if lower_speech.contains("seyan") {
             sess.char_rec.as_ref().and_then(|ch| {
                 let w = zones.zone(ch.area_id)?;
@@ -1334,7 +1395,7 @@ pub(crate) fn handle_command(
     Some((speaker, trimmed.to_string()))
 }
 
-fn push_clan_card_sync(
+pub(crate) fn push_clan_card_sync(
     enc: &mut crate::wire::FrameEncoder,
     store: &crate::db::SqliteStore,
     ch: &crate::db::CharacterRecord,

@@ -2,7 +2,7 @@
 
 use super::*;
 impl World {
-    pub(super) fn open_door_at(&mut self, tx: i32, ty: i32, tick: u32) -> bool {
+    pub fn open_door_at(&mut self, tx: i32, ty: i32, tick: u32) -> bool {
         let Some(wi) = self.items.get_mut(&(tx, ty)) else {
             return false;
         };

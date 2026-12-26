@@ -465,14 +465,15 @@ impl SqliteStore {
             )
             .map_err(|e| e.to_string())?;
         let acc_id = self.conn.last_insert_rowid();
+        let seed_exp: i64 = if level > 1 { (level as i64).pow(4) } else { 0 };
         self.conn
             .execute(
                 "INSERT INTO characters (
                     account_id, name, class_id, level, hp, max_hp, mana, max_mana,
                     endurance, max_endurance, lifeshield, exp, exp_used, mil_exp, gold,
                     x, y, sprite, dir, updated_at
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?6, 12, 12, 0, 0, 0, 0, ?7, 126, 178, ?8, 2, ?9)",
-                params![acc_id, name, class_id, level, hp, mana, gold, sprite, now],
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?6, 12, 12, 0, ?10, 0, 0, ?7, 126, 178, ?8, 2, ?9)",
+                params![acc_id, name, class_id, level, hp, mana, gold, sprite, now, seed_exp],
             )
             .map_err(|e| e.to_string())?;
         Ok(())

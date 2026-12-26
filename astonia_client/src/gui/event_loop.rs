@@ -477,6 +477,11 @@ pub fn handle_key_down(vk: i32) -> bool {
         return true;
     }
     if vk == VK_F12 {
+        if sel().capbut != -1 {
+            with_sel(|s| s.capbut = -1);
+            with_input(|i| i.vk_lbut = 0);
+            platform::set_cursor_visible(true);
+        }
         with_render_cfg(|c| c.show_overlay = if c.show_overlay != 0 { 0 } else { 1 });
         return true;
     }
@@ -566,6 +571,11 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'I' as i32 {
+                if sel().capbut != -1 {
+                    with_sel(|s| s.capbut = -1);
+                    with_input(|i| i.vk_lbut = 0);
+                    platform::set_cursor_visible(true);
+                }
                 let mut opened = false;
                 with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
@@ -580,6 +590,11 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'K' as i32 {
+                if sel().capbut != -1 {
+                    with_sel(|s| s.capbut = -1);
+                    with_input(|i| i.vk_lbut = 0);
+                    platform::set_cursor_visible(true);
+                }
                 let mut opened = false;
                 with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
@@ -594,6 +609,11 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
             if vk == b'C' as i32 {
+                if sel().capbut != -1 {
+                    with_sel(|s| s.capbut = -1);
+                    with_input(|i| i.vk_lbut = 0);
+                    platform::set_cursor_visible(true);
+                }
                 let mut opened = false;
                 with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };

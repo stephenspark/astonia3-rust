@@ -295,17 +295,23 @@ pub(crate) fn consume_client_commands(
                         sess.enc.push_text("\u{00B0}c3You do not have that much gold.");
                     } else {
                         ch.gold -= amount;
-                        let sprite = if amount >= 1000 {
-                            10284
+                        // Authentic coin-pile sprites matching client `SPR_GOLD_BEG..=SPR_GOLD_END` (100..=109).
+                        let sprite = if amount >= 10_000 {
+                            109
+                        } else if amount >= 1_000 {
+                            107
                         } else if amount >= 100 {
-                            10283
+                            105
+                        } else if amount >= 25 {
+                            103
                         } else {
-                            10282
+                            101
                         };
+                        let label = World::format_currency(amount);
                         ch.citem = Some(crate::items::ItemInstance {
                             template_key: "money".into(),
-                            name: format!("{amount} Silver"),
-                            description: format!("A pouch containing {amount} silver coins."),
+                            name: label.clone(),
+                            description: format!("A pouch containing {label}."),
                             value: amount,
                             sprite,
                             flags: astonia_proto::IF_TAKE
@@ -314,6 +320,7 @@ pub(crate) fn consume_client_commands(
                                 | astonia_proto::IF_NODEPOT,
                             ..crate::items::ItemInstance::default()
                         });
+                        sess.enc.push_cprice(amount);
                         sess.enc.push_sound(SFX_PICKUP1 + (tick % 3), -300, 0);
                     }
                 }
@@ -450,7 +457,8 @@ pub(crate) fn consume_client_commands(
                                     );
                                     if ch.gold < price {
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c3You need {price} gold to buy {}.",
+                                            "\u{00B0}c3You need {} to buy {}.",
+                                            World::format_currency(price),
                                             ware.name
                                         ));
                                     } else if op == CL_CONTAINER_FAST {
@@ -465,7 +473,8 @@ pub(crate) fn consume_client_commands(
                                             ch.inventory[bag_slot] = Some(ware);
                                             sess.enc.push_itemprice(bag_slot as u8, sp);
                                             sess.enc.push_text(&format!(
-                                                "\u{00B0}c2Bought {name} for {price} gold."
+                                                "\u{00B0}c2Bought {name} for {}.",
+                                                World::format_currency(price)
                                             ));
                                         } else {
                                             sess.enc.push_text("\u{00B0}c3Your backpack is full.");
@@ -481,7 +490,8 @@ pub(crate) fn consume_client_commands(
                                         ch.citem = Some(ware);
                                         sess.enc.push_cprice(cp);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Bought {name} for {price} gold."
+                                            "\u{00B0}c2Bought {name} for {}.",
+                                            World::format_currency(price)
                                         ));
                                     } else {
                                         sess.enc.push_text(
@@ -889,84 +899,20 @@ pub(crate) fn consume_client_commands(
                 } else if let Some(npc) =
                     zones.zone(cur_area).and_then(|w| w.npc_by_cn(cn)).cloned()
                 {
-                    sess.enc.push_text(&format!("\u{00B0}c5{} (Lv.{}):", npc.name, npc.level));
-                    if !npc.description.is_empty() {
-                        sess.enc.push_text(&npc.description);
-                    }
-                    if npc.is_merchant {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Care to browse my wares?\"",
-                            npc.name
-                        ));
-                        sess.intent = PlayerIntent::OpenMerchant(cn);
-                    } else if let Some(hint) = quests.greeting_for_npc_progress(
-                        &npc.name,
-                        sess.char_rec.as_ref().map(|c| c.level).unwrap_or(1),
-                        &sess.flags,
-                        |qid| {
-                            sess.quest_progress
-                                .get(qid)
-                                .copied()
-                                .unwrap_or((QuestState::NotStarted, 0))
-                        },
-                    ) {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"{hint}\"",
-                            npc.name
-                        ));
-                    } else if let Some(prof_id) = npc.teacher_prof {
-                        if let Some(meta) =
-                            astonia_proto::PROF_TABLE.iter().find(|p| p.id == prof_id)
-                        {
-                            let cur = sess.char_rec.as_ref().map(|c| c.prof[prof_id]).unwrap_or(0);
-                            sess.enc.push_text(&format!(
-                                "\u{00B0}c5{} says: \u{00B0}c0\"I teach {} ({}/{}). Say 'train' to learn from me!\"",
-                                npc.name, meta.name, cur, meta.max_level
-                            ));
-                        }
-                    } else if crate::world::is_banker_npc(&npc.name, npc.driver) {
-                        let bal = sess.char_rec.as_ref().map(|c| c.bank_gold).unwrap_or(0);
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Your vault holds {bal} silver. Use /deposit <n> or /withdraw <n>.\"",
-                            npc.name
-                        ));
-                    } else if crate::world::is_clan_clerk_npc(&npc.name, npc.driver) {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Need clan services? Use /clan create, /clan join, or /clan say.\"",
-                            npc.name
-                        ));
-                    } else if crate::world::is_military_npc(&npc.name, npc.driver) {
-                        let rank = sess
-                            .char_rec
-                            .as_ref()
-                            .map(|c| military_rank_name(c.mil_exp))
-                            .unwrap_or("Recruit");
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"At ease, {rank}! Say 'rank' for your military standing.\"",
-                            npc.name
-                        ));
-                    } else if crate::world::is_healer_npc(&npc.name, npc.driver) {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Wounded, traveler? Say 'heal' and I will mend you.\"",
-                            npc.name
-                        ));
-                    } else if npc.driver == 108 {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Strike the ore veins along these tunnels! Say 'mine' for tips.\"",
-                            npc.name
-                        ));
-                    } else if npc.driver == 116 {
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5{} says: \u{00B0}c0\"Hunting Fire Rats? Say 'hunt' for the rundown.\"",
-                            npc.name
-                        ));
-                    }
+                    handle_look_npc(sess, &npc, quests);
                 }
             }
             CL_LOOK_MAP => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                if let Some(wi) = zones.zone(cur_area).and_then(|w| w.items.get(&(x, y))) {
+                // Allow plain right-click on an NPC tile to look at the NPC / open a merchant shop,
+                // matching merchants' own "Right-click me to browse my wares" prompt.
+                let npc_at_tile = zones.zone(cur_area).and_then(|w| {
+                    w.npc_pos.get(&(x, y)).and_then(|&idx| w.npcs.get(idx)).filter(|n| n.is_alive())
+                });
+                if let Some(npc) = npc_at_tile.cloned() {
+                    handle_look_npc(sess, &npc, quests);
+                } else if let Some(wi) = zones.zone(cur_area).and_then(|w| w.items.get(&(x, y))) {
                     sess.enc.push_text(&format!("{}: {}", wi.item.name, wi.item.description));
                 }
             }
@@ -1537,5 +1483,68 @@ pub(crate) fn step_player_intent(
                 },
             );
         }
+    }
+}
+
+fn handle_look_npc(sess: &mut ClientSession, npc: &crate::world::WorldNpc, quests: &QuestCatalog) {
+    sess.enc.push_text(&format!("\u{00B0}c5{} (Lv.{}):", npc.name, npc.level));
+    if !npc.description.is_empty() {
+        sess.enc.push_text(&npc.description);
+    }
+    if npc.is_merchant {
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Care to browse my wares?\"",
+            npc.name
+        ));
+        sess.intent = PlayerIntent::OpenMerchant(npc.cn);
+    } else if let Some(hint) = quests.greeting_for_npc_progress(
+        &npc.name,
+        sess.char_rec.as_ref().map(|c| c.level).unwrap_or(1),
+        &sess.flags,
+        |qid| sess.quest_progress.get(qid).copied().unwrap_or((QuestState::NotStarted, 0)),
+    ) {
+        sess.enc.push_text(&format!("\u{00B0}c5{} says: \u{00B0}c0\"{hint}\"", npc.name));
+    } else if let Some(prof_id) = npc.teacher_prof {
+        if let Some(meta) = astonia_proto::PROF_TABLE.iter().find(|p| p.id == prof_id) {
+            let cur = sess.char_rec.as_ref().map(|c| c.prof[prof_id]).unwrap_or(0);
+            sess.enc.push_text(&format!(
+                "\u{00B0}c5{} says: \u{00B0}c0\"I teach {} ({}/{}). Say 'train' to learn from me!\"",
+                npc.name, meta.name, cur, meta.max_level
+            ));
+        }
+    } else if crate::world::is_banker_npc(&npc.name, npc.driver) {
+        let bal = sess.char_rec.as_ref().map(|c| c.bank_gold).unwrap_or(0);
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Your vault holds {}. Use /deposit <n> or /withdraw <n>.\"",
+            npc.name,
+            World::format_currency(bal)
+        ));
+    } else if crate::world::is_clan_clerk_npc(&npc.name, npc.driver) {
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Need clan services? Use /clan create, /clan join, or /clan say.\"",
+            npc.name
+        ));
+    } else if crate::world::is_military_npc(&npc.name, npc.driver) {
+        let rank =
+            sess.char_rec.as_ref().map(|c| military_rank_name(c.mil_exp)).unwrap_or("Recruit");
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"At ease, {rank}! Say 'rank' for your military standing.\"",
+            npc.name
+        ));
+    } else if crate::world::is_healer_npc(&npc.name, npc.driver) {
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Wounded, traveler? Say 'heal' and I will mend you.\"",
+            npc.name
+        ));
+    } else if npc.driver == 108 {
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Strike the ore veins along these tunnels! Say 'mine' for tips.\"",
+            npc.name
+        ));
+    } else if npc.driver == 116 {
+        sess.enc.push_text(&format!(
+            "\u{00B0}c5{} says: \u{00B0}c0\"Hunting Fire Rats? Say 'hunt' for the rundown.\"",
+            npc.name
+        ));
     }
 }

@@ -33,11 +33,11 @@ pub const HELP_CONTROLS: [(&str, &str); 12] = [
     ("E / G / M", "Interact / Loot / Map"),
     ("I / K / C", "Bag / Skills / Actions"),
     ("1-4 / F1-F4", "Bag Quickslots"),
-    ("F5 / F6 / F7", "Sprint / Walk / Stealth"),
+    ("F5-F7", "FX / Interp / FPS"),
     ("Tab / Space", "Target / Attack Lock"),
     ("Enter / Esc", "Chat Focus / Close UI"),
     ("F8 / F9 / Alt", "Walls / View / Labels"),
-    ("F11 / F12", "Help / Menu & Logout"),
+    ("F11 / F12", "Fullscreen / Menu"),
     ("/sortbag", "Sort Bag (/autoloot)"),
 ];
 

@@ -63,9 +63,8 @@ pub fn set_cmd_key_states() {
     let yo = view().y_offset;
     with_input(|i| {
         i.vk_shift = if platform::shift_down() { 0x8000 } else { 0 };
-        i.vk_control =
-            if platform::ctrl_down() || crate::autotest::force_ctrl() { 0x8000 } else { 0 };
-        i.vk_alt = if platform::alt_down() || crate::autotest::force_alt() { 0x8000 } else { 0 };
+        i.vk_control = if platform::ctrl_down() { 0x8000 } else { 0 };
+        i.vk_alt = if platform::alt_down() { 0x8000 } else { 0 };
 
         i.vk_char = i.vk_control;
         i.vk_item = i.vk_shift;
