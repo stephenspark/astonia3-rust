@@ -87,7 +87,7 @@ impl World {
     ) -> (Vec<String>, String, String) {
         let mut msgs = Vec::new();
         self.clear_npc_walk_dest(idx);
-        let (x, y, name, tpl_key, lvl, respawn, loot_list) = {
+        let (x, y, name, tpl_key, lvl, respawn, loot_list, npc_sprite, npc_dir) = {
             let npc = &mut self.npcs[idx];
             npc.hp = 0;
             npc.dead_until_tick = Some(tick + npc.respawn_ticks);
@@ -105,10 +105,13 @@ impl World {
                 npc.level,
                 npc.respawn_ticks,
                 lk,
+                npc.sprite,
+                npc.dir,
             )
         };
         self.npc_pos.remove(&(x, y));
         let _ = respawn;
+        self.spawn_corpse(x, y, &name, npc_sprite, npc_dir, tick);
 
         let is_boss = Self::is_boss_npc(&name, &tpl_key, lvl);
         let boss_mult = if is_boss { 2u32 } else { 1u32 };
@@ -231,6 +234,48 @@ impl World {
             self.mark_items_dirty();
         }
         (msgs, name, tpl_key)
+    }
+
+    /// Leave a classic Astonia 3 decaying corpse (`action 50` lying-dead frame, `100_000 + sprite * 1000 + 335`)
+    /// where an NPC was slain so defeated enemies don't vanish into thin air.
+    pub(crate) fn spawn_corpse(
+        &mut self,
+        x: i32,
+        y: i32,
+        name: &str,
+        npc_sprite: u32,
+        npc_dir: u8,
+        tick: u32,
+    ) {
+        if npc_sprite == 0 {
+            return;
+        }
+        let Some(pos) = self.find_free_drop_tile(x, y) else {
+            return;
+        };
+        let dir_quadrant = (((npc_dir.saturating_sub(1)) as u32) / 2) % 4;
+        let corpse_sprite = 100_000 + npc_sprite * 1000 + 335 + dir_quadrant * 8;
+        let inst = ItemInstance {
+            template_key: "dead_body".into(),
+            name: format!("Dead {name}"),
+            description: format!("The slain remains of {name}."),
+            sprite: corpse_sprite,
+            flags: IF_USE,
+            ..ItemInstance::default()
+        };
+        self.items.insert(
+            pos,
+            WorldItem {
+                closed_sprite: corpse_sprite,
+                item: inst,
+                is_door_open: false,
+                decay_at_tick: Some(tick + 90 * TICKS),
+                chest_nr: None,
+                auto_close_at_tick: None,
+                respawn_at_tick: None,
+            },
+        );
+        self.mark_items_dirty();
     }
 
     fn find_free_drop_tile(&self, cx: i32, cy: i32) -> Option<(i32, i32)> {

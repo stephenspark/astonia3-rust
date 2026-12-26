@@ -704,8 +704,20 @@ pub(crate) fn consume_client_commands(
                 let spell_kills = if let (Some(ch), Some(world)) =
                     (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
                 {
+                    let strikes_before = world
+                        .effects
+                        .iter()
+                        .filter(|e| e.words[1] == astonia_proto::CEF_STRIKE)
+                        .count();
                     let (msgs, anim, ks) =
                         world.cast_spell(ch, sess_cn, spell, rates, tick, &mut sess.bless);
+                    let strike_hit = !ks.is_empty()
+                        || world
+                            .effects
+                            .iter()
+                            .filter(|e| e.words[1] == astonia_proto::CEF_STRIKE)
+                            .count()
+                            > strikes_before;
                     if op == CL_BLESS && anim != AC_IDLE {
                         let combined = sess
                             .bless
@@ -750,15 +762,18 @@ pub(crate) fn consume_client_commands(
                     }
                     if anim != AC_IDLE {
                         let sid = match op {
-                            CL_HEAL => SFX_CHIME,
-                            CL_BLESS | CL_MAGICSHIELD | CL_PULSE => SFX_BUFF,
-                            CL_FIREBALL => SFX_FIREBALL,
-                            CL_BALL | CL_FLASH => SFX_LIGHTNING,
-                            CL_FREEZE => SFX_FREEZE,
-                            CL_WARCRY => SFX_WARCRY,
-                            _ => SFX_BUFF,
+                            CL_HEAL => Some(SFX_CHIME),
+                            CL_BLESS | CL_MAGICSHIELD | CL_PULSE => Some(SFX_BUFF),
+                            CL_FIREBALL => Some(SFX_FIREBALL),
+                            // Flash & Ball only emit the lightning damage zap when they strike a target.
+                            CL_BALL | CL_FLASH => strike_hit.then_some(SFX_LIGHTNING),
+                            CL_FREEZE => Some(SFX_FREEZE),
+                            CL_WARCRY => Some(SFX_WARCRY),
+                            _ => Some(SFX_BUFF),
                         };
-                        sess.enc.push_sound(sid, -150, 0);
+                        if let Some(s) = sid {
+                            sess.enc.push_sound(s, -150, 0);
+                        }
                         let d = ticks_from_legacy(10);
                         sess.action = anim;
                         sess.duration = d as u8;

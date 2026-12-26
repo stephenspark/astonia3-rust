@@ -1055,6 +1055,21 @@ impl World {
         rates: &WorldRates,
         tick: u32,
     ) -> WorldUseOutcome {
+        let out = self.use_world_item_inner(ch, x, y, rates, tick);
+        // Any world-item interaction (door toggle, lever, switch, chest, herb harvest) may
+        // mutate item sprite/flags/open-state; bump `items_gen` so viewport caches resync cleanly.
+        self.mark_items_dirty();
+        out
+    }
+
+    fn use_world_item_inner(
+        &mut self,
+        ch: &mut CharacterRecord,
+        x: i32,
+        y: i32,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> WorldUseOutcome {
         let Some((driver, flags, drdata, tpl_key, item_name, item_desc, is_open, resp_at)) =
             self.items.get(&(x, y)).map(|wi| {
                 (
@@ -1071,6 +1086,12 @@ impl World {
         else {
             return WorldUseOutcome::None;
         };
+
+        if tpl_key == "dead_body" {
+            return WorldUseOutcome::Messages(vec![format!(
+                "You search {item_name}, but find nothing else."
+            )]);
+        }
 
         // Mining ore veins (`driver == 60`, Zone 12 Aston Mines & Zone 31 Deep Mines)
         if driver == 60 {
@@ -2328,7 +2349,9 @@ impl World {
                 ) {
                     wi.item.drdata.get(6).copied().unwrap_or(1) != 0
                 } else {
-                    wi.item.drdata.get(5).copied().unwrap_or(0) != 0
+                    // Default standard doors (including `walldoor` with empty `arg`) to auto-close
+                    // after 15s unless explicitly disabled via `drdata[5] == 0`.
+                    wi.item.drdata.get(5).copied().unwrap_or(1) != 0
                 };
                 if auto_close {
                     wi.auto_close_at_tick = Some(tick + 15 * TICKS);

@@ -1344,8 +1344,8 @@ fn main() {
             }
             if let Some(world) = zones.zone_mut(*zid) {
                 world.tick_effects(tick);
-                world.tick_world_items(tick);
                 let plist = players_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
+                world.tick_world_items_with_occupied(tick, plist);
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);

@@ -284,6 +284,26 @@ pub fn display_game_spells() {
                                         + (ang.sin() * 8.0) as i32;
                                     50
                                 } else {
+                                    // Snap Lightning Ball arcs directly to the flying `CEF_BALL` orb
+                                    // when one is near `(x1, y1)` so the bolt leaps right out of the ball.
+                                    let mut best_d = 120i32;
+                                    for b_idx in 0..MAXEF {
+                                        if uef[b_idx] != 0 && cef[b_idx].words[1] == 2 {
+                                            let bef = &cef[b_idx].words;
+                                            let bx = trans_x(
+                                                bef[3], bef[4], bef[5], bef[6], 128, bef[2],
+                                            );
+                                            let by = trans_y(
+                                                bef[3], bef[4], bef[5], bef[6], 128, bef[2],
+                                            );
+                                            let d = (bx - x1).abs() + (by - y1).abs();
+                                            if d < best_d {
+                                                best_d = d;
+                                                x1 = bx;
+                                                y1 = by;
+                                            }
+                                        }
+                                    }
                                     20
                                 };
 
@@ -291,7 +311,7 @@ pub fn display_game_spells() {
                                 let y2 = scry + myadd;
                                 let h2 = 25;
 
-                                if (x1 - x2).abs() + (y1 - y2).abs() <= 200 {
+                                if (x1 - x2).abs() + (y1 - y2).abs() <= 480 {
                                     hd_add_light(
                                         x2 as f32,
                                         (y2 - 18) as f32,
@@ -681,6 +701,17 @@ pub fn display_game_spells2() {
                             crate::log_note!("error in ball #1");
                             continue;
                         }
+                        hd_add_light(
+                            x as f32,
+                            (y - 16) as f32,
+                            view().x_offset,
+                            135.0,
+                            0.35,
+                            0.82,
+                            1.0,
+                            0.95,
+                            1.0,
+                        );
                         let dl = dl_next_set(GME_LAY, 1000, x, y, DDFX_NLIGHT);
                         if dl.is_null() {
                             crate::log_note!("error in ball #2");

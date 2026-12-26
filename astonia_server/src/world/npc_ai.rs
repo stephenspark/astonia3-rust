@@ -220,7 +220,13 @@ impl World {
                         self.npcs[hidx].hp = (self.npcs[hidx].hp - dmg).max(0);
                         if self.npcs[hidx].hp <= 0 {
                             self.clear_npc_walk_dest(hidx);
-                            let (mx, my) = (self.npcs[hidx].x, self.npcs[hidx].y);
+                            let (mx, my, mname, mspr, mdir) = (
+                                self.npcs[hidx].x,
+                                self.npcs[hidx].y,
+                                self.npcs[hidx].name.clone(),
+                                self.npcs[hidx].sprite,
+                                self.npcs[hidx].dir,
+                            );
                             self.npc_pos.remove(&(mx, my));
                             self.npcs[hidx].dead_until_tick =
                                 Some(tick + self.npcs[hidx].respawn_ticks);
@@ -228,6 +234,7 @@ impl World {
                             self.npcs[hidx].step = 0;
                             self.npcs[hidx].target_player_cn = None;
                             self.npcs[hidx].aggro_ready_tick = 0;
+                            self.spawn_corpse(mx, my, &mname, mspr, mdir, tick);
                         }
                     } else if self.npcs[idx].action == AC_IDLE {
                         let sx = nx + (tx - nx).signum();

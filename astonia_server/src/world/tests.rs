@@ -2832,3 +2832,116 @@ fn p0_parry_stances_door_chase_spells_depot_and_apple() {
     assert!(ch.inventory[BAG_START].is_none());
     assert_eq!(ch.depot[0].as_ref().unwrap().name, "Steel Shield");
 }
+
+#[test]
+fn corpses_spawn_on_death_doors_sync_and_autoclose_and_lightning_arcs() {
+    let mut tpl = TemplateCatalog::default();
+    let mut skel = CharTemplate {
+        key: "test_skel".into(),
+        name: "Skeleton".into(),
+        sprite: 8,
+        flags: astonia_proto::CF_ALIVE,
+        driver: 7,
+        arg: "aggressive=1;chardist=8;".into(),
+        ..CharTemplate::default()
+    };
+    skel.base_values[V_HP] = 10;
+    tpl.chars.insert("test_skel".into(), skel);
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+    let rates = WorldRates::default();
+
+    // 1. Slaying an enemy spawns a walkable `dead_body` corpse with action-50 corpse sprite.
+    let scn = world.spawn_npc("test_skel", 14, 10).unwrap();
+    let sidx = world.npc_idx_by_cn(scn).unwrap();
+    let mut mage = make_test_char(2, 10);
+    mage.x = 12;
+    mage.y = 10;
+    mage.eff_values[V_FLASH] = 20;
+    mage.mana = 30;
+    mage.max_mana = 30;
+
+    // Cast Flash on an enemy within 3 tiles that dies on the hit:
+    // corpse spawns AND tile-anchored CEF_STRIKE arcs onto the slain tile!
+    let mut bless = None;
+    let (_msgs, _anim, kills) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 100, &mut bless);
+    assert_eq!(kills.len(), 1);
+    let corpse = world.items.get(&(14, 10)).expect("dead body must spawn on slain tile");
+    assert_eq!(corpse.item.template_key, "dead_body");
+    assert!(corpse.item.sprite >= 100_000 + 8 * 1000 + 328);
+    assert_eq!(corpse.item.flags & IF_MOVEBLOCK, 0);
+    assert!(
+        world.effects.iter().any(|e| e.words[1] == CEF_STRIKE && e.tile == Some((14, 10))),
+        "killing Flash hit must emit a tile-anchored CEF_STRIKE arc to the slain tile"
+    );
+    let _ = sidx;
+
+    // Casting Flash with NO enemies in range spawns CEF_FLASH but zero CEF_STRIKE hits.
+    world.effects.clear();
+    let (_fmsgs, _fanim, fkills) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 200, &mut bless);
+    assert!(fkills.is_empty());
+    assert!(world.effects.iter().any(|e| e.words[1] == CEF_FLASH));
+    assert!(
+        world.effects.iter().all(|e| e.words[1] != CEF_STRIKE),
+        "empty Flash cast must not spawn a strike hit"
+    );
+
+    // 2. Doors bump `items_gen` on open & manual close, auto-close after 20s, and defer if occupied.
+    world.items.insert(
+        (20, 20),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "walldoor".into(),
+                name: "".into(),
+                sprite: 59193,
+                flags: IF_MOVEBLOCK | IF_SIGHTBLOCK | IF_DOOR | IF_USE,
+                driver: 2,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 59193,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let gen0 = world.items_gen;
+    let _ = world.use_world_item(&mut mage, 20, 20, &rates, 300);
+    assert!(world.items[&(20, 20)].is_door_open);
+    assert!(world.items_gen > gen0, "opening a door must bump items_gen");
+    let close_at =
+        world.items[&(20, 20)].auto_close_at_tick.expect("unlocked door should auto-close");
+
+    // Standing on the doorway defers auto-close; stepping off lets it close cleanly.
+    world.tick_world_items_with_occupied(close_at, &[(1, 20, 20)]);
+    assert!(world.items[&(20, 20)].is_door_open, "door must not close on a standing player");
+    let deferred_at = world.items[&(20, 20)].auto_close_at_tick.unwrap();
+    world.tick_world_items_with_occupied(deferred_at, &[(1, 19, 20)]);
+    assert!(!world.items[&(20, 20)].is_door_open, "door must close once doorway is clear");
+    assert_eq!(world.items[&(20, 20)].item.sprite, 59193);
+
+    // 3. MovingBall arcs onto a nearby enemy during flight and at destination.
+    world.effects.clear();
+    world.spell_fields.clear();
+    let scn2 = world.spawn_npc("test_skel", 16, 10).unwrap();
+    let sidx2 = world.npc_idx_by_cn(scn2).unwrap();
+    world.npcs[sidx2].hp = 100;
+    world.npcs[sidx2].max_hp = 100;
+    let _ = world.cast_spell(
+        &mut mage,
+        1,
+        SpellCast::Ball { x: 16, y: 10, target_cn: None },
+        &rates,
+        500,
+        &mut bless,
+    );
+    let (_bmsgs, _bkills, bsfx) =
+        world.tick_spell_fields_for_player(&mut mage, 1, &rates, 500 + ticks_from_legacy(6));
+    assert_eq!(bsfx, Some(crate::wire::SFX_LIGHTNING));
+    assert!(
+        world.effects.iter().any(|e| e.words[1] == CEF_STRIKE && e.words[2] == scn2 as i32),
+        "MovingBall must arc CEF_STRIKE onto live enemy in range"
+    );
+}

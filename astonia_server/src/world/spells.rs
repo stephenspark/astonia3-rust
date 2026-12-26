@@ -220,9 +220,9 @@ impl World {
                             end_y: iy,
                             start_tick: tick,
                             flight,
-                            power: dmg,
+                            power: (dmg / 2).max(2),
                         },
-                        next_tick: tick + TICKS / 2,
+                        next_tick: tick + ticks_from_legacy(4),
                         expires_at_tick: tick + flight,
                     });
                     if hit_wall {
@@ -231,28 +231,32 @@ impl World {
                         msgs.push("You hurl a crackling Lightning Ball!".into());
                     }
                 } else {
-                    let targets: Vec<(usize, u16)> = self
+                    let targets: Vec<(usize, u16, i32, i32)> = self
                         .npcs
                         .iter()
                         .enumerate()
                         .filter(|(_, n)| {
                             n.is_alive()
                                 && !n.is_friendly()
-                                && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                                && (n.x - ix).abs().max((n.y - iy).abs()) <= 3
                                 && self.map.has_los(ix, iy, n.x, n.y, |bx, by| {
                                     self.tile_blocks_sight(bx, by)
                                 })
                         })
-                        .map(|(i, n)| (i, n.cn))
+                        .map(|(i, n)| (i, n.cn, n.x, n.y))
                         .collect();
-                    for (idx, ncn) in targets {
-                        self.spawn_char_effect(
-                            CEF_STRIKE,
-                            &[ncn as i32, ix, iy],
-                            tick + ticks_from_legacy(24),
-                        );
+                    for (idx, ncn, nx, ny) in targets {
                         let (dmsgs, k) =
                             self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
+                        self.spawn_lightning_strike(
+                            idx,
+                            ncn,
+                            (nx, ny),
+                            ix,
+                            iy,
+                            tick,
+                            ticks_from_legacy(14),
+                        );
                         msgs.extend(dmsgs);
                         if let Some(ki) = k {
                             kills.push(ki);
@@ -286,10 +290,10 @@ impl World {
                 self.spell_fields.push(ActiveSpellField {
                     owner_cn: caster_cn,
                     kind: SpellFieldKind::FlashAura { power: (dmg / 2).max(2) },
-                    next_tick: tick + TICKS,
+                    next_tick: tick + ticks_from_legacy(10),
                     expires_at_tick: flash_until,
                 });
-                let targets: Vec<(usize, u16)> = self
+                let targets: Vec<(usize, u16, i32, i32)> = self
                     .npcs
                     .iter()
                     .enumerate()
@@ -301,15 +305,19 @@ impl World {
                                 self.tile_blocks_sight(bx, by)
                             })
                     })
-                    .map(|(i, n)| (i, n.cn))
+                    .map(|(i, n)| (i, n.cn, n.x, n.y))
                     .collect();
-                for (idx, ncn) in targets {
-                    self.spawn_char_effect(
-                        CEF_STRIKE,
-                        &[ncn as i32, ch.x, ch.y],
-                        tick + ticks_from_legacy(18),
-                    );
+                for (idx, ncn, nx, ny) in targets {
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Lightning", rates, tick);
+                    self.spawn_lightning_strike(
+                        idx,
+                        ncn,
+                        (nx, ny),
+                        ch.x,
+                        ch.y,
+                        tick,
+                        ticks_from_legacy(14),
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
@@ -564,7 +572,57 @@ impl World {
 
         let mut i = 0;
         while i < self.spell_fields.len() {
-            if tick >= self.spell_fields[i].expires_at_tick {
+            let expired = tick >= self.spell_fields[i].expires_at_tick;
+            if expired {
+                // Before expiring a `MovingBall`, run one final impact zap at `(end_x, end_y)`
+                // so targets right at the destination tile always get arced!
+                if self.spell_fields[i].owner_cn == owner_cn {
+                    if let SpellFieldKind::MovingBall { end_x, end_y, power, .. } =
+                        self.spell_fields[i].kind
+                    {
+                        let targets: Vec<(usize, u16, i32, i32)> = self
+                            .npcs
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, n)| {
+                                n.is_alive()
+                                    && !n.is_friendly()
+                                    && (n.x - end_x).abs().max((n.y - end_y).abs()) <= 3
+                                    && self.map.has_los(end_x, end_y, n.x, n.y, |tx, ty| {
+                                        self.tile_blocks_sight(tx, ty)
+                                    })
+                            })
+                            .take(2)
+                            .map(|(idx, n)| (idx, n.cn, n.x, n.y))
+                            .collect();
+                        if !targets.is_empty() {
+                            sfx = Some(crate::wire::SFX_LIGHTNING);
+                        }
+                        for (idx, ncn, nx, ny) in targets {
+                            let (dmsgs, k) = self.damage_npc_magic(
+                                idx,
+                                ch,
+                                power,
+                                "Lightning Ball",
+                                rates,
+                                tick,
+                            );
+                            self.spawn_lightning_strike(
+                                idx,
+                                ncn,
+                                (nx, ny),
+                                end_x,
+                                end_y,
+                                tick,
+                                ticks_from_legacy(12),
+                            );
+                            msgs.extend(dmsgs);
+                            if let Some(ki) = k {
+                                kills.push(ki);
+                            }
+                        }
+                    }
+                }
                 self.spell_fields.swap_remove(i);
                 continue;
             }
@@ -575,8 +633,8 @@ impl World {
             let kind = self.spell_fields[i].kind.clone();
             match kind {
                 SpellFieldKind::FlashAura { power } => {
-                    self.spell_fields[i].next_tick = tick + TICKS;
-                    let targets: Vec<(usize, u16)> = self
+                    self.spell_fields[i].next_tick = tick + ticks_from_legacy(10);
+                    let targets: Vec<(usize, u16, i32, i32)> = self
                         .npcs
                         .iter()
                         .enumerate()
@@ -589,19 +647,23 @@ impl World {
                                 })
                         })
                         .take(2)
-                        .map(|(idx, n)| (idx, n.cn))
+                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
                         .collect();
                     if !targets.is_empty() {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
-                    for (idx, ncn) in targets {
-                        self.spawn_char_effect(
-                            CEF_STRIKE,
-                            &[ncn as i32, ch.x, ch.y],
-                            tick + ticks_from_legacy(14),
-                        );
+                    for (idx, ncn, nx, ny) in targets {
                         let (dmsgs, k) =
                             self.damage_npc_magic(idx, ch, power, "Lightning", rates, tick);
+                        self.spawn_lightning_strike(
+                            idx,
+                            ncn,
+                            (nx, ny),
+                            ch.x,
+                            ch.y,
+                            tick,
+                            ticks_from_legacy(12),
+                        );
                         msgs.extend(dmsgs);
                         if let Some(ki) = k {
                             kills.push(ki);
@@ -617,37 +679,41 @@ impl World {
                     flight,
                     power,
                 } => {
-                    self.spell_fields[i].next_tick = tick + TICKS / 2;
+                    self.spell_fields[i].next_tick = tick + ticks_from_legacy(6);
                     let frac = (tick.saturating_sub(start_tick) as f32 / flight.max(1) as f32)
                         .clamp(0.0, 1.0);
                     let bx = start_x + ((end_x - start_x) as f32 * frac).round() as i32;
                     let by = start_y + ((end_y - start_y) as f32 * frac).round() as i32;
-                    let targets: Vec<(usize, u16)> = self
+                    let targets: Vec<(usize, u16, i32, i32)> = self
                         .npcs
                         .iter()
                         .enumerate()
                         .filter(|(_, n)| {
                             n.is_alive()
                                 && !n.is_friendly()
-                                && (n.x - bx).abs().max((n.y - by).abs()) <= 2
+                                && (n.x - bx).abs().max((n.y - by).abs()) <= 3
                                 && self.map.has_los(bx, by, n.x, n.y, |tx, ty| {
                                     self.tile_blocks_sight(tx, ty)
                                 })
                         })
                         .take(2)
-                        .map(|(idx, n)| (idx, n.cn))
+                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
                         .collect();
                     if !targets.is_empty() {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
-                    for (idx, ncn) in targets {
-                        self.spawn_char_effect(
-                            CEF_STRIKE,
-                            &[ncn as i32, bx, by],
-                            tick + ticks_from_legacy(14),
-                        );
+                    for (idx, ncn, nx, ny) in targets {
                         let (dmsgs, k) =
                             self.damage_npc_magic(idx, ch, power, "Lightning Ball", rates, tick);
+                        self.spawn_lightning_strike(
+                            idx,
+                            ncn,
+                            (nx, ny),
+                            bx,
+                            by,
+                            tick,
+                            ticks_from_legacy(12),
+                        );
                         msgs.extend(dmsgs);
                         if let Some(ki) = k {
                             kills.push(ki);
@@ -723,6 +789,33 @@ impl World {
             i += 1;
         }
         (msgs, kills, sfx)
+    }
+
+    /// Spawn a `CEF_STRIKE` lightning arc from `(src_x, src_y)` to `target_idx`.
+    /// Attaches to the live enemy `cn` if it survived (so the arc tracks movement), or anchors
+    /// to the slain enemy's tile `(nx, ny)` if that hit killed it so the bolt never vanishes!
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_lightning_strike(
+        &mut self,
+        target_idx: usize,
+        target_cn: u16,
+        target_pos: (i32, i32),
+        src_x: i32,
+        src_y: i32,
+        tick: u32,
+        dur_ticks: u32,
+    ) {
+        self.effects.retain(|e| !(e.words[1] == CEF_STRIKE && e.words[2] == target_cn as i32));
+        if self.npcs[target_idx].is_alive() {
+            self.spawn_char_effect(CEF_STRIKE, &[target_cn as i32, src_x, src_y], tick + dur_ticks);
+        } else {
+            self.spawn_tile_effect(
+                target_pos.0,
+                target_pos.1,
+                &[CEF_STRIKE, 0, src_x, src_y],
+                tick + dur_ticks,
+            );
+        }
     }
 
     /// Ignite an NPC with `CEF_BURN` and attach a ticking `BurnDot` field attributed to `owner_cn`.
