@@ -167,8 +167,17 @@ impl Store for SqliteStore {
         let Some((stored_hash, acc, ch)) = row else {
             return Ok(None);
         };
-        if stored_hash != hash_password(&ch.name, password) {
+        let (ok, needs_rehash) = verify_password(&ch.name, password, &stored_hash);
+        if !ok {
             return Ok(None);
+        }
+        if needs_rehash {
+            if let Ok(new_hash) = hash_password(password) {
+                let _ = self.conn.execute(
+                    "UPDATE accounts SET password_hash = ?1 WHERE id = ?2",
+                    params![new_hash, acc.id],
+                );
+            }
         }
         Ok(Some((acc, ch)))
     }
@@ -199,7 +208,7 @@ impl Store for SqliteStore {
         let now = unix_now();
         let rates = self.load_rates()?;
         let paid_till = if rates.auto_vip { now + 365 * 24 * 3600 } else { now };
-        let hash = hash_password(name, password);
+        let hash = hash_password(password)?;
         self.conn
             .execute(
                 "INSERT INTO accounts (email, password_hash, is_admin, paid_till, created_at) VALUES (?1, ?2, 0, ?3, ?4)",
@@ -453,11 +462,12 @@ impl Store for SqliteStore {
         Ok(())
     }
 
-    fn seed_defaults(&self) -> Result<(), String> {
-        // Dedicated QA accounts matching AGENTS.md
+    fn seed_qa_accounts(&self, qa_password: &str, qa_mage_password: &str) -> Result<(), String> {
+        // Dedicated QA accounts (non-admin by default; only seeded when `--seed-qa` is passed
+        // with passwords supplied via environment variables or CSPRNG).
         self.seed_account(SeedAccount {
             name: "QATest",
-            password: "qatest",
+            password: qa_password,
             email: "qa@local",
             class_id: 1,
             level: 10,
@@ -465,11 +475,11 @@ impl Store for SqliteStore {
             mana: 16,
             gold: 250,
             sprite: 86,
-            is_admin: true,
+            is_admin: false,
         })?;
         self.seed_account(SeedAccount {
             name: "QAMage",
-            password: "qamage",
+            password: qa_mage_password,
             email: "qamage@local",
             class_id: 2,
             level: 23,
@@ -477,7 +487,7 @@ impl Store for SqliteStore {
             mana: 32,
             gold: 526,
             sprite: 76,
-            is_admin: true,
+            is_admin: false,
         })?;
         Ok(())
     }

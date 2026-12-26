@@ -8,9 +8,12 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
 use astonia_proto::{WorldRates, INVENTORYSIZE, MAXDEPOT, P_MAX, V_MAX};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use subtle::ConstantTimeEq;
 
 use crate::items::{default_class_skills, ItemInstance};
 
@@ -175,7 +178,7 @@ pub trait Store {
         state: QuestState,
         progress: u32,
     ) -> Result<(), String>;
-    fn seed_defaults(&self) -> Result<(), String>;
+    fn seed_qa_accounts(&self, qa_password: &str, qa_mage_password: &str) -> Result<(), String>;
 }
 
 pub struct SqliteStore {
@@ -186,9 +189,20 @@ fn unix_now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-/// Lightweight deterministic salted hash for local SQLite accounts.
-/// Keeps zero external crypto dependencies during Phase 1.
-fn hash_password(name: &str, password: &str) -> String {
+/// Hash a password with Argon2id and a 16-byte CSPRNG salt (PHC string format).
+pub(crate) fn hash_password(password: &str) -> Result<String, String> {
+    let mut salt_bytes = [0u8; 16];
+    getrandom::fill(&mut salt_bytes).map_err(|e| format!("CSPRNG failed: {e}"))?;
+    let salt =
+        SaltString::encode_b64(&salt_bytes).map_err(|e| format!("salt encoding failed: {e}"))?;
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| format!("password hashing failed: {e}"))
+}
+
+/// Legacy Phase 1 hash kept strictly for one-time transparent upgrade of pre-existing local DBs.
+fn legacy_hash_password(name: &str, password: &str) -> String {
     let salt = name.to_ascii_lowercase();
     let mut h1: u64 = 0xcbf29ce484222325;
     let mut h2: u64 = 0x84222325cbf29ce4;
@@ -198,6 +212,22 @@ fn hash_password(name: &str, password: &str) -> String {
         h2 = h2.wrapping_add(b as u64).rotate_left(7).wrapping_mul(0x9e3779b97f4a7c15);
     }
     format!("{h1:016x}{h2:016x}")
+}
+
+/// Verify a password against a stored hash. Returns `(is_valid, needs_rehash)`.
+pub(crate) fn verify_password(name: &str, password: &str, stored_hash: &str) -> (bool, bool) {
+    if stored_hash.starts_with("$argon2") {
+        let Ok(parsed) = PasswordHash::new(stored_hash) else {
+            return (false, false);
+        };
+        let ok = Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok();
+        (ok, false)
+    } else {
+        let expected = legacy_hash_password(name, password);
+        let ok = expected.len() == stored_hash.len()
+            && bool::from(expected.as_bytes().ct_eq(stored_hash.as_bytes()));
+        (ok, ok)
+    }
 }
 
 struct SeedAccount<'a> {
@@ -316,6 +346,14 @@ impl SqliteStore {
                     rank    INTEGER NOT NULL DEFAULT 0
                 );
 
+                CREATE TABLE IF NOT EXISTS clan_invites (
+                    clan_id    INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+                    char_id    INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+                    invited_by INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    PRIMARY KEY (clan_id, char_id)
+                );
+
                 CREATE TABLE IF NOT EXISTS mail (
                     id         INTEGER PRIMARY KEY AUTOINCREMENT,
                     to_name    TEXT NOT NULL COLLATE NOCASE,
@@ -401,7 +439,7 @@ impl SqliteStore {
             return Ok(());
         }
         let now = unix_now();
-        let hash = hash_password(name, password);
+        let hash = hash_password(password)?;
         let vip_end = now + 365 * 24 * 3600;
         self.conn
             .execute(

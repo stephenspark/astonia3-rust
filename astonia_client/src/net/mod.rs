@@ -11,15 +11,14 @@ pub mod server_state;
 use crate::app::APP;
 use crate::gui::state::with_gui_panel;
 use std::cell::RefCell;
-use std::ffi::c_char;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use astonia_proto::crypto::EncryptedChannel;
 use flate2::{Decompress, FlushDecompress, Status};
 
-use crate::net::protocol::decrypt;
 use crate::net::server_dispatch::{prefetch, CQueueSlot};
 use crate::net::server_effects::{CCeffectSlot, CPlayer};
 use crate::net::server_map::{auto_tick, CMap};
@@ -411,12 +410,19 @@ pub fn with_vitals<R>(f: impl FnOnce(&mut PlayerVitals) -> R) -> R {
 
 struct NetState {
     stream: Option<TcpStream>,
+    channel: Option<EncryptedChannel>,
+    enc_outbuf: Vec<u8>,
     decompress: Option<Decompress>,
     sock_msg: [u8; 8],
 }
 
-static NET_LOCK: Mutex<NetState> =
-    Mutex::new(NetState { stream: None, decompress: None, sock_msg: [0; 8] });
+static NET_LOCK: Mutex<NetState> = Mutex::new(NetState {
+    stream: None,
+    channel: None,
+    enc_outbuf: Vec::new(),
+    decompress: None,
+    sock_msg: [0; 8],
+});
 
 #[inline]
 fn unix_now() -> i32 {
@@ -502,11 +508,9 @@ fn load_unique() {
     });
 }
 
-pub fn sv_unique(buf: *const u8) {
-    if buf.is_null() {
-        return;
-    }
-    let val = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
+pub fn sv_unique(buf: &[u8]) -> Option<usize> {
+    let b = buf.get(1..5)?;
+    let val = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
     let changed = NET.with_borrow_mut(|n| {
         if n.unique != val {
             n.unique = val;
@@ -518,6 +522,7 @@ pub fn sv_unique(buf: *const u8) {
     if changed {
         save_unique();
     }
+    Some(5)
 }
 
 // -------------------------------------------------------------------------
@@ -542,6 +547,7 @@ pub fn bzero_client(part: i32) {
         });
         if let Ok(mut st) = NET_LOCK.lock() {
             st.decompress = None;
+            st.enc_outbuf.clear();
         }
         NET.with_borrow_mut(|n| {
             n.zsinit = 0;
@@ -606,6 +612,8 @@ pub fn bzero_client(part: i32) {
 pub fn close_client() -> i32 {
     if let Ok(mut st) = NET_LOCK.lock() {
         st.stream = None;
+        st.channel = None;
+        st.enc_outbuf.clear();
         st.decompress = None;
     }
     NET.with_borrow_mut(|n| {
@@ -619,7 +627,7 @@ pub fn close_client() -> i32 {
     0
 }
 
-fn send_login_info(stream: &mut TcpStream) {
+fn build_login_info(stream: &TcpStream) -> [u8; 12] {
     let mut buf = [0u8; 12];
     let local_ip = stream.local_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
     let peer_ip = stream.peer_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
@@ -629,7 +637,7 @@ fn send_login_info(stream: &mut TcpStream) {
     buf[0..4].copy_from_slice(&local_ip.to_ne_bytes());
     buf[4..8].copy_from_slice(&peer_ip.to_ne_bytes());
     buf[8..12].copy_from_slice(&u.to_le_bytes());
-    let _ = stream.write_all(&buf);
+    buf
 }
 
 // -------------------------------------------------------------------------
@@ -651,6 +659,8 @@ pub fn poll_network() -> i32 {
 
         if let Ok(mut st) = NET_LOCK.lock() {
             st.stream = None;
+            st.channel = None;
+            st.enc_outbuf.clear();
             st.decompress = None;
             st.sock_msg = [0; 8];
         }
@@ -715,15 +725,20 @@ pub fn poll_network() -> i32 {
         }
     }
 
-    // State 2: initialize zlib decompressor and send login handshake
+    // State 2: initialize zlib decompressor, run X25519+ChaCha20-Poly1305 handshake, and send encrypted login
     if NET.with_borrow(|n| n.sockstate) == 2 {
         let mut st = NET_LOCK.lock().unwrap();
         st.decompress = Some(Decompress::new(true));
+        st.enc_outbuf.clear();
         NET.with_borrow_mut(|n| n.zsinit = 1);
 
         if let Some(stream) = st.stream.as_mut() {
             let (sock_server, target_port, target_server, sock_user) =
                 NET.with_borrow(|n| (n.sock_server, n.target_port, n.target_server, n.sock_user));
+            let _ = stream.set_nonblocking(false);
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+
             if sock_server != 0 {
                 let mut pkt = [0u8; 96];
                 pkt[0] = 4;
@@ -733,26 +748,62 @@ pub fn poll_network() -> i32 {
                 let ulen = cstr_slice_len(&sock_user).min(79);
                 pkt[8..8 + ulen].copy_from_slice(&sock_user[..ulen]);
                 pkt[8 + ulen] = 0;
-                let _ = stream.write_all(&pkt[..8 + ulen + 1]);
+                if stream.write_all(&pkt[..8 + ulen + 1]).is_err() {
+                    NET.with_borrow_mut(|n| {
+                        n.sockstate = 0;
+                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+                    });
+                    return -1;
+                }
+                let mut reply = [0u8; 8];
+                if stream.read_exact(&mut reply).is_err() {
+                    NET.with_borrow_mut(|n| {
+                        n.sockstate = 0;
+                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+                    });
+                    return -1;
+                }
+                NET.with_borrow_mut(|n| n.sock_done = 8);
             }
 
-            // Send username (40 bytes)
-            let (uname, mut pw) = {
+            let mut chan = match EncryptedChannel::client_handshake_blocking(stream) {
+                Ok(c) => c,
+                Err(e) => {
+                    let msg = format!("encrypted handshake failed ({e})\0");
+                    crate::log::note_str(&msg);
+                    NET.with_borrow_mut(|n| {
+                        n.sockstate = 0;
+                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+                    });
+                    return -1;
+                }
+            };
+
+            let (uname, pw) = {
                 let ps = player_state();
                 (ps.username, ps.password)
             };
-            let _ = stream.write_all(&uname);
-
-            // Send obfuscated password (16 bytes)
-            decrypt(uname.as_ptr() as *const c_char, pw.as_mut_ptr() as *mut c_char);
-            let _ = stream.write_all(&pw);
-
-            // Send vendor (4 bytes)
             let vendor = APP.with_borrow(|app| app.vendor);
-            let _ = stream.write_all(&(vendor as u32).to_le_bytes());
+            let info = build_login_info(stream);
+            let mut login_pkt = [0u8; 72];
+            login_pkt[0..40].copy_from_slice(&uname);
+            login_pkt[40..56].copy_from_slice(&pw);
+            login_pkt[56..60].copy_from_slice(&(vendor as u32).to_le_bytes());
+            login_pkt[60..72].copy_from_slice(&info);
 
-            // Send client local/peer IP + unique ID (12 bytes)
-            send_login_info(stream);
+            if let Err(e) = chan.write_frame_blocking(stream, &login_pkt) {
+                let msg = format!("failed sending encrypted login ({e})\0");
+                crate::log::note_str(&msg);
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+                });
+                return -1;
+            }
+            let _ = stream.set_read_timeout(None);
+            let _ = stream.set_write_timeout(None);
+            let _ = stream.set_nonblocking(true);
+            st.channel = Some(chan);
             NET.with_borrow_mut(|n| n.sockstate = 3);
         } else {
             let _ = crate::log_fail!("stream missing in sockstate 2");
@@ -817,16 +868,34 @@ pub fn poll_network() -> i32 {
     }
 
     let mut st = NET_LOCK.lock().unwrap();
-    let Some(stream) = st.stream.as_mut() else {
+    let NetState { stream, channel, enc_outbuf, .. } = &mut *st;
+    let (Some(stream), Some(chan)) = (stream.as_mut(), channel.as_mut()) else {
         return 0;
     };
 
-    // Send outgoing buffer when fully logged in
+    // Encrypt and flush outgoing buffer when fully logged in
     let (outused, sockstate) = NET.with_borrow(|n| (n.outused, n.sockstate));
     if outused > 0 && sockstate == 4 {
         let used = outused as usize;
-        let write_res = NET.with_borrow(|n| stream.write(&n.outbuf[..used]));
-        match write_res {
+        let enc_res = NET.with_borrow(|n| chan.encrypt_frame(&n.outbuf[..used]));
+        match enc_res {
+            Ok(frame) => {
+                enc_outbuf.extend_from_slice(&frame);
+                NET.with_borrow_mut(|n| n.outused = 0);
+            }
+            Err(e) => {
+                let msg = format!("encryption error ({e})\n\0");
+                crate::log::addline_str(&msg);
+                NET.with_borrow_mut(|n| {
+                    n.sockstate = 0;
+                    n.socktimeout = unix_now();
+                });
+                return -1;
+            }
+        }
+    }
+    if !enc_outbuf.is_empty() {
+        match stream.write(enc_outbuf) {
             Ok(0) => {
                 crate::log_addline!("connection lost during write (EOF)\n");
                 NET.with_borrow_mut(|n| {
@@ -836,13 +905,8 @@ pub fn poll_network() -> i32 {
                 return -1;
             }
             Ok(written) => {
-                NET.with_borrow_mut(|n| {
-                    if written < used {
-                        n.outbuf.copy_within(written..used, 0);
-                    }
-                    n.outused = (used - written) as i32;
-                    n.sent_bytes += written as i32;
-                });
+                enc_outbuf.drain(..written);
+                NET.with_borrow_mut(|n| n.sent_bytes += written as i32);
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock => {}
             Err(e) => {
@@ -857,12 +921,11 @@ pub fn poll_network() -> i32 {
         }
     }
 
-    // Receive incoming bytes into `inbuf`
-    let used = NET.with_borrow(|n| n.inused.max(0) as usize);
-    let avail = MAX_INBUF.saturating_sub(used);
-    if avail > 0 {
-        let read_res = NET.with_borrow_mut(|n| stream.read(&mut n.inbuf[used..used + avail]));
-        match read_res {
+    // Receive encrypted incoming bytes and decrypt frames into `inbuf`
+    let mut raw_tmp = [0u8; 8192];
+    let mut got_bytes = false;
+    loop {
+        match stream.read(&mut raw_tmp) {
             Ok(0) => {
                 crate::log_addline!("connection lost during read (EOF)\n");
                 NET.with_borrow_mut(|n| {
@@ -872,12 +935,15 @@ pub fn poll_network() -> i32 {
                 return -1;
             }
             Ok(nread) => {
-                NET.with_borrow_mut(|n| {
-                    n.inused += nread as i32;
-                    n.rec_bytes += nread as i32;
-                });
+                got_bytes = true;
+                NET.with_borrow_mut(|n| n.rec_bytes += nread as i32);
+                if chan.push_ciphertext(&raw_tmp[..nread]).is_err() {
+                    crate::log_addline!("encrypted receive buffer overflow\n");
+                    NET.with_borrow_mut(|n| n.kicked_out = 1);
+                    return -1;
+                }
             }
-            Err(e) if e.kind() == ErrorKind::WouldBlock => return 0,
+            Err(e) if e.kind() == ErrorKind::WouldBlock => break,
             Err(e) => {
                 let msg = format!("connection lost during read ({e})\n\0");
                 crate::log::addline_str(&msg);
@@ -888,7 +954,35 @@ pub fn poll_network() -> i32 {
                 return -1;
             }
         }
-    } else {
+    }
+    loop {
+        match chan.next_plaintext() {
+            Ok(Some(pt)) => {
+                let overflow = NET.with_borrow_mut(|n| {
+                    let used = n.inused.max(0) as usize;
+                    if used + pt.len() > MAX_INBUF {
+                        return true;
+                    }
+                    n.inbuf[used..used + pt.len()].copy_from_slice(&pt);
+                    n.inused = (used + pt.len()) as i32;
+                    false
+                });
+                if overflow {
+                    crate::log_addline!("incoming packet buffer overflow\n");
+                    NET.with_borrow_mut(|n| n.kicked_out = 1);
+                    return -1;
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                let msg = format!("encrypted frame authentication failed ({e})\n\0");
+                crate::log::addline_str(&msg);
+                NET.with_borrow_mut(|n| n.kicked_out = 1);
+                return -1;
+            }
+        }
+    }
+    if !got_bytes {
         return 0;
     }
 
@@ -981,10 +1075,11 @@ pub fn next_tick() -> i32 {
     };
     SYNC.with_borrow_mut(|s| s.queue[qidx].size = decoded_size as i32);
 
-    WORLD.with_borrow_mut(|w| auto_tick(w.map2.as_mut_ptr()));
+    WORLD.with_borrow_mut(|w| auto_tick(&mut w.map2));
     SYNC.with_borrow(|s| {
         let slot = &s.queue[qidx];
-        prefetch(slot.buf.as_ptr(), slot.size);
+        let n = (slot.size.max(0) as usize).min(slot.buf.len());
+        prefetch(&slot.buf[..n]);
     });
 
     SYNC.with_borrow_mut(|s| {

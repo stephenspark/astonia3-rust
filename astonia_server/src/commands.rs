@@ -1,11 +1,13 @@
 //! Slash command handler (/rates, /quests, /teleport, /depot, /bank, /clan, /mail, etc.).
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use crate::companion::CompanionState;
 use crate::db::{QuestState, SqliteStore, Store};
 use crate::items::ItemInstance;
 use crate::quests::{QuestCatalog, QuestOutcome};
+use crate::security::{CLAN_CREATE_COOLDOWN, MAIL_SEND_COOLDOWN};
 use crate::session::*;
 use crate::world::{open_depot_window, World};
 use crate::zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
@@ -157,9 +159,18 @@ pub(crate) fn handle_command(
                 match sub.as_str() {
                     "create" if parts.len() >= 3 => {
                         let nm = parts[2..].join(" ");
+                        if let Some(last) = sess.last_clan_create_at {
+                            if last.elapsed() < CLAN_CREATE_COOLDOWN {
+                                sess.enc.push_text(
+                                    "\u{00B0}c3Please wait before creating another clan.",
+                                );
+                                return None;
+                            }
+                        }
                         if let Some(ch) = sess.char_rec.as_mut() {
                             match store.create_clan(ch.id, &nm) {
                                 Ok(cid) => {
+                                    sess.last_clan_create_at = Some(Instant::now());
                                     ch.clan_id = cid;
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Founded clan '{nm}' (id={cid})!"
@@ -167,6 +178,65 @@ pub(crate) fn handle_command(
                                     push_clan_card_sync(&mut sess.enc, store, ch);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                            }
+                        }
+                    }
+                    "invite" if parts.len() >= 3 => {
+                        let target = parts[2];
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                match store.invite_to_clan(ch.id, ch.clan_id as i64, target) {
+                                    Ok(canonical) => sess.enc.push_text(&format!(
+                                        "\u{00B0}c2Invited {canonical} to your clan. They can now run /clan join <clan>."
+                                    )),
+                                    Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                }
+                            }
+                        }
+                    }
+                    "kick" if parts.len() >= 3 => {
+                        let target = parts[2];
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                match store.kick_clan_member(ch.id, ch.clan_id as i64, target) {
+                                    Ok((_, canonical)) => {
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Removed {canonical} from your clan."
+                                        ));
+                                        push_clan_card_sync(&mut sess.enc, store, ch);
+                                    }
+                                    Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                }
+                            }
+                        }
+                    }
+                    "promote" | "demote" if parts.len() >= 3 => {
+                        let target = parts[2];
+                        let new_rank = if sub == "promote" { 2 } else { 0 };
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            if ch.clan_id == 0 {
+                                sess.enc.push_text("\u{00B0}c3You are not in a clan.");
+                            } else {
+                                match store.set_clan_member_rank(
+                                    ch.id,
+                                    ch.clan_id as i64,
+                                    target,
+                                    new_rank,
+                                ) {
+                                    Ok(canonical) => {
+                                        let label =
+                                            if new_rank >= 2 { "Officer" } else { "Member" };
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Set {canonical}'s clan rank to {label}."
+                                        ));
+                                        push_clan_card_sync(&mut sess.enc, store, ch);
+                                    }
+                                    Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
+                                }
                             }
                         }
                     }
@@ -229,7 +299,7 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Nothing to deposit.");
                                 } else {
-                                    match store.deposit_clan_vault(ch.clan_id as i64, amt) {
+                                    match store.deposit_clan_vault(ch.id, ch.clan_id as i64, amt) {
                                         Ok(bal) => {
                                             ch.gold -= amt;
                                             let _ = store.save_character(ch);
@@ -252,7 +322,7 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Amount must be positive.");
                                 } else {
-                                    match store.withdraw_clan_vault(ch.clan_id as i64, amt) {
+                                    match store.withdraw_clan_vault(ch.id, ch.clan_id as i64, amt) {
                                         Ok(bal) => {
                                             ch.gold = ch.gold.saturating_add(amt);
                                             let _ = store.save_character(ch);
@@ -276,7 +346,8 @@ pub(crate) fn handle_command(
                                 let clan_prof = ch.prof[astonia_proto::P_CLAN] as u32;
                                 let disc_pct = (clan_prof * 2).min(40);
                                 let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
-                                match store.upgrade_clan_jewel(ch.clan_id as i64, jewel_cost) {
+                                match store.upgrade_clan_jewel(ch.id, ch.clan_id as i64, jewel_cost)
+                                {
                                     Ok((jewels, rem_vault)) => {
                                         sess.clan_bonus = jewels as i16;
                                         let total = sess.bless_bonus();
@@ -323,7 +394,7 @@ pub(crate) fn handle_command(
                                     members.join(", "),
                                     j = info.jewels
                                 ));
-                                sess.enc.push_text("  Commands: /clan deposit <n>, /clan withdraw <n>, /clan upgrade, /clan say <msg>, /clan leave");
+                                sess.enc.push_text("  Commands: /clan invite <p>, /clan promote <p>, /clan kick <p>, /clan deposit <n>, /clan withdraw <n>, /clan upgrade, /clan say <msg>, /clan leave");
                             }
                         }
                     }
@@ -333,12 +404,23 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
                 match sub.as_str() {
                     "send" if parts.len() >= 4 => {
+                        if let Some(last) = sess.last_mail_at {
+                            if last.elapsed() < MAIL_SEND_COOLDOWN {
+                                sess.enc.push_text(
+                                    "\u{00B0}c3Please wait a few seconds before sending more mail.",
+                                );
+                                return None;
+                            }
+                        }
                         let to = parts[2];
                         let body = parts[3..].join(" ");
                         let from =
                             sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
                         match store.send_mail(&from, to, &body) {
-                            Ok(()) => sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}.")),
+                            Ok(()) => {
+                                sess.last_mail_at = Some(Instant::now());
+                                sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}."));
+                            }
                             Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                         }
                     }
@@ -620,6 +702,7 @@ pub(crate) fn handle_command(
             }
             "teleport" => {
                 let mask = teleport_unlock_mask();
+                sess.teleporter_open = true;
                 sess.enc.push_teleport(&mask);
             }
             "zone" if parts.len() >= 2 => {

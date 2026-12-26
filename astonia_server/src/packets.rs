@@ -6,6 +6,7 @@ use crate::commands::handle_command;
 use crate::db::{QuestState, SqliteStore, Store};
 use crate::items::format_item_look;
 use crate::quests::{QuestCatalog, QuestOutcome};
+use crate::security::MAX_CMDS_PER_TICK;
 use crate::session::*;
 use crate::wire::{
     sound_vol_pan, SFX_BUFF, SFX_CHIME, SFX_CLASH1, SFX_CLASH2, SFX_DEATH_MALE, SFX_DOOR_CLOSE,
@@ -24,7 +25,7 @@ use astonia_proto::{
     CL_JUNK_ITEM, CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM,
     CL_LOOK_MAP, CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE, CL_REOPENQUEST,
     CL_SPEED, CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE,
-    CL_USE_INV, CL_WARCRY, IF_QUEST, P_TRADER, TICKS,
+    CL_USE_INV, CL_WARCRY, IF_NODROP, IF_NOJUNK, IF_QUEST, INVENTORYSIZE, P_TRADER, TICKS,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -40,7 +41,8 @@ pub(crate) fn consume_client_commands(
     broadcasts: &mut Vec<(String, String)>,
     social: &mut Vec<SocialEvent>,
 ) {
-    loop {
+    let mut processed = 0usize;
+    while processed < MAX_CMDS_PER_TICK {
         if sess.inbuf.is_empty() {
             break;
         }
@@ -69,6 +71,7 @@ pub(crate) fn consume_client_commands(
             break;
         }
         let pkt: Vec<u8> = sess.inbuf.drain(..needed).collect();
+        processed += 1;
         if op != CL_TICKER {
             sess.last_cmd_tick = tick;
         }
@@ -80,26 +83,60 @@ pub(crate) fn consume_client_commands(
             CL_MOVE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                sess.intent = PlayerIntent::MoveTo(x, y);
+                if let Some(world) = zones.zone(cur_area) {
+                    if (0..world.map.width as i32).contains(&x)
+                        && (0..world.map.height as i32).contains(&y)
+                    {
+                        sess.teleporter_open = false;
+                        sess.intent = PlayerIntent::MoveTo(x, y);
+                    }
+                }
             }
             CL_STOP => {
                 sess.intent = PlayerIntent::Idle;
+                sess.teleporter_open = false;
                 sess.close_container();
             }
             CL_TAKE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                sess.intent = PlayerIntent::TakeItem(x, y);
+                if let Some(world) = zones.zone(cur_area) {
+                    if (0..world.map.width as i32).contains(&x)
+                        && (0..world.map.height as i32).contains(&y)
+                    {
+                        sess.intent = PlayerIntent::TakeItem(x, y);
+                    }
+                }
             }
             CL_DROP => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                sess.intent = PlayerIntent::DropItem(x, y);
+                let blocked_drop = sess
+                    .char_rec
+                    .as_ref()
+                    .and_then(|c| c.citem.as_ref())
+                    .map(|it| (it.flags & IF_NODROP) != 0)
+                    .unwrap_or(false);
+                if blocked_drop {
+                    sess.enc.push_text("\u{00B0}c3You cannot drop that item.");
+                } else if let Some(world) = zones.zone(cur_area) {
+                    if (0..world.map.width as i32).contains(&x)
+                        && (0..world.map.height as i32).contains(&y)
+                    {
+                        sess.intent = PlayerIntent::DropItem(x, y);
+                    }
+                }
             }
             CL_USE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                sess.intent = PlayerIntent::UseItem(x, y);
+                if let Some(world) = zones.zone(cur_area) {
+                    if (0..world.map.width as i32).contains(&x)
+                        && (0..world.map.height as i32).contains(&y)
+                    {
+                        sess.intent = PlayerIntent::UseItem(x, y);
+                    }
+                }
             }
             CL_KILL => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
@@ -265,8 +302,8 @@ pub(crate) fn consume_client_commands(
             CL_JUNK_ITEM => {
                 if let Some(ch) = sess.char_rec.as_mut() {
                     if let Some(it) = ch.citem.clone() {
-                        if (it.flags & IF_QUEST) != 0 {
-                            sess.enc.push_text("\u{00B0}c3Cannot junk a quest item.");
+                        if (it.flags & (IF_QUEST | IF_NOJUNK)) != 0 {
+                            sess.enc.push_text("\u{00B0}c3Cannot junk that item.");
                         } else {
                             ch.citem = None;
                             sess.enc.push_text(&format!("Destroyed {}.", it.name));
@@ -299,17 +336,25 @@ pub(crate) fn consume_client_commands(
             }
             CL_TELEPORT => {
                 let nr = pkt[1] as usize;
-                if let Some(node) = TELEPORT_NODES.get(nr) {
-                    if node.area > 0 {
-                        transition_player_zone(
-                            sess,
-                            zones,
-                            store,
-                            node.area,
-                            node.x,
-                            node.y,
-                            Some(&format!("\u{00B0}c5Arrived in {}.", node.name)),
-                        );
+                let is_admin = sess.char_rec.as_ref().map(|c| c.is_admin).unwrap_or(false);
+                let mask = teleport_unlock_mask();
+                let unlocked = nr < mask.len() * 8 && (mask[nr / 8] & (1u8 << (nr & 7))) != 0;
+                if !is_admin && !sess.teleporter_open {
+                    sess.enc.push_text("\u{00B0}c3You must be at an active teleporter to travel.");
+                } else if unlocked {
+                    if let Some(node) = TELEPORT_NODES.get(nr) {
+                        if node.area > 0 {
+                            sess.teleporter_open = false;
+                            transition_player_zone(
+                                sess,
+                                zones,
+                                store,
+                                node.area,
+                                node.x,
+                                node.y,
+                                Some(&format!("\u{00B0}c5Arrived in {}.", node.name)),
+                            );
+                        }
                     }
                 }
             }
@@ -331,10 +376,16 @@ pub(crate) fn consume_client_commands(
                         }
                     }
                     OpenContainer::Merchant(mcn) => {
+                        let mut out_of_range = false;
                         if let (Some(ch), Some(world)) =
                             (sess.char_rec.as_mut(), zones.zone(cur_area))
                         {
-                            if let Some(npc) = world.npc_by_cn(mcn) {
+                            let near_npc = world.npc_by_cn(mcn).filter(|npc| {
+                                npc.is_alive()
+                                    && npc.is_merchant
+                                    && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                            });
+                            if let Some(npc) = near_npc {
                                 if let Some(ware) = npc.wares.get(slot).cloned() {
                                     let price = World::shop_buy_price(
                                         &ware,
@@ -370,7 +421,13 @@ pub(crate) fn consume_client_commands(
                                         );
                                     }
                                 }
+                            } else {
+                                out_of_range = true;
                             }
+                        }
+                        if out_of_range {
+                            sess.close_container();
+                            sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
                         }
                     }
                     OpenContainer::None => {}
@@ -378,26 +435,49 @@ pub(crate) fn consume_client_commands(
             }
             CL_FASTSELL => {
                 let slot = pkt[1] as usize;
-                if matches!(sess.container, OpenContainer::Merchant(_)) {
-                    if let Some(ch) = sess.char_rec.as_mut() {
-                        if let Some(item) = ch.inventory.get(slot).and_then(|o| o.clone()) {
-                            if (item.flags & IF_QUEST) != 0 {
-                                sess.enc.push_text("\u{00B0}c3You cannot sell a quest item.");
-                            } else if item.value == 0 {
-                                sess.enc.push_text("\u{00B0}c3That item has no resale value.");
-                            } else {
-                                let price = World::shop_sell_price(
-                                    &item,
-                                    ch.eff_values[astonia_proto::V_BARTER],
-                                    ch.prof[P_TRADER],
-                                );
-                                ch.inventory[slot] = None;
-                                ch.gold = ch.gold.saturating_add(price);
-                                sess.enc.push_text(&format!(
-                                    "\u{00B0}c2Sold {} for {price} gold.",
-                                    item.name
-                                ));
+                if let OpenContainer::Merchant(mcn) = sess.container {
+                    if !(12..INVENTORYSIZE).contains(&slot) {
+                        sess.enc.push_text("\u{00B0}c3Unequip an item before selling it.");
+                    } else {
+                        let mut out_of_range = false;
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_mut(), zones.zone(cur_area))
+                        {
+                            let near_merchant = world
+                                .npc_by_cn(mcn)
+                                .map(|npc| {
+                                    npc.is_alive()
+                                        && npc.is_merchant
+                                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                })
+                                .unwrap_or(false);
+                            if !near_merchant {
+                                out_of_range = true;
+                            } else if let Some(item) =
+                                ch.inventory.get(slot).and_then(|o| o.clone())
+                            {
+                                if (item.flags & (IF_QUEST | IF_NODROP)) != 0 {
+                                    sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
+                                } else if item.value == 0 {
+                                    sess.enc.push_text("\u{00B0}c3That item has no resale value.");
+                                } else {
+                                    let price = World::shop_sell_price(
+                                        &item,
+                                        ch.eff_values[astonia_proto::V_BARTER],
+                                        ch.prof[P_TRADER],
+                                    );
+                                    ch.inventory[slot] = None;
+                                    ch.gold = ch.gold.saturating_add(price);
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c2Sold {} for {price} gold.",
+                                        item.name
+                                    ));
+                                }
                             }
+                        }
+                        if out_of_range {
+                            sess.close_container();
+                            sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
                         }
                     }
                 }
@@ -774,13 +854,18 @@ pub(crate) fn consume_client_commands(
                 send_questlog(sess, store, quests);
             }
             CL_REOPENQUEST => {
-                let slot = pkt[1] as usize;
-                let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
-                if let Some(qid) = quests.quest_id_by_slot(slot).map(str::to_string) {
-                    let _ = store.set_quest_state(cid, &qid, QuestState::NotStarted);
-                    sess.enc.push_text("\u{00B0}c5Quest reopened.");
+                let is_admin = sess.char_rec.as_ref().map(|c| c.is_admin).unwrap_or(false);
+                if !is_admin {
+                    sess.enc.push_text("\u{00B0}c3Admin permission required to reopen quests.");
+                } else {
+                    let slot = pkt[1] as usize;
+                    let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
+                    if let Some(qid) = quests.quest_id_by_slot(slot).map(str::to_string) {
+                        let _ = store.set_quest_state(cid, &qid, QuestState::NotStarted);
+                        sess.enc.push_text("\u{00B0}c5Quest reopened.");
+                    }
+                    send_questlog(sess, store, quests);
                 }
-                send_questlog(sess, store, quests);
             }
             _ => {}
         }
@@ -1024,6 +1109,7 @@ pub(crate) fn step_player_intent(
                         WorldUseOutcome::OpenTeleportMap => {
                             sess.enc.push_sound(SFX_TELEPORT, -350, 0);
                             let mask = teleport_unlock_mask();
+                            sess.teleporter_open = true;
                             sess.enc.push_teleport(&mask);
                         }
                         WorldUseOutcome::OpenDepot => {

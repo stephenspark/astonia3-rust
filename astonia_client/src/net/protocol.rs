@@ -280,29 +280,6 @@ pub fn level2exp(level: i32) -> i32 {
     (level as f64).powi(4) as i32
 }
 
-const MAXPASSWORD: usize = 16;
-
-/// XOR-obfuscates/deobfuscates the login password using the character name.
-pub fn decrypt(name: *const c_char, password: *mut c_char) {
-    if name.is_null() || password.is_null() {
-        return;
-    }
-    const SECRET: [[u8; MAXPASSWORD]; 4] = [
-        *b"\x00cgf\x00de8etzdf\x00dx",
-        *b"jrfa\x00v7d\x00drt\x00edm",
-        *b"t6zh\x00dlr\x00fu4dms\x00",
-        *b"jkdm\x00u7z5g\x00j77\x00g",
-    ];
-    unsafe {
-        let idx = ((*name.add(1) as u8) % 4) as usize;
-        for (i, &secret_byte) in SECRET[idx].iter().enumerate().take(MAXPASSWORD) {
-            let p = *password.add(i) as u8;
-            let k = secret_byte ^ (*name.add(i % 3) as u8);
-            *password.add(i) = (p ^ k) as c_char;
-        }
-    }
-}
-
 pub fn is_char_ceffect(effect_type: i32) -> i32 {
     match effect_type {
         1 | 3 | 5 | 8 | 9 | 10 | 11 | 12 | 14 | 18 | 22 | 23 => 1,
@@ -310,55 +287,49 @@ pub fn is_char_ceffect(effect_type: i32) -> i32 {
     }
 }
 
-pub fn svl_ping(buf: *const u8) -> i32 {
-    if !buf.is_null() {
-        let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
-        if let Ok(msg) = CString::new(format!("RTT1: {:.2}ms", diff as f64 / 1000.0)) {
-            crate::log::addline_str(&msg.to_string_lossy());
-        }
+pub fn svl_ping(buf: &[u8]) -> Option<usize> {
+    let b = buf.get(1..5)?;
+    let t = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
+    if let Ok(msg) = CString::new(format!("RTT1: {:.2}ms", diff as f64 / 1000.0)) {
+        crate::log::addline_str(&msg.to_string_lossy());
     }
-    5
+    Some(5)
 }
 
-pub fn sv_ping(buf: *const u8) -> i32 {
-    if !buf.is_null() {
-        let t = unsafe { u32::from_le_bytes([*buf.add(1), *buf.add(2), *buf.add(3), *buf.add(4)]) };
-        let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
-        if let Ok(msg) = CString::new(format!("RTT2: {:.2}ms", diff as f64 / 1000.0)) {
-            crate::log::addline_str(&msg.to_string_lossy());
-        }
+pub fn sv_ping(buf: &[u8]) -> Option<usize> {
+    let b = buf.get(1..5)?;
+    let t = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    let diff = crate::util::ticks_ms().wrapping_sub(t) as i32;
+    if let Ok(msg) = CString::new(format!("RTT2: {:.2}ms", diff as f64 / 1000.0)) {
+        crate::log::addline_str(&msg.to_string_lossy());
     }
-    5
+    Some(5)
 }
 
-pub fn svl_text(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 3;
-    }
-    let len = unsafe { u16::from_le_bytes([*buf.add(1), *buf.add(2)]) };
-    len as i32 + 3
+pub fn svl_text(buf: &[u8]) -> Option<usize> {
+    let b = buf.get(1..3)?;
+    let len = u16::from_le_bytes([b[0], b[1]]) as usize;
+    let total = 3usize.checked_add(len)?;
+    (buf.len() >= total).then_some(total)
 }
 
-pub fn svl_conname(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 2;
-    }
-    unsafe { *buf.add(1) as i32 + 2 }
+pub fn svl_conname(buf: &[u8]) -> Option<usize> {
+    let len = *buf.get(1)? as usize;
+    let total = 2usize.checked_add(len)?;
+    (buf.len() >= total).then_some(total)
 }
 
-pub fn svl_exit(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 2;
-    }
-    unsafe { *buf.add(1) as i32 + 2 }
+pub fn svl_exit(buf: &[u8]) -> Option<usize> {
+    let len = *buf.get(1)? as usize;
+    let total = 2usize.checked_add(len)?;
+    (buf.len() >= total).then_some(total)
 }
 
-pub fn svl_name(buf: *const u8) -> i32 {
-    if buf.is_null() {
-        return 13;
-    }
-    unsafe { *buf.add(12) as i32 + 13 }
+pub fn svl_name(buf: &[u8]) -> Option<usize> {
+    let len = *buf.get(12)? as usize;
+    let total = 13usize.checked_add(len)?;
+    (buf.len() >= total).then_some(total)
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ mod packets;
 #[cfg(test)]
 mod playthrough_tests;
 mod quests;
+mod security;
 mod session;
 mod templates;
 mod wire;
@@ -18,20 +19,26 @@ mod zones;
 
 use std::collections::HashMap;
 use std::env;
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use astonia_proto::crypto::{HandshakeState, HANDSHAKE_LEN};
 use astonia_proto::{
     read_cstr, ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_PKT_LEN, DEFAULT_PORT,
-    DELETE_PKT_LEN, IF_QUEST, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE,
-    PAC_USE, TICKS,
+    DELETE_PKT_LEN, IF_NODROP, IF_QUEST, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE,
+    PAC_TAKE, PAC_USE, TICKS,
 };
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
+use security::{
+    allocate_free_cn, IpRateLimiter, ACCT_WRITE_LIMIT, ACCT_WRITE_WINDOW, AUTH_FAIL_LIMIT,
+    AUTH_FAIL_WINDOW, MAX_CLIENT_INBUF, MAX_CONNS_PER_IP, MAX_PREAUTH_CONNECTIONS,
+    MAX_TOTAL_CONNECTIONS, PREAUTH_TIMEOUT,
+};
 use wire::{
     sound_vol_pan, ClientViewport, ViewportParams, VisibleChar, SFX_AGGRO, SFX_CHIME,
     SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE, SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE,
@@ -52,6 +59,7 @@ struct Config {
     grant_admins: Vec<String>,
     backup_interval_mins: u64,
     backup_on_start: bool,
+    seed_qa: bool,
     tick_hz: u32,
 }
 
@@ -71,6 +79,7 @@ impl Config {
             grant_admins: Vec::new(),
             backup_interval_mins: 60,
             backup_on_start: false,
+            seed_qa: false,
             tick_hz: TICKS,
         };
         let args: Vec<String> = env::args().collect();
@@ -111,6 +120,9 @@ impl Config {
                 }
                 "--backup-on-start" => {
                     cfg.backup_on_start = true;
+                }
+                "--seed-qa" => {
+                    cfg.seed_qa = true;
                 }
                 "--tick-hz" if i + 1 < args.len() => {
                     if let Some(hz) = parse_tick_hz(&args[i + 1]) {
@@ -207,7 +219,23 @@ fn main() {
         return;
     }
 
-    store.seed_defaults().expect("failed to seed QA accounts");
+    if cfg.seed_qa {
+        let gen_pw = || -> String {
+            let mut b = [0u8; 6];
+            getrandom::fill(&mut b).expect("OS CSPRNG unavailable");
+            b.iter().map(|v| format!("{v:02x}")).collect()
+        };
+        let qa_pw =
+            env::var("ASTONIA_QA_PASSWORD").ok().filter(|s| !s.is_empty()).unwrap_or_else(gen_pw);
+        let mage_pw = env::var("ASTONIA_QA_MAGE_PASSWORD")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(gen_pw);
+        store.seed_qa_accounts(&qa_pw, &mage_pw).expect("failed to seed QA accounts");
+        println!(
+            "  qa     : seeded QATest/QAMage (non-admin; set ASTONIA_QA_PASSWORD / ASTONIA_QA_MAGE_PASSWORD or use --grant-admin)"
+        );
+    }
     let mut rates = store.load_rates().expect("failed to load world rates");
     let mut quests = QuestCatalog::load_dir(&cfg.quest_dir).expect("failed to load TOML quests");
 
@@ -247,8 +275,8 @@ fn main() {
     }
 
     let mut sessions: Vec<ClientSession> = Vec::new();
-    let mut next_cn = PLAYER_CN_BASE;
-    let mut next_comp_cn = COMP_CN_BASE;
+    let mut acct_limiter = IpRateLimiter::new(ACCT_WRITE_LIMIT, ACCT_WRITE_WINDOW);
+    let mut auth_fail_limiter = IpRateLimiter::new(AUTH_FAIL_LIMIT, AUTH_FAIL_WINDOW);
     let mut tick: u32 = 0;
     let mut last_backup = Instant::now();
     let tick_dur = Duration::from_secs_f64(1.0 / cfg.tick_hz as f64);
@@ -258,44 +286,163 @@ fn main() {
         tick = tick.wrapping_add(1);
 
         while let Ok((stream, addr)) = listener.accept() {
-            let cn = next_cn;
-            next_cn = next_cn.wrapping_add(1).max(PLAYER_CN_BASE);
-            if next_cn >= COMP_CN_BASE {
-                next_cn = PLAYER_CN_BASE;
+            let ip = addr.ip();
+            let preauth_cnt = sessions.iter().filter(|s| !s.logged_in).count();
+            let ip_cnt = sessions.iter().filter(|s| s.peer_ip == ip).count();
+            if sessions.len() >= MAX_TOTAL_CONNECTIONS
+                || preauth_cnt >= MAX_PREAUTH_CONNECTIONS
+                || ip_cnt >= MAX_CONNS_PER_IP
+            {
+                eprintln!("[sec] rejecting connection from {addr}: connection limit reached");
+                drop(stream);
+                continue;
             }
-            let ccn = next_comp_cn;
-            next_comp_cn = next_comp_cn.wrapping_add(1);
-            if next_comp_cn >= 500 {
-                next_comp_cn = COMP_CN_BASE;
+            let used_cns: Vec<u16> = sessions.iter().map(|s| s.cn).collect();
+            let used_comp_cns: Vec<u16> = sessions.iter().map(|s| s.companion_cn).collect();
+            let (Some(cn), Some(ccn)) = (
+                allocate_free_cn(&used_cns, PLAYER_CN_BASE, COMP_CN_BASE),
+                allocate_free_cn(&used_comp_cns, COMP_CN_BASE, 500),
+            ) else {
+                eprintln!("[sec] rejecting connection from {addr}: no free CN slots");
+                drop(stream);
+                continue;
+            };
+            match ClientSession::new(stream, ip, cn, ccn) {
+                Ok(sess) => {
+                    println!("[net] connect from {addr} (cn={cn})");
+                    sessions.push(sess);
+                }
+                Err(e) => {
+                    eprintln!("[sec] handshake init failed for {addr}: {e}");
+                }
             }
-            println!("[net] connect from {addr} (cn={cn})");
-            sessions.push(ClientSession::new(stream, cn, ccn));
         }
 
         let online_names: Vec<String> =
             sessions.iter().filter_map(|s| s.char_rec.as_ref().map(|c| c.name.clone())).collect();
+        let mut active_char_ids: std::collections::HashSet<i64> = sessions
+            .iter()
+            .filter(|s| s.logged_in)
+            .filter_map(|s| s.char_rec.as_ref().map(|c| c.id))
+            .collect();
+        let mut active_account_ids: std::collections::HashSet<i64> = sessions
+            .iter()
+            .filter(|s| s.logged_in)
+            .filter_map(|s| s.char_rec.as_ref().map(|c| c.account_id))
+            .collect();
         let mut broadcasts: Vec<(String, String)> = Vec::new();
         let mut social: Vec<SocialEvent> = Vec::new();
         let mut dead: Vec<usize> = Vec::new();
+        let now_instant = Instant::now();
 
         for (idx, sess) in sessions.iter_mut().enumerate() {
-            if !sess.greeted {
-                sess.enc.push_realtime(unix_now_u32());
-                sess.greeted = true;
+            if !sess.logged_in
+                && now_instant.saturating_duration_since(sess.connected_at) >= PREAUTH_TIMEOUT
+            {
+                dead.push(idx);
+                continue;
             }
 
-            let mut tmp = [0u8; 1024];
-            match sess.stream.read(&mut tmp) {
+            let mut tmp = [0u8; 4096];
+            let read_n = match sess.stream.read(&mut tmp) {
                 Ok(0) => {
                     dead.push(idx);
                     continue;
                 }
-                Ok(n) => sess.inbuf.extend_from_slice(&tmp[..n]),
-                Err(e) if e.kind() == ErrorKind::WouldBlock => {}
+                Ok(n) => n,
+                Err(e) if e.kind() == ErrorKind::WouldBlock => 0,
                 Err(_) => {
                     dead.push(idx);
                     continue;
                 }
+            };
+
+            match &mut sess.transport {
+                SessionTransport::Handshaking { state, buf } => {
+                    let mut take = 0usize;
+                    if read_n > 0 {
+                        take = read_n.min(HANDSHAKE_LEN.saturating_sub(buf.len()));
+                        buf.extend_from_slice(&tmp[..take]);
+                    }
+                    if buf.len() < HANDSHAKE_LEN {
+                        continue;
+                    }
+                    let peer_pub = match HandshakeState::parse_hello(buf) {
+                        Ok(k) => k,
+                        Err(e) => {
+                            eprintln!("[sec] bad handshake from {}: {e}", sess.peer_ip);
+                            dead.push(idx);
+                            continue;
+                        }
+                    };
+                    let Some(hs) = state.take() else {
+                        dead.push(idx);
+                        continue;
+                    };
+                    let server_hello = hs.encode_hello();
+                    if sess.stream.write_all(&server_hello).is_err() {
+                        dead.push(idx);
+                        continue;
+                    }
+                    let extra = &tmp[take..read_n];
+                    let mut chan = match hs.finish(peer_pub, true) {
+                        Ok(c) => c,
+                        Err(e) => {
+                            eprintln!("[sec] handshake failed for {}: {e}", sess.peer_ip);
+                            dead.push(idx);
+                            continue;
+                        }
+                    };
+                    if !extra.is_empty() && chan.push_ciphertext(extra).is_err() {
+                        dead.push(idx);
+                        continue;
+                    }
+                    sess.transport = SessionTransport::Encrypted(chan);
+                }
+                SessionTransport::Encrypted(chan) => {
+                    if read_n > 0 && chan.push_ciphertext(&tmp[..read_n]).is_err() {
+                        dead.push(idx);
+                        continue;
+                    }
+                }
+            }
+
+            if !sess.is_encrypted() {
+                continue;
+            }
+
+            if let SessionTransport::Encrypted(chan) = &mut sess.transport {
+                let mut crypto_err = false;
+                loop {
+                    match chan.next_plaintext() {
+                        Ok(Some(pt)) => {
+                            if sess.inbuf.len().saturating_add(pt.len()) > MAX_CLIENT_INBUF {
+                                eprintln!(
+                                    "[sec] disconnecting {} (cn={}): inbuf cap exceeded",
+                                    sess.peer_ip, sess.cn
+                                );
+                                crypto_err = true;
+                                break;
+                            }
+                            sess.inbuf.extend_from_slice(&pt);
+                        }
+                        Ok(None) => break,
+                        Err(e) => {
+                            eprintln!("[sec] AEAD error from {}: {e}", sess.peer_ip);
+                            crypto_err = true;
+                            break;
+                        }
+                    }
+                }
+                if crypto_err {
+                    dead.push(idx);
+                    continue;
+                }
+            }
+
+            if !sess.greeted {
+                sess.enc.push_realtime(unix_now_u32());
+                sess.greeted = true;
             }
 
             if !sess.logged_in {
@@ -306,6 +453,11 @@ fn main() {
                         continue;
                     }
                     let pkt: Vec<u8> = sess.inbuf.drain(..need).collect();
+                    if !acct_limiter.check_and_record(sess.peer_ip, now_instant) {
+                        sess.send_acct_reply(false, "Too many account requests. Try again later.");
+                        dead.push(idx);
+                        continue;
+                    }
                     if op == ACCT_OP_CREATE {
                         let (name, pw) =
                             parse_login_name_pw(&pkt[4..4 + MAX_USERNAME + MAX_PASSWORD]);
@@ -313,24 +465,19 @@ fn main() {
                         let class_id = if (pkt[3] & 1) != 0 { 2 } else { 1 };
                         let female = (pkt[3] & 2) != 0;
                         match store.create_character(&name, &pw, &email, class_id, female) {
-                            Ok(_) => {
-                                send_acct_reply(&mut sess.stream, true, &format!("Created {name}!"))
-                            }
-                            Err(e) => send_acct_reply(&mut sess.stream, false, &e),
+                            Ok(_) => sess.send_acct_reply(true, &format!("Created {name}!")),
+                            Err(e) => sess.send_acct_reply(false, &e),
                         }
                     } else if op == ACCT_OP_DELETE {
                         let (name, pw) =
                             parse_login_name_pw(&pkt[4..4 + MAX_USERNAME + MAX_PASSWORD]);
                         match store.delete_character(&name, &pw) {
-                            Ok(true) => {
-                                send_acct_reply(&mut sess.stream, true, &format!("Deleted {name}."))
+                            Ok(true) => sess.send_acct_reply(true, &format!("Deleted {name}.")),
+                            Ok(false) => {
+                                auth_fail_limiter.check_and_record(sess.peer_ip, now_instant);
+                                sess.send_acct_reply(false, "Invalid name or password.");
                             }
-                            Ok(false) => send_acct_reply(
-                                &mut sess.stream,
-                                false,
-                                "Invalid name or password.",
-                            ),
-                            Err(e) => send_acct_reply(&mut sess.stream, false, &e),
+                            Err(e) => sess.send_acct_reply(false, &e),
                         }
                     }
                     dead.push(idx);
@@ -340,10 +487,25 @@ fn main() {
                 if sess.inbuf.len() < LOGIN_PKT_LEN {
                     continue;
                 }
+                if auth_fail_limiter.is_limited(sess.peer_ip, now_instant) {
+                    sess.enc.push_exit("Too many failed login attempts. Try again shortly.");
+                    let _ = sess.flush_encrypted(false);
+                    dead.push(idx);
+                    continue;
+                }
                 let pkt: Vec<u8> = sess.inbuf.drain(..LOGIN_PKT_LEN).collect();
                 let (name, pw) = parse_login_name_pw(&pkt);
                 match store.authenticate(&name, &pw) {
-                    Ok(Some((_acc, mut ch))) => {
+                    Ok(Some((acc, mut ch))) => {
+                        if active_char_ids.contains(&ch.id) || active_account_ids.contains(&acc.id)
+                        {
+                            sess.enc.push_exit("This account or character is already logged in.");
+                            let _ = sess.flush_encrypted(false);
+                            dead.push(idx);
+                            continue;
+                        }
+                        active_char_ids.insert(ch.id);
+                        active_account_ids.insert(acc.id);
                         sess.flags = store.load_flags(ch.id).unwrap_or_default();
                         ch.clan_id = store.get_char_clan_id(ch.id).unwrap_or(0);
                         sess.clan_bonus = if ch.clan_id > 0 {
@@ -407,8 +569,9 @@ fn main() {
                     }
                     Ok(None) => {
                         println!("[auth] failed login for '{name}'");
+                        auth_fail_limiter.check_and_record(sess.peer_ip, now_instant);
                         sess.enc.push_exit("Invalid username or password.");
-                        let _ = sess.enc.flush(&mut sess.stream);
+                        let _ = sess.flush_encrypted(false);
                         dead.push(idx);
                         continue;
                     }
@@ -530,10 +693,26 @@ fn main() {
                     let to_idx = sessions.iter().position(|s| s.cn == target_cn);
                     if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
                         if fi != ti {
+                            let in_range = match (
+                                sessions[fi].char_rec.as_ref(),
+                                sessions[ti].char_rec.as_ref(),
+                            ) {
+                                (Some(fc), Some(tc)) => {
+                                    fc.area_id == tc.area_id
+                                        && (fc.x - tc.x).abs().max((fc.y - tc.y).abs()) <= 3
+                                }
+                                _ => false,
+                            };
+                            if !in_range {
+                                sessions[fi]
+                                    .enc
+                                    .push_text("\u{00B0}c3Move closer to hand over an item.");
+                                continue;
+                            }
                             let item_opt = sessions[fi].char_rec.as_mut().and_then(|c| {
                                 if c.citem
                                     .as_ref()
-                                    .map(|i| (i.flags & IF_QUEST) != 0)
+                                    .map(|i| (i.flags & (IF_QUEST | IF_NODROP)) != 0)
                                     .unwrap_or(false)
                                 {
                                     None
@@ -958,6 +1137,22 @@ fn main() {
                         if sessions[ai].duel_opponent == Some(target_cn)
                             && sessions[ti].duel_opponent == Some(attacker_cn)
                         {
+                            let in_melee_range = match (
+                                sessions[ai].char_rec.as_ref(),
+                                sessions[ti].char_rec.as_ref(),
+                            ) {
+                                (Some(ac), Some(tc)) => {
+                                    ac.area_id == tc.area_id
+                                        && (ac.x - tc.x).abs().max((ac.y - tc.y).abs()) <= 2
+                                }
+                                _ => false,
+                            };
+                            if !in_melee_range {
+                                sessions[ai].enc.push_text(
+                                    "\u{00B0}c3Move closer to strike your duel opponent.",
+                                );
+                                continue;
+                            }
                             let aname = sessions[ai]
                                 .char_rec
                                 .as_ref()
@@ -1425,11 +1620,7 @@ fn main() {
                     sess.enc.push_tick(tick);
                 }
             }
-            let flush_res = if sess.logged_in {
-                sess.enc.flush_tick(&mut sess.stream)
-            } else {
-                sess.enc.flush(&mut sess.stream)
-            };
+            let flush_res = sess.flush_encrypted(sess.logged_in);
             if flush_res.is_err() {
                 dead.push(idx);
             }

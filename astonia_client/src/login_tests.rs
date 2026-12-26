@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn create_packet_encodes_magic_flags_and_obfuscated_password() {
+fn create_packet_encodes_magic_flags_and_credentials_for_aead_transport() {
     let pkt = encode_create_packet(
         "Aldric",
         "secret",
@@ -14,17 +14,9 @@ fn create_packet_encodes_magic_flags_and_obfuscated_password() {
     assert_eq!(pkt[3], 3); // Female (1) | Mage (2)
     assert_eq!(&pkt[4..10], b"Aldric");
     assert_eq!(pkt[10], 0);
+    assert_eq!(&pkt[44..50], b"secret");
+    assert_eq!(pkt[50], 0);
     assert_eq!(&pkt[60..76], b"hero@example.com");
-
-    // Decrypting round-trip recovers the original password
-    let mut pw = [0u8; 16];
-    pw.copy_from_slice(&pkt[44..60]);
-    crate::net::protocol::decrypt(
-        pkt[4..44].as_ptr() as *const std::ffi::c_char,
-        pw.as_mut_ptr() as *mut std::ffi::c_char,
-    );
-    assert_eq!(&pw[..6], b"secret");
-    assert_eq!(pw[6], 0);
 }
 
 #[test]
@@ -33,15 +25,26 @@ fn delete_packet_encodes_magic_and_credentials() {
     assert_eq!(pkt.len(), DELETE_PKT_LEN);
     assert_eq!(&pkt[0..4], &[0xA3, 0x01, ACCT_OP_DELETE, 0]);
     assert_eq!(&pkt[4..10], b"Aldric");
+    assert_eq!(&pkt[44..49], b"pw123");
+    assert_eq!(pkt[49], 0);
+}
 
-    let mut pw = [0u8; 16];
-    pw.copy_from_slice(&pkt[44..60]);
-    crate::net::protocol::decrypt(
-        pkt[4..44].as_ptr() as *const std::ffi::c_char,
-        pw.as_mut_ptr() as *mut std::ffi::c_char,
-    );
-    assert_eq!(&pw[..5], b"pw123");
-    assert_eq!(pw[5], 0);
+#[test]
+fn launcher_ini_never_writes_plaintext_passwords() {
+    let cfg = LauncherConfig {
+        username: "Aldric".into(),
+        password: "supersecretpassword".into(),
+        server: "127.0.0.1:5556".into(),
+        save_pwd: true,
+        profiles: vec![SavedProfile {
+            name: "Aldric".into(),
+            password: "supersecretpassword".into(),
+        }],
+        ..Default::default()
+    };
+    let ini = format_launcher_ini(&cfg);
+    assert!(ini.contains("profile=Aldric\n"));
+    assert!(!ini.contains("supersecretpassword"));
 }
 
 #[test]
