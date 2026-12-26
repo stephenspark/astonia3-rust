@@ -454,6 +454,7 @@ pub fn display_inventory() {
                     let add = additional_sprite(items[i], SYNC.with_borrow(|s| s.tick));
                     if add != 0 {
                         fx.sprite = add;
+                        crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
                         dd_copysprite_fx(&mut fx, x, y);
                     }
                 }
