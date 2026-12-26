@@ -377,6 +377,13 @@ impl World {
         if !self.npcs[idx].is_alive() || self.npcs[idx].is_friendly() {
             return (vec!["You cannot attack that.".into()], AC_IDLE, vec![]);
         }
+        if (self.map.get(ch.x, ch.y).flags & astonia_proto::MF_PEACE) != 0 {
+            return (
+                vec!["\u{00B0}c3You cannot attack inside a peaceful sanctuary.".into()],
+                AC_IDLE,
+                vec![],
+            );
+        }
         let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
         ch.dir = dir_from_delta(nx - ch.x, ny - ch.y);
         let attack_anim = if (tick & 1) == 0 { AC_ATTACK1 } else { AC_ATTACK2 };
@@ -432,50 +439,7 @@ impl World {
                 mitigated
             };
             self.npcs[idx].hp = (self.npcs[idx].hp - dmg).max(0);
-            if self.npcs[idx].target_player_cn.is_none()
-                && tick >= self.npcs[idx].last_aggro_sfx_tick
-            {
-                self.pending_aggro_sfx.push((nx, ny));
-                self.npcs[idx].last_aggro_sfx_tick = tick + 8 * TICKS;
-            }
-            self.npcs[idx].target_player_cn = Some(attacker_cn);
-            self.npcs[idx].aggro_ready_tick = 0;
-
-            // Faction/helper aggro: alert nearby hostile allies in the same group that have
-            // clear line-of-sight so combat never pulls enemies through solid walls or closed doors.
-            let victim_group = self.npcs[idx].group;
-            if self.npcs[idx].is_helper || victim_group > 0 {
-                let allies: Vec<usize> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, other)| {
-                        let same_faction = victim_group == 0 || other.group == victim_group;
-                        if i != idx
-                            && other.is_alive()
-                            && other.is_hostile
-                            && same_faction
-                            && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
-                            && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
-                                self.tile_blocks_sight(bx, by)
-                            })
-                        {
-                            Some(i)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
-                for aidx in allies {
-                    let other = &mut self.npcs[aidx];
-                    if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
-                        self.pending_aggro_sfx.push((other.x, other.y));
-                        other.last_aggro_sfx_tick = tick + 8 * TICKS;
-                    }
-                    other.target_player_cn = Some(attacker_cn);
-                    other.aggro_ready_tick = 0;
-                }
-            }
+            self.alert_npc_and_allies(idx, attacker_cn, tick);
 
             let npc_name = self.npcs[idx].name.clone();
             if is_ambush {
@@ -517,8 +481,15 @@ impl World {
                 .map(|(i, _)| i)
                 .collect();
             for sidx in adj_hostiles {
-                let (smsgs, sk) =
-                    self.damage_npc_magic(sidx, ch, cleave_dmg, "Surround Hit", rates, tick);
+                let (smsgs, sk) = self.damage_npc_magic_by(
+                    sidx,
+                    Some(attacker_cn),
+                    ch,
+                    cleave_dmg,
+                    "Surround Hit",
+                    rates,
+                    tick,
+                );
                 msgs.extend(smsgs);
                 if let Some(k) = sk {
                     kills.push(k);
@@ -529,9 +500,72 @@ impl World {
         (msgs, attack_anim, kills)
     }
 
+    /// Alert `idx` and any same-faction / helper allies within 5 tiles that have clear LOS
+    /// so melee, spells, Surround Hit, and Companion attacks always provoke retaliation.
+    pub fn alert_npc_and_allies(&mut self, idx: usize, attacker_cn: u16, tick: u32) {
+        if idx >= self.npcs.len() || !self.npcs[idx].is_hostile {
+            return;
+        }
+        let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
+        if self.npcs[idx].target_player_cn.is_none() && tick >= self.npcs[idx].last_aggro_sfx_tick {
+            self.pending_aggro_sfx.push((nx, ny));
+            self.npcs[idx].last_aggro_sfx_tick = tick + 8 * TICKS;
+        }
+        self.npcs[idx].target_player_cn = Some(attacker_cn);
+        self.npcs[idx].aggro_ready_tick = 0;
+
+        let victim_group = self.npcs[idx].group;
+        if self.npcs[idx].is_helper || victim_group > 0 {
+            let allies: Vec<usize> = self
+                .npcs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, other)| {
+                    let same_faction = victim_group == 0 || other.group == victim_group;
+                    if i != idx
+                        && other.is_alive()
+                        && other.is_hostile
+                        && same_faction
+                        && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
+                        && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
+                            self.tile_blocks_sight(bx, by)
+                        })
+                    {
+                        Some(i)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            for aidx in allies {
+                let other = &mut self.npcs[aidx];
+                if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
+                    self.pending_aggro_sfx.push((other.x, other.y));
+                    other.last_aggro_sfx_tick = tick + 8 * TICKS;
+                }
+                other.target_player_cn = Some(attacker_cn);
+                other.aggro_ready_tick = 0;
+            }
+        }
+    }
+
     pub fn damage_npc_magic(
         &mut self,
         idx: usize,
+        ch: &mut CharacterRecord,
+        dmg: i32,
+        spell_name: &str,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> (Vec<String>, Option<(String, String)>) {
+        self.damage_npc_magic_by(idx, None, ch, dmg, spell_name, rates, tick)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn damage_npc_magic_by(
+        &mut self,
+        idx: usize,
+        attacker_cn: Option<u16>,
         ch: &mut CharacterRecord,
         dmg: i32,
         spell_name: &str,
@@ -547,6 +581,11 @@ impl World {
         let is_crit = is_direct && ((self.next_rand() % 100) as i32) < crit_chance;
         let d = if is_crit { ((base_d * 3) / 2).max(base_d + 1) } else { base_d };
         self.npcs[idx].hp = (self.npcs[idx].hp - d).max(0);
+        if let Some(acn) = attacker_cn {
+            if self.npcs[idx].hp > 0 {
+                self.alert_npc_and_allies(idx, acn, tick);
+            }
+        }
         let mut msgs = if is_crit {
             vec![format!("\u{00B0}c5CRITICAL! Your {spell_name} blasts {name} for {d} damage!")]
         } else {
@@ -690,9 +729,10 @@ impl World {
 
             // Prefer an explicitly alerted target (`target_player_cn`) within leash range,
             // otherwise fall back to the closest detected player within `aggro_dist`.
+            // Players standing on `MF_PEACE` sanctuary tiles are untargetable.
             let alerted = self.npcs[idx].target_player_cn.and_then(|tcn| {
                 players.iter().find_map(|&(pcn, px, py, _)| {
-                    if pcn != tcn {
+                    if pcn != tcn || (self.map.get(px, py).flags & astonia_proto::MF_PEACE) != 0 {
                         return None;
                     }
                     let dist = (px - nx).abs().max((py - ny).abs());
@@ -718,6 +758,9 @@ impl World {
                 let spotted = players
                     .iter()
                     .filter_map(|&(pcn, px, py, pstealth)| {
+                        if (self.map.get(px, py).flags & astonia_proto::MF_PEACE) != 0 {
+                            return None;
+                        }
                         let dist = (px - nx).abs().max((py - ny).abs());
                         let leash = (px - hx).abs().max((py - hy).abs());
                         if dist <= aggro
@@ -886,7 +929,6 @@ impl World {
                     self.npcs[idx].duration = d as u8;
                     self.npcs[idx].action_end_tick = tick + d;
                     self.npcs[idx].cooldown_until_tick = tick + ticks_from_legacy(34);
-                    let ncn = npc_cn as i32;
                     if use_fire {
                         self.spawn_tile_effect(
                             px,
@@ -895,9 +937,10 @@ impl World {
                             tick + ticks_from_legacy(18),
                         );
                     } else {
+                        // `CEF_STRIKE` payload is `[target_cn, src_x, src_y]`.
                         self.spawn_char_effect(
                             CEF_STRIKE,
-                            &[ncn, px, py],
+                            &[pcn as i32, nx, ny],
                             tick + ticks_from_legacy(14),
                         );
                     }
@@ -950,7 +993,8 @@ impl World {
                     // doors (`IF_MOVEBLOCK`) and smoothly navigate around 1-tile corners.
                     let candidates = [(nx + dx, ny + dy), (nx + dx, ny), (nx, ny + dy)];
                     if let Some((tx, ty)) = candidates.into_iter().find(|&(cx, cy)| {
-                        (cx != nx || cy != ny) && self.can_npc_step_to(cx, cy, &player_positions)
+                        (cx != nx || cy != ny)
+                            && self.can_npc_step_from(nx, ny, cx, cy, &player_positions)
                     }) {
                         self.begin_npc_walk(
                             idx,
@@ -973,7 +1017,8 @@ impl World {
                 let dy = (hy - ny).signum();
                 let candidates = [(nx + dx, ny + dy), (nx + dx, ny), (nx, ny + dy)];
                 if let Some((tx, ty)) = candidates.into_iter().find(|&(cx, cy)| {
-                    (cx != nx || cy != ny) && self.can_npc_step_to(cx, cy, &player_positions)
+                    (cx != nx || cy != ny)
+                        && self.can_npc_step_from(nx, ny, cx, cy, &player_positions)
                 }) {
                     self.begin_npc_walk(
                         idx,

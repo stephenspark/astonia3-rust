@@ -1234,17 +1234,20 @@ pub fn display_game_map() {
                             let ef = &cef[nr].words;
                             if (ef[2] as u32) == mcn && ef[1] == 11 {
                                 // freeze: [2]=cn, [3]=start, [4]=stop
-                                let diff_s = SYNC.with_borrow(|s| s.tick) - ef[3];
-                                let diff_e = ef[4] - SYNC.with_borrow(|s| s.tick);
-                                if diff_s < DDFX_MAX_FREEZE * 4 {
-                                    (*dl).ddfx.freeze = (diff_s / 4) as i8;
-                                } else if ef[4] < SYNC.with_borrow(|s| s.tick) {
+                                let cur_tick = SYNC.with_borrow(|s| s.tick);
+                                if cur_tick < ef[3] || cur_tick >= ef[4] {
                                     continue;
-                                } else if diff_e < DDFX_MAX_FREEZE * 4 {
-                                    (*dl).ddfx.freeze = (diff_e / 4) as i8;
-                                } else {
-                                    (*dl).ddfx.freeze = (DDFX_MAX_FREEZE - 1) as i8;
                                 }
+                                let diff_s = cur_tick - ef[3];
+                                let diff_e = ef[4] - cur_tick;
+                                let ramp = if diff_s < DDFX_MAX_FREEZE * 4 {
+                                    diff_s / 4
+                                } else if diff_e < DDFX_MAX_FREEZE * 4 {
+                                    diff_e / 4
+                                } else {
+                                    DDFX_MAX_FREEZE - 1
+                                };
+                                (*dl).ddfx.freeze = ramp.clamp(0, DDFX_MAX_FREEZE - 1) as i8;
                                 if is_self && (*dl).ddfx.freeze > 0 {
                                     let mut tl = TARGET_LOCK.get();
                                     tl.player_frozen = 1;

@@ -578,6 +578,8 @@ pub fn bzero_client(part: i32) {
             p.originy = 0;
             p.pspeed = 0;
             p.pcombat = 0;
+            p.display_gfx = 0;
+            p.display_time = 0;
         });
         WORLD.with_borrow_mut(|w| {
             w.map.fill(ZERO_MAP);
@@ -588,11 +590,14 @@ pub fn bzero_client(part: i32) {
             w.player.fill(ZERO_PLAYER);
             w.ceffect.fill(CCeffectSlot { words: [0; 8] });
             w.ueffect.fill(0);
+            w.quest.fill(CQuest { bits: 0 });
+            w.shrine = CShrinePpd { used: [0; MAXSHRINE / 32], continuity: 0 };
             for row in &mut w.pent_str {
                 row[0] = 0;
             }
             w.may_teleport.fill(0);
         });
+        crate::questlog::reset();
         with_vitals(|v| {
             v.hp = 0;
             v.mana = 0;
@@ -602,16 +607,57 @@ pub fn bzero_client(part: i32) {
             v.experience_used = 0;
             v.mil_exp = 0;
             v.gold = 0;
+            v.rage = 0;
         });
         CON.with_borrow_mut(|c| {
             c.cnt = 0;
+            c.kind = 0;
+            c.name.fill(0);
             c.items.fill(0);
             c.price.fill(0);
             c.itemprice.fill(0);
             c.cprice = 0;
         });
-        LOOK.with_borrow_mut(|l| l.inv.fill(0));
-        with_gui_panel(|p| p.show_look = 0);
+        LOOK.with_borrow_mut(|l| {
+            l.inv.fill(0);
+            l.sprite = 0;
+            l.c1 = 0;
+            l.c2 = 0;
+            l.c3 = 0;
+            l.name.fill(0);
+            l.desc.fill(0);
+        });
+        crate::gui::popups::POPUP_STATE.with_borrow_mut(|pop| {
+            pop.teleporter = 0;
+            pop.clan_offset = 0;
+            pop.show_tutor = 0;
+            pop.tutor_text.fill(0);
+            pop.show_color = 0;
+        });
+        crate::game::display_list::TARGET_LOCK.set(crate::game::display_list::TargetLock::new());
+        crate::gui::state::with_sel(|s| {
+            s.capbut = -1;
+            s.takegold = 0;
+        });
+        with_gui_panel(|p| {
+            p.show_look = 0;
+            p.display_help = 0;
+            p.display_quest = 0;
+            p.invoff = 0;
+            p.conoff = 0;
+            p.skloff = 0;
+            p.update_skltab = 1;
+        });
+        crate::gui::cmd::CMD_STATE.with_borrow_mut(|c| {
+            c.cmdline.fill(0);
+            for row in &mut c.rem_buf {
+                row.fill(0);
+            }
+            c.rem_in = 0;
+            c.rem_out = 0;
+        });
+        crate::display::text::dd_clear_text();
+        crate::hd_reset_session();
     }
 }
 

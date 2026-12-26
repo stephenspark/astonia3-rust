@@ -116,7 +116,7 @@ pub unsafe fn set_cmd_states() {
     if GUI_RT.with_borrow(|r| r.oldconcnt) != con_cnt {
         let (conoff, skloff) = with_gui_panel(|p| {
             p.conoff = 0;
-            p.max_conoff = (con_cnt / CONDX) - CONDY;
+            p.max_conoff = ((con_cnt + CONDX - 1) / CONDX - CONDY).max(0);
             (p.conoff, p.skloff)
         });
         GUI_RT.with_borrow_mut(|r| r.oldconcnt = con_cnt);
@@ -246,11 +246,11 @@ pub unsafe fn set_cmd_states() {
         );
         let hit = crate::gui::layout::hit_test_modern_tutor(sx, sy, rect);
         if hit == 1 {
+            // Dismiss only on click via CMD_HELP_MISC (`helpsel == -99`), never on hover.
             with_sel(|s| {
                 s.butsel = BUT_HELP_MISC;
-                s.lcmd = CMD_NONE;
+                s.helpsel = -99;
             });
-            POPUP_STATE.with_borrow_mut(|p| p.show_tutor = 0);
         } else if hit == 0 {
             with_sel(|s| s.butsel = BUT_HELP_MISC);
         }

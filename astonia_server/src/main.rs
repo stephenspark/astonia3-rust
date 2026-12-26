@@ -841,21 +841,52 @@ fn main() {
                     }
                 }
                 SocialEvent::HealPlayer { caster_cn, target_cn, heal_power } => {
-                    let from_name = sessions
-                        .iter()
-                        .find(|s| s.cn == caster_cn)
-                        .and_then(|s| s.char_rec.as_ref())
-                        .map(|c| (c.name.clone(), c.area_id, c.x, c.y));
-                    if let (Some((cname, carea, cx, cy)), Some(target)) =
-                        (from_name, sessions.iter_mut().find(|s| s.cn == target_cn))
-                    {
-                        if let Some(tch) = target.char_rec.as_mut() {
-                            if tch.area_id == carea
-                                && (tch.x - cx).abs().max((tch.y - cy).abs()) <= 8
-                            {
-                                let heal = heal_power.min((tch.max_hp - tch.hp).max(0));
-                                tch.hp = (tch.hp + heal).min(tch.max_hp);
-                                target.enc.push_text(&format!(
+                    let ci = sessions.iter().position(|s| s.cn == caster_cn);
+                    let ti = sessions.iter().position(|s| s.cn == target_cn);
+                    if let (Some(ci), Some(ti)) = (ci, ti) {
+                        let valid = match (
+                            sessions[ci].char_rec.as_ref(),
+                            sessions[ti].char_rec.as_ref(),
+                        ) {
+                            (Some(cch), Some(tch)) => {
+                                if cch.mana < 2 {
+                                    Err("Not enough mana.")
+                                } else if tch.area_id != cch.area_id
+                                    || (tch.x - cch.x).abs().max((tch.y - cch.y).abs()) > 8
+                                {
+                                    Err("Target is out of range.")
+                                } else if tch.hp >= tch.max_hp {
+                                    Err("That player is already at full health.")
+                                } else {
+                                    Ok((cch.name.clone(), tch.name.clone(), cch.area_id))
+                                }
+                            }
+                            _ => Err("Invalid target."),
+                        };
+                        match valid {
+                            Ok((cname, tname, carea)) => {
+                                if let Some(cch) = sessions[ci].char_rec.as_mut() {
+                                    cch.mana -= 2;
+                                    sessions[ci].combat_cooldown =
+                                        astonia_proto::ticks_from_legacy(16);
+                                }
+                                let d = astonia_proto::ticks_from_legacy(10);
+                                sessions[ci].action = astonia_proto::AC_HEAL_SELF;
+                                sessions[ci].duration = d as u8;
+                                sessions[ci].step = 0;
+                                sessions[ci].walk_to = None;
+                                sessions[ci].enc.push_sound(SFX_CHIME, -150, 0);
+                                let heal = if let Some(tch) = sessions[ti].char_rec.as_mut() {
+                                    let h = heal_power.min((tch.max_hp - tch.hp).max(0));
+                                    tch.hp = (tch.hp + h).min(tch.max_hp);
+                                    h
+                                } else {
+                                    0
+                                };
+                                sessions[ci].enc.push_text(&format!(
+                                    "\u{00B0}c2You heal {tname} for +{heal} HP (-2 mana)."
+                                ));
+                                sessions[ti].enc.push_text(&format!(
                                     "\u{00B0}c2{cname} heals you for +{heal} HP."
                                 ));
                                 if let Some(w) = zones.zone_mut(carea) {
@@ -866,29 +897,56 @@ fn main() {
                                     );
                                 }
                             }
+                            Err(msg) => {
+                                sessions[ci].enc.push_text(&format!("\u{00B0}c3{msg}"));
+                            }
                         }
                     }
                 }
                 SocialEvent::BlessPlayer { caster_cn, target_cn, bonus, dur_secs } => {
-                    let from_name = sessions
-                        .iter()
-                        .find(|s| s.cn == caster_cn)
-                        .and_then(|s| s.char_rec.as_ref())
-                        .map(|c| (c.name.clone(), c.area_id, c.x, c.y));
-                    if let (Some((cname, carea, cx, cy)), Some(target)) =
-                        (from_name, sessions.iter_mut().find(|s| s.cn == target_cn))
-                    {
-                        if let Some(tch) = target.char_rec.as_mut() {
-                            if tch.area_id == carea
-                                && (tch.x - cx).abs().max((tch.y - cy).abs()) <= 8
-                            {
+                    let ci = sessions.iter().position(|s| s.cn == caster_cn);
+                    let ti = sessions.iter().position(|s| s.cn == target_cn);
+                    if let (Some(ci), Some(ti)) = (ci, ti) {
+                        let valid = match (
+                            sessions[ci].char_rec.as_ref(),
+                            sessions[ti].char_rec.as_ref(),
+                        ) {
+                            (Some(cch), Some(tch)) => {
+                                if cch.mana < 2 {
+                                    Err("Not enough mana.")
+                                } else if tch.area_id != cch.area_id
+                                    || (tch.x - cch.x).abs().max((tch.y - cch.y).abs()) > 8
+                                {
+                                    Err("Target is out of range.")
+                                } else {
+                                    Ok((cch.name.clone(), tch.name.clone(), cch.area_id))
+                                }
+                            }
+                            _ => Err("Invalid target."),
+                        };
+                        match valid {
+                            Ok((cname, tname, carea)) => {
+                                if let Some(cch) = sessions[ci].char_rec.as_mut() {
+                                    cch.mana -= 2;
+                                    sessions[ci].combat_cooldown =
+                                        astonia_proto::ticks_from_legacy(16);
+                                }
+                                let d = astonia_proto::ticks_from_legacy(10);
+                                sessions[ci].action = astonia_proto::AC_BLESS_SELF;
+                                sessions[ci].duration = d as u8;
+                                sessions[ci].step = 0;
+                                sessions[ci].walk_to = None;
+                                sessions[ci].enc.push_sound(crate::wire::SFX_BUFF, -150, 0);
                                 let until = tick + dur_secs * TICKS;
-                                target.bless = Some((until, bonus));
-                                let total_bonus = bonus.saturating_add(
-                                    target.potion_buff.map(|(_, b)| b).unwrap_or(0),
-                                );
-                                World::recalc_char_stats(tch, &rates, total_bonus);
-                                target.enc.push_text(&format!(
+                                sessions[ti].bless = Some((until, bonus));
+                                let total_bonus = sessions[ti].bless_bonus();
+                                if let Some(tch) = sessions[ti].char_rec.as_mut() {
+                                    World::recalc_char_stats(tch, &rates, total_bonus);
+                                }
+                                sessions[ci].enc.push_text(&format!(
+                                    "\u{00B0}c2You bless {tname} (+{bonus} to attributes for {dur_secs}s)."
+                                ));
+                                sessions[ti].enc.push_text(&format!(
                                     "\u{00B0}c2{cname} blesses you (+{bonus} to attributes for {dur_secs}s)."
                                 ));
                                 if let Some(w) = zones.zone_mut(carea) {
@@ -903,6 +961,9 @@ fn main() {
                                         until,
                                     );
                                 }
+                            }
+                            Err(msg) => {
+                                sessions[ci].enc.push_text(&format!("\u{00B0}c3{msg}"));
                             }
                         }
                     }
@@ -1236,6 +1297,11 @@ fn main() {
                                 );
                                 continue;
                             }
+                            sessions[ai].combat_cooldown = astonia_proto::ticks_from_legacy(18);
+                            sessions[ai].action = astonia_proto::AC_ATTACK1;
+                            sessions[ai].duration = astonia_proto::ticks_from_legacy(10) as u8;
+                            sessions[ai].step = 0;
+                            sessions[ai].enc.push_sound(crate::wire::SFX_HIT, -200, 0);
                             let aname = sessions[ai]
                                 .char_rec
                                 .as_ref()
@@ -1285,6 +1351,38 @@ fn main() {
                                     "\u{00B0}c5[Duel] {aname} wins the match! Vitals restored."
                                 ));
                             }
+                        }
+                    }
+                }
+                SocialEvent::ClanKicked { char_id } => {
+                    for sess in sessions.iter_mut() {
+                        if sess.char_rec.as_ref().is_some_and(|c| c.id == char_id) {
+                            sess.clan_bonus = 0;
+                            let total = sess.bless_bonus();
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                ch.clan_id = 0;
+                                World::recalc_char_stats(ch, &rates, total);
+                            }
+                            sess.enc.push_text("\u{00B0}c3You have been removed from your clan.");
+                        }
+                    }
+                }
+                SocialEvent::ClanJewelUpdated { clan_id, jewels } => {
+                    for sess in sessions.iter_mut() {
+                        if sess.char_rec.as_ref().is_some_and(|c| c.clan_id == clan_id) {
+                            sess.clan_bonus = jewels;
+                            let total = sess.bless_bonus();
+                            if let Some(ch) = sess.char_rec.as_mut() {
+                                World::recalc_char_stats(ch, &rates, total);
+                            }
+                        }
+                    }
+                }
+                SocialEvent::RatesChanged => {
+                    for sess in sessions.iter_mut() {
+                        let total = sess.bless_bonus();
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            World::recalc_char_stats(ch, &rates, total);
                         }
                     }
                 }
@@ -1345,7 +1443,15 @@ fn main() {
             if let Some(world) = zones.zone_mut(*zid) {
                 world.tick_effects(tick);
                 let plist = players_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
-                let closed_doors = world.tick_world_items_with_occupied(tick, plist);
+                let mut door_occ: Vec<(u16, i32, i32)> = plist.to_vec();
+                for s in &sessions {
+                    if let Some(comp) = s.companion.as_ref() {
+                        if comp.is_alive() && comp.area_id == *zid {
+                            door_occ.push((comp.cn, comp.x, comp.y));
+                        }
+                    }
+                }
+                let closed_doors = world.tick_world_items_with_occupied(tick, &door_occ);
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let npc_attacks = world.tick_npcs_with_stealth(tick, plist_stealth);
@@ -1469,7 +1575,7 @@ fn main() {
                 // Tick player Poison & Burn DoTs.
                 for sess in sessions.iter_mut() {
                     let Some(ch) = sess.char_rec.as_mut() else { continue };
-                    if ch.area_id != *zid {
+                    if ch.area_id != *zid || ch.hp <= 0 {
                         continue;
                     }
                     let mut dot_hit = 0i32;
@@ -1516,11 +1622,13 @@ fn main() {
                     }
                 }
                 // Tick active periodic spells (Flash aura, moving Lightning Ball, Pulse aura).
+                type FieldKillShare = (u16, u16, i32, i32, Vec<(String, String)>, u32);
+                let mut field_party_shares: Vec<FieldKillShare> = Vec::new();
                 for sess in sessions.iter_mut() {
                     let Some(ch) = sess.char_rec.as_mut() else {
                         continue;
                     };
-                    if ch.area_id != *zid {
+                    if ch.area_id != *zid || ch.hp <= 0 {
                         continue;
                     }
                     let (fmsgs, fkills, fsfx) =
@@ -1537,7 +1645,48 @@ fn main() {
                                 sess.enc.push_text(&m);
                             }
                         }
+                        if sess.party_leader.is_some() {
+                            let bonus = 15u32
+                                .saturating_mul(fkills.len() as u32)
+                                .saturating_mul(rates.exp_multiplier);
+                            field_party_shares.push((
+                                sess.cn,
+                                ch.area_id,
+                                ch.x,
+                                ch.y,
+                                fkills.clone(),
+                                bonus,
+                            ));
+                        }
                         record_npc_kills(sess, &store, &quests, &rates, &fkills);
+                    }
+                }
+                for (killer_cn, area_id, kx, ky, kills, bonus_exp) in field_party_shares {
+                    let leader =
+                        sessions.iter().find(|s| s.cn == killer_cn).and_then(|s| s.party_leader);
+                    if let Some(lcn) = leader {
+                        for sess in sessions.iter_mut() {
+                            if sess.cn != killer_cn && sess.party_leader == Some(lcn) {
+                                let in_range = sess
+                                    .char_rec
+                                    .as_ref()
+                                    .map(|c| {
+                                        c.area_id == area_id
+                                            && (c.x - kx).abs().max((c.y - ky).abs()) <= 20
+                                    })
+                                    .unwrap_or(false);
+                                if in_range {
+                                    if let Some(ch) = sess.char_rec.as_mut() {
+                                        ch.exp = ch.exp.saturating_add(bonus_exp);
+                                        ch.level = astonia_proto::exp2level(ch.exp);
+                                    }
+                                    sess.enc.push_text(&format!(
+                                        "\u{00B0}c2[Party] Shared combat experience: +{bonus_exp} EXP."
+                                    ));
+                                    record_npc_kills(sess, &store, &quests, &rates, &kills);
+                                }
+                            }
+                        }
                     }
                 }
                 if tick.is_multiple_of(TICKS * 2) {
@@ -1546,7 +1695,11 @@ fn main() {
                         let Some(ch) = sess.char_rec.as_mut() else {
                             continue;
                         };
-                        if ch.area_id != *zid || ch.is_admin || tick < sess.underwater_until_tick {
+                        if ch.area_id != *zid
+                            || ch.hp <= 0
+                            || ch.is_admin
+                            || tick < sess.underwater_until_tick
+                        {
                             continue;
                         }
                         if (world.map.get(ch.x, ch.y).flags & astonia_proto::MF_UNDERWATER) != 0 {
@@ -1578,6 +1731,9 @@ fn main() {
                     for (player_cn, dmg) in trap_hits {
                         if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
                             if let Some(ch) = sess.char_rec.as_mut() {
+                                if ch.hp <= 0 {
+                                    continue;
+                                }
                                 let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
                                 let eff_dmg = ((dmg * 100) / (100 + imm * 2)).max(1);
                                 let mut rem = eff_dmg;
@@ -1607,7 +1763,17 @@ fn main() {
                 }
             }
         }
+        let mut respawned_cns: HashSet<u16> = HashSet::new();
         for (pcn, death_sid) in pending_respawns {
+            if !respawned_cns.insert(pcn) {
+                continue;
+            }
+            let opp_cn = sessions.iter().find(|s| s.cn == pcn).and_then(|s| s.duel_opponent);
+            if let Some(ocn) = opp_cn {
+                if let Some(o) = sessions.iter_mut().find(|s| s.cn == ocn) {
+                    o.duel_opponent = None;
+                }
+            }
             if let Some(sess) = sessions.iter_mut().find(|s| s.cn == pcn) {
                 respawn_player_at_rest(sess, &mut zones, &store, death_sid);
             }
@@ -1617,6 +1783,12 @@ fn main() {
         let mut vis_by_zone: HashMap<u16, Vec<VisibleChar>> = HashMap::new();
         for s in &sessions {
             if let Some(c) = s.char_rec.as_ref() {
+                let max_ls = (c.eff_values[astonia_proto::V_MAGICSHIELD].max(0) as i32 * 2).max(1);
+                let shield_pct = if c.lifeshield > 0 {
+                    ((c.lifeshield * 100) / max_ls).clamp(1, 100) as u8
+                } else {
+                    0
+                };
                 vis_by_zone.entry(c.area_id).or_default().push(VisibleChar {
                     cn: s.cn,
                     x: c.x,
@@ -1628,7 +1800,7 @@ fn main() {
                     dir: c.dir,
                     hp_pct: ((c.hp * 100) / c.max_hp.max(1)).clamp(0, 100) as u8,
                     mana_pct: ((c.mana * 100) / c.max_mana.max(1)).clamp(0, 100) as u8,
-                    shield_pct: if c.lifeshield > 0 { 100 } else { 0 },
+                    shield_pct,
                     level: c.level.clamp(1, 255) as u8,
                     name: c.name.clone(),
                     clan: c.clan_id,
@@ -1749,10 +1921,32 @@ fn main() {
         dead.sort_unstable();
         dead.dedup();
         for idx in dead.into_iter().rev() {
+            let dead_cn = sessions[idx].cn;
+            let dead_area = sessions[idx].area_id();
             if let Some(ch) = sessions[idx].char_rec.as_ref() {
                 let _ = store.save_character(ch);
             }
+            if let Some(world) = zones.zone_mut(dead_area) {
+                world.clear_player_state(dead_cn);
+            }
             sessions.remove(idx);
+            // Clear stale party/duel/invite links so the next player reusing `dead_cn`
+            // never inherits the disconnected session's social state.
+            for other in sessions.iter_mut() {
+                if other.party_leader == Some(dead_cn) {
+                    other.party_leader = None;
+                }
+                if other.party_invite_from == Some(dead_cn) {
+                    other.party_invite_from = None;
+                }
+                if other.duel_opponent == Some(dead_cn) {
+                    other.duel_opponent = None;
+                    other.enc.push_text("Your duel opponent disconnected.");
+                }
+                if other.duel_invite_from == Some(dead_cn) {
+                    other.duel_invite_from = None;
+                }
+            }
         }
 
         if cfg.backup_interval_mins > 0

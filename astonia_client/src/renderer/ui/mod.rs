@@ -180,7 +180,9 @@ impl WgpuRenderer {
             {
                 return true;
             }
-            if con_open && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+            if con_open
+                && crate::net::CON.with_borrow(|c| c.kind == 2)
+                && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
             {
                 return true;
             }
@@ -404,6 +406,7 @@ impl WgpuRenderer {
             let in_loot =
                 bag_open && self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_sell_junk = con_open
+                && crate::net::CON.with_borrow(|c| c.kind == 2)
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_spell_bar =
                 self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r));

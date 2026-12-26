@@ -22,11 +22,7 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -80.0
-            || lx > self.log_w as f32 + 80.0
-            || ly < -40.0
-            || ly > self.log_h as f32 + 40.0
-        {
+        if lx < 4.0 || lx > self.log_w as f32 - 4.0 || ly < 4.0 || ly > self.log_h as f32 - 4.0 {
             return;
         }
         plate.lx = lx;

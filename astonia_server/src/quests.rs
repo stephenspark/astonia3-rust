@@ -158,10 +158,16 @@ impl QuestCatalog {
             // Item turn-in quests require handing the item via CL_GIVE.
             if q.turnin_item.is_some() || q.turnin_item_id.is_some() {
                 let item_hint = q.turnin_item.as_deref().unwrap_or("the requested item");
+                let target_npc = q.turnin_npc.as_deref().unwrap_or(&q.npc);
+                let recipient = if target_npc.eq_ignore_ascii_case(&q.npc) {
+                    "me".to_string()
+                } else {
+                    target_npc.to_string()
+                };
                 return Some(QuestOutcome::Progress {
                     npc: q.npc.clone(),
                     text: format!(
-                        "Bring me '{item_hint}' and use Give on me to finish {}.",
+                        "Bring '{item_hint}' and use Give on {recipient} to finish {}.",
                         q.title
                     ),
                 });
@@ -298,7 +304,7 @@ impl QuestCatalog {
             if id_match || name_match {
                 return Some(QuestOutcome::Completed {
                     quest_id: q.id.clone(),
-                    npc: q.npc.clone(),
+                    npc: target_npc.to_string(),
                     text: q.complete_text.clone(),
                     exp_awarded: q.reward_exp.saturating_mul(rates.exp_multiplier),
                     gold_awarded: q.reward_gold.saturating_mul(rates.gold_multiplier),

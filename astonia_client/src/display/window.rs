@@ -294,7 +294,8 @@ fn dd_apply_viewport(cw: i32, ch: i32) {
     let rc = crate::render_cfg();
     let (new_w, new_h) = compute_viewport_size(cw, ch, rc.widescreen != 0, rc.view_scale);
 
-    let (xres, yres, x_offset, y_offset) = VIEW.with_borrow_mut(|v| {
+    let (xres, yres, x_offset, y_offset, y_offset_changed) = VIEW.with_borrow_mut(|v| {
+        let prev_y_offset = v.y_offset;
         if new_w != v.XRES || new_h != v.YRES {
             v.XRES = new_w;
             v.YRES = new_h;
@@ -317,7 +318,7 @@ fn dd_apply_viewport(cw: i32, ch: i32) {
         });
         v.x_offset = ws_dx / 2;
         v.y_offset = (v.YRES / 2) - 270;
-        (v.XRES, v.YRES, v.x_offset, v.y_offset)
+        (v.XRES, v.YRES, v.x_offset, v.y_offset, v.y_offset != prev_y_offset)
     });
 
     reset_clip_stack();
@@ -327,6 +328,9 @@ fn dd_apply_viewport(cw: i32, ch: i32) {
         cfg.clipex = xres - x_offset;
         cfg.clipey = yres - y_offset;
     });
+    if y_offset_changed && crate::game::display_list::quick_grid_raw().1 > 0 {
+        crate::game::display_list::make_quick(1);
+    }
     gui_update_top_layout();
 }
 
@@ -427,12 +431,7 @@ pub fn dd_toggle_fullscreen() {
 
 pub fn dd_toggle_widescreen() {
     let ws = crate::with_render_cfg(|c| {
-        c.widescreen = match c.widescreen {
-            1 => 2,
-            2 => 3,
-            3 => 0,
-            _ => 1,
-        };
+        c.widescreen = if c.widescreen == 0 { 1 } else { 0 };
         c.widescreen
     });
     let (mut cw, mut ch) = platform::inner_size();

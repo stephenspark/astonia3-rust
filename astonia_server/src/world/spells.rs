@@ -34,6 +34,10 @@ impl World {
                 kills,
             );
         }
+        // Casting an offensive spell breaks Stealth back to normal speed.
+        if is_offensive && ch.speed_mode == 2 {
+            ch.speed_mode = 0;
+        }
         match spell {
             SpellCast::Heal => {
                 if ch.eff_values[V_HEAL] <= 0 {
@@ -43,11 +47,11 @@ impl World {
                 if missing == 0 {
                     return (vec!["You are already at full health.".into()], AC_IDLE, kills);
                 }
-                let cost = (missing / 4).max(2).min(ch.mana);
                 if ch.mana < 2 {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
-                let heal = (ch.eff_values[V_HEAL] as i32 * 2).min(missing).max(2);
+                let heal = (ch.eff_values[V_HEAL] as i32 * 2).max(2).min(missing);
+                let cost = (heal / 4).max(2).min(ch.mana);
                 ch.mana -= cost;
                 ch.hp = (ch.hp + heal).min(ch.max_hp);
                 self.spawn_char_effect(
@@ -161,7 +165,15 @@ impl World {
                 let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
                     let ncn = self.npcs[idx].cn;
-                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fireball", rates, tick);
+                    let (dmsgs, k) = self.damage_npc_magic_by(
+                        idx,
+                        Some(caster_cn),
+                        ch,
+                        dmg,
+                        "Fireball",
+                        rates,
+                        tick,
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
@@ -246,8 +258,15 @@ impl World {
                         .map(|(i, n)| (i, n.cn, n.x, n.y))
                         .collect();
                     for (idx, ncn, nx, ny) in targets {
-                        let (dmsgs, k) =
-                            self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
+                        let (dmsgs, k) = self.damage_npc_magic_by(
+                            idx,
+                            Some(caster_cn),
+                            ch,
+                            dmg,
+                            "Lightning Ball",
+                            rates,
+                            tick,
+                        );
                         self.spawn_lightning_strike(
                             idx,
                             ncn,
@@ -308,7 +327,15 @@ impl World {
                     .map(|(i, n)| (i, n.cn, n.x, n.y))
                     .collect();
                 for (idx, ncn, nx, ny) in targets {
-                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Lightning", rates, tick);
+                    let (dmsgs, k) = self.damage_npc_magic_by(
+                        idx,
+                        Some(caster_cn),
+                        ch,
+                        dmg,
+                        "Lightning",
+                        rates,
+                        tick,
+                    );
                     self.spawn_lightning_strike(
                         idx,
                         ncn,
@@ -338,41 +365,36 @@ impl World {
                 ch.mana -= 2;
                 let caster_skill = ch.eff_values[V_FREEZE] as i32;
                 let freeze_secs = (6 + ch.eff_values[V_DURATION].max(0) as u32 / 4).min(14);
-                let mut frozen_cns: Vec<(u16, u32)> = Vec::new();
+                let mut frozen_cns: Vec<(usize, u16, u32)> = Vec::new();
                 let mut resisted = 0usize;
-                for npc in &mut self.npcs {
-                    if npc.is_alive()
-                        && !npc.is_friendly()
-                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 3
-                    {
-                        let blocked = {
-                            let nx = npc.x;
-                            let ny = npc.y;
-                            !self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
-                                self.items
-                                    .get(&(bx, by))
-                                    .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
-                                    .unwrap_or(false)
-                            })
-                        };
-                        if !blocked {
-                            if npc.immunity >= caster_skill + 25 {
+                for idx in 0..self.npcs.len() {
+                    let (alive, friendly, nx, ny, imm, ncn) = {
+                        let npc = &self.npcs[idx];
+                        (npc.is_alive(), npc.is_friendly(), npc.x, npc.y, npc.immunity, npc.cn)
+                    };
+                    if alive && !friendly && (nx - ch.x).abs().max((ny - ch.y).abs()) <= 3 {
+                        let los = self
+                            .map
+                            .has_los(ch.x, ch.y, nx, ny, |bx, by| self.tile_blocks_sight(bx, by));
+                        if los {
+                            self.alert_npc_and_allies(idx, caster_cn, tick);
+                            if imm >= caster_skill + 25 {
                                 resisted += 1;
                                 continue;
                             }
-                            let eff_secs = if npc.immunity > caster_skill {
+                            let eff_secs = if imm > caster_skill {
                                 (freeze_secs / 2).max(1)
                             } else {
                                 freeze_secs
                             };
                             let until = tick + eff_secs * TICKS;
-                            npc.frozen_until_tick = until;
-                            frozen_cns.push((npc.cn, until));
+                            self.npcs[idx].frozen_until_tick = until;
+                            frozen_cns.push((idx, ncn, until));
                         }
                     }
                 }
                 let count = frozen_cns.len();
-                for (ncn, until) in frozen_cns {
+                for (_idx, ncn, until) in frozen_cns {
                     self.spawn_char_effect(
                         CEF_FREEZE,
                         &[ncn as i32, tick as i32, until as i32],
@@ -404,32 +426,29 @@ impl World {
                 );
                 let mut stunned_cns: Vec<(u16, u32)> = Vec::new();
                 let mut resisted = 0usize;
-                for npc in &mut self.npcs {
-                    if npc.is_alive()
-                        && !npc.is_friendly()
-                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 2
-                    {
-                        let nx = npc.x;
-                        let ny = npc.y;
-                        let los = self.map.has_los(ch.x, ch.y, nx, ny, |bx, by| {
-                            self.items
-                                .get(&(bx, by))
-                                .map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0)
-                                .unwrap_or(false)
-                        });
+                for idx in 0..self.npcs.len() {
+                    let (alive, friendly, nx, ny, imm, ncn) = {
+                        let npc = &self.npcs[idx];
+                        (npc.is_alive(), npc.is_friendly(), npc.x, npc.y, npc.immunity, npc.cn)
+                    };
+                    if alive && !friendly && (nx - ch.x).abs().max((ny - ch.y).abs()) <= 2 {
+                        let los = self
+                            .map
+                            .has_los(ch.x, ch.y, nx, ny, |bx, by| self.tile_blocks_sight(bx, by));
                         if los {
-                            if npc.immunity >= caster_skill + 25 {
+                            self.alert_npc_and_allies(idx, caster_cn, tick);
+                            if imm >= caster_skill + 25 {
                                 resisted += 1;
                                 continue;
                             }
-                            let eff_secs = if npc.immunity > caster_skill {
+                            let eff_secs = if imm > caster_skill {
                                 (warcry_secs / 2).max(1)
                             } else {
                                 warcry_secs
                             };
                             let until = tick + eff_secs * TICKS;
-                            npc.stunned_until_tick = until;
-                            stunned_cns.push((npc.cn, until));
+                            self.npcs[idx].stunned_until_tick = until;
+                            stunned_cns.push((ncn, until));
                         }
                     }
                 }
@@ -492,7 +511,15 @@ impl World {
                     if gained < 3 {
                         gained += 1;
                     }
-                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Pulse", rates, tick);
+                    let (dmsgs, k) = self.damage_npc_magic_by(
+                        idx,
+                        Some(caster_cn),
+                        ch,
+                        dmg,
+                        "Pulse",
+                        rates,
+                        tick,
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
@@ -538,7 +565,15 @@ impl World {
                 let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
                     let ncn = self.npcs[idx].cn;
-                    let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Fire Ring", rates, tick);
+                    let (dmsgs, k) = self.damage_npc_magic_by(
+                        idx,
+                        Some(caster_cn),
+                        ch,
+                        dmg,
+                        "Fire Ring",
+                        rates,
+                        tick,
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
@@ -572,68 +607,78 @@ impl World {
 
         let mut i = 0;
         while i < self.spell_fields.len() {
+            if self.spell_fields[i].owner_cn != owner_cn {
+                i += 1;
+                continue;
+            }
             let expired = tick >= self.spell_fields[i].expires_at_tick;
             if expired {
                 // Before expiring a `MovingBall`, run one final impact zap at `(end_x, end_y)`
                 // so targets right at the destination tile always get arced!
-                if self.spell_fields[i].owner_cn == owner_cn {
-                    if let SpellFieldKind::MovingBall { end_x, end_y, power, .. } =
-                        self.spell_fields[i].kind
-                    {
-                        let targets: Vec<(usize, u16, i32, i32)> = self
-                            .npcs
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, n)| {
-                                n.is_alive()
-                                    && !n.is_friendly()
-                                    && (n.x - end_x).abs().max((n.y - end_y).abs()) <= 3
-                                    && self.map.has_los(end_x, end_y, n.x, n.y, |tx, ty| {
-                                        self.tile_blocks_sight(tx, ty)
-                                    })
-                            })
-                            .take(2)
-                            .map(|(idx, n)| (idx, n.cn, n.x, n.y))
-                            .collect();
-                        if !targets.is_empty() {
-                            sfx = Some(crate::wire::SFX_LIGHTNING);
-                        }
-                        for (idx, ncn, nx, ny) in targets {
-                            let (dmsgs, k) = self.damage_npc_magic(
-                                idx,
-                                ch,
-                                power,
-                                "Lightning Ball",
-                                rates,
-                                tick,
-                            );
-                            self.spawn_lightning_strike(
-                                idx,
-                                ncn,
-                                (nx, ny),
-                                end_x,
-                                end_y,
-                                tick,
-                                ticks_from_legacy(12),
-                            );
-                            msgs.extend(dmsgs);
-                            if let Some(ki) = k {
-                                kills.push(ki);
-                            }
+                if let SpellFieldKind::MovingBall { end_x, end_y, power, .. } =
+                    self.spell_fields[i].kind
+                {
+                    let targets: Vec<(usize, u16, i32, i32)> = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && !n.is_friendly()
+                                && (n.x - end_x).abs().max((n.y - end_y).abs()) <= 3
+                                && self.map.has_los(end_x, end_y, n.x, n.y, |tx, ty| {
+                                    self.tile_blocks_sight(tx, ty)
+                                })
+                        })
+                        .take(2)
+                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
+                        .collect();
+                    if !targets.is_empty() {
+                        sfx = Some(crate::wire::SFX_LIGHTNING);
+                    }
+                    for (idx, ncn, nx, ny) in targets {
+                        let (dmsgs, k) = self.damage_npc_magic_by(
+                            idx,
+                            Some(owner_cn),
+                            ch,
+                            power,
+                            "Lightning Ball",
+                            rates,
+                            tick,
+                        );
+                        self.spawn_lightning_strike(
+                            idx,
+                            ncn,
+                            (nx, ny),
+                            end_x,
+                            end_y,
+                            tick,
+                            ticks_from_legacy(12),
+                        );
+                        msgs.extend(dmsgs);
+                        if let Some(ki) = k {
+                            kills.push(ki);
                         }
                     }
                 }
                 self.spell_fields.swap_remove(i);
                 continue;
             }
-            if self.spell_fields[i].owner_cn != owner_cn || tick < self.spell_fields[i].next_tick {
+            if tick < self.spell_fields[i].next_tick {
                 i += 1;
                 continue;
             }
+            let player_flags = self.map.get(ch.x, ch.y).flags;
+            let in_safe_or_nomagic =
+                (player_flags & (astonia_proto::MF_PEACE | astonia_proto::MF_NOMAGIC)) != 0;
             let kind = self.spell_fields[i].kind.clone();
             match kind {
                 SpellFieldKind::FlashAura { power } => {
                     self.spell_fields[i].next_tick = tick + ticks_from_legacy(10);
+                    if in_safe_or_nomagic {
+                        i += 1;
+                        continue;
+                    }
                     let targets: Vec<(usize, u16, i32, i32)> = self
                         .npcs
                         .iter()
@@ -653,8 +698,15 @@ impl World {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
                     for (idx, ncn, nx, ny) in targets {
-                        let (dmsgs, k) =
-                            self.damage_npc_magic(idx, ch, power, "Lightning", rates, tick);
+                        let (dmsgs, k) = self.damage_npc_magic_by(
+                            idx,
+                            Some(owner_cn),
+                            ch,
+                            power,
+                            "Lightning",
+                            rates,
+                            tick,
+                        );
                         self.spawn_lightning_strike(
                             idx,
                             ncn,
@@ -703,8 +755,15 @@ impl World {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
                     for (idx, ncn, nx, ny) in targets {
-                        let (dmsgs, k) =
-                            self.damage_npc_magic(idx, ch, power, "Lightning Ball", rates, tick);
+                        let (dmsgs, k) = self.damage_npc_magic_by(
+                            idx,
+                            Some(owner_cn),
+                            ch,
+                            power,
+                            "Lightning Ball",
+                            rates,
+                            tick,
+                        );
                         self.spawn_lightning_strike(
                             idx,
                             ncn,
@@ -722,6 +781,10 @@ impl World {
                 }
                 SpellFieldKind::PulseAura { power } => {
                     self.spell_fields[i].next_tick = tick + TICKS;
+                    if in_safe_or_nomagic {
+                        i += 1;
+                        continue;
+                    }
                     self.spawn_tile_effect(
                         ch.x,
                         ch.y,
@@ -752,8 +815,15 @@ impl World {
                         if gained < 2 {
                             gained += 1;
                         }
-                        let (dmsgs, k) =
-                            self.damage_npc_magic(idx, ch, power, "Pulse", rates, tick);
+                        let (dmsgs, k) = self.damage_npc_magic_by(
+                            idx,
+                            Some(owner_cn),
+                            ch,
+                            power,
+                            "Pulse",
+                            rates,
+                            tick,
+                        );
                         msgs.extend(dmsgs);
                         if let Some(ki) = k {
                             kills.push(ki);
@@ -768,8 +838,15 @@ impl World {
                     self.spell_fields[i].next_tick = tick + TICKS;
                     if let Some(idx) = self.npc_idx_by_cn(target_cn) {
                         if self.npcs[idx].is_alive() {
-                            let (dmsgs, k) =
-                                self.damage_npc_magic(idx, ch, power, "Burn", rates, tick);
+                            let (dmsgs, k) = self.damage_npc_magic_by(
+                                idx,
+                                Some(owner_cn),
+                                ch,
+                                power,
+                                "Burn",
+                                rates,
+                                tick,
+                            );
                             msgs.extend(dmsgs);
                             if let Some(ki) = k {
                                 kills.push(ki);

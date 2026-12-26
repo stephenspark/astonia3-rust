@@ -93,6 +93,21 @@ pub fn reset_clip_stack() {
     TEXT_STATE.with_borrow_mut(|ts| ts.clippos = 0);
 }
 
+/// Clear all chat text lines and reset scroll counters on logout / character switch.
+pub fn dd_clear_text() {
+    TEXT_STATE.with_borrow_mut(|ts| {
+        if !ts.text_vec.is_empty() {
+            ts.text_vec.fill(CLetter { c: 0, color: 0, link: 0 });
+        }
+        ts.textnextline = 0;
+        ts.textdisplayline = 0;
+        ts.textdisplay_dy = 0;
+        ts.chat_gen = ts.chat_gen.wrapping_add(1);
+        ts.last_synced_gen = 0;
+    });
+    hd_hud_chat_clear();
+}
+
 #[inline]
 unsafe fn active_textfont() -> *mut DdFont {
     let tf = TEXT_STATE.with_borrow(|ts| ts.textfont);

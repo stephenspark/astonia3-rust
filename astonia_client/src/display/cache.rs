@@ -992,6 +992,7 @@ unsafe fn sc_load(
         crate::log_note!("illegal sprite {} wanted in sc_load", sprite);
         return SIDX_NONE;
     }
+    let freeze = freeze.clamp(0, DDFX_MAX_FREEZE as i32 - 1);
 
     let bucket = sys_hash_key2(sprite, ml, cr, cg, cb, light) as usize;
     let mut sidx = t.sys_hash_vec[bucket];

@@ -670,13 +670,36 @@ pub fn gui_update_top_layout() {
                 l_dw_bt.flags,
             );
         } else {
-            GUI_BUFS.with_borrow_mut(|b| {
-                b.but_vec[BUT_SCL_UP].x = sx1 - 24;
-                b.but_vec[BUT_SCL_UP].y = sy0 + 46;
-                b.but_vec[BUT_SCL_TR].x = sx1 - 24;
-                b.but_vec[BUT_SCL_DW].x = sx1 - 24;
-                b.but_vec[BUT_SCL_DW].y = sy1 - 24;
+            let (l_up_bt, l_tr_bt, l_dw_bt) = GUI_BUFS.with_borrow(|b| {
+                (b.but_vec[BUT_SCL_UP], b.but_vec[BUT_SCL_TR], b.but_vec[BUT_SCL_DW])
             });
+            set_but(
+                BUT_SCL_UP as i32,
+                sx1 - 24,
+                sy0 + 46,
+                12,
+                l_up_bt.id,
+                l_up_bt.val,
+                l_up_bt.flags,
+            );
+            set_but(
+                BUT_SCL_TR as i32,
+                sx1 - 24,
+                l_tr_bt.y,
+                14,
+                l_tr_bt.id,
+                l_tr_bt.val,
+                l_tr_bt.flags,
+            );
+            set_but(
+                BUT_SCL_DW as i32,
+                sx1 - 24,
+                sy1 - 24,
+                12,
+                l_dw_bt.id,
+                l_dw_bt.val,
+                l_dw_bt.flags,
+            );
         }
     }
 

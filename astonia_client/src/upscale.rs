@@ -10,7 +10,7 @@ use std::thread;
 
 pub const DDFX_LEFTGRID: i32 = 1;
 pub const DDFX_RIGHTGRID: i32 = 2;
-pub const DDFX_MAX_FREEZE: i32 = 32;
+pub const DDFX_MAX_FREEZE: i32 = 8;
 
 /// Must match `struct apix` in dd.c byte-for-byte (6 bytes).
 #[repr(C)]

@@ -288,8 +288,9 @@ impl Store for SqliteStore {
                     skills_toml = ?17, inventory_toml = ?18,
                     area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
                     shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
-                    rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29
-                 WHERE id = ?30",
+                    rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29,
+                    class_id = ?30
+                 WHERE id = ?31",
                 params![
                     ch.level,
                     ch.hp,
@@ -320,6 +321,7 @@ impl Store for SqliteStore {
                     ch.rest_x,
                     ch.rest_y,
                     ch.auto_loot as i64,
+                    ch.class_id as i64,
                     ch.id
                 ],
             )

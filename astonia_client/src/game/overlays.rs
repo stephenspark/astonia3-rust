@@ -200,16 +200,15 @@ pub fn show_bubbles() {
 pub fn trans_x(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) -> i32 {
     let mut dx = tox - frx;
     let mut dy = toy - fry;
-    if dx == 0 && dy == 0 {
-        return frx * 1024 + 512;
-    }
-    let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
-    if dx.abs() > dy.abs() {
-        dy = dy * step_s / dx.abs();
-        dx = dx * step_s / dx.abs();
-    } else {
-        dx = dx * step_s / dy.abs();
-        dy = dy * step_s / dy.abs();
+    if dx != 0 || dy != 0 {
+        let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
+        if dx.abs() > dy.abs() {
+            dy = dy * step_s / dx.abs();
+            dx = dx * step_s / dx.abs();
+        } else {
+            dx = dx * step_s / dy.abs();
+            dy = dy * step_s / dy.abs();
+        }
     }
 
     let mut x = frx * 1024 + 512;
@@ -234,16 +233,15 @@ pub fn trans_x(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
 pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) -> i32 {
     let mut dx = tox - frx;
     let mut dy = toy - fry;
-    if dx == 0 && dy == 0 {
-        return fry * 1024 + 512;
-    }
-    let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
-    if dx.abs() > dy.abs() {
-        dy = dy * step_s / dx.abs();
-        dx = dx * step_s / dx.abs();
-    } else {
-        dx = dx * step_s / dy.abs();
-        dy = dy * step_s / dy.abs();
+    if dx != 0 || dy != 0 {
+        let step_s = (step * 24 / crate::net::current_tickrate()).max(1);
+        if dx.abs() > dy.abs() {
+            dy = dy * step_s / dx.abs();
+            dx = dx * step_s / dx.abs();
+        } else {
+            dx = dx * step_s / dy.abs();
+            dy = dy * step_s / dy.abs();
+        }
     }
 
     let mut x = frx * 1024 + 512;
@@ -388,6 +386,9 @@ pub fn display_game_act() {
                 ps.actx - ps.originx + (MAPDX as i32) / 2,
                 ps.acty - ps.originy + (MAPDY as i32) / 2,
             );
+            if mn < 0 {
+                return;
+            }
             let mapx = mn % (MAPDX as i32);
             let mapy = mn / (MAPDX as i32);
             let mut scrx = 0i32;

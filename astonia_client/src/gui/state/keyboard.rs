@@ -20,6 +20,13 @@ pub fn insert_text() {
 pub fn gui_keyproc(mut wparam: i32) -> bool {
     match wparam {
         VK_ESCAPE => {
+            if crate::render_cfg().chat_focused != 0 {
+                crate::gui::cmd::CMD_STATE.with_borrow_mut(|c| {
+                    c.cmdline[0] = 0;
+                });
+                with_render_cfg(|c| c.chat_focused = 0);
+                return true;
+            }
             if crate::render_cfg().show_overlay != 0 {
                 with_render_cfg(|c| c.show_overlay = 0);
                 return true;
@@ -163,40 +170,67 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
             true
         }
         VK_DELETE => {
-            cmd_proc(CMD_DELETE);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_DELETE);
+                return true;
+            }
+            false
         }
         VK_BACK => {
-            cmd_proc(CMD_BACK);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_BACK);
+                return true;
+            }
+            false
         }
         VK_LEFT => {
-            cmd_proc(CMD_LEFT);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_LEFT);
+                return true;
+            }
+            false
         }
         VK_RIGHT => {
-            cmd_proc(CMD_RIGHT);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_RIGHT);
+                return true;
+            }
+            false
         }
         VK_HOME => {
-            cmd_proc(CMD_HOME);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_HOME);
+                return true;
+            }
+            false
         }
         VK_END => {
-            cmd_proc(CMD_END);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_END);
+                return true;
+            }
+            false
         }
         VK_UP => {
-            cmd_proc(CMD_UP);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_UP);
+                return true;
+            }
+            false
         }
         VK_DOWN => {
-            cmd_proc(CMD_DOWN);
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                cmd_proc(CMD_DOWN);
+                return true;
+            }
+            false
         }
         VK_INSERT => {
-            insert_text();
-            true
+            if render_cfg().action_keys == 0 || render_cfg().chat_focused != 0 {
+                insert_text();
+                return true;
+            }
+            false
         }
         VK_PRIOR => {
             dd_text_pageup();

@@ -313,6 +313,7 @@ impl ClientApp {
             self.game_initialized = false;
         }
         crate::hd_clear_disconnect_overlay();
+        crate::net::bzero_client(1);
         crate::with_render_cfg(|c| {
             c.show_overlay = 0;
             c.drawer_mode = 0;

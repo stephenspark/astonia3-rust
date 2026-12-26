@@ -387,19 +387,13 @@ pub fn display_look() {
 
         let mut lp = LOOK_PREVIEW.get();
         let mut fx = zero_fx();
+        let cur_tick = SYNC.with_borrow(|s| s.tick);
+        let step_idx = (cur_tick / 2).rem_euclid(16);
+        let cycle = (cur_tick / 32).rem_euclid(12);
+        lp.anim = 4 + (cycle % 3);
+        lp.dir = ((cycle / 3) * 2) % 8;
+        lp.step = step_idx;
         fx.sprite = get_player_sprite(cs, lp.dir, lp.anim, lp.step, 16);
-        lp.step += 1;
-        if lp.step == 16 {
-            lp.step = 0;
-            lp.anim += 1;
-            if lp.anim > 6 {
-                lp.anim = 4;
-                lp.dir += 2;
-                if lp.dir > 7 {
-                    lp.dir = 0;
-                }
-            }
-        }
         LOOK_PREVIEW.set(lp);
         fx.scale = scale as u8;
         fx.shine = shine as u16;

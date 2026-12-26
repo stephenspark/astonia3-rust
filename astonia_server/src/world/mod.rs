@@ -375,6 +375,23 @@ impl World {
         payload: &[i32],
         expires_at_tick: u32,
     ) -> i32 {
+        // Deduplicate persistent char-attached buffs/debuffs by `(ef_type, target_cn)` so
+        // repeated hits or recasts never exhaust the zone's `MAXEF` (64) active-effect cap.
+        if let Some(&target_cn) = payload.first() {
+            if matches!(
+                ef_type,
+                CEF_BLESS
+                    | astonia_proto::CEF_POTION
+                    | CEF_CURSE
+                    | CEF_BURN
+                    | CEF_FREEZE
+                    | CEF_WARCRY
+            ) {
+                self.effects.retain(|e| {
+                    !(e.tile.is_none() && e.words[1] == ef_type && e.words[2] == target_cn)
+                });
+            }
+        }
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
@@ -469,6 +486,20 @@ impl World {
                 && e.words[2] == target
                 && matches!(e.words[1], CEF_BURN | CEF_CURSE | CEF_FREEZE))
         });
+    }
+
+    /// Purge all transient zone state owned by or targeting player `cn` on death, zone change,
+    /// or disconnect (`spell_fields`, char-attached effects, and NPC aggro targets).
+    pub fn clear_player_state(&mut self, cn: u16) {
+        let target = cn as i32;
+        self.spell_fields.retain(|f| f.owner_cn != cn);
+        self.effects.retain(|e| !(e.tile.is_none() && e.words[2] == target));
+        for npc in &mut self.npcs {
+            if npc.target_player_cn == Some(cn) {
+                npc.target_player_cn = None;
+                npc.aggro_ready_tick = 0;
+            }
+        }
     }
 
     #[inline]
@@ -808,8 +839,12 @@ impl World {
             }
         }
 
-        // Live World Rates speed bonus + Athlete profession speed + Thief profession stealth bonus.
+        // Base V_SPEED derives unconditionally from AGI/STR plus V_SPEEDSKILL (V_SPEED has cost 0
+        // so base_values[V_SPEED] is always 0), plus World Rates & Athlete profession bonuses.
+        let speed_base = ((eff[V_AGI] as i32 * 2 + eff[V_STR] as i32) / 5) as i16;
         eff[V_SPEED] = eff[V_SPEED]
+            .saturating_add(speed_base)
+            .saturating_add(eff[V_SPEEDSKILL])
             .saturating_add(rates.player_speed_bonus as i16)
             .saturating_add(ch.prof[P_ATHLETE] as i16 * 3);
         if ch.prof[P_THIEF] > 0 {
@@ -823,8 +858,7 @@ impl World {
         ch.hp = ch.hp.clamp(0, ch.max_hp);
         ch.endurance = ch.endurance.clamp(0, ch.max_endurance);
         ch.mana = ch.mana.clamp(0, ch.max_mana);
-        ch.lifeshield =
-            ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(ch.lifeshield).max(0));
+        ch.lifeshield = ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(0));
         ch.level = exp2level(ch.exp);
     }
 

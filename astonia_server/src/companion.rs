@@ -85,11 +85,21 @@ impl CompanionState {
 
     /// Pop the next cached A* step toward `goal`, recomputing only when the goal moves or the path blocks.
     fn next_step_cached(&mut self, world: &World, goal: (i32, i32)) -> Option<(i32, i32)> {
+        let blocked = |x: i32, y: i32| {
+            world.npc_pos.contains_key(&(x, y))
+                || world
+                    .items
+                    .get(&(x, y))
+                    .map(|wi| {
+                        (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open
+                    })
+                    .unwrap_or(false)
+        };
         if self.cached_goal == Some(goal) {
             if let Some(&(nx, ny)) = self.cached_path.front() {
                 if (nx - self.x).abs().max((ny - self.y).abs()) <= 1
                     && !world.map.is_blocked(nx, ny)
-                    && !world.npc_pos.contains_key(&(nx, ny))
+                    && !blocked(nx, ny)
                 {
                     return self.cached_path.pop_front();
                 }
@@ -97,10 +107,7 @@ impl CompanionState {
         }
         self.cached_path.clear();
         self.cached_goal = Some(goal);
-        if let Some(mut path) = world
-            .map
-            .find_path((self.x, self.y), goal, 1, 120, |x, y| world.npc_pos.contains_key(&(x, y)))
-        {
+        if let Some(mut path) = world.map.find_path((self.x, self.y), goal, 1, 120, blocked) {
             let first = path.pop_front();
             self.cached_path = path;
             first
@@ -108,6 +115,21 @@ impl CompanionState {
             self.cached_goal = None;
             None
         }
+    }
+
+    /// Reset transient movement/path state and place companion on an open tile near `(ox, oy)`
+    /// after a zone transition so old-zone `walk_dest` never warps it across the new map.
+    pub fn reposition_for_zone(&mut self, area_id: u16, ox: i32, oy: i32, world: &World) {
+        self.area_id = area_id;
+        self.walk_dest = None;
+        self.cached_path.clear();
+        self.cached_goal = None;
+        self.action = AC_IDLE;
+        self.duration = 1;
+        self.step = 0;
+        let (tx, ty) = Self::open_tile_near(world, ox, oy);
+        self.x = tx;
+        self.y = ty;
     }
 
     pub fn display_name(&self) -> &'static str {
@@ -328,8 +350,11 @@ impl CompanionState {
             return (msgs, kills);
         }
 
-        // Combat scan when not Passive
-        if self.stance != COMP_STANCE_PASSIVE {
+        // Combat scan when not Passive (respecting MF_PEACE, MF_NOMAGIC, and LOS)
+        let in_peace = (world.map.get(self.x, self.y).flags & astonia_proto::MF_PEACE) != 0
+            || (world.map.get(owner.x, owner.y).flags & astonia_proto::MF_PEACE) != 0;
+        let in_nomagic = (world.map.get(self.x, self.y).flags & astonia_proto::MF_NOMAGIC) != 0;
+        if self.stance != COMP_STANCE_PASSIVE && !in_peace {
             let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE { 6 } else { 4 };
             let target = world
                 .npcs
@@ -339,6 +364,9 @@ impl CompanionState {
                     n.is_alive()
                         && n.is_hostile
                         && (n.x - owner.x).abs().max((n.y - owner.y).abs()) <= scan_range
+                        && world.map.has_los(self.x, self.y, n.x, n.y, |bx, by| {
+                            world.tile_blocks_sight(bx, by)
+                        })
                 })
                 .min_by_key(|(_, n)| (n.x - self.x).abs().max((n.y - self.y).abs()))
                 .map(|(i, n)| (i, n.x, n.y));
@@ -349,6 +377,7 @@ impl CompanionState {
 
                 // Mage / Seyan'Du Freeze crowd control on unfrozen hostiles within 3 tiles.
                 if can_cast
+                    && !in_nomagic
                     && d_target <= 3
                     && self.mana >= 3
                     && tick >= world.npcs[idx].frozen_until_tick
@@ -358,6 +387,7 @@ impl CompanionState {
                     let until = tick + 3 * TICKS;
                     let ncn = world.npcs[idx].cn as i32;
                     world.npcs[idx].frozen_until_tick = until;
+                    world.alert_npc_and_allies(idx, owner_cn, tick);
                     let d = ticks_from_legacy(10);
                     self.action = AC_FREEZE;
                     self.duration = d as u8;
@@ -381,6 +411,7 @@ impl CompanionState {
                     let until = tick + 2 * TICKS;
                     let ncn = world.npcs[idx].cn as i32;
                     world.npcs[idx].stunned_until_tick = until;
+                    world.alert_npc_and_allies(idx, owner_cn, tick);
                     let d = ticks_from_legacy(10);
                     self.action = AC_WARCRY;
                     self.duration = d as u8;
@@ -395,7 +426,7 @@ impl CompanionState {
                     return (msgs, kills);
                 }
 
-                if can_cast && d_target <= 5 && self.mana >= 2 {
+                if can_cast && !in_nomagic && d_target <= 5 && self.mana >= 2 {
                     self.mana -= 2;
                     let dmg = 4 + self.level;
                     let d = ticks_from_legacy(10);
@@ -409,8 +440,15 @@ impl CompanionState {
                         &[CEF_EXPLODE, tick as i32, 59000],
                         tick + ticks_from_legacy(18),
                     );
-                    let (dmsgs, k) =
-                        world.damage_npc_magic(idx, owner, dmg, "Companion Firebolt", rates, tick);
+                    let (dmsgs, k) = world.damage_npc_magic_by(
+                        idx,
+                        Some(owner_cn),
+                        owner,
+                        dmg,
+                        "Companion Firebolt",
+                        rates,
+                        tick,
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
@@ -425,8 +463,15 @@ impl CompanionState {
                     self.duration = d as u8;
                     self.action_end_tick = tick + d;
                     self.cooldown_until_tick = tick + ticks_from_legacy(20);
-                    let (dmsgs, k) =
-                        world.damage_npc_magic(idx, owner, dmg, self.display_name(), rates, tick);
+                    let (dmsgs, k) = world.damage_npc_magic_by(
+                        idx,
+                        Some(owner_cn),
+                        owner,
+                        dmg,
+                        self.display_name(),
+                        rates,
+                        tick,
+                    );
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);

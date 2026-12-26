@@ -866,6 +866,14 @@ pub fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
     0
 }
 
+pub fn hd_reset_session() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(ren) = guard.as_mut() {
+            ren.reset_session();
+        }
+    }
+}
+
 pub fn hd_adjust_zoom(delta: f32) {
     with_render_cfg(|c| {
         c.zoom = (c.zoom + delta).clamp(0.75, 2.0);

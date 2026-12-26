@@ -5,7 +5,7 @@
 mod viewport;
 pub use viewport::*;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::net::TcpStream;
 

@@ -547,9 +547,6 @@ pub fn display() {
         }
 
         display_keys();
-        if gui_panel().show_look != 0 {
-            display_look();
-        }
         {
             let (mut bx0, mut by0, mut bx1, mut by1) = (0, 0, 0, 0);
             let (mut cx0, mut cy0, mut cx1, mut cy1) = (0, 0, 0, 0);
@@ -613,6 +610,9 @@ pub fn display() {
             }
             if bag_visible || con_visible || skl_visible {
                 display_scrollbars();
+            }
+            if gui_panel().show_look != 0 {
+                display_look();
             }
             if gui_panel().display_help != 0 || gui_panel().display_quest != 0 {
                 // Anchor Help & Quest drawers in the RIGHT zone clear of Companion (top-left) and Chat (bottom-left)

@@ -66,25 +66,14 @@ fn mapmn(x: i32, y: i32) -> i32 {
 pub fn get_near_ground(x: i32, y: i32) -> i32 {
     let mut mapx = 0i32;
     let mut mapy = 0i32;
-    let p = gui_panel();
-    if p.display_help != 0 || p.display_quest != 0 {
-        stom(x - 110, y, &mut mapx, &mut mapy);
-    } else {
-        stom(x, y, &mut mapx, &mut mapy);
-    }
+    stom(x, y, &mut mapx, &mut mapy);
     mapmn(mapx, mapy)
 }
 
 pub fn get_near_item(x: i32, y: i32, flag: u32, small_range: i32) -> i32 {
     let mut mapx = 0i32;
     let mut mapy = 0i32;
-    let p = gui_panel();
-    let shifted = p.display_help != 0 || p.display_quest != 0;
-    if shifted {
-        stom(x - 110, y, &mut mapx, &mut mapy);
-    } else {
-        stom(x, y, &mut mapx, &mut mapy);
-    }
+    stom(x, y, &mut mapx, &mut mapy);
     let look = if small_range != 0 { 2 } else { MAPDX as i32 };
     let sx = (mapx - look).max(0);
     let sy = (mapy - look).max(0);
@@ -109,9 +98,6 @@ pub fn get_near_item(x: i32, y: i32, flag: u32, small_range: i32) -> i32 {
                 let mut scrx = 0i32;
                 let mut scry = 0i32;
                 mtos(mx, my, &mut scrx, &mut scry);
-                if shifted {
-                    scrx += 110;
-                }
                 let dx = (x - scrx) as f64;
                 let dy = (y - scry) as f64;
                 let dist = dx * dx + dy * dy;
@@ -128,13 +114,7 @@ pub fn get_near_item(x: i32, y: i32, flag: u32, small_range: i32) -> i32 {
 pub fn get_near_char(x: i32, y: i32) -> i32 {
     let mut mapx = 0i32;
     let mut mapy = 0i32;
-    let p = gui_panel();
-    let shifted = p.display_help != 0 || p.display_quest != 0;
-    if shifted {
-        stom(x - 110, y, &mut mapx, &mut mapy);
-    } else {
-        stom(x, y, &mut mapx, &mut mapy);
-    }
+    stom(x, y, &mut mapx, &mut mapy);
     let look = MAPDX as i32;
     let sx = (mapx - look).max(0);
     let sy = (mapy - look).max(0);
@@ -159,9 +139,6 @@ pub fn get_near_char(x: i32, y: i32) -> i32 {
                 let mut scrx = 0i32;
                 let mut scry = 0i32;
                 mtos(mx, my, &mut scrx, &mut scry);
-                if shifted {
-                    scrx += 110;
-                }
                 let dx = (x - scrx) as f64;
                 let dy = (y - scry) as f64;
                 let dist = dx * dx + dy * dy;
@@ -502,10 +479,20 @@ pub fn set_button_flags() {
                 bt.flags |= BUTF_NOHIT;
             }
         } else {
+            let (_, _, [_, _, _, sy1]) = crate::gui::layout::compute_modern_drawer_rects(
+                view().XRES,
+                view().YRES,
+                view().x_offset,
+                view().y_offset,
+            );
             let (btns, skltab) = (&mut bufs.but_vec, &bufs.skltab_vec);
             for (off, bt) in btns[BUT_SKL_BEG..=BUT_SKL_END].iter_mut().enumerate() {
                 let i = (p.skloff as usize) + off;
-                if i as i32 >= p.skltab_cnt || skltab[i].button == 0 || skltab[i].barsize <= 0 {
+                if i as i32 >= p.skltab_cnt
+                    || bt.y > sy1 - 18
+                    || skltab[i].button == 0
+                    || skltab[i].barsize <= 0
+                {
                     bt.flags |= BUTF_NOHIT;
                 } else {
                     bt.flags &= !BUTF_NOHIT;
@@ -535,6 +522,12 @@ pub fn get_skl_look(x: i32, y: i32) -> i32 {
     if !skl_visible {
         return -1;
     }
+    let (_, _, [_, _, _, sy1]) = crate::gui::layout::compute_modern_drawer_rects(
+        view().XRES,
+        view().YRES,
+        view().x_offset,
+        view().y_offset,
+    );
     let (dy_up, dy_dn) = (5, 11);
     GUI_BUFS.with_borrow(|bufs| {
         if bufs.but_vec.len() <= BUT_SKL_END {
@@ -550,6 +543,9 @@ pub fn get_skl_look(x: i32, y: i32) -> i32 {
                 continue;
             }
             let bt = &bufs.but_vec[b];
+            if bt.y > sy1 - 18 {
+                continue;
+            }
             if x > bt.x - 5 && x < bt.x + 190 && y > bt.y - dy_up && y < bt.y + dy_dn {
                 return v;
             }

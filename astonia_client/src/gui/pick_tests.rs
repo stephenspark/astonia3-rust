@@ -137,3 +137,46 @@ fn active_gui_panels_enforces_mutual_exclusion() {
     assert_eq!(active_gui_panels(1, true, true), (false, false, false));
     assert_eq!(active_gui_panels(2, false, true), (false, false, false));
 }
+
+#[test]
+fn help_or_quest_open_does_not_shift_world_picking_and_edge_sink_is_safe() {
+    setup_test_gui_layout(1360, 570);
+    crate::gui::math::set_mapoff(400, 270, 0, 0);
+    with_gui_panel(|p| {
+        p.display_help = 0;
+        p.display_quest = 0;
+    });
+    let base = get_near_ground(400, 270);
+    with_gui_panel(|p| p.display_help = 1);
+    assert_eq!(get_near_ground(400, 270), base, "opening Help must not shift world mouse picking");
+    with_gui_panel(|p| {
+        p.display_help = 0;
+        p.display_quest = 1;
+    });
+    assert_eq!(
+        get_near_ground(400, 270),
+        base,
+        "opening Quest Log must not shift world mouse picking"
+    );
+    with_gui_panel(|p| p.display_quest = 0);
+
+    // `get_sink` at all 4 map corners with axis-aligned movement must never underflow/OOB.
+    let zero_cell: crate::net::server_map::CMap = unsafe { std::mem::zeroed() };
+    let mut cmap = vec![zero_cell; MAPDX * MAPDY];
+    for &(mn, dx, dy) in &[
+        (0usize, 10i8, 0i8),
+        (MAPDX - 1, 10, 0),
+        (0, 0, -10),
+        (MAPDX * MAPDY - 1, -10, 0),
+        (MAPDX * MAPDY - 1, 0, 10),
+    ] {
+        cmap[mn].xadd = dx;
+        cmap[mn].yadd = dy;
+        let _ = crate::game::map::get_sink(mn as i32, cmap.as_ptr());
+    }
+
+    // `trans_x`/`trans_y` with identical start and end tile must return screen coords, not fixed-point.
+    let tx = crate::game::overlays::trans_x(100, 100, 100, 100, 128, 0);
+    let ty = crate::game::overlays::trans_y(100, 100, 100, 100, 128, 0);
+    assert!(tx.abs() < 50_000 && ty.abs() < 50_000, "trans_x/y leaked fixed-point ({tx},{ty})");
+}

@@ -135,26 +135,37 @@ pub fn handle_mouse_move(sx: i32, sy: i32) {
         hd_login_mouse(lx, ly, 0);
         return;
     }
-    let (mut mx, mut my) = (0, 0);
-    dd_window_to_logical(sx, sy, &mut mx, &mut my);
-    mx -= view().x_offset;
-    my -= view().y_offset;
+    let (mut lx, mut ly) = (0, 0);
+    dd_window_to_logical(sx, sy, &mut lx, &mut ly);
+    let mx = lx - view().x_offset;
+    let my = ly - view().y_offset;
     with_input(|i| {
         i.mousex = mx;
         i.mousey = my;
     });
-    if hd_mouse_event(mx + view().x_offset, my + view().y_offset, 0) != 0 {
+    let s = sel();
+    if s.capbut != -1 {
+        let anchor_x = view().XRES / 2;
+        let anchor_y = view().YRES / 2;
+        if lx != anchor_x || ly != anchor_y {
+            with_input(|i| {
+                i.mousedx += lx - anchor_x;
+                i.mousedy += ly - anchor_y;
+            });
+            let (mut wx, mut wy) = (0, 0);
+            dd_logical_to_window(anchor_x, anchor_y, &mut wx, &mut wy);
+            platform::set_cursor_position_px(wx, wy);
+        }
+        if s.butsel != -1
+            && input().vk_lbut != 0
+            && GUI_BUFS.with_borrow(|b| (b.but_vec[s.butsel as usize].flags & BUTF_MOVEEXEC) != 0)
+        {
+            exec_cmd(s.lcmd, 0);
+        }
         return;
     }
-    let s = sel();
-    if s.capbut != -1 && (mx != 400 || my != 300) {
-        with_input(|i| {
-            i.mousedx += mx - 400;
-            i.mousedy += my - 300;
-        });
-        let (mut wx, mut wy) = (0, 0);
-        dd_logical_to_window(400 + view().x_offset, 300 + view().y_offset, &mut wx, &mut wy);
-        platform::set_cursor_position_px(wx, wy);
+    if hd_mouse_event(lx, ly, 0) != 0 {
+        return;
     }
     if s.butsel != -1
         && input().vk_lbut != 0
@@ -279,16 +290,11 @@ fn cast_armed_spell_at_cursor(op: u8) {
 
 fn handle_lbutton_up() {
     let inp = input();
-    if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 2) != 0 {
-        with_input(|i| i.vk_lbut = 0);
-        return;
-    }
-    if inp.vk_lbut == 0 {
-        return;
-    }
-    with_input(|i| i.vk_lbut = 0);
     let s = sel();
+    // Always complete active scrollbar/gold drag capture before forwarding to Modern HUD overlays,
+    // otherwise releasing LMB over a HUD bar leaves the cursor hidden and trapped.
     if s.capbut != -1 {
+        with_input(|i| i.vk_lbut = 0);
         let b = GUI_BUFS.with_borrow(|bufs| bufs.but_vec[s.capbut as usize]);
         let (mut wx, mut wy) = (0, 0);
         dd_logical_to_window(b.x + view().x_offset, b.y + view().y_offset, &mut wx, &mut wy);
@@ -298,9 +304,17 @@ fn handle_lbutton_up() {
             exec_cmd(s.lcmd, 0);
         }
         with_sel(|sl| sl.capbut = -1);
-    } else {
-        exec_cmd(s.lcmd, 0);
+        return;
     }
+    if hd_mouse_event(inp.mousex + view().x_offset, inp.mousey + view().y_offset, 2) != 0 {
+        with_input(|i| i.vk_lbut = 0);
+        return;
+    }
+    if inp.vk_lbut == 0 {
+        return;
+    }
+    with_input(|i| i.vk_lbut = 0);
+    exec_cmd(s.lcmd, 0);
 }
 
 /// `delta`: normalized wheel units where one notch is `120`.
@@ -370,11 +384,11 @@ pub fn handle_mouse_wheel(delta: i32) {
 
         if in_bag {
             while wheel_delta >= 120 {
-                set_invoff(1, -1);
+                set_invoff(0, gui_panel().invoff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_invoff(1, 1);
+                set_invoff(0, gui_panel().invoff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);
@@ -382,11 +396,11 @@ pub fn handle_mouse_wheel(delta: i32) {
         }
         if in_con {
             while wheel_delta >= 120 {
-                set_conoff(1, -1);
+                set_conoff(0, gui_panel().conoff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_conoff(1, 1);
+                set_conoff(0, gui_panel().conoff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);
@@ -394,11 +408,11 @@ pub fn handle_mouse_wheel(delta: i32) {
         }
         if in_skl {
             while wheel_delta >= 120 {
-                set_skloff(1, -1);
+                set_skloff(0, gui_panel().skloff - 1);
                 wheel_delta -= 120;
             }
             while wheel_delta <= -120 {
-                set_skloff(1, 1);
+                set_skloff(0, gui_panel().skloff + 1);
                 wheel_delta += 120;
             }
             set_wheel(wheel_delta);

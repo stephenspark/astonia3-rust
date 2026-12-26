@@ -2760,8 +2760,8 @@ fn p0_parry_stances_door_chase_spells_depot_and_apple() {
     // Pulse costs 4 MP & never nets mana, Freeze/Warcry resisted by high-immunity bosses,
     // and MF_PEACE blocks offensive spells.
     let mut mage = make_test_char(2, 10);
-    mage.x = 12;
-    mage.y = 10;
+    mage.x = 10;
+    mage.y = 12;
     mage.eff_values[V_FLASH] = 10;
     mage.eff_values[V_PULSE] = 10;
     mage.eff_values[V_FREEZE] = 10;
@@ -3052,4 +3052,131 @@ fn wall_los_blocks_helper_aggro_and_ranged_spells_and_doors_auto_path() {
     ch.inventory[BAG_START] =
         Some(ItemInstance { id: 0x0100_0077, name: "Key".into(), ..ItemInstance::default() });
     assert!(world.can_auto_open_door(&ch, 12, 15));
+}
+
+#[test]
+fn bug_hunt_fixes_regressions() {
+    use crate::templates::CharTemplate;
+    let mut tpl = TemplateCatalog::default();
+    let mut mob = CharTemplate {
+        name: "Sniped Mob".into(),
+        sprite: 301,
+        arg: "aggressive=1;startdist=3;stopdist=16;".into(),
+        ..CharTemplate::default()
+    };
+    mob.base_values[V_HP] = 200;
+    tpl.chars.insert("sniped_mob".into(), mob);
+
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+    let rates = WorldRates::default();
+
+    // 1. V_SPEED derives from AGI/STR + V_SPEEDSKILL on vanilla rates, and V_MAGICSHIELD clamps down.
+    let mut ch = make_test_char(1, 20);
+    ch.base_values[astonia_proto::V_AGI] = 20;
+    ch.base_values[astonia_proto::V_STR] = 15;
+    ch.base_values[astonia_proto::V_SPEEDSKILL] = 10;
+    ch.base_values[astonia_proto::V_MAGICSHIELD] = 10;
+    ch.lifeshield = 500;
+    World::recalc_char_stats(&mut ch, &rates, 0);
+    assert!(ch.eff_values[V_SPEED] >= 20, "V_SPEED must reflect AGI/STR + V_SPEEDSKILL");
+    assert_eq!(ch.lifeshield, ch.eff_values[astonia_proto::V_MAGICSHIELD] as i32 * 2);
+
+    // 2. Offensive spells break Stealth and aggro hit enemies even beyond aggro_dist.
+    let mcn = world.spawn_npc("sniped_mob", 18, 10).unwrap();
+    let midx = world.npc_idx_by_cn(mcn).unwrap();
+    ch.x = 10;
+    ch.y = 10;
+    ch.speed_mode = 2; // Stealth
+    ch.eff_values[V_FIREBALL] = 12;
+    ch.mana = 40;
+    ch.max_mana = 40;
+    let mut bless = None;
+    let _ = world.cast_spell(
+        &mut ch,
+        101,
+        SpellCast::Fireball { x: 18, y: 10, target_cn: Some(mcn) },
+        &rates,
+        100,
+        &mut bless,
+    );
+    assert_eq!(ch.speed_mode, 0, "offensive spell must break Stealth");
+    assert_eq!(world.npcs[midx].target_player_cn, Some(101), "Fireball must aggro target NPC");
+
+    // 3. SpellCast::Heal charges mana from `heal` rather than full `missing`.
+    ch.max_hp = 200;
+    ch.hp = 100; // missing = 100
+    ch.eff_values[V_HEAL] = 4; // max heal = 8 -> cost = 2 (NOT 25!)
+    ch.mana = 30;
+    let _ = world.cast_spell(&mut ch, 101, SpellCast::Heal, &rates, 110, &mut bless);
+    assert_eq!(ch.mana, 28, "low-skill Heal should cost 2 mana, not missing/4");
+    assert_eq!(ch.hp, 108);
+
+    // 4. tick_spell_fields_for_player does not expire another player's MovingBall.
+    world.spell_fields.push(ActiveSpellField {
+        owner_cn: 102,
+        kind: SpellFieldKind::MovingBall {
+            start_x: 10,
+            start_y: 10,
+            end_x: 15,
+            end_y: 10,
+            start_tick: 100,
+            flight: 20,
+            power: 10,
+        },
+        next_tick: 104,
+        expires_at_tick: 120,
+    });
+    let _ = world.tick_spell_fields_for_player(&mut ch, 101, &rates, 125);
+    assert_eq!(
+        world.spell_fields.iter().filter(|f| f.owner_cn == 102).count(),
+        1,
+        "player 101 must not delete player 102's expiring MovingBall"
+    );
+
+    // 5. clear_player_state purges spell_fields, effects, and NPC aggro for that cn.
+    world.clear_player_state(101);
+    assert_eq!(world.npcs[midx].target_player_cn, None);
+
+    // 6. brew_potion refuses to overwrite filled Alchemy buff potions (`driver == 32` with mods).
+    let mut alch = make_test_char(2, 10);
+    alch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "ambrosia".into(),
+        name: "Ambrosia".into(),
+        driver: 32,
+        mods: [(V_STR as i16, 12), (-1, 0), (-1, 0), (-1, 0), (-1, 0)],
+        ..ItemInstance::default()
+    });
+    alch.inventory[BAG_START + 1] = Some(ItemInstance {
+        template_key: "alc_flower1".into(),
+        name: "Herb".into(),
+        ..ItemInstance::default()
+    });
+    assert!(
+        World::brew_potion(&mut alch, "healing", &world.templates).is_err(),
+        "brew_potion must not destroy a filled alchemy buff potion"
+    );
+
+    // 7. MF_PEACE protects players from hostile NPC targeting.
+    let p_idx = 10 + 10 * world.map.width;
+    world.map.tiles[p_idx].flags |= astonia_proto::MF_PEACE;
+    world.npcs[midx].x = 11;
+    world.npcs[midx].y = 10;
+    world.npcs[midx].target_player_cn = Some(101);
+    let atks = world.tick_npcs(300, &[(101, 10, 10)]);
+    assert!(atks.is_empty(), "hostile NPC must not attack player standing on MF_PEACE");
+    assert_eq!(world.npcs[midx].target_player_cn, None);
+
+    // 8. IF_MONEY pouch returns to gold purse on bag swap and is rejected by depot_swap.
+    ch.gold = 50;
+    ch.citem = Some(ItemInstance {
+        name: "100 Silver".into(),
+        value: 100,
+        flags: IF_TAKE | IF_MONEY | astonia_proto::IF_NOJUNK | IF_NODEPOT,
+        ..ItemInstance::default()
+    });
+    assert!(World::depot_swap(&mut ch, 0).is_err());
+    World::swap_item(&mut ch, BAG_START, &rates, 0).unwrap();
+    assert_eq!(ch.gold, 150);
+    assert!(ch.citem.is_none());
+    assert!(ch.inventory[BAG_START].is_none());
 }

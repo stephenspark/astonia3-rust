@@ -112,6 +112,35 @@ impl World {
         !self.npc_pos.contains_key(&(tx, ty)) && !player_positions.contains(&(tx, ty))
     }
 
+    /// Like `can_npc_step_to`, also preventing diagonal steps from cutting through solid wall
+    /// corners or closed doors.
+    pub(crate) fn can_npc_step_from(
+        &self,
+        fx: i32,
+        fy: i32,
+        tx: i32,
+        ty: i32,
+        player_positions: &std::collections::HashSet<(i32, i32)>,
+    ) -> bool {
+        if !self.can_npc_step_to(tx, ty, player_positions) {
+            return false;
+        }
+        if fx != tx && fy != ty {
+            let corner_blocked = |bx: i32, by: i32| {
+                self.map.is_blocked(bx, by)
+                    || self
+                        .items
+                        .get(&(bx, by))
+                        .map(|wi| (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open)
+                        .unwrap_or(false)
+            };
+            if corner_blocked(tx, fy) || corner_blocked(fx, ty) {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Run ambient life for friendly NPCs, idle hostile pacing, and humanoid aggro barks.
     pub fn tick_npc_ambient(
         &mut self,
@@ -194,6 +223,9 @@ impl World {
                             && other.is_hostile
                             && (other.x - nx).abs().max((other.y - ny).abs()) <= 8
                             && (other.x - hx).abs().max((other.y - hy).abs()) <= 12
+                            && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
                     })
                     .min_by_key(|(_, other)| (other.x - nx).abs().max((other.y - ny).abs()))
                     .map(|(j, other)| (j, other.x, other.y));
@@ -234,12 +266,17 @@ impl World {
                             self.npcs[hidx].step = 0;
                             self.npcs[hidx].target_player_cn = None;
                             self.npcs[hidx].aggro_ready_tick = 0;
+                            self.npcs[hidx].frozen_until_tick = 0;
+                            self.npcs[hidx].stunned_until_tick = 0;
+                            self.npcs[hidx].burn_until_tick = 0;
+                            let hcn = self.npcs[hidx].cn;
+                            self.clear_char_debuffs(hcn);
                             self.spawn_corpse(mx, my, &mname, mspr, mdir, tick);
                         }
                     } else if self.npcs[idx].action == AC_IDLE {
                         let sx = nx + (tx - nx).signum();
                         let sy = ny + (ty - ny).signum();
-                        if self.can_npc_step_to(sx, sy, &player_positions) {
+                        if self.can_npc_step_from(nx, ny, sx, sy, &player_positions) {
                             self.begin_npc_walk(
                                 idx,
                                 sx,
@@ -257,7 +294,7 @@ impl World {
                 {
                     let sx = nx + (hx - nx).signum();
                     let sy = ny + (hy - ny).signum();
-                    if self.can_npc_step_to(sx, sy, &player_positions) {
+                    if self.can_npc_step_from(nx, ny, sx, sy, &player_positions) {
                         self.begin_npc_walk(
                             idx,
                             sx,

@@ -199,7 +199,7 @@ impl World {
         // Labyrinth Demon Traps (`driver == 195`, `drdata[0] == 1` warn, `2` lethal flare)
         if driver == 195 {
             let mode = drdata.first().copied().unwrap_or(1);
-            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
             if mode >= 2 {
                 return Some(StepActionOutcome::Damage {
                     dmg: 35,
@@ -278,7 +278,7 @@ impl World {
         }
         let mut out = Vec::with_capacity(trap_hits.len());
         for (cn, px, py, dmg) in trap_hits {
-            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, 1, 2], tick + TICKS / 2);
+            self.spawn_tile_effect(px, py, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
             out.push((cn, dmg));
         }
         out
