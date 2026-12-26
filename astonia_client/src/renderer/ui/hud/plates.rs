@@ -40,6 +40,9 @@ impl WgpuRenderer {
             return placed;
         }
         let plates = std::mem::take(&mut self.world_unit_plates);
+        let now_ms = crate::util::ticks_ms();
+        self.speech_bubbles.retain(|b| now_ms.wrapping_sub(b.start_ms) < b.dur_ms);
+        let active_bubbles = self.speech_bubbles.clone();
         let t = self.start_time.elapsed().as_secs_f32();
         let z = crate::render_cfg().zoom;
         let bar_w = (50.0 * (0.86 + 0.14 * z)).clamp(44.0, 60.0).round();
@@ -147,7 +150,8 @@ impl WgpuRenderer {
                 }
                 base_y = (base_y - (stack_h + 3.0)).max(stack_h + 4.0);
             }
-            placed.push([px, base_y - stack_h, total_w, stack_h]);
+            let plate_top_y = base_y - stack_h;
+            placed.push([px, plate_top_y, total_w, stack_h]);
 
             let center_x = (px + total_w * 0.5).floor();
             let bar_group_x = (center_x - (bar_w + crest_w) * 0.5).floor();
@@ -414,6 +418,93 @@ impl WgpuRenderer {
                         [0.96, 0.82, 0.38, 1.0]
                     };
                     self.draw_outlined_text(3, tx + name_w + 3.0, ny + 2.5, pk_col, sc, &p.pk_sign);
+                }
+            }
+
+            // 5. Overhead Medieval Dialogue Plaque (companions & NPCs speaking in world)
+            if let Some(bubble) =
+                active_bubbles.iter().find(|b| b.speaker.eq_ignore_ascii_case(name_txt))
+            {
+                let elapsed = now_ms.wrapping_sub(bubble.start_ms) as f32;
+                let dur = bubble.dur_ms.max(1) as f32;
+                let fade_in = (elapsed / 180.0).clamp(0.0, 1.0);
+                let fade_out = ((dur - elapsed) / 650.0).clamp(0.0, 1.0);
+                let alpha = (fade_in * fade_out).clamp(0.0, 1.0);
+                if alpha > 0.03 {
+                    let max_line_w = 156.0f32;
+                    let mut lines = self.wrap_ttf_lines(0, &bubble.text, max_line_w);
+                    if lines.len() > 3 {
+                        lines.truncate(3);
+                        if let Some(last) = lines.last_mut() {
+                            if last.len() > 3 {
+                                last.truncate(last.len().saturating_sub(2));
+                            }
+                            last.push_str("..");
+                        }
+                    }
+                    let text_w =
+                        lines.iter().map(|l| self.measure_ttf_text(0, l)).fold(0.0f32, f32::max);
+                    let bw = (text_w + 18.0).clamp(56.0, max_line_w + 18.0).floor();
+                    let line_h = 12.5f32;
+                    let bh = (lines.len().max(1) as f32 * line_h + 10.0).floor();
+                    let bx = (center_x - bw * 0.5)
+                        .clamp(6.0, (self.log_w as f32 - bw - 6.0).max(6.0))
+                        .floor();
+                    let mut by = (plate_top_y - bh - 7.0)
+                        .clamp(42.0, (self.log_h as f32 - bh - 12.0).max(42.0))
+                        .floor();
+                    for _ in 0..4 {
+                        let hit = placed.iter().any(|r| {
+                            bx < r[0] + r[2] + 3.0
+                                && bx + bw + 3.0 > r[0]
+                                && by < r[1] + r[3] + 3.0
+                                && by + bh + 3.0 > r[1]
+                        });
+                        if !hit {
+                            break;
+                        }
+                        by = (by - (bh + 4.0)).max(42.0);
+                    }
+                    placed.push([bx, by, bw, bh + 4.0]);
+
+                    let border_col = if p.is_companion {
+                        [0.64, 0.80, 0.90, 0.88 * alpha]
+                    } else if !p.is_friendly {
+                        [0.86, 0.36, 0.30, 0.88 * alpha]
+                    } else {
+                        [0.74, 0.60, 0.34, 0.86 * alpha]
+                    };
+                    let text_col = if p.is_companion {
+                        [0.95, 0.92, 0.82, alpha]
+                    } else {
+                        [0.92, 0.89, 0.80, alpha]
+                    };
+
+                    // Smoked-obsidian parchment dialogue plaque + subtle bronze/cerulean bezel
+                    self.draw_ornate_frame(
+                        [bx, by, bw, bh],
+                        [0.042, 0.035, 0.029, 0.92 * alpha],
+                        border_col,
+                        sc,
+                    );
+                    // Crisp downward speech pointer anchored toward speaker's head
+                    let tail_x = center_x.clamp(bx + 10.0, bx + bw - 10.0).floor();
+                    self.draw_hud_fill(
+                        tail_x - 3.0,
+                        by + bh - 1.0,
+                        6.0,
+                        2.0,
+                        [0.042, 0.035, 0.029, 0.92 * alpha],
+                        sc,
+                    );
+                    self.draw_hud_fill(tail_x - 2.5, by + bh, 5.0, 1.5, border_col, sc);
+                    self.draw_hud_fill(tail_x - 1.5, by + bh + 1.5, 3.0, 1.5, border_col, sc);
+                    self.draw_hud_fill(tail_x - 0.5, by + bh + 3.0, 1.0, 1.2, border_col, sc);
+
+                    for (li, line) in lines.iter().enumerate() {
+                        let ly = by + 5.0 + li as f32 * line_h;
+                        self.draw_overlay_text_centered(0, bx + bw * 0.5, ly, text_col, sc, line);
+                    }
                 }
             }
         }

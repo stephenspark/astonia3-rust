@@ -217,15 +217,34 @@ impl Default for TtfSlot {
     }
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Default)]
+enum PopupKind {
+    #[default]
+    Banner,
+    Damage,
+    Heal,
+    Gold,
+    Exp,
+}
+
 #[derive(Clone, Default)]
 struct Popup {
     active: bool,
+    kind: PopupKind,
     text: String,
     r: u8,
     g: u8,
     b: u8,
     x: f32,
     y: f32,
+    start_ms: u32,
+    dur_ms: u32,
+}
+
+#[derive(Clone, Debug)]
+struct SpeechBubble {
+    speaker: String,
+    text: String,
     start_ms: u32,
     dur_ms: u32,
 }
@@ -614,6 +633,7 @@ pub struct WgpuRenderer {
     // World labels (Alt highlight / Tab lock), Top-Center Target Frame & Modern ARPG HUD
     world_labels: Vec<WorldLabel>,
     world_unit_plates: Vec<WorldUnitPlate>,
+    speech_bubbles: Vec<SpeechBubble>,
     target_frame: TargetFrameState,
     hud_state: ModernHudState,
     hud_chat_lines: Vec<(String, [f32; 4])>,

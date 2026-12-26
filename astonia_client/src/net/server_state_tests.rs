@@ -156,3 +156,17 @@ fn sv_exit_records_disconnect_reason_and_esc_closes_f12() {
     assert!(crate::gui::state::gui_keyproc(0x1B));
     assert_eq!(crate::render_cfg().show_overlay, 0);
 }
+
+#[test]
+fn parse_speech_line_extracts_companion_and_npc_quotes() {
+    assert_eq!(
+        parse_speech_line("Seyan'Du Companion says: \"Steel and spell, bound to your side.\""),
+        Some(("Seyan'Du Companion", "Steel and spell, bound to your side."))
+    );
+    assert_eq!(
+        parse_speech_line("James says: \"Welcome to the Rust realm, traveler!\""),
+        Some(("James", "Welcome to the Rust realm, traveler!"))
+    );
+    assert_eq!(parse_speech_line("[System] says: \"ignored\""), None);
+    assert_eq!(parse_speech_line("Summoned Seyan'Du Companion."), None);
+}

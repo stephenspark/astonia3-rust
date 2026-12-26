@@ -178,14 +178,7 @@ impl WgpuRenderer {
     pub fn toggle_photo_mode(&mut self) {
         self.tuning.photo_mode = !self.tuning.photo_mode;
         if self.tuning.photo_mode {
-            self.spawn_popup(
-                "Photo Mode ON (Ctrl+P to exit)",
-                140,
-                230,
-                255,
-                self.log_w / 2 - 90,
-                42,
-            );
+            self.spawn_popup("Photo Mode ON (Ctrl+P to exit)", 140, 230, 255, self.log_w / 2, 46);
         }
     }
 
@@ -621,6 +614,7 @@ impl WgpuRenderer {
         self.bag_loot_rect = None;
         self.shop_sell_junk_rect = None;
         self.active_quests.clear();
+        self.speech_bubbles.clear();
         for p in &mut self.popups {
             p.active = false;
         }

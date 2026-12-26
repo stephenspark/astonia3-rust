@@ -14,6 +14,9 @@ use astonia_proto::{
 use crate::db::CharacterRecord;
 use crate::world::World;
 
+const COMP_AMBIENT_INTERVAL_TICKS: u32 = 42 * TICKS;
+const COMP_BARK_COOLDOWN_TICKS: u32 = 18 * TICKS;
+
 #[derive(Clone, Debug)]
 pub struct CompanionState {
     pub active: bool,
@@ -38,6 +41,9 @@ pub struct CompanionState {
     pub action_end_tick: u32,
     pub cooldown_until_tick: u32,
     pub rally_until_tick: Option<u32>,
+    pub last_ambient_tick: u32,
+    pub last_bark_tick: u32,
+    chatter_seq: u32,
     cached_path: VecDeque<(i32, i32)>,
     cached_goal: Option<(i32, i32)>,
 }
@@ -92,6 +98,9 @@ impl CompanionState {
             action_end_tick: 0,
             cooldown_until_tick: 0,
             rally_until_tick: None,
+            last_ambient_tick: 0,
+            last_bark_tick: 0,
+            chatter_seq: 0,
             cached_path: VecDeque::new(),
             cached_goal: None,
         }
@@ -158,6 +167,120 @@ impl CompanionState {
             COMP_TYPE_MAGE => "Mage Companion",
             COMP_TYPE_SEYAN => "Seyan'Du Companion",
             _ => "Knight Companion",
+        }
+    }
+
+    pub fn format_speech(&self, line: &str) -> String {
+        format!("\u{00B0}c5{} says: \u{00B0}c0\"{line}\"", self.display_name())
+    }
+
+    pub fn summon_greeting(&self) -> String {
+        let line = match self.kind {
+            COMP_TYPE_MAGE => "The arcane currents stir. I stand ready.",
+            COMP_TYPE_SEYAN => "Steel and spell, bound to your side.",
+            _ => "My shield is yours. Lead the way.",
+        };
+        self.format_speech(line)
+    }
+
+    pub fn stance_ack(&self) -> String {
+        let line = match (self.kind, self.stance) {
+            (COMP_TYPE_MAGE, COMP_STANCE_AGGRESSIVE) => "I will meet our foes with frost and fire.",
+            (COMP_TYPE_MAGE, COMP_STANCE_DEFENSIVE) => {
+                "I will guard your flank and mend your wounds."
+            }
+            (COMP_TYPE_MAGE, _) => "Understood. I will hold my spells and follow.",
+            (COMP_TYPE_SEYAN, COMP_STANCE_AGGRESSIVE) => "Good. Let's take the fight to them.",
+            (COMP_TYPE_SEYAN, COMP_STANCE_DEFENSIVE) => {
+                "Eyes open - I'll strike whoever comes at us."
+            }
+            (COMP_TYPE_SEYAN, _) => "Sheathing the blade. I'm right behind you.",
+            (_, COMP_STANCE_AGGRESSIVE) => "Point the way; I'll strike first.",
+            (_, COMP_STANCE_DEFENSIVE) => "I'll hold the line beside you.",
+            _ => "Holding back. I'll stay at your heels.",
+        };
+        self.format_speech(line)
+    }
+
+    fn next_line<'a>(&mut self, tick: u32, lines: &'a [&'a str]) -> &'a str {
+        let idx =
+            (self.chatter_seq as usize).wrapping_add((tick / TICKS.max(1)) as usize) % lines.len();
+        self.chatter_seq = self.chatter_seq.wrapping_add(1);
+        lines[idx]
+    }
+
+    fn maybe_bark(&mut self, tick: u32, lines: &[&str], msgs: &mut Vec<String>) {
+        if tick >= self.last_bark_tick {
+            let line = self.next_line(tick, lines);
+            self.last_bark_tick = tick + COMP_BARK_COOLDOWN_TICKS;
+            // Push ambient idle chatter back slightly so lines never crowd each other
+            if self.last_ambient_tick < tick + 15 * TICKS {
+                self.last_ambient_tick = tick + 15 * TICKS;
+            }
+            msgs.push(self.format_speech(line));
+        }
+    }
+
+    fn ambient_lines(&self, in_peace: bool, owner_low_hp: bool) -> &'static [&'static str] {
+        if owner_low_hp {
+            return match self.kind {
+                COMP_TYPE_MAGE => &[
+                    "You're bleeding - let me tend those wounds.",
+                    "Steady yourself; keep a healing potion close.",
+                ],
+                COMP_TYPE_SEYAN => &[
+                    "Careful now - you're taking heavy blows.",
+                    "Pull back a step if you need a breather.",
+                ],
+                _ => &[
+                    "Get behind my shield until you catch your breath!",
+                    "You're wounded - let me draw their blades.",
+                ],
+            };
+        }
+        match (self.kind, in_peace) {
+            (COMP_TYPE_MAGE, true) => &[
+                "A rare moment of calm to steady the ley lines.",
+                "Check your potions before we venture back out.",
+                "The runes hum quietly within these walls.",
+                "Even ancient stone remembers old magic.",
+                "Wisdom outlasts brute strength in the deep halls.",
+            ],
+            (COMP_TYPE_MAGE, false) => &[
+                "I sense restless magic ahead. Tread lightly.",
+                "Shadows gather thick in places like this.",
+                "Frost and lightning stand ready at my fingertips.",
+                "Keep your mana reserves in mind.",
+                "Stay close; the dark hides more than beasts.",
+            ],
+            (COMP_TYPE_SEYAN, true) => &[
+                "A blade for the brave, a spell for the stubborn.",
+                "Quiet streets never stay quiet for long in Astonia.",
+                "No rest for long - there's always another hunt.",
+                "Ready when you are. Don't keep the monsters waiting.",
+                "Good steel and clear wards - all a traveler needs.",
+            ],
+            (COMP_TYPE_SEYAN, false) => &[
+                "Watch the corners; ambushes love tight stone.",
+                "Blade's sharp, runes are warm. Let's hunt.",
+                "If they rush us, I'll freeze 'em and carve 'em.",
+                "Stick together and we'll walk out richer.",
+                "Something's watching from the dark. Good.",
+            ],
+            (_, true) => &[
+                "Good to catch our breath behind stone walls.",
+                "My blade could use a whetstone before we march.",
+                "Say the word and we head back out.",
+                "Keep your guard up, even in quiet towns.",
+                "A sturdy helm and good company - can't ask for more.",
+            ],
+            (_, false) => &[
+                "Stay close. These corridors reek of trouble.",
+                "Let me take the first blow if anything lunges.",
+                "Something stirs in the dark ahead.",
+                "Our torches burn steady. Press on.",
+                "Hold the formation; we'll cut right through them.",
+            ],
         }
     }
 
@@ -290,6 +413,14 @@ impl CompanionState {
                 self.x = rx;
                 self.y = ry;
                 msgs.push(format!("\u{00B0}c2{} has rallied to your side!", self.display_name()));
+                let rally_line = match self.kind {
+                    COMP_TYPE_MAGE => "The light restores me - back to the fray.",
+                    COMP_TYPE_SEYAN => "Still breathing. Let's finish what they started.",
+                    _ => "I am back on my feet. Lead on!",
+                };
+                self.last_bark_tick = tick + COMP_BARK_COOLDOWN_TICKS;
+                self.last_ambient_tick = tick + COMP_AMBIENT_INTERVAL_TICKS;
+                msgs.push(self.format_speech(rally_line));
             }
             return (msgs, kills);
         }
@@ -368,6 +499,14 @@ impl CompanionState {
                 tick + ticks_from_legacy(24),
             );
             msgs.push(format!("\u{00B0}c2{} heals you for +{heal} HP.", self.display_name()));
+            let heal_lines: &[&str] = match self.kind {
+                COMP_TYPE_SEYAN => &[
+                    "Keep fighting - I'll knit those wounds!",
+                    "Hold your ground - mending you now!",
+                ],
+                _ => &["Hold fast - light mend your wounds!", "Stand strong, I have you."],
+            };
+            self.maybe_bark(tick, heal_lines, &mut msgs);
             return (msgs, kills);
         }
 
@@ -425,6 +564,13 @@ impl CompanionState {
                         self.display_name(),
                         world.npcs[idx].name
                     ));
+                    let freeze_lines: &[&str] = match self.kind {
+                        COMP_TYPE_SEYAN => {
+                            &["Frost take their footing!", "Cold iron and colder ice!"]
+                        }
+                        _ => &["Be still, bound in frost.", "Winter claims you!"],
+                    };
+                    self.maybe_bark(tick, freeze_lines, &mut msgs);
                     return (msgs, kills);
                 }
 
@@ -449,6 +595,11 @@ impl CompanionState {
                         self.display_name(),
                         world.npcs[idx].name
                     ));
+                    let cry_lines: &[&str] = match self.kind {
+                        COMP_TYPE_SEYAN => &["Shatter their resolve!", "Break before the storm!"],
+                        _ => &["Stand and face me, curs!", "Feel the thunder of the Bastion!"],
+                    };
+                    self.maybe_bark(tick, cry_lines, &mut msgs);
                     return (msgs, kills);
                 }
 
@@ -478,6 +629,14 @@ impl CompanionState {
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
+                        let kill_lines: &[&str] = match self.kind {
+                            COMP_TYPE_MAGE => &["Reduced to ash.", "The shadows thin."],
+                            COMP_TYPE_SEYAN => {
+                                &["Clean strike. Who's next?", "Another fiend down."]
+                            }
+                            _ => &["Another fiend felled!", "Stand ready - more may come."],
+                        };
+                        self.maybe_bark(tick, kill_lines, &mut msgs);
                     }
                     return (msgs, kills);
                 }
@@ -501,6 +660,13 @@ impl CompanionState {
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
                         kills.push(ki);
+                        let kill_lines: &[&str] = match self.kind {
+                            COMP_TYPE_SEYAN => {
+                                &["Clean strike. Who's next?", "Another fiend down."]
+                            }
+                            _ => &["Another fiend felled!", "Well fought!"],
+                        };
+                        self.maybe_bark(tick, kill_lines, &mut msgs);
                     }
                     return (msgs, kills);
                 }
@@ -537,6 +703,17 @@ impl CompanionState {
                 self.action_end_tick = tick + d;
                 self.cooldown_until_tick = tick + ticks_from_legacy(7);
             }
+        }
+
+        // Ambient exploration / idle dialogue when walking or resting beside owner
+        if self.last_ambient_tick == 0 {
+            self.last_ambient_tick = tick + COMP_AMBIENT_INTERVAL_TICKS;
+        } else if dist_owner <= 5 && tick >= self.last_ambient_tick && tick >= self.last_bark_tick {
+            let owner_low_hp = owner.hp > 0 && owner.hp * 100 < owner.max_hp * 50;
+            let pool = self.ambient_lines(in_peace, owner_low_hp);
+            let line = self.next_line(tick, pool);
+            self.last_ambient_tick = tick + COMP_AMBIENT_INTERVAL_TICKS;
+            msgs.push(self.format_speech(line));
         }
 
         (msgs, kills)
@@ -645,5 +822,35 @@ mod tests {
         let (wmsgs, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 110);
         assert!(wmsgs.iter().any(|m| m.contains("Warcry")));
         assert!(world.npcs[bidx].stunned_until_tick > 110);
+    }
+
+    #[test]
+    fn companion_emits_summon_greeting_and_ambient_dialogue_on_cooldown() {
+        let mut world =
+            World::from_map_and_templates(WorldMap::empty(32, 32), TemplateCatalog::default());
+        let mut owner = make_test_char(2, 12);
+        owner.x = 15;
+        owner.y = 15;
+        let rates = WorldRates::default();
+
+        let mut comp = CompanionState::summon(&owner, 303, COMP_TYPE_SEYAN);
+        assert!(comp.summon_greeting().contains("Seyan'Du Companion says:"));
+        assert!(comp.stance_ack().contains("Seyan'Du Companion says:"));
+
+        // First tick arms the ambient timer without speaking immediately.
+        let (m1, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 10);
+        assert!(m1.is_empty());
+
+        // Once the ambient interval elapses, companion speaks a formatted overhead line.
+        let t2 = 10 + COMP_AMBIENT_INTERVAL_TICKS;
+        let (m2, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, t2);
+        assert!(
+            m2.iter().any(|m| m.contains("Seyan'Du Companion says:")),
+            "expected ambient dialogue after cooldown, got {m2:?}"
+        );
+
+        // Next tick right after must stay quiet until cooldown expires again.
+        let (m3, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, t2 + 1);
+        assert!(m3.is_empty());
     }
 }

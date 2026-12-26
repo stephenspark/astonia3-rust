@@ -764,6 +764,7 @@ impl WgpuRenderer {
             hover_my: 0.0,
             world_labels: Vec::with_capacity(64),
             world_unit_plates: Vec::with_capacity(64),
+            speech_bubbles: Vec::with_capacity(16),
             target_frame: TargetFrameState::default(),
             hud_state: ModernHudState::default(),
             hud_chat_lines: Vec::with_capacity(16),
@@ -1104,7 +1105,7 @@ impl WgpuRenderer {
             }
         }
         let Some((path, src)) = src_opt else {
-            self.spawn_popup("shaders.wgsl not found", 255, 120, 90, self.log_w / 2 - 60, 120);
+            self.spawn_popup("shaders.wgsl not found", 255, 120, 90, self.log_w / 2, 118);
             return false;
         };
 
@@ -1137,7 +1138,7 @@ impl WgpuRenderer {
         } else {
             self.pipes = new_pipes;
             println!("NOTE: Hot-reloaded WGSL shaders from {path}");
-            self.spawn_popup("WGSL Shaders Reloaded!", 120, 255, 160, self.log_w / 2 - 60, 120);
+            self.spawn_popup("WGSL Shaders Reloaded!", 120, 255, 160, self.log_w / 2, 118);
             true
         }
     }

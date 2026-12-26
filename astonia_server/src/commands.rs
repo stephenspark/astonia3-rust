@@ -869,6 +869,7 @@ pub(crate) fn handle_command(
                             let _ = store.save_character(ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            sess.enc.push_text(&c.summon_greeting());
                             sess.companion = Some(c);
                         }
                     }
@@ -885,6 +886,7 @@ pub(crate) fn handle_command(
                             let _ = store.save_character(ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            sess.enc.push_text(&c.summon_greeting());
                             sess.companion = Some(c);
                         }
                     }
@@ -901,6 +903,7 @@ pub(crate) fn handle_command(
                             let _ = store.save_character(ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
+                            sess.enc.push_text(&c.summon_greeting());
                             sess.companion = Some(c);
                         }
                     }
@@ -912,6 +915,7 @@ pub(crate) fn handle_command(
                                 let _ = store.save_character(ch);
                             }
                             sess.enc.push_text("Companion stance: Aggressive.");
+                            sess.enc.push_text(&c.stance_ack());
                         }
                     }
                     "defensive" => {
@@ -922,6 +926,7 @@ pub(crate) fn handle_command(
                                 let _ = store.save_character(ch);
                             }
                             sess.enc.push_text("Companion stance: Defensive.");
+                            sess.enc.push_text(&c.stance_ack());
                         }
                     }
                     "passive" => {
@@ -932,6 +937,7 @@ pub(crate) fn handle_command(
                                 let _ = store.save_character(ch);
                             }
                             sess.enc.push_text("Companion stance: Passive.");
+                            sess.enc.push_text(&c.stance_ack());
                         }
                     }
                     "dismiss" => {

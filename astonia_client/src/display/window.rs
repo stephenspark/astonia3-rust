@@ -472,7 +472,7 @@ pub fn dd_toggle_widescreen() {
     let len = 95 - w.len();
     buf[len] = 0;
     unsafe {
-        hd_spawn_popup(buf.as_ptr() as *const c_char, 130, 235, 255, xr / 2 - 75, 58);
+        hd_spawn_popup(buf.as_ptr() as *const c_char, 130, 235, 255, xr / 2, 58);
     }
 }
 

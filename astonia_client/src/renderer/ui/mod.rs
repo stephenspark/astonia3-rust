@@ -362,14 +362,7 @@ impl WgpuRenderer {
                         crate::audio::set_music_vol(55);
                         crate::audio::set_reverb_pct(45);
                         self.save_modern_settings_unlocked();
-                        self.spawn_popup(
-                            "Settings Reset!",
-                            255,
-                            220,
-                            110,
-                            self.log_w / 2 - 45,
-                            120,
-                        );
+                        self.spawn_popup("Settings Reset!", 255, 220, 110, self.log_w / 2, 118);
                         return true;
                     }
                 }
@@ -589,8 +582,8 @@ impl WgpuRenderer {
         self.render_companion_frame(sc);
         self.render_actions_drawer(sc);
 
-        // 1. Floating XP / Gold / HP popups
-        let active_popups: Vec<(String, f32, f32, [f32; 4])> = self
+        // 1. Dark-Fantasy Floating Combat, Loot & Event Popups
+        let active_popups: Vec<(PopupKind, String, f32, f32, [f32; 4])> = self
             .popups
             .iter_mut()
             .filter_map(|p| {
@@ -602,10 +595,17 @@ impl WgpuRenderer {
                     p.active = false;
                     return None;
                 }
-                let t = elapsed as f32 / p.dur_ms as f32;
-                let py = p.y - t * 38.0;
-                let alpha = if t < 0.7 { 1.0 } else { 1.0 - (t - 0.7) / 0.3 };
+                let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
+                // Smooth cubic ease-out float arc instead of linear robotic drift
+                let ease = 1.0 - (1.0 - t).powi(3);
+                let rise = if p.kind == PopupKind::Banner { 18.0 } else { 32.0 };
+                let py = p.y - ease * rise;
+                let fade_in = (t / 0.12).clamp(0.0, 1.0);
+                let fade_out =
+                    if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
+                let alpha = fade_in * fade_out;
                 Some((
+                    p.kind,
                     p.text.clone(),
                     p.x,
                     py,
@@ -614,9 +614,59 @@ impl WgpuRenderer {
             })
             .collect();
 
-        for (txt, px, py, col) in active_popups {
-            self.draw_overlay_text(2, px + 1.0, py + 1.0, [0.0, 0.0, 0.0, col[3]], sc, &txt);
-            self.draw_overlay_text(2, px, py, col, sc, &txt);
+        for (kind, txt, px, py, col) in active_popups {
+            let a = col[3];
+            if a <= 0.02 {
+                continue;
+            }
+            if kind == PopupKind::Banner {
+                // Forged smoked-obsidian announcement ribbon with antique-gold filigree rules
+                let tw = self.measure_ttf_text(2, &txt);
+                let bw = (tw + 38.0).clamp(112.0, self.log_w as f32 - 32.0);
+                let bh = 24.0f32;
+                let bx =
+                    (px - bw * 0.5).clamp(12.0, (self.log_w as f32 - bw - 12.0).max(12.0)).floor();
+                let by =
+                    (py - bh * 0.5).clamp(12.0, (self.log_h as f32 - bh - 12.0).max(12.0)).floor();
+                let gold_rule = [col[0] * 0.92, col[1] * 0.80, col[2] * 0.48, 0.85 * a];
+                self.draw_hud_fill(
+                    bx + 6.0,
+                    by + 1.0,
+                    bw - 12.0,
+                    bh,
+                    [0.02, 0.016, 0.014, 0.78 * a],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    by + 3.0,
+                    5.0,
+                    bh - 6.0,
+                    [0.02, 0.016, 0.014, 0.45 * a],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + bw - 6.0,
+                    by + 3.0,
+                    5.0,
+                    bh - 6.0,
+                    [0.02, 0.016, 0.014, 0.45 * a],
+                    sc,
+                );
+                self.draw_hud_fill(bx + 10.0, by, bw - 20.0, 1.0, gold_rule, sc);
+                self.draw_hud_fill(bx + 10.0, by + bh - 1.0, bw - 20.0, 1.0, gold_rule, sc);
+                // Flanking gold diamonds
+                self.draw_hud_fill(bx + 7.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + bw - 10.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                let tx = (bx + (bw - tw) * 0.5).floor();
+                self.draw_outlined_text(2, tx, by + 4.5, col, sc, &txt);
+            } else {
+                // Crisp dark-ink outlined medieval serif combat/loot numerals centered on anchor
+                let tw = self.measure_ttf_text(1, &txt);
+                let tx =
+                    (px - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
+                self.draw_outlined_text(1, tx, py.floor(), col, sc, &txt);
+            }
         }
 
         // 2. Quiet Top-Right FPS / Backend / Zoom Status Pill (F7)

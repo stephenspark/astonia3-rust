@@ -234,13 +234,18 @@ pub fn sv_gold(buf: &[u8]) -> Option<usize> {
     let old_gold = vitals().gold as u32;
     if old_gold > 0 && new_gold > old_gold {
         let delta = new_gold - old_gold;
+        let label = if delta >= 100 {
+            format!("+{}.{:02}G", delta / 100, delta % 100)
+        } else {
+            format!("+{delta}s")
+        };
         spawn_popup(
-            &format!("+{delta}g"),
+            &label,
             255,
             215,
             70,
             400 + render_cfg().widescreen_dx / 2,
-            235 + render_cfg().widescreen_dy / 2,
+            242 + render_cfg().widescreen_dy / 2,
         );
         hd_record_rpg_gain(0, delta as i32);
     }
@@ -284,7 +289,7 @@ pub fn sv_exp(buf: &[u8]) -> Option<usize> {
             235,
             255,
             400 + render_cfg().widescreen_dx / 2,
-            218 + render_cfg().widescreen_dy / 2,
+            214 + render_cfg().widescreen_dy / 2,
         );
         hd_record_rpg_gain(delta as i32, 0);
     }
@@ -412,15 +417,15 @@ pub fn sv_text(buf: &[u8]) -> Option<usize> {
                 let cx = 400 + render_cfg().widescreen_dx / 2;
                 let cy = 192 + render_cfg().widescreen_dy / 2;
                 if clean.starts_with("BOSS DEFEATED!") {
-                    spawn_popup("BOSS DEFEATED!", 255, 215, 70, cx - 55, cy - 28);
+                    spawn_popup("BOSS DEFEATED!", 255, 215, 70, cx, cy - 28);
                     hd_trigger_shake(0.45);
                 } else if clean.starts_with("AMBUSH!") {
-                    spawn_popup("AMBUSH!", 255, 175, 65, cx - 32, cy - 16);
+                    spawn_popup("AMBUSH!", 255, 175, 65, cx, cy - 16);
                     hd_trigger_shake(0.28);
                 } else if clean.starts_with("CRITICAL!") {
-                    spawn_popup("CRITICAL!", 255, 230, 85, cx - 34, cy - 16);
+                    spawn_popup("CRITICAL!", 255, 230, 85, cx, cy - 16);
                 } else if clean.starts_with("Promoted!") {
-                    spawn_popup("RANK PROMOTED!", 140, 240, 255, cx - 56, cy - 24);
+                    spawn_popup("RANK PROMOTED!", 140, 240, 255, cx, cy - 24);
                 } else if clean.starts_with("Auto-Loot ENABLED") || clean.contains("Auto-Loot: ON")
                 {
                     crate::hd_set_auto_loot_enabled(true);
@@ -429,6 +434,9 @@ pub fn sv_text(buf: &[u8]) -> Option<usize> {
                 {
                     crate::hd_set_auto_loot_enabled(false);
                 }
+                if let Some((speaker, quote)) = parse_speech_line(&clean) {
+                    crate::hd_push_speech_bubble(speaker, quote);
+                }
                 if crate::display::text::dd_text_init_done() != 0 {
                     crate::display::text::dd_add_text_bytes(line);
                 }
@@ -436,6 +444,21 @@ pub fn sv_text(buf: &[u8]) -> Option<usize> {
         }
     }
     Some(total)
+}
+
+/// Extracts `(speaker_name, spoken_text)` from standard NPC/companion speech lines
+/// (`"<Speaker> says: \"<Quote>\""` or `"<Speaker> says: <Quote>"`).
+pub(crate) fn parse_speech_line(clean: &str) -> Option<(&str, &str)> {
+    let (speaker, rest) = clean.split_once(" says: ")?;
+    let speaker = speaker.trim();
+    if speaker.is_empty() || speaker.len() > 40 || speaker.starts_with('[') {
+        return None;
+    }
+    let quote = rest.trim().trim_matches('"').trim();
+    if quote.is_empty() {
+        return None;
+    }
+    Some((speaker, quote))
 }
 
 pub fn sv_conname(buf: &[u8]) -> Option<usize> {

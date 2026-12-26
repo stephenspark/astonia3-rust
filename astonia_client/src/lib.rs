@@ -1182,6 +1182,14 @@ pub unsafe fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32
     }
 }
 
+pub fn hd_push_speech_bubble(speaker: &str, text: &str) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(ren) = guard.as_mut() {
+            ren.push_speech_bubble(speaker, text);
+        }
+    }
+}
+
 pub fn hd_update_fps_sample() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
