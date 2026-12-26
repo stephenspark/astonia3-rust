@@ -726,10 +726,8 @@ fn cs_particles(@builtin(global_invocation_id) gid: vec3<u32>) {
     let log_w = p_sim.view_env.x;
     let log_h = p_sim.view_env.y;
     let is_indoor = p_sim.view_env.z > 0.5;
-    let is_night = p_sim.view_env.w > 0.5;
     let weather_mode = i32(p_sim.weather_cfg.x + 0.5);
     let weather_int = p_sim.weather_cfg.y;
-    let parts_on = p_sim.weather_cfg.z > 0.5;
     let frame_seed = u32(p_sim.weather_cfg.w);
 
     if (p.life_size.y > 0.0) {
@@ -800,79 +798,46 @@ fn cs_particles(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
 
-    // Respawn dead slots in the GPU-managed pool [1024..4096)
-    if (p.life_size.y <= 0.0 && idx >= 1024u) {
+    // Respawn dead slots in the GPU-managed weather pool [1536..4096)
+    // (Ambient floating dust/fireflies removed for a cleaner world view; slots [0..1024) remain for spell bursts.)
+    if (p.life_size.y <= 0.0 && idx >= 1536u && weather_mode > 0 && weather_int > 0.01) {
         let r0 = pcg_hash(idx * 1973u + frame_seed * 9277u + 17u);
         let r1 = pcg_hash(idx * 3571u + frame_seed * 4129u + 53u);
         let r2 = pcg_hash(idx * 6133u + frame_seed * 1301u + 97u);
         let r3 = pcg_hash(idx * 8191u + frame_seed * 2713u + 131u);
         let r4 = pcg_hash(idx * 2909u + frame_seed * 7919u + 211u);
 
-        // Slots [1024..1536): Ambient dust / fireflies / dungeon embers
-        if (idx < 1536u && parts_on) {
-            if (r0 < dt * 0.65) {
-                let wx = cam_wx + (r1 - 0.5) * log_w * 1.15;
-                let wy = cam_wy - 20.0 + (r2 - 0.5) * log_h * 0.92;
-                let vx = (r3 - 0.5) * 10.0;
-                let vy = -2.5 - r4 * 6.5;
-                let life = 3.0 + r3 * 4.2;
-                var col = vec4<f32>(1.0, 0.95, 0.78, 0.24);
-                var em = 0.2;
-                var sz = 1.5 + r4 * 1.6;
-                if (is_indoor) {
-                    if (r4 < 0.26) {
-                        col = vec4<f32>(1.0, 0.50, 0.16, 0.62);
-                        em = 1.05;
-                        sz = 1.8 + r3 * 1.6;
-                    } else {
-                        col = vec4<f32>(0.76, 0.72, 0.64, 0.25);
-                        em = 0.0;
-                    }
-                } else if (is_night) {
-                    col = vec4<f32>(0.76, 1.0, 0.40, 0.68);
-                    em = 1.25;
-                    sz = 2.0 + r4 * 2.0;
-                }
-                p.pos_vel = vec4<f32>(wx, wy, vx, vy);
-                p.color = col;
-                p.life_size = vec4<f32>(0.0, life, sz, em);
-                p.flags = vec4<f32>(0.0, r1 * 6.28318, 0.0, r2);
-            }
-        }
-        // Slots [1536..4096): Roof-aware GPU Weather (Rain / Snow / Volcanic Ash)
-        else if (idx >= 1536u && weather_mode > 0 && weather_int > 0.01) {
-            let allow_spawn = (!is_indoor) || (weather_mode == 3);
-            if (allow_spawn && r0 < dt * (2.6 * weather_int)) {
-                let wx = cam_wx + (r1 - 0.5) * log_w * 1.25;
-                let wy = cam_wy + (r2 - 0.55) * log_h * 1.05;
-                let tile = world_px_to_tile(wx, wy);
-                let occ = sample_wall_occ(tile);
-                if (occ < 0.5 || weather_mode == 3) {
-                    if (weather_mode == 1) {
-                        // Slanting rain streaks
-                        let wind = p_sim.extra.w;
-                        p.pos_vel = vec4<f32>(wx, wy - 80.0, wind - 65.0, 340.0 + r3 * 90.0);
-                        p.color = vec4<f32>(0.68, 0.82, 0.98, 0.42 * weather_int);
-                        p.life_size = vec4<f32>(0.0, 0.42 + r4 * 0.35, 1.3 + r3 * 0.5, 0.15);
-                        p.flags = vec4<f32>(1.0, r1 * 6.28318, 0.0, r2);
-                    } else if (weather_mode == 2) {
-                        // Drifting snow
-                        p.pos_vel = vec4<f32>(wx, wy - 40.0, p_sim.extra.w * 0.4, 38.0 + r3 * 30.0);
-                        p.color = vec4<f32>(0.90, 0.95, 1.0, 0.65 * weather_int);
-                        p.life_size = vec4<f32>(0.0, 2.5 + r4 * 2.5, 1.6 + r3 * 2.0, 0.10);
-                        p.flags = vec4<f32>(2.0, r1 * 6.28318, 0.0, r2);
-                    } else if (weather_mode == 3) {
-                        // Glowing volcanic ash / embers
-                        let hot = r4 < 0.38;
-                        p.pos_vel = vec4<f32>(wx, wy + 20.0, (r3 - 0.35) * 28.0, -24.0 - r4 * 32.0);
-                        p.color = select(
-                            vec4<f32>(0.42, 0.40, 0.40, 0.50 * weather_int),
-                            vec4<f32>(1.0, 0.42, 0.10, 0.78 * weather_int),
-                            hot,
-                        );
-                        p.life_size = vec4<f32>(0.0, 2.0 + r3 * 2.8, 1.5 + r4 * 2.2, select(0.0, 1.3, hot));
-                        p.flags = vec4<f32>(3.0, r1 * 6.28318, 0.0, r2);
-                    }
+        let allow_spawn = (!is_indoor) || (weather_mode == 3);
+        if (allow_spawn && r0 < dt * (2.6 * weather_int)) {
+            let wx = cam_wx + (r1 - 0.5) * log_w * 1.25;
+            let wy = cam_wy + (r2 - 0.55) * log_h * 1.05;
+            let tile = world_px_to_tile(wx, wy);
+            let occ = sample_wall_occ(tile);
+            if (occ < 0.5 || weather_mode == 3) {
+                if (weather_mode == 1) {
+                    // Slanting rain streaks
+                    let wind = p_sim.extra.w;
+                    p.pos_vel = vec4<f32>(wx, wy - 80.0, wind - 65.0, 340.0 + r3 * 90.0);
+                    p.color = vec4<f32>(0.68, 0.82, 0.98, 0.42 * weather_int);
+                    p.life_size = vec4<f32>(0.0, 0.42 + r4 * 0.35, 1.3 + r3 * 0.5, 0.15);
+                    p.flags = vec4<f32>(1.0, r1 * 6.28318, 0.0, r2);
+                } else if (weather_mode == 2) {
+                    // Drifting snow
+                    p.pos_vel = vec4<f32>(wx, wy - 40.0, p_sim.extra.w * 0.4, 38.0 + r3 * 30.0);
+                    p.color = vec4<f32>(0.90, 0.95, 1.0, 0.65 * weather_int);
+                    p.life_size = vec4<f32>(0.0, 2.5 + r4 * 2.5, 1.6 + r3 * 2.0, 0.10);
+                    p.flags = vec4<f32>(2.0, r1 * 6.28318, 0.0, r2);
+                } else if (weather_mode == 3) {
+                    // Glowing volcanic ash / embers
+                    let hot = r4 < 0.38;
+                    p.pos_vel = vec4<f32>(wx, wy + 20.0, (r3 - 0.35) * 28.0, -24.0 - r4 * 32.0);
+                    p.color = select(
+                        vec4<f32>(0.42, 0.40, 0.40, 0.50 * weather_int),
+                        vec4<f32>(1.0, 0.42, 0.10, 0.78 * weather_int),
+                        hot,
+                    );
+                    p.life_size = vec4<f32>(0.0, 2.0 + r3 * 2.8, 1.5 + r4 * 2.2, select(0.0, 1.3, hot));
+                    p.flags = vec4<f32>(3.0, r1 * 6.28318, 0.0, r2);
                 }
             }
         }
