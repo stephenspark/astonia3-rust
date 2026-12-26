@@ -681,11 +681,13 @@ pub fn display_skill() {
                         break;
                     }
                     rows.push(crate::renderer::ui::drawers::ModernSkillRow {
+                        skill_id: -1,
                         name: String::new(),
                         value_text: String::new(),
                         shield_suffix: None,
                         value_prefix: None,
                         barsize: 0,
+                        raisecost: 0,
                         can_raise: false,
                         has_pip: false,
                         is_empty: true,
@@ -737,11 +739,13 @@ pub fn display_skill() {
                     }
                 };
                 rows.push(crate::renderer::ui::drawers::ModernSkillRow {
+                    skill_id: sk.v,
                     name,
                     value_text,
                     shield_suffix,
                     value_prefix,
                     barsize: if sk.v == STV_JUSTAVALUE { 0 } else { sk.barsize },
+                    raisecost: sk.raisecost,
                     can_raise: (bt.flags & BUTF_NOHIT) == 0,
                     has_pip: sk.button != 0 || (bt.flags & BUTF_NOHIT) == 0,
                     is_empty: false,

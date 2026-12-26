@@ -282,9 +282,15 @@ impl WgpuRenderer {
         };
         self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
 
-        // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the spell bar (or top iron rail)
+        // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the spell bar & cast bar
         let has_spell_bar = !self.spell_bar.is_empty();
-        let buff_y = if has_spell_bar { action_bar[1] - 71.0 } else { action_bar[1] - 43.0 };
+        let has_cast_bar = self.player_cast.is_some();
+        let buff_y = match (has_spell_bar, has_cast_bar) {
+            (true, true) => action_bar[1] - 110.0,
+            (true, false) => action_bar[1] - 80.0,
+            (false, true) => action_bar[1] - 78.0,
+            (false, false) => action_bar[1] - 43.0,
+        };
         struct BuffSpec<'a> {
             name: &'a str,
             pct: f32,
@@ -417,16 +423,23 @@ impl WgpuRenderer {
 
         let dock_tip_y = if has_active_buff {
             buff_y - 24.0
+        } else if has_cast_bar {
+            if has_spell_bar {
+                action_bar[1] - 108.0
+            } else {
+                action_bar[1] - 76.0
+            }
         } else if has_spell_bar {
-            action_bar[1] - 70.0
+            action_bar[1] - 78.0
         } else {
             action_bar[1] - 43.0
         };
-        let spell_tip = self.render_spell_bar(sc, action_bar, dock_tip_y);
+        let hovered_spell = self.render_spell_bar(sc, action_bar);
+        self.render_player_cast_bar(sc, action_bar, has_spell_bar);
         self.render_hotkey_bar(sc, chat_box, action_bar, has_active_buff, buff_y);
 
         // Hover tooltip tracking: (label, anchor_center_x, anchor_top_y)
-        let mut tip: Option<(String, f32, f32)> = spell_tip;
+        let mut tip: Option<(String, f32, f32)> = None;
         let hm = (self.hover_mx, self.hover_my);
         if Self::point_in_rect(hm.0, hm.1, [hx, top_strip[1] + 4.5, 38.0, 17.0]) {
             tip = Some(("Help & Controls [F11]".to_string(), hx + 19.0, top_strip[1] + 30.0));
@@ -753,17 +766,48 @@ impl WgpuRenderer {
 
         // Contextual hover tooltip anchored over the hovered element (clamped to screen bounds)
         if !legacy_modal_open {
-            if let Some((txt, anchor_cx, anchor_y)) = tip {
-                let tw = self.measure_ttf_text(0, &txt) + 20.0;
+            if let Some((slot, anchor_cx, anchor_bottom_y)) = hovered_spell {
+                let key_tag = format!("[Alt+{}]", slot.key_hint.trim_start_matches('A'));
+                let sub = if slot.mana_cost > 0 {
+                    format!("{}  |  {} Mana", slot.school, slot.mana_cost)
+                } else {
+                    format!("{}  |  No Mana Cost", slot.school)
+                };
+                let sub_col = if slot.can_afford {
+                    [0.78, 0.84, 0.92, 0.96]
+                } else {
+                    [0.98, 0.42, 0.38, 0.98]
+                };
+                let footer = if !slot.can_afford {
+                    Some(("Not enough Mana to cast", [0.98, 0.42, 0.38, 0.98]))
+                } else if slot.active {
+                    Some(("Active Effect", [0.56, 0.92, 0.62, 0.98]))
+                } else {
+                    None
+                };
+                self.draw_rich_tooltip_card(
+                    &slot.name,
+                    Some(&key_tag),
+                    Some((&sub, sub_col)),
+                    &slot.desc,
+                    footer,
+                    slot.accent,
+                    anchor_cx,
+                    anchor_bottom_y,
+                    244.0,
+                    sc,
+                );
+            } else if let Some((txt, anchor_cx, anchor_y)) = tip {
+                let tw = self.measure_ttf_text(0, &txt) + 22.0;
                 let tx = (anchor_cx - tw * 0.5)
                     .clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0))
                     .floor();
                 let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
-                self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-                self.draw_ui_box(
-                    [tx, ty, tw, 18.0],
-                    [0.032, 0.028, 0.030, 0.94],
-                    [0.66, 0.54, 0.34, 0.84],
+                self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 19.0, [0.0, 0.0, 0.0, 0.52], sc);
+                self.draw_ornate_frame(
+                    [tx, ty, tw, 19.0],
+                    [0.036, 0.031, 0.028, 0.96],
+                    [0.72, 0.58, 0.34, 0.88],
                     sc,
                 );
                 self.draw_overlay_text_centered(

@@ -5,15 +5,31 @@ use crate::renderer::*;
 
 #[derive(Clone, Debug)]
 pub struct ModernSkillRow {
+    pub skill_id: i32,
     pub name: String,
     pub value_text: String,
     pub shield_suffix: Option<String>,
     pub value_prefix: Option<String>,
     pub barsize: i32,
+    pub raisecost: i32,
     pub can_raise: bool,
     pub has_pip: bool,
     pub is_empty: bool,
     pub is_selected: bool,
+}
+
+fn skill_spell_icon_idx(skill_id: i32) -> Option<usize> {
+    match skill_id {
+        28 => Some(0), // Bless
+        29 => Some(1), // Heal
+        31 => Some(2), // Magic Shield
+        33 => Some(3), // Fire
+        32 => Some(4), // Lightning
+        30 => Some(6), // Freeze
+        20 => Some(7), // Warcry
+        11 => Some(8), // Pulse
+        _ => None,
+    }
 }
 
 impl WgpuRenderer {
@@ -284,23 +300,44 @@ impl WgpuRenderer {
         let body = [0.85, 0.82, 0.76, 0.96];
         let muted = [0.66, 0.61, 0.52, 0.94];
 
-        // Tabs: Quests | Shrines
+        // Tabs: Quests | Shrines (forged iron 3-slice tabs with antique-gold active rail)
         let tab_y = ly + 37.0;
         let is_shrines = page == 10;
         let draw_tab = |r: &mut WgpuRenderer, x: f32, w: f32, label: &str, active: bool| {
             let hov = Self::point_in_rect(r.hover_mx, r.hover_my, [x, tab_y, w, 20.0]);
-            let bg = if active {
-                [0.14, 0.115, 0.085, 0.95]
-            } else if hov {
-                [0.10, 0.09, 0.08, 0.88]
+            if r.ui_button_iron.is_some() {
+                let tint = if active {
+                    [1.22, 1.10, 0.86, 1.0]
+                } else if hov {
+                    [1.06, 1.02, 0.94, 1.0]
+                } else {
+                    [0.72, 0.70, 0.66, 0.92]
+                };
+                r.draw_horiz_three_slice(
+                    TexKey::UiButtonIron,
+                    x,
+                    tab_y,
+                    w,
+                    20.0,
+                    32.0 / 384.0,
+                    32.0 / 138.0,
+                    tint,
+                    sc,
+                );
             } else {
-                [0.05, 0.046, 0.046, 0.78]
-            };
-            r.draw_hud_fill(x, tab_y, w, 20.0, bg, sc);
+                let bg = if active {
+                    [0.14, 0.115, 0.085, 0.95]
+                } else if hov {
+                    [0.10, 0.09, 0.08, 0.88]
+                } else {
+                    [0.05, 0.046, 0.046, 0.78]
+                };
+                r.draw_hud_fill(x, tab_y, w, 20.0, bg, sc);
+            }
             if active {
-                r.draw_hud_fill(x, tab_y + 18.0, w, 2.0, [0.90, 0.72, 0.36, 0.98], sc);
+                r.draw_hud_fill(x + 3.0, tab_y + 18.0, w - 6.0, 2.0, [0.94, 0.76, 0.36, 0.98], sc);
             } else {
-                r.draw_hud_fill(x, tab_y + 19.0, w, 1.0, [0.36, 0.29, 0.20, 0.62], sc);
+                r.draw_hud_fill(x, tab_y + 19.0, w, 1.0, [0.38, 0.30, 0.20, 0.62], sc);
             }
             let fg = if active {
                 gold
@@ -313,7 +350,7 @@ impl WgpuRenderer {
         };
         draw_tab(self, lx + 16.0, 88.0, "Quests", !is_shrines);
         draw_tab(self, lx + 108.0, 104.0, "Shrines", is_shrines);
-        self.draw_hud_fill(inner_x, tab_y + 20.0, inner_w, 1.0, [0.44, 0.36, 0.23, 0.66], sc);
+        self.draw_hud_fill(inner_x, tab_y + 20.0, inner_w, 1.0, [0.56, 0.45, 0.28, 0.72], sc);
 
         if is_shrines {
             let snap = crate::questlog::get_shrine_snapshot();
@@ -408,44 +445,67 @@ impl WgpuRenderer {
                     if cy + card_h > foot_y - 4.0 {
                         break;
                     }
-                    let stripe = if card.is_done {
-                        [0.72, 0.56, 0.30, 0.92]
-                    } else {
-                        [0.28, 0.78, 0.42, 0.96]
-                    };
-                    self.draw_ui_box(
+                    let card_hov = Self::point_in_rect(
+                        self.hover_mx,
+                        self.hover_my,
                         [inner_x, cy, inner_w, card_h],
-                        [0.06, 0.055, 0.052, 0.90],
-                        [0.34, 0.28, 0.20, 0.70],
+                    );
+                    let (seal_rim, seal_core, status_lbl) = if card.is_done {
+                        ([0.78, 0.62, 0.32, 0.96], [0.94, 0.78, 0.42, 1.0], "Completed")
+                    } else {
+                        ([0.24, 0.66, 0.38, 0.96], [0.36, 0.88, 0.50, 1.0], "Active")
+                    };
+                    self.draw_ornate_frame(
+                        [inner_x, cy, inner_w, card_h],
+                        if card_hov {
+                            [0.085, 0.072, 0.056, 0.94]
+                        } else {
+                            [0.056, 0.048, 0.042, 0.92]
+                        },
+                        if card_hov { [0.86, 0.70, 0.38, 0.88] } else { [0.48, 0.39, 0.25, 0.76] },
                         sc,
                     );
-                    self.draw_hud_fill(inner_x, cy, 3.0, card_h, stripe, sc);
+                    // Left engraved status ribbon + wax-seal gem
+                    self.draw_hud_fill(inner_x + 2.0, cy + 3.0, 2.5, card_h - 6.0, seal_rim, sc);
+                    self.draw_hud_fill(inner_x + 9.0, cy + 9.5, 6.0, 6.0, seal_rim, sc);
+                    self.draw_hud_fill(inner_x + 10.5, cy + 11.0, 3.0, 3.0, seal_core, sc);
                     self.draw_overlay_text(
                         1,
-                        inner_x + 10.0,
-                        cy + 7.0,
-                        [0.96, 0.92, 0.84, 1.0],
+                        inner_x + 20.0,
+                        cy + 6.5,
+                        if card_hov { [1.0, 0.95, 0.78, 1.0] } else { [0.96, 0.91, 0.80, 1.0] },
                         sc,
                         &card.name,
                     );
-                    let meta = format!("From {} in {}", card.giver, card.area);
-                    self.draw_overlay_text(0, inner_x + 10.0, cy + 21.0, muted, sc, &meta);
-                    let status = if card.is_done { "Done" } else { "Open" };
+                    let meta = format!("Given by {}  -  {}", card.giver, card.area);
+                    self.draw_overlay_text(0, inner_x + 11.0, cy + 21.0, muted, sc, &meta);
+                    // Subtle parchment rule above footer metadata
+                    self.draw_hud_fill(
+                        inner_x + 10.0,
+                        cy + 34.0,
+                        inner_w - 20.0,
+                        1.0,
+                        [0.52, 0.42, 0.26, 0.24],
+                        sc,
+                    );
                     let foot_txt = if card.repeatable {
                         let pl = if card.done == 1 { "" } else { "s" };
-                        format!("{} time{}  ({}% exp)  |  {}", card.done, pl, card.exp_pct, status)
+                        format!(
+                            "{} time{} ({}% exp)  |  {}",
+                            card.done, pl, card.exp_pct, status_lbl
+                        )
                     } else {
-                        format!("{} time  (one-time)  |  {}", card.done, status)
+                        format!("{} time (one-time)  |  {}", card.done, status_lbl)
                     };
-                    self.draw_overlay_text(3, inner_x + 10.0, cy + 36.0, stripe, sc, &foot_txt);
+                    self.draw_overlay_text(3, inner_x + 11.0, cy + 37.5, seal_core, sc, &foot_txt);
 
                     if card.can_reopen {
-                        self.drawer_nav_btn(lx + lw - 82.0, cy + 8.0, 58.0, 18.0, "Re-Open", sc);
+                        self.drawer_nav_btn(lx + lw - 82.0, cy + 7.0, 58.0, 18.0, "Re-Open", sc);
                     } else if card.is_xrepeat_done {
                         self.draw_overlay_text_right(
                             3,
                             lx + lw - 24.0,
-                            cy + 12.0,
+                            cy + 11.0,
                             muted,
                             sc,
                             "Junk Item",
@@ -482,6 +542,7 @@ impl WgpuRenderer {
         rows: &[ModernSkillRow],
     ) {
         self.ensure_fonts();
+        self.ensure_login_assets();
         let sc = self.full_viewport_scissor();
         let lx = (sx0 + x_offset) as f32;
         let ly = (sy0 + y_offset) as f32;
@@ -492,55 +553,145 @@ impl WgpuRenderer {
         let bar_w = (right_x - text_x).max(40.0);
         let row_h = 16.0f32;
         let mut cy = ly + 40.0;
+        let hm = (self.hover_mx, self.hover_my);
+        let mut hovered_row: Option<(ModernSkillRow, f32)> = None;
+        let mut stripe_idx = 0usize;
 
         for row in rows {
             if row.is_empty {
-                self.draw_hud_fill(text_x, cy + 4.5, bar_w, 1.0, [0.34, 0.28, 0.20, 0.42], sc);
+                // Engraved antique-bronze section divider with centered gold diamond
+                let div_y = cy + 4.5;
+                self.draw_hud_fill(text_x, div_y, bar_w, 1.0, [0.52, 0.42, 0.25, 0.56], sc);
+                let dcx = (text_x + bar_w * 0.5).floor();
+                self.draw_hud_fill(dcx - 1.5, div_y - 1.0, 3.0, 3.0, [0.86, 0.70, 0.36, 0.85], sc);
                 cy += 9.0;
+                stripe_idx = 0;
                 continue;
             }
-            if row.is_selected {
+            let row_rect = [left_x - 3.0, cy - 1.0, lw - 38.0, row_h];
+            let hov = Self::point_in_rect(hm.0, hm.1, row_rect);
+            if hov && row.skill_id >= 0 {
+                hovered_row = Some((row.clone(), cy + row_h * 0.5));
+            }
+            if row.is_selected || hov {
                 self.draw_hud_fill(
-                    left_x - 3.0,
-                    cy - 1.0,
-                    lw - 38.0,
-                    row_h,
-                    [0.22, 0.17, 0.10, 0.52],
+                    row_rect[0],
+                    row_rect[1],
+                    row_rect[2],
+                    row_rect[3],
+                    if row.is_selected {
+                        [0.24, 0.18, 0.10, 0.62]
+                    } else {
+                        [0.16, 0.13, 0.085, 0.48]
+                    },
+                    sc,
+                );
+                self.draw_hud_fill(
+                    row_rect[0],
+                    row_rect[1] + 1.0,
+                    2.0,
+                    row_rect[3] - 2.0,
+                    [0.92, 0.76, 0.38, 0.92],
+                    sc,
+                );
+            } else if stripe_idx % 2 == 1 {
+                self.draw_hud_fill(
+                    row_rect[0],
+                    row_rect[1],
+                    row_rect[2],
+                    row_rect[3],
+                    [0.08, 0.068, 0.054, 0.26],
                     sc,
                 );
             }
-            // Crisp diamond raise pip
+            stripe_idx += 1;
+
+            // Sculpted beveled raise gem (glowing emerald-gold when affordable)
             if row.has_pip {
                 let pcx = left_x + 2.0;
                 let pcy = cy + 6.0;
                 if row.can_raise {
-                    let rim = if row.is_selected {
-                        [0.98, 0.84, 0.46, 1.0]
+                    let rim = if row.is_selected || hov {
+                        [0.98, 0.84, 0.44, 1.0]
                     } else {
-                        [0.28, 0.62, 0.36, 0.96]
+                        [0.34, 0.68, 0.38, 0.96]
                     };
-                    let core = if row.is_selected {
-                        [1.0, 0.90, 0.58, 1.0]
+                    let core = if row.is_selected || hov {
+                        [1.0, 0.92, 0.62, 1.0]
                     } else {
-                        [0.24, 0.78, 0.40, 1.0]
+                        [0.26, 0.82, 0.44, 1.0]
                     };
+                    self.draw_hud_fill(
+                        pcx - 3.5,
+                        pcy - 3.5,
+                        7.0,
+                        7.0,
+                        [0.03, 0.025, 0.02, 0.92],
+                        sc,
+                    );
                     self.draw_hud_fill(pcx - 3.0, pcy - 3.0, 6.0, 6.0, rim, sc);
                     self.draw_hud_fill(pcx - 2.0, pcy - 2.0, 4.0, 4.0, core, sc);
+                    self.draw_hud_fill(pcx - 1.5, pcy - 1.5, 1.5, 1.5, [1.0, 1.0, 0.92, 0.70], sc);
                 } else {
                     self.draw_hud_fill(
-                        pcx - 2.0,
-                        pcy - 2.0,
-                        4.0,
-                        4.0,
-                        [0.28, 0.25, 0.22, 0.78],
+                        pcx - 2.5,
+                        pcy - 2.5,
+                        5.0,
+                        5.0,
+                        [0.05, 0.04, 0.035, 0.85],
+                        sc,
+                    );
+                    self.draw_hud_fill(
+                        pcx - 1.5,
+                        pcy - 1.5,
+                        3.0,
+                        3.0,
+                        [0.30, 0.26, 0.22, 0.78],
                         sc,
                     );
                 }
             }
-            // Skill label
-            let name_col =
-                if row.can_raise { [0.95, 0.91, 0.82, 1.0] } else { [0.84, 0.80, 0.72, 0.95] };
-            self.draw_overlay_text(0, text_x, cy, name_col, sc, &row.name);
+
+            // Optional 11x11 painted spell emblem inline for magic/shout skills
+            let mut label_x = text_x;
+            if let Some(icon_idx) = skill_spell_icon_idx(row.skill_id) {
+                if self.spell_icons.get(icon_idx).and_then(|o| o.as_ref()).is_some() {
+                    let isz = 11.0f32;
+                    let iy = cy + 0.5;
+                    self.draw_ui_box(
+                        [label_x - 0.5, iy - 0.5, isz + 1.0, isz + 1.0],
+                        [0.03, 0.026, 0.024, 0.95],
+                        [0.64, 0.52, 0.30, 0.82],
+                        sc,
+                    );
+                    self.push_quad_px(
+                        TexKey::SpellIcon(icon_idx),
+                        BlendKind::Alpha,
+                        sc,
+                        self.map_raw_lx(label_x),
+                        self.map_raw_ly(iy),
+                        self.map_raw_lx(label_x + isz),
+                        self.map_raw_ly(iy + isz),
+                        0.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        [1.0, 0.98, 0.95, 0.98],
+                        [0.0, 0.0, 0.0, 0.0],
+                    );
+                    label_x += isz + 4.0;
+                }
+            }
+
+            // Medieval serif skill label
+            let name_col = if row.is_selected || hov {
+                [1.0, 0.94, 0.76, 1.0]
+            } else if row.can_raise {
+                [0.95, 0.90, 0.78, 1.0]
+            } else {
+                [0.84, 0.79, 0.70, 0.95]
+            };
+            self.draw_overlay_text(0, label_x, cy, name_col, sc, &row.name);
 
             // Tabular right-aligned stat (with ice-blue highlight on Magic Shield bonus!)
             if let (Some(pref), Some(sh)) = (&row.value_prefix, &row.shield_suffix) {
@@ -555,19 +706,71 @@ impl WgpuRenderer {
                 self.draw_tabular_right(0, right_x, cy, name_col, sc, &row.value_text);
             }
 
-            // 2px XP progress track strictly BELOW text baseline (zero text collision!)
+            // Beveled 2.5px XP progress bar strictly BELOW text baseline
             if row.barsize > 0 {
-                let by = cy + 12.0;
-                self.draw_hud_fill(text_x, by, bar_w, 2.0, [0.08, 0.11, 0.16, 0.92], sc);
+                let by = cy + 12.2;
+                self.draw_hud_fill(text_x, by, bar_w, 2.5, [0.06, 0.07, 0.10, 0.94], sc);
                 let fw = ((row.barsize as f32 / 135.0) * bar_w).clamp(2.0, bar_w);
-                self.draw_hud_fill(text_x, by, fw, 2.0, [0.30, 0.60, 0.94, 0.96], sc);
+                let bar_col =
+                    if row.can_raise { [0.86, 0.68, 0.28, 0.96] } else { [0.32, 0.62, 0.94, 0.94] };
+                self.draw_hud_fill(text_x, by, fw, 2.5, bar_col, sc);
+                self.draw_hud_fill(text_x, by, fw, 0.9, [1.0, 0.96, 0.88, 0.28], sc);
             } else if row.barsize < 0 {
-                let by = cy + 12.0;
-                self.draw_hud_fill(text_x, by, bar_w, 2.0, [0.16, 0.08, 0.08, 0.92], sc);
+                let by = cy + 12.2;
+                self.draw_hud_fill(text_x, by, bar_w, 2.5, [0.14, 0.06, 0.06, 0.94], sc);
                 let fw = (((-row.barsize) as f32 / 135.0) * bar_w).clamp(2.0, bar_w);
-                self.draw_hud_fill(text_x + bar_w - fw, by, fw, 2.0, [0.80, 0.30, 0.28, 0.94], sc);
+                self.draw_hud_fill(text_x + bar_w - fw, by, fw, 2.5, [0.84, 0.30, 0.28, 0.96], sc);
             }
             cy += row_h;
+        }
+
+        // Rich Dark-Fantasy Skill Hover Tooltip Card docked cleanly to the left of the Skills drawer
+        if let Some((row, row_cy)) = hovered_row {
+            let sid = row.skill_id as usize;
+            let desc = crate::skill::skilldesc
+                .get(sid)
+                .copied()
+                .filter(|d| !d.is_empty() && *d != "empty")
+                .unwrap_or("Character attribute or combat proficiency.");
+            let val_tag = if let (Some(p), Some(s)) = (&row.value_prefix, &row.shield_suffix) {
+                format!("{p}{s}{}", row.value_text)
+            } else {
+                row.value_text.clone()
+            };
+            let (sub_txt, sub_col) = if row.raisecost > 0 {
+                if row.can_raise {
+                    (
+                        format!("Next Raise: {} EXP  |  Ready to Train", row.raisecost),
+                        [0.44, 0.90, 0.54, 0.98],
+                    )
+                } else {
+                    (format!("Next Raise: {} EXP", row.raisecost), [0.86, 0.76, 0.52, 0.96])
+                }
+            } else {
+                ("Derived Stat".to_string(), [0.76, 0.72, 0.64, 0.94])
+            };
+            let foot = if row.can_raise {
+                Some((
+                    "L-Click row to raise  |  R-Click for chat details",
+                    [0.78, 0.74, 0.64, 0.90],
+                ))
+            } else {
+                None
+            };
+            let tip_cx = (lx - 122.0).max(122.0);
+            let tip_bottom = (row_cy + 46.0).clamp(96.0, self.log_h as f32 - 48.0);
+            self.draw_rich_tooltip_card(
+                &row.name,
+                Some(&val_tag),
+                Some((&sub_txt, sub_col)),
+                desc,
+                foot,
+                if row.can_raise { [0.88, 0.72, 0.36, 0.95] } else { [0.64, 0.54, 0.34, 0.90] },
+                tip_cx,
+                tip_bottom,
+                230.0,
+                sc,
+            );
         }
     }
 

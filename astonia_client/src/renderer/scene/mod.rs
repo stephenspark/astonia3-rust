@@ -607,6 +607,7 @@ impl WgpuRenderer {
         self.info_card = None;
         self.zone_map_open = false;
         self.armed_spell = None;
+        self.player_cast = None;
         self.pending_spell_cast = None;
         self.spell_bar.clear();
         self.target_frame = TargetFrameState::default();

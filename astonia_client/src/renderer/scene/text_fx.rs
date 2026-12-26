@@ -32,14 +32,14 @@ impl WgpuRenderer {
 
     pub(in crate::renderer) unsafe fn ensure_fonts(&mut self) {
         if !self.ttf_fonts_ready {
-            // High-DPI semantic TrueType atlases:
-            //   0 = Body (sans regular), 1 = Label/Bold (sans bold),
-            //   2 = Title (Georgia serif bold), 3 = Micro/Keycap (sans bold small)
+            // High-DPI dark-fantasy medieval serif TrueType atlases (Palatino Linotype -> Book Antiqua -> Constantia -> Georgia):
+            //   0 = Body (chiseled serif regular), 1 = Label/Nameplate (serif bold),
+            //   2 = Display Title (large serif bold), 3 = Micro/Keycap/Crest (compact serif bold)
             let specs: [(&str, i32, bool, f32); 4] = [
-                ("Segoe UI", 34, false, 11.0),
-                ("Segoe UI", 32, true, 10.2),
-                ("Georgia", 42, true, 13.8),
-                ("Segoe UI", 26, true, 8.8),
+                ("Palatino", 34, false, 11.2),
+                ("Palatino", 34, true, 10.6),
+                ("Palatino", 42, true, 14.0),
+                ("Palatino", 28, true, 9.0),
             ];
             for (i, (face, px, bold, lh)) in specs.into_iter().enumerate() {
                 let data = font::rasterize_ttf_atlas_face(face, px, bold, lh);

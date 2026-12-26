@@ -11,10 +11,10 @@ impl WgpuRenderer {
         if self.login_assets_ready {
             return;
         }
-        // Serif medieval typography (Georgia) for classic dark-fantasy CRPG login screen
-        let specs = [(24, false, 10.5f32), (28, true, 12.5f32)];
+        // Dark-fantasy medieval serif typography (Palatino -> Book Antiqua -> Georgia) for login screen
+        let specs = [(24, false, 10.6f32), (28, true, 12.6f32)];
         for (i, (px, bold, lh)) in specs.into_iter().enumerate() {
-            let data = font::rasterize_ttf_atlas_face("Georgia", px, bold, lh);
+            let data = font::rasterize_ttf_atlas_face("Palatino", px, bold, lh);
             let tex = Self::upload_rgba_tex(
                 &self.device,
                 &self.queue,
@@ -66,11 +66,38 @@ impl WgpuRenderer {
         load_ui_png!(ui_globe_frame, "../../../../assets/ui/ui_globe_frame.png");
         load_ui_png!(ui_class_warrior, "../../../../assets/ui/ui_class_warrior.png");
         load_ui_png!(ui_class_mage, "../../../../assets/ui/ui_class_mage.png");
+        load_ui_png!(ui_class_seyan, "../../../../assets/ui/ui_class_seyan.png");
         load_ui_png!(ui_warning_crest, "../../../../assets/ui/ui_warning_crest.png");
         load_ui_png!(ui_card_bezel, "../../../../assets/ui/ui_card_bezel.png");
         load_ui_png!(ui_slot_well, "../../../../assets/ui/ui_slot_well.png");
         load_ui_png!(ui_portrait_frame, "../../../../assets/ui/ui_portrait_frame.png");
         load_ui_png!(ui_teleport_map, "../../../../assets/ui/ui_teleport_map.png");
+
+        let spell_pngs: [&[u8]; 9] = [
+            include_bytes!("../../../../assets/ui/spell_bless.png"),
+            include_bytes!("../../../../assets/ui/spell_heal.png"),
+            include_bytes!("../../../../assets/ui/spell_magicshield.png"),
+            include_bytes!("../../../../assets/ui/spell_fireball.png"),
+            include_bytes!("../../../../assets/ui/spell_ball.png"),
+            include_bytes!("../../../../assets/ui/spell_flash.png"),
+            include_bytes!("../../../../assets/ui/spell_freeze.png"),
+            include_bytes!("../../../../assets/ui/spell_warcry.png"),
+            include_bytes!("../../../../assets/ui/spell_pulse.png"),
+        ];
+        for (i, bytes) in spell_pngs.into_iter().enumerate() {
+            if let Some((w, h, rgba)) = Self::decode_embedded_png(bytes) {
+                self.spell_icons[i] = Some(Self::upload_rgba_tex(
+                    &self.device,
+                    &self.queue,
+                    &self.tex_bgl,
+                    &self.sampler_linear,
+                    &self.sampler_nearest,
+                    w,
+                    h,
+                    &rgba,
+                ));
+            }
+        }
 
         self.login_assets_ready = true;
     }

@@ -263,6 +263,24 @@ pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
     (x + y) * 10 / 1024 + ms.mapoffy + ms.mapaddy - FDY / 2
 }
 
+/// Maps wire-protocol `cell.action` (`astonia_proto::AC_*`) to `(spell_name, icon_idx, accent)`.
+/// Returns `None` for non-spell actions (idle, walk, melee attacks 4..=6, use 7, die 50).
+pub(crate) fn classify_cast_action(action: u8) -> Option<(&'static str, Option<usize>, [f32; 4])> {
+    match action {
+        10 | 11 => Some(("Fireball", Some(3), [0.98, 0.44, 0.22, 1.0])),
+        12 | 13 => Some(("Lightning Ball", Some(4), [0.44, 0.78, 1.0, 1.0])),
+        14 => Some(("Magic Shield", Some(2), [0.68, 0.60, 1.0, 1.0])),
+        15 => Some(("Lightning Flash", Some(5), [0.54, 0.86, 1.0, 1.0])),
+        16..=18 => Some(("Bless", Some(0), [0.96, 0.78, 0.34, 1.0])),
+        19..=21 => Some(("Heal", Some(1), [0.36, 0.88, 0.54, 1.0])),
+        22 => Some(("Freeze", Some(6), [0.46, 0.90, 0.98, 1.0])),
+        23 => Some(("Warcry", Some(7), [0.96, 0.34, 0.34, 1.0])),
+        27 => Some(("Pulse", Some(8), [0.78, 0.52, 0.98, 1.0])),
+        24..=26 => Some(("Casting Spell", None, [0.94, 0.68, 0.26, 1.0])),
+        _ => None,
+    }
+}
+
 pub fn display_game_names() {
     unsafe {
         let (qptr, mq) = quick_grid_raw();
@@ -273,6 +291,28 @@ pub fn display_game_names() {
         WORLD.with_borrow(|w| {
             let map_cells = &w.map;
             let players = &w.player;
+
+            // Sync Traditional Centered Player Cast Bar from center tile action state
+            let self_cell = &map_cells[MAPDX * MAPDY / 2];
+            let player_cast =
+                if self_cell.csprite != 0 && self_cell.duration > 2 && self_cell.step > 0 {
+                    classify_cast_action(self_cell.action).map(|(spell_name, icon_idx, accent)| {
+                        let rem_ticks =
+                            (self_cell.duration as i32 - self_cell.step as i32).max(0) as f32;
+                        let tickrate = crate::net::current_tickrate().max(1) as f32;
+                        crate::renderer::PlayerCastState {
+                            spell_name: spell_name.to_string(),
+                            icon_idx,
+                            progress: (self_cell.step as f32 / self_cell.duration as f32)
+                                .clamp(0.0, 1.0),
+                            remaining_sec: rem_ticks / tickrate,
+                            accent,
+                        }
+                    })
+                } else {
+                    None
+                };
+            crate::hd_set_player_cast(player_cast);
 
             let ms = MAP_SCROLL.get();
             for q in qslice {
@@ -327,7 +367,10 @@ pub fn display_game_names() {
                 };
                 let mana_pct =
                     if cell.mana > 1 { (cell.mana as f32 / 100.0).clamp(0.0, 1.0) } else { 0.0 };
-                let cast_pct = if cell.duration > 2 && cell.action >= 6 && cell.step > 0 {
+                let cast_pct = if cell.duration > 2
+                    && cell.step > 0
+                    && classify_cast_action(cell.action).is_some()
+                {
                     (cell.step as f32 / cell.duration as f32).clamp(0.0, 1.0)
                 } else {
                     0.0

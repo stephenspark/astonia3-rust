@@ -679,6 +679,14 @@ pub fn hd_set_armed_spell(op: Option<u8>) {
     }
 }
 
+pub fn hd_set_player_cast(cast: Option<renderer::PlayerCastState>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_player_cast(cast);
+        }
+    }
+}
+
 pub fn hd_spell_bar_rclick(lx: i32, ly: i32) -> bool {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
