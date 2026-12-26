@@ -254,6 +254,32 @@ impl World {
         None
     }
 
+    /// Resolve an incoming NPC attack against player `ch`, rolling `V_PARRY` + `fight_mode`
+    /// evasion on melee strikes before applying `V_ARMOR` and `lifeshield`.
+    /// Returns `None` if the player parried the melee blow, or `Some(mitigated_dmg)` on hit.
+    pub fn resolve_npc_attack(
+        &mut self,
+        ch: &mut CharacterRecord,
+        ev: &NpcAttackEvent,
+    ) -> Option<i32> {
+        if ev.is_melee {
+            let base_parry =
+                ch.eff_values[V_PARRY].max(0) as i32 + ch.eff_values[V_TACTICS].max(0) as i32 / 3;
+            let stance_mod = match ch.fight_mode {
+                1 => -(base_parry * 10 / 100).max(4), // Aggressive: -10% parry
+                2 => (base_parry * 18 / 100).max(6),  // Defensive: +18% parry
+                _ => 0,
+            };
+            let def = (base_parry + stance_mod).max(0);
+            let hit_chance = (55 + (ev.attack_skill - def) * 3).clamp(15, 95);
+            let roll = (self.next_rand() % 100) as i32;
+            if roll >= hit_chance {
+                return None;
+            }
+        }
+        Some(Self::apply_npc_attack(ch, ev.dmg))
+    }
+
     /// Apply incoming NPC attack damage honoring player `V_ARMOR` mitigation and `lifeshield`.
     /// Returns the post-armor damage value for combat log display.
     pub fn apply_npc_attack(ch: &mut CharacterRecord, raw_dmg: i32) -> i32 {
@@ -310,21 +336,18 @@ impl World {
         ch.dir = dir_from_delta(nx - ch.x, ny - ch.y);
         let attack_anim = if (tick & 1) == 0 { AC_ATTACK1 } else { AC_ATTACK2 };
 
-        let atk_bonus = match ch.fight_mode {
-            1 => 4,  // aggressive
-            2 => -3, // defensive
-            _ => 0,
-        };
         let wep_skill = Self::weapon_skill_value(ch);
         let tactics = ch.eff_values[V_TACTICS] as i32 / 3;
         let rage_bonus = if ch.eff_values[V_RAGE] > 0 { (*rage / 10).min(20) } else { 0 };
         let assassin_bonus = ch.prof[P_ASSASSIN] as i32 * 2;
-        let atk = ch.eff_values[V_ATTACK] as i32
-            + wep_skill / 2
-            + tactics
-            + rage_bonus
-            + assassin_bonus
-            + atk_bonus;
+        let base_atk =
+            ch.eff_values[V_ATTACK] as i32 + wep_skill / 2 + tactics + rage_bonus + assassin_bonus;
+        let atk_bonus = match ch.fight_mode {
+            1 => (base_atk * 12 / 100).max(4), // aggressive: +12%
+            2 => -(base_atk * 9 / 100).max(3), // defensive: -9%
+            _ => 0,
+        };
+        let atk = base_atk + atk_bonus;
         let def = self.npcs[idx].parry_skill;
         let is_ambush = ch.speed_mode == 2 && self.npcs[idx].target_player_cn != Some(attacker_cn);
         let roll = (self.next_rand() % 100) as i32;
@@ -355,7 +378,7 @@ impl World {
                     .clamp(5, 35);
             let is_crit = !is_ambush && ((self.next_rand() % 100) as i32) < crit_chance;
             let dmg = if is_ambush {
-                ch.speed_mode = 1; // Break stealth on ambush strike
+                ch.speed_mode = 0; // Break stealth back to Normal speed on ambush strike
                 let pct = 150 + (ch.prof[P_ASSASSIN] as i32 * 2).min(50);
                 ((mitigated * pct) / 100).max(mitigated + 1)
             } else if is_crit {
@@ -704,6 +727,8 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        attack_skill: self.npcs[idx].attack_skill,
+                        is_melee: false,
                         inflict_poison: false,
                         inflict_burn: false,
                         inflict_freeze: false,
@@ -733,6 +758,8 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        attack_skill: self.npcs[idx].attack_skill,
+                        is_melee: false,
                         inflict_poison: false,
                         inflict_burn: false,
                         inflict_freeze: true,
@@ -762,6 +789,8 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        attack_skill: self.npcs[idx].attack_skill,
+                        is_melee: false,
                         inflict_poison: false,
                         inflict_burn: true,
                         inflict_freeze: false,
@@ -805,6 +834,8 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        attack_skill: self.npcs[idx].attack_skill,
+                        is_melee: false,
                         inflict_poison: false,
                         inflict_burn: use_fire,
                         inflict_freeze: false,
@@ -832,6 +863,8 @@ impl World {
                         player_cn: pcn,
                         npc_name: self.npcs[idx].name.clone(),
                         dmg,
+                        attack_skill: self.npcs[idx].attack_skill,
+                        is_melee: true,
                         inflict_poison: inf_poison,
                         inflict_burn: inf_burn,
                         inflict_freeze: false,
@@ -840,12 +873,12 @@ impl World {
                 } else {
                     let dx = (px - nx).signum();
                     let dy = (py - ny).signum();
-                    let tx = nx + dx;
-                    let ty = ny + dy;
-                    if !self.map.is_blocked(tx, ty)
-                        && !self.npc_pos.contains_key(&(tx, ty))
-                        && !player_positions.contains(&(tx, ty))
-                    {
+                    // Try direct step, then cardinal slide candidates so mobs respect closed
+                    // doors (`IF_MOVEBLOCK`) and smoothly navigate around 1-tile corners.
+                    let candidates = [(nx + dx, ny + dy), (nx + dx, ny), (nx, ny + dy)];
+                    if let Some((tx, ty)) = candidates.into_iter().find(|&(cx, cy)| {
+                        (cx != nx || cy != ny) && self.can_npc_step_to(cx, cy, &player_positions)
+                    }) {
                         self.begin_npc_walk(
                             idx,
                             tx,
@@ -857,15 +890,13 @@ impl World {
                     }
                 }
             } else if (nx, ny) != (hx, hy) {
-                // Walk gently back home.
+                // Walk gently back home, respecting closed doors and sliding around corners.
                 let dx = (hx - nx).signum();
                 let dy = (hy - ny).signum();
-                let tx = nx + dx;
-                let ty = ny + dy;
-                if !self.map.is_blocked(tx, ty)
-                    && !self.npc_pos.contains_key(&(tx, ty))
-                    && !player_positions.contains(&(tx, ty))
-                {
+                let candidates = [(nx + dx, ny + dy), (nx + dx, ny), (nx, ny + dy)];
+                if let Some((tx, ty)) = candidates.into_iter().find(|&(cx, cy)| {
+                    (cx != nx || cy != ny) && self.can_npc_step_to(cx, cy, &player_positions)
+                }) {
                     self.begin_npc_walk(
                         idx,
                         tx,

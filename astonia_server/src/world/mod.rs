@@ -156,6 +156,8 @@ pub struct NpcAttackEvent {
     pub player_cn: u16,
     pub npc_name: String,
     pub dmg: i32,
+    pub attack_skill: i32,
+    pub is_melee: bool,
     pub inflict_poison: bool,
     pub inflict_burn: bool,
     pub inflict_freeze: bool,
@@ -308,8 +310,8 @@ impl World {
             }
         }
 
-        // Ensure James exists in the starting courtyard even on minimal/empty maps.
-        if !world.npcs.iter().any(|n| n.name.eq_ignore_ascii_case("James")) {
+        // Ensure James exists on minimal/empty test maps that have no char spawns at all.
+        if world.npcs.is_empty() {
             let tpl =
                 world.templates.chars.get("knight_castle_james").cloned().unwrap_or_else(|| {
                     CharTemplate {
@@ -600,7 +602,7 @@ impl World {
 
         let is_merchant = tpl.driver == 6 || tpl.driver == 72;
         let is_hostile = (tpl.is_aggressive()
-            || matches!(tpl.driver, 10 | 17 | 25 | 26 | 31 | 46 | 47 | 57 | 76 | 136 | 193))
+            || matches!(tpl.driver, 7 | 10 | 17 | 25 | 26 | 31 | 46 | 47 | 57 | 76 | 136 | 193))
             && !is_merchant
             && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
         let teacher_prof = if tpl.driver == 55 {
@@ -1063,6 +1065,7 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         rest_x: SPAWN_X,
         rest_y: SPAWN_Y,
         auto_loot: false,
+        is_female: false,
     }
 }
 
@@ -1100,11 +1103,18 @@ pub fn open_merchant_store(
             .inventory
             .get(slot)
             .and_then(|o| o.as_ref())
-            .filter(|i| (i.flags & IF_QUEST) == 0 && i.value > 0)
+            .filter(|i| (i.flags & (IF_QUEST | astonia_proto::IF_NODROP)) == 0 && i.value > 0)
             .map(|i| World::shop_sell_price(i, barter, trader))
             .unwrap_or(0);
         enc.push_itemprice(slot as u8, p);
     }
+    let cp = ch
+        .citem
+        .as_ref()
+        .filter(|i| (i.flags & (IF_QUEST | astonia_proto::IF_NODROP)) == 0 && i.value > 0)
+        .map(|i| World::shop_sell_price(i, barter, trader))
+        .unwrap_or(0);
+    enc.push_cprice(cp);
 }
 
 #[cfg(test)]

@@ -17,7 +17,7 @@ impl Store for SqliteStore {
                         c.gold, c.x, c.y, c.sprite, c.dir,
                         c.skills_toml, c.inventory_toml,
                         c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml,
-                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y, c.auto_loot
+                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y, c.auto_loot, c.is_female
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -46,6 +46,7 @@ impl Store for SqliteStore {
                     let rest_x: i32 = r.get(34)?;
                     let rest_y: i32 = r.get(35)?;
                     let auto_loot: i64 = r.get(36)?;
+                    let is_female: i64 = r.get(37)?;
 
                     let (shrine_used, shrine_continuity) = if let Some(ref s) = shrine_toml {
                         let mut arr = [0u32; 8];
@@ -157,6 +158,7 @@ impl Store for SqliteStore {
                         rest_x: rest_x.clamp(1, 254),
                         rest_y: rest_y.clamp(1, 254),
                         auto_loot: auto_loot != 0,
+                        is_female: is_female != 0,
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -219,17 +221,17 @@ impl Store for SqliteStore {
         let (hp, mana, sprite) = match (class_id, female) {
             (2, false) => (22, 32, 76u32), // Mage M
             (2, true) => (22, 32, 76u32),  // Mage F
-            (_, true) => (30, 12, 86u32),  // Warrior F
-            _ => (30, 12, 86u32),          // Warrior M
+            (_, true) => (30, 0, 86u32),   // Warrior F
+            _ => (30, 0, 86u32),           // Warrior M
         };
         self.conn
             .execute(
                 "INSERT INTO characters (
                     account_id, name, class_id, level, hp, max_hp, mana, max_mana,
                     endurance, max_endurance, lifeshield, exp, exp_used, mil_exp, gold,
-                    x, y, sprite, dir, updated_at
-                 ) VALUES (?1, ?2, ?3, 1, ?4, ?4, ?5, ?5, 12, 12, 0, 0, 0, 0, 50, 126, 178, ?6, 2, ?7)",
-                params![acc_id, name, class_id, hp, mana, sprite, now],
+                    x, y, sprite, dir, updated_at, is_female
+                 ) VALUES (?1, ?2, ?3, 1, ?4, ?4, ?5, ?5, 12, 12, 0, 0, 0, 0, 50, 126, 178, ?6, 2, ?7, ?8)",
+                params![acc_id, name, class_id, hp, mana, sprite, now, female as i32],
             )
             .map_err(|e| e.to_string())?;
         Ok(self.conn.last_insert_rowid())

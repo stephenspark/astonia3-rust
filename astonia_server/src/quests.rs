@@ -189,6 +189,10 @@ impl QuestCatalog {
         }
 
         // Next check trigger words on unstarted/completed quests near that quest's NPC.
+        // Prefer any eligible `NotStarted` quest so multi-quest chains on the same NPC
+        // (e.g. Gwendylon, Guiwynn, Seymour, Sir Jones) never deadlock on an earlier
+        // completed quest sharing `"hello"` / `"quest"`.
+        let mut already_done_fallback: Option<QuestOutcome> = None;
         for q in &self.quests {
             if !npc_near(&q.npc) {
                 continue;
@@ -210,8 +214,10 @@ impl QuestCatalog {
                         start_items: q.start_items.clone(),
                     });
                 }
-                QuestState::Completed if !q.already_done_text.is_empty() => {
-                    return Some(QuestOutcome::AlreadyDone {
+                QuestState::Completed
+                    if !q.already_done_text.is_empty() && already_done_fallback.is_none() =>
+                {
+                    already_done_fallback = Some(QuestOutcome::AlreadyDone {
                         npc: q.npc.clone(),
                         text: q.already_done_text.clone(),
                     });
@@ -220,7 +226,7 @@ impl QuestCatalog {
             }
         }
 
-        None
+        already_done_fallback
     }
 
     /// Increment progress for active kill-count quests matching `npc_name` or `npc_template`.
@@ -312,6 +318,78 @@ impl QuestCatalog {
         } else {
             Some(format!("Hail, traveler! Speak to me about {}.", q.title))
         }
+    }
+
+    /// Progress-aware greeting for a quest NPC: reminds active quest objectives, hints the next
+    /// eligible unstarted quest in a chain, or returns an already-done farewell if all are finished.
+    pub fn greeting_for_npc_progress(
+        &self,
+        npc_name: &str,
+        player_level: i32,
+        flags: &HashSet<String>,
+        progress_lookup: impl Fn(&str) -> (QuestState, u32),
+    ) -> Option<String> {
+        let npc_quests: Vec<&QuestDef> =
+            self.quests.iter().filter(|q| q.npc.eq_ignore_ascii_case(npc_name)).collect();
+        if npc_quests.is_empty() {
+            return None;
+        }
+        // 1. Active quest reminder.
+        for q in &npc_quests {
+            let (st, prog) = progress_lookup(&q.id);
+            if st == QuestState::Active {
+                if let Some(ref item) = q.turnin_item {
+                    return Some(format!(
+                        "Still working on {}? Bring me '{}' and use Give on me.",
+                        q.title, item
+                    ));
+                }
+                if q.target_kills > 0 && prog < q.target_kills {
+                    let tgt = q.target_npc.as_deref().unwrap_or("foes");
+                    return Some(format!(
+                        "You have defeated {prog}/{} {tgt} for {}. Keep at it!",
+                        q.target_kills, q.title
+                    ));
+                }
+                if let Some(cw) = q.complete_words.first() {
+                    return Some(format!(
+                        "Ready to finish {}? Say '{cw}' when you are done.",
+                        q.title
+                    ));
+                }
+                return Some(format!("How goes {}?", q.title));
+            }
+        }
+        // 2. Next eligible unstarted quest.
+        for q in &npc_quests {
+            if progress_lookup(&q.id).0 == QuestState::NotStarted
+                && player_level >= q.requires_level
+                && q.requires_flags.iter().all(|f| flags.contains(f))
+            {
+                if let Some(word) = q.trigger_words.first() {
+                    return Some(format!(
+                        "Hail, traveler! Say '{word}' if you want to hear about {}.",
+                        q.title
+                    ));
+                }
+                return Some(format!("Hail, traveler! Speak to me about {}.", q.title));
+            }
+        }
+        // 3. Unstarted quest gated by level/flag, or completed farewell.
+        if let Some(locked) =
+            npc_quests.iter().find(|q| progress_lookup(&q.id).0 == QuestState::NotStarted)
+        {
+            if player_level < locked.requires_level {
+                return Some(format!(
+                    "Return when you reach level {} if you seek further work ({}).",
+                    locked.requires_level, locked.title
+                ));
+            }
+        }
+        if let Some(done) = npc_quests.iter().rev().find(|q| !q.already_done_text.is_empty()) {
+            return Some(done.already_done_text.clone());
+        }
+        Some("Good to see you again, traveler!".into())
     }
 
     /// Build the 100-byte `CQuest` array for `SV_QUESTLOG`.
@@ -583,5 +661,85 @@ mod tests {
             }
         });
         assert_eq!(bytes_open[0], pack_cquest(0, QF_OPEN));
+    }
+
+    #[test]
+    fn quest_chain_does_not_deadlock_on_shared_hello_and_updates_greeting() {
+        let cat = QuestCatalog::from_toml(
+            r#"
+            [[quest]]
+            id = "chain_1"
+            title = "First Task"
+            description = "Part 1"
+            npc = "Gwendylon"
+            trigger_words = ["hello", "quest"]
+            complete_words = ["done"]
+            start_text = "Start 1"
+            complete_text = "Done 1"
+            already_done_text = "You already did part 1."
+            grants_flags = ["chain_1_done"]
+
+            [[quest]]
+            id = "chain_2"
+            title = "Second Task"
+            description = "Part 2"
+            npc = "Gwendylon"
+            trigger_words = ["hello", "quest"]
+            complete_words = ["done"]
+            requires_flags = ["chain_1_done"]
+            start_text = "Start 2"
+            complete_text = "Done 2"
+            already_done_text = "All tasks complete!"
+            "#,
+        )
+        .unwrap();
+
+        let rates = WorldRates::default();
+        let mut flags = HashSet::new();
+        flags.insert("chain_1_done".to_string());
+
+        // With chain_1 completed and chain_2 eligible, saying "hello" must start chain_2.
+        let out = cat
+            .handle_speech(
+                "hello",
+                5,
+                &flags,
+                &rates,
+                |n| n == "Gwendylon",
+                |id| {
+                    if id == "chain_1" {
+                        (QuestState::Completed, 0)
+                    } else {
+                        (QuestState::NotStarted, 0)
+                    }
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            out,
+            QuestOutcome::Started {
+                quest_id: "chain_2".into(),
+                npc: "Gwendylon".into(),
+                text: "Start 2".into(),
+                start_items: vec![],
+            }
+        );
+
+        // Progress-aware greeting hints chain_2 next, then farewell when both are done.
+        let g2 = cat
+            .greeting_for_npc_progress("Gwendylon", 5, &flags, |id| {
+                if id == "chain_1" {
+                    (QuestState::Completed, 0)
+                } else {
+                    (QuestState::NotStarted, 0)
+                }
+            })
+            .unwrap();
+        assert!(g2.contains("Second Task"), "expected Second Task hint, got: {g2}");
+
+        let g_done = cat
+            .greeting_for_npc_progress("Gwendylon", 5, &flags, |_| (QuestState::Completed, 0))
+            .unwrap();
+        assert_eq!(g_done, "All tasks complete!");
     }
 }

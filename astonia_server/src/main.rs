@@ -395,7 +395,7 @@ fn main() {
             .filter(|s| s.logged_in)
             .filter_map(|s| s.char_rec.as_ref().map(|c| c.account_id))
             .collect();
-        let mut broadcasts: Vec<(String, String)> = Vec::new();
+        let mut broadcasts: Vec<packets::LocalSpeech> = Vec::new();
         let mut social: Vec<SocialEvent> = Vec::new();
         let mut dead: Vec<usize> = Vec::new();
         let now_instant = Instant::now();
@@ -663,15 +663,31 @@ fn main() {
                 );
                 step_player_intent(sess, &mut zones, &store, &quests, &rates, tick, &mut social);
 
-                // Tick active AI companion
+                // Tick active AI companion and credit owner for companion kills.
                 let area_id = sess.area_id();
                 let scn = sess.cn;
-                if let (Some(comp), Some(ch), Some(world)) =
+                let comp_kills = if let (Some(comp), Some(ch), Some(world)) =
                     (sess.companion.as_mut(), sess.char_rec.as_mut(), zones.zone_mut(area_id))
                 {
-                    let cmsgs = comp.tick_companion(ch, scn, world, &rates, tick);
+                    let (cmsgs, ckills) = comp.tick_companion(ch, scn, world, &rates, tick);
                     for m in cmsgs {
                         sess.enc.push_text(&m);
+                    }
+                    ckills
+                } else {
+                    Vec::new()
+                };
+                if !comp_kills.is_empty() {
+                    record_npc_kills(sess, &store, &quests, &rates, &comp_kills);
+                    emit_party_kill_share(sess, &comp_kills, &rates, &mut social);
+                    if sess.auto_loot {
+                        if let (Some(ch), Some(world)) =
+                            (sess.char_rec.as_mut(), zones.zone_mut(area_id))
+                        {
+                            for m in world.auto_loot_nearby(ch, 8) {
+                                sess.enc.push_text(&m);
+                            }
+                        }
                     }
                 }
             }
@@ -1361,12 +1377,19 @@ fn main() {
                 for ev in npc_attacks {
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
                         if let Some(ch) = sess.char_rec.as_mut() {
-                            let dmg_dealt = World::apply_npc_attack(ch, ev.dmg);
+                            let Some(dmg_dealt) = world.resolve_npc_attack(ch, &ev) else {
+                                sess.enc.push_sound(crate::wire::SFX_PARRY, -220, 0);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c2You parry {}'s attack!",
+                                    ev.npc_name
+                                ));
+                                continue;
+                            };
                             sess.enc.push_text(&format!(
                                 "\u{00B0}c3{} hits you for {} damage.",
                                 ev.npc_name, dmg_dealt
                             ));
-                            let is_female = ch.sprite == 86;
+                            let is_female = ch.is_female;
                             let hurt_sid = if is_female { SFX_HURT_FEMALE } else { SFX_HURT_MALE };
                             sess.enc.push_sound(hurt_sid, -220, 0);
                             if ch.hp > 0 {
@@ -1466,7 +1489,7 @@ fn main() {
                         }
                         sess.enc
                             .push_text(&format!("\u{00B0}c3{dot_label} deals {dot_hit} damage!"));
-                        let is_female = ch.sprite == 86;
+                        let is_female = ch.is_female;
                         if ch.hp <= 0 {
                             let death_sid =
                                 if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
@@ -1523,7 +1546,7 @@ fn main() {
                                     "\u{00B0}c3You are drowning! (-6 HP) Surface or drink an Underwater Potion!",
                                 );
                                 if ch.hp <= 0 {
-                                    let death_sid = if ch.sprite == 86 {
+                                    let death_sid = if ch.is_female {
                                         SFX_DEATH_FEMALE
                                     } else {
                                         SFX_DEATH_MALE
@@ -1553,7 +1576,7 @@ fn main() {
                                 ));
                                 sess.enc.push_sound(SFX_EXPLODE, -150, 0);
                                 if ch.hp <= 0 {
-                                    let death_sid = if ch.sprite == 86 {
+                                    let death_sid = if ch.is_female {
                                         SFX_DEATH_FEMALE
                                     } else {
                                         SFX_DEATH_MALE
@@ -1649,10 +1672,13 @@ fn main() {
                 continue;
             }
             if sess.logged_in {
-                for (speaker, msg) in &broadcasts {
-                    sess.enc.push_text(&format!("\u{00B0}c2{speaker}: \u{00B0}c0{msg}"));
-                }
                 if let Some(ch) = sess.char_rec.as_ref() {
+                    for (b_area, bx, by, speaker, msg) in &broadcasts {
+                        if ch.area_id == *b_area && (ch.x - *bx).abs().max((ch.y - *by).abs()) <= 16
+                        {
+                            sess.enc.push_text(&format!("\u{00B0}c2{speaker}: \u{00B0}c0{msg}"));
+                        }
+                    }
                     if let Some(world) = zones.zone(ch.area_id) {
                         let empty: &[VisibleChar] = &[];
                         let vis = vis_by_zone.get(&ch.area_id).map(Vec::as_slice).unwrap_or(empty);

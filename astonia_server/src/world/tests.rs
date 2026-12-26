@@ -2566,7 +2566,7 @@ fn wave13_stealth_ambush_and_auto_loot_work() {
         msgs.iter().any(|m| m.contains("AMBUSH!")),
         "attacking unaware foe from Stealth must trigger AMBUSH! got: {msgs:?}"
     );
-    assert_eq!(ch.speed_mode, 1, "ambush must break Stealth back to Walk");
+    assert_eq!(ch.speed_mode, 0, "ambush must break Stealth back to Normal");
 
     // Auto-loot picks up decayed mob drops (and silver coins) while ignoring permanent zone fixtures.
     world.items.insert(
@@ -2648,4 +2648,187 @@ fn wave14_sell_junk_protects_quickslots_potions_and_magic_gear() {
     assert!(ch.inventory[BAG_START + 4].is_none(), "common junk item should be sold");
     assert!(ch.inventory[BAG_START + 5].is_some(), "Mythic item must be preserved");
     assert!(ch.inventory[BAG_START + 6].is_some(), "Potion must be preserved");
+}
+
+#[test]
+fn p0_no_ghost_james_in_populated_zone_and_driver_classifications_fixed() {
+    let mut map = WorldMap::empty(32, 32);
+    map.char_spawns.push(crate::map::MapCharSpawn { template: "thief_guard".into(), x: 10, y: 10 });
+    let mut tpl = TemplateCatalog::default();
+    tpl.chars.insert(
+        "thief_guard".into(),
+        CharTemplate {
+            key: "thief_guard".into(),
+            name: "Thief Guard".into(),
+            flags: astonia_proto::CF_ALIVE,
+            driver: 7,
+            arg: "helpid=3;".into(),
+            ..CharTemplate::default()
+        },
+    );
+    let world = World::from_map_and_templates(map, tpl);
+    assert!(
+        !world.npcs.iter().any(|n| n.name.eq_ignore_ascii_case("James")),
+        "populated non-Cameron zones must not spawn a ghost James"
+    );
+    assert!(world.npcs[0].is_hostile, "driver 7 non-immortal mobs must be hostile");
+    assert!(!is_banker_npc("Clanmaster", 27), "driver 27 Clanmaster must not be a banker");
+    assert!(!npc_ai::is_guard_npc("Arena Fighter", 49));
+}
+
+#[test]
+fn p0_parry_stances_door_chase_spells_depot_and_apple() {
+    let mut tpl = TemplateCatalog::default();
+    let mut boss = CharTemplate {
+        key: "immune_boss".into(),
+        name: "Ancient Boss".into(),
+        flags: astonia_proto::CF_ALIVE,
+        driver: 7,
+        arg: "aggressive=1;chardist=10;".into(),
+        ..CharTemplate::default()
+    };
+    boss.base_values[V_HP] = 200;
+    boss.base_values[V_IMMUNITY] = 80;
+    tpl.chars.insert("immune_boss".into(), boss);
+    let mut world = World::from_map_and_templates(WorldMap::empty(32, 32), tpl);
+
+    // 1. Parry + fight_mode stances govern incoming melee hit rate.
+    let mut ch = make_test_char(1, 20);
+    ch.eff_values[V_PARRY] = 40;
+    ch.hp = 5000;
+    ch.max_hp = 5000;
+    let ev = NpcAttackEvent {
+        player_cn: 1,
+        npc_name: "Goblin".into(),
+        dmg: 10,
+        attack_skill: 25,
+        is_melee: true,
+        inflict_poison: false,
+        inflict_burn: false,
+        inflict_freeze: false,
+        inflict_stun: false,
+    };
+    ch.fight_mode = 2; // Defensive
+    let mut def_parries = 0;
+    for _ in 0..80 {
+        if world.resolve_npc_attack(&mut ch, &ev).is_none() {
+            def_parries += 1;
+        }
+    }
+    ch.fight_mode = 1; // Aggressive
+    let mut agg_parries = 0;
+    for _ in 0..80 {
+        if world.resolve_npc_attack(&mut ch, &ev).is_none() {
+            agg_parries += 1;
+        }
+    }
+    assert!(
+        def_parries > agg_parries,
+        "defensive stance ({def_parries} parries) must outperform aggressive ({agg_parries})"
+    );
+
+    // 2. Hostile chase respects closed IF_MOVEBLOCK doors and slides around 1-tile corners.
+    let mob_cn = world.spawn_npc("immune_boss", 10, 10).unwrap();
+    let mob_idx = world.npc_idx_by_cn(mob_cn).unwrap();
+    world.npcs[mob_idx].target_player_cn = Some(1);
+    world.npcs[mob_idx].aggro_ready_tick = 0;
+    world.items.insert(
+        (11, 10),
+        WorldItem {
+            item: ItemInstance {
+                name: "Closed Door".into(),
+                flags: IF_DOOR | IF_MOVEBLOCK,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 1,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.tick_npcs_with_stealth(100, &[(1, 13, 10, 0)]);
+    assert_ne!(
+        world.npcs[mob_idx].walk_dest,
+        Some((11, 10)),
+        "hostile mob must not step through a closed door"
+    );
+
+    // 3. Spell fixes: Ball single-hit (travels via MovingBall, no instant AoE double-hit),
+    // Pulse costs 4 MP & never nets mana, Freeze/Warcry resisted by high-immunity bosses,
+    // and MF_PEACE blocks offensive spells.
+    let mut mage = make_test_char(2, 10);
+    mage.x = 12;
+    mage.y = 10;
+    mage.eff_values[V_FLASH] = 10;
+    mage.eff_values[V_PULSE] = 10;
+    mage.eff_values[V_FREEZE] = 10;
+    mage.mana = 20;
+    mage.max_mana = 20;
+    let rates = WorldRates::default();
+    let mut bless = None;
+
+    let hp_before = world.npcs[mob_idx].hp;
+    let (bmsgs, _, _) = world.cast_spell(
+        &mut mage,
+        1,
+        SpellCast::Ball { x: 10, y: 10, target_cn: None },
+        &rates,
+        200,
+        &mut bless,
+    );
+    assert!(bmsgs.iter().any(|m| m.contains("Lightning Ball")));
+    assert_eq!(
+        world.npcs[mob_idx].hp, hp_before,
+        "Ball must travel via MovingBall rather than double-hitting instantly on tick 0"
+    );
+
+    let mp_before_pulse = mage.mana;
+    let _ = world.cast_spell(&mut mage, 1, SpellCast::Pulse, &rates, 210, &mut bless);
+    assert!(
+        mage.mana < mp_before_pulse,
+        "Pulse (4 MP cost, capped refund) must never be mana-positive"
+    );
+
+    let (fmsgs, _, _) = world.cast_spell(&mut mage, 1, SpellCast::Freeze, &rates, 220, &mut bless);
+    assert!(
+        fmsgs.iter().any(|m| m.contains("resisted")),
+        "high-immunity boss must resist Lv.10 Freeze: {fmsgs:?}"
+    );
+    assert!(world.npcs[mob_idx].frozen_until_tick <= 220);
+
+    let tile_idx = mage.y as usize * world.map.width + mage.x as usize;
+    world.map.tiles[tile_idx].flags |= astonia_proto::MF_PEACE;
+    let (pmsgs, panim, _) =
+        world.cast_spell(&mut mage, 1, SpellCast::Flash, &rates, 230, &mut bless);
+    assert_eq!(panim, AC_IDLE);
+    assert!(pmsgs.iter().any(|m| m.contains("peaceful")));
+
+    // 4. Depot fast-deposit + edible village_apple.
+    ch.hp = 10;
+    ch.max_hp = 30;
+    ch.endurance = 2;
+    ch.max_endurance = 12;
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        template_key: "village_apple".into(),
+        name: "Apple".into(),
+        flags: IF_TAKE | IF_USE,
+        ..ItemInstance::default()
+    });
+    let apple_out = World::use_inventory_item(&mut ch, BAG_START, &world.templates).unwrap();
+    assert!(apple_out.msg.contains("eat the Apple"));
+    assert_eq!(ch.hp, 20);
+    assert_eq!(ch.endurance, 12);
+    assert!(ch.inventory[BAG_START].is_none());
+
+    ch.inventory[BAG_START] = Some(ItemInstance {
+        name: "Steel Shield".into(),
+        flags: IF_TAKE | IF_WEAR,
+        ..ItemInstance::default()
+    });
+    let dep_msg = World::depot_fast_deposit(&mut ch, BAG_START).unwrap();
+    assert!(dep_msg.contains("Stored Steel Shield"));
+    assert!(ch.inventory[BAG_START].is_none());
+    assert_eq!(ch.depot[0].as_ref().unwrap().name, "Steel Shield");
 }

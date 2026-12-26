@@ -13,6 +13,27 @@ impl World {
     ) -> (Vec<String>, u8, Vec<(String, String)>) {
         let mut msgs = Vec::new();
         let mut kills = Vec::new();
+        let tile_flags = self.map.get(ch.x, ch.y).flags;
+        let is_offensive = matches!(
+            spell,
+            SpellCast::Fireball { .. }
+                | SpellCast::Ball { .. }
+                | SpellCast::Flash
+                | SpellCast::Freeze
+                | SpellCast::Warcry
+                | SpellCast::Pulse
+                | SpellCast::FireRing
+        );
+        if !matches!(spell, SpellCast::Warcry) && (tile_flags & astonia_proto::MF_NOMAGIC) != 0 {
+            return (vec!["\u{00B0}c3Magic is suppressed in this area.".into()], AC_IDLE, kills);
+        }
+        if is_offensive && (tile_flags & astonia_proto::MF_PEACE) != 0 {
+            return (
+                vec!["\u{00B0}c3You cannot cast offensive spells in a peaceful sanctuary.".into()],
+                AC_IDLE,
+                kills,
+            );
+        }
         match spell {
             SpellCast::Heal => {
                 if ch.eff_values[V_HEAL] <= 0 {
@@ -199,43 +220,45 @@ impl World {
                             end_y: iy,
                             start_tick: tick,
                             flight,
-                            power: (dmg / 2).max(2),
+                            power: dmg,
                         },
                         next_tick: tick + TICKS / 2,
                         expires_at_tick: tick + flight,
                     });
-                }
-                let targets: Vec<(usize, u16)> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, n)| {
-                        n.is_alive()
-                            && !n.is_friendly()
-                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
-                            && self
-                                .map
-                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
-                    })
-                    .map(|(i, n)| (i, n.cn))
-                    .collect();
-                for (idx, ncn) in targets {
-                    self.spawn_char_effect(
-                        CEF_STRIKE,
-                        &[ncn as i32, ix, iy],
-                        tick + ticks_from_legacy(24),
-                    );
-                    let (dmsgs, k) =
-                        self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
-                    msgs.extend(dmsgs);
-                    if let Some(ki) = k {
-                        kills.push(ki);
-                    }
-                }
-                if msgs.is_empty() {
                     if hit_wall {
-                        msgs.push("Your Lightning Ball fizzles against a wall.".into());
+                        msgs.push("You hurl a crackling Lightning Ball toward the wall!".into());
                     } else {
+                        msgs.push("You hurl a crackling Lightning Ball!".into());
+                    }
+                } else {
+                    let targets: Vec<(usize, u16)> = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && !n.is_friendly()
+                                && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
+                                && self.map.has_los(ix, iy, n.x, n.y, |bx, by| {
+                                    self.tile_blocks_sight(bx, by)
+                                })
+                        })
+                        .map(|(i, n)| (i, n.cn))
+                        .collect();
+                    for (idx, ncn) in targets {
+                        self.spawn_char_effect(
+                            CEF_STRIKE,
+                            &[ncn as i32, ix, iy],
+                            tick + ticks_from_legacy(24),
+                        );
+                        let (dmsgs, k) =
+                            self.damage_npc_magic(idx, ch, dmg, "Lightning Ball", rates, tick);
+                        msgs.extend(dmsgs);
+                        if let Some(ki) = k {
+                            kills.push(ki);
+                        }
+                    }
+                    if msgs.is_empty() {
                         msgs.push("Your Lightning Ball dissipates.".into());
                     }
                 }
@@ -305,9 +328,10 @@ impl World {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
                 ch.mana -= 2;
+                let caster_skill = ch.eff_values[V_FREEZE] as i32;
                 let freeze_secs = (6 + ch.eff_values[V_DURATION].max(0) as u32 / 4).min(14);
-                let until = tick + freeze_secs * TICKS;
-                let mut frozen_cns = Vec::new();
+                let mut frozen_cns: Vec<(u16, u32)> = Vec::new();
+                let mut resisted = 0usize;
                 for npc in &mut self.npcs {
                     if npc.is_alive()
                         && !npc.is_friendly()
@@ -324,20 +348,34 @@ impl World {
                             })
                         };
                         if !blocked {
+                            if npc.immunity >= caster_skill + 25 {
+                                resisted += 1;
+                                continue;
+                            }
+                            let eff_secs = if npc.immunity > caster_skill {
+                                (freeze_secs / 2).max(1)
+                            } else {
+                                freeze_secs
+                            };
+                            let until = tick + eff_secs * TICKS;
                             npc.frozen_until_tick = until;
-                            frozen_cns.push(npc.cn);
+                            frozen_cns.push((npc.cn, until));
                         }
                     }
                 }
                 let count = frozen_cns.len();
-                for ncn in frozen_cns {
+                for (ncn, until) in frozen_cns {
                     self.spawn_char_effect(
                         CEF_FREEZE,
                         &[ncn as i32, tick as i32, until as i32],
                         until,
                     );
                 }
-                msgs.push(format!("\u{00B0}c5Freeze locks {count} nearby enemy(s) in ice!"));
+                if resisted > 0 && count == 0 {
+                    msgs.push(format!("\u{00B0}c3{resisted} enemy(s) resisted your Freeze!"));
+                } else {
+                    msgs.push(format!("\u{00B0}c5Freeze locks {count} nearby enemy(s) in ice!"));
+                }
                 (msgs, AC_FREEZE, kills)
             }
             SpellCast::Warcry => {
@@ -348,10 +386,16 @@ impl World {
                     return (vec!["Not enough endurance.".into()], AC_IDLE, kills);
                 }
                 ch.endurance -= 4;
+                let caster_skill = ch.eff_values[V_WARCRY] as i32;
                 let warcry_secs = (3 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(6);
-                let until = tick + warcry_secs * TICKS;
-                self.spawn_char_effect(CEF_WARCRY, &[caster_cn as i32, until as i32], until);
-                let mut stunned_cns = Vec::new();
+                let self_until = tick + warcry_secs * TICKS;
+                self.spawn_char_effect(
+                    CEF_WARCRY,
+                    &[caster_cn as i32, self_until as i32],
+                    self_until,
+                );
+                let mut stunned_cns: Vec<(u16, u32)> = Vec::new();
+                let mut resisted = 0usize;
                 for npc in &mut self.npcs {
                     if npc.is_alive()
                         && !npc.is_friendly()
@@ -366,26 +410,40 @@ impl World {
                                 .unwrap_or(false)
                         });
                         if los {
+                            if npc.immunity >= caster_skill + 25 {
+                                resisted += 1;
+                                continue;
+                            }
+                            let eff_secs = if npc.immunity > caster_skill {
+                                (warcry_secs / 2).max(1)
+                            } else {
+                                warcry_secs
+                            };
+                            let until = tick + eff_secs * TICKS;
                             npc.stunned_until_tick = until;
-                            stunned_cns.push(npc.cn);
+                            stunned_cns.push((npc.cn, until));
                         }
                     }
                 }
                 let count = stunned_cns.len();
-                for ncn in stunned_cns {
+                for (ncn, until) in stunned_cns {
                     self.spawn_char_effect(CEF_WARCRY, &[ncn as i32, until as i32], until);
                 }
-                msgs.push(format!("\u{00B0}c5You roar a Warcry! {count} enemy(s) stunned."));
+                if resisted > 0 && count == 0 {
+                    msgs.push(format!("\u{00B0}c3{resisted} enemy(s) resisted your Warcry!"));
+                } else {
+                    msgs.push(format!("\u{00B0}c5You roar a Warcry! {count} enemy(s) stunned."));
+                }
                 (msgs, AC_WARCRY, kills)
             }
             SpellCast::Pulse => {
                 if ch.eff_values[V_PULSE] <= 0 {
                     return (vec!["You do not know Pulse.".into()], AC_IDLE, kills);
                 }
-                if ch.mana < 2 {
+                if ch.mana < 4 {
                     return (vec!["Not enough mana.".into()], AC_IDLE, kills);
                 }
-                ch.mana -= 2;
+                ch.mana -= 4;
                 self.spawn_tile_effect(
                     ch.x,
                     ch.y,
@@ -423,7 +481,9 @@ impl World {
                         &[ncn as i32, ch.x, ch.y],
                         tick + ticks_from_legacy(14),
                     );
-                    gained += 2;
+                    if gained < 3 {
+                        gained += 1;
+                    }
                     let (dmsgs, k) = self.damage_npc_magic(idx, ch, dmg, "Pulse", rates, tick);
                     msgs.extend(dmsgs);
                     if let Some(ki) = k {
@@ -623,7 +683,9 @@ impl World {
                             &[ncn as i32, ch.x, ch.y],
                             tick + ticks_from_legacy(12),
                         );
-                        gained += 1;
+                        if gained < 2 {
+                            gained += 1;
+                        }
                         let (dmsgs, k) =
                             self.damage_npc_magic(idx, ch, power, "Pulse", rates, tick);
                         msgs.extend(dmsgs);

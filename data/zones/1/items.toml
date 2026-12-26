@@ -994,7 +994,7 @@ name = "Apple"
 description = "A beautiful, juicy, appetizing apple."
 value = 5
 sprite = 50024
-flags = ["IF_TAKE"]
+flags = ["IF_TAKE", "IF_USE"]
 id = "0x0100000b"
 
 [items.walldoor]

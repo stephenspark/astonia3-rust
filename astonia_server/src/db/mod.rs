@@ -133,6 +133,7 @@ pub struct CharacterRecord {
     pub rest_x: i32,
     pub rest_y: i32,
     pub auto_loot: bool,
+    pub is_female: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -404,6 +405,7 @@ impl SqliteStore {
             "ALTER TABLE characters ADD COLUMN rest_x INTEGER NOT NULL DEFAULT 126",
             "ALTER TABLE characters ADD COLUMN rest_y INTEGER NOT NULL DEFAULT 178",
             "ALTER TABLE characters ADD COLUMN auto_loot INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN is_female INTEGER NOT NULL DEFAULT 0",
         ] {
             let _ = self.conn.execute(ddl, []);
         }

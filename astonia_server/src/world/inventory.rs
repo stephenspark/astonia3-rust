@@ -75,6 +75,26 @@ impl World {
         Err("Nothing in that depot slot.".into())
     }
 
+    /// Fast-deposit a backpack item (`inv_slot >= BAG_START`) directly into the first free depot slot.
+    pub fn depot_fast_deposit(ch: &mut CharacterRecord, inv_slot: usize) -> Result<String, String> {
+        if !(BAG_START..INVENTORYSIZE).contains(&inv_slot) {
+            return Err("Unequip an item before storing it in your depot.".into());
+        }
+        let Some(ref item) = ch.inventory[inv_slot] else {
+            return Err("No item in that backpack slot.".into());
+        };
+        if (item.flags & IF_NODEPOT) != 0 {
+            return Err("You cannot store that item in your depot.".into());
+        }
+        let Some(free_slot) = ch.depot.iter().position(|s| s.is_none()) else {
+            return Err("Your depot is full.".into());
+        };
+        let item = ch.inventory[inv_slot].take().unwrap();
+        let name = item.name.clone();
+        ch.depot[free_slot] = Some(item);
+        Ok(format!("Stored {name} in depot."))
+    }
+
     pub fn swap_item(
         ch: &mut CharacterRecord,
         slot: usize,
@@ -923,6 +943,16 @@ impl World {
                 cured_afflictions: false,
                 potion_buff: None,
             });
+        }
+        // Edible Apples (`village_apple` / fruit food items).
+        if item.template_key == "village_apple" || item.name.eq_ignore_ascii_case("apple") {
+            ch.hp = (ch.hp + 10).min(ch.max_hp);
+            ch.endurance = (ch.endurance + 10).min(ch.max_endurance);
+            ch.inventory[slot] = None;
+            return Ok(plain(format!(
+                "\u{00B0}c2You eat the {}, restoring +10 HP and +10 Endurance.",
+                item.name
+            )));
         }
         Err(format!("You cannot use {}.", item.name))
     }

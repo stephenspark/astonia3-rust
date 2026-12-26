@@ -10,17 +10,14 @@ use crate::quests::QuestCatalog;
 const GREET_COOLDOWN_TICKS: u32 = 90 * TICKS;
 const BARK_COOLDOWN_TICKS: u32 = 30 * TICKS;
 
-fn is_guard_npc(name: &str, driver: u16) -> bool {
+pub(crate) fn is_guard_npc(name: &str, driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
-    (lower.contains("guard") && !lower.contains("thief"))
-        || lower.contains("watch")
-        || driver == 49
-        || driver == 62
+    (lower.contains("guard") && !lower.contains("thief")) || lower.contains("watch") || driver == 62
 }
 
-pub fn is_banker_npc(name: &str, driver: u16) -> bool {
+pub fn is_banker_npc(name: &str, _driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.contains("bank") || lower.contains("teller") || lower.contains("keramond") || driver == 27
+    lower.contains("bank") || lower.contains("teller") || lower.contains("keramond")
 }
 
 pub fn is_clan_clerk_npc(name: &str, driver: u16) -> bool {
@@ -98,7 +95,7 @@ fn bandit_bark(seed: u32) -> &'static str {
 }
 
 impl World {
-    fn can_npc_step_to(
+    pub(crate) fn can_npc_step_to(
         &self,
         tx: i32,
         ty: i32,

@@ -25,8 +25,18 @@ use astonia_proto::{
     CL_JUNK_ITEM, CL_KILL, CL_LOG, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM,
     CL_LOOK_MAP, CL_MAGICSHIELD, CL_MOVE, CL_NOP, CL_PING, CL_PULSE, CL_RAISE, CL_REOPENQUEST,
     CL_SPEED, CL_STOP, CL_SWAP, CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE,
-    CL_USE_INV, CL_WARCRY, IF_NODROP, IF_NOJUNK, IF_QUEST, INVENTORYSIZE, P_TRADER, TICKS,
+    CL_USE_INV, CL_WARCRY, IF_NODROP, IF_NOJUNK, IF_QUEST, INVENTORYSIZE, P_ATHLETE, P_TRADER,
+    TICKS, V_SPEED,
 };
+
+pub(crate) type LocalSpeech = (u16, i32, i32, String, String);
+
+fn combat_cooldown_ticks(ch: &crate::db::CharacterRecord, base_legacy_ticks: u32) -> u32 {
+    let speed_stat = ch.eff_values[V_SPEED].max(0) as u32;
+    let athlete = ch.prof[P_ATHLETE] as u32;
+    let reduction = (speed_stat / 10 + athlete / 6).min(12);
+    ticks_from_legacy(base_legacy_ticks).saturating_sub(reduction).max(ticks_from_legacy(8))
+}
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn consume_client_commands(
@@ -38,7 +48,7 @@ pub(crate) fn consume_client_commands(
     quest_dir: &PathBuf,
     tick: u32,
     online_names: &[String],
-    broadcasts: &mut Vec<(String, String)>,
+    broadcasts: &mut Vec<LocalSpeech>,
     social: &mut Vec<SocialEvent>,
 ) {
     let mut processed = 0usize;
@@ -184,6 +194,24 @@ pub(crate) fn consume_client_commands(
                 if let Some(ch) = sess.char_rec.as_mut() {
                     if let Err(e) = World::swap_item(ch, slot, rates, bless_bonus) {
                         sess.enc.push_text(&format!("\u{00B0}c3{e}"));
+                    } else if matches!(sess.container, OpenContainer::Merchant(_)) {
+                        let barter = ch.eff_values[astonia_proto::V_BARTER];
+                        let trader = ch.prof[P_TRADER];
+                        let sp = ch
+                            .inventory
+                            .get(slot)
+                            .and_then(|o| o.as_ref())
+                            .filter(|i| (i.flags & (IF_QUEST | IF_NODROP)) == 0 && i.value > 0)
+                            .map(|i| World::shop_sell_price(i, barter, trader))
+                            .unwrap_or(0);
+                        sess.enc.push_itemprice(slot as u8, sp);
+                        let cp = ch
+                            .citem
+                            .as_ref()
+                            .filter(|i| (i.flags & (IF_QUEST | IF_NODROP)) == 0 && i.value > 0)
+                            .map(|i| World::shop_sell_price(i, barter, trader))
+                            .unwrap_or(0);
+                        sess.enc.push_cprice(cp);
                     }
                 }
             }
@@ -387,7 +415,29 @@ pub(crate) fn consume_client_commands(
                                     && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
                             });
                             if let Some(npc) = near_npc {
-                                if let Some(ware) = npc.wares.get(slot).cloned() {
+                                // Clicking any merchant slot while holding a cursor item sells it.
+                                if op == CL_CONTAINER && ch.citem.is_some() {
+                                    let held = ch.citem.as_ref().unwrap();
+                                    if (held.flags & (IF_QUEST | IF_NODROP)) != 0 {
+                                        sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
+                                    } else if held.value == 0 {
+                                        sess.enc
+                                            .push_text("\u{00B0}c3That item has no resale value.");
+                                    } else {
+                                        let item = ch.citem.take().unwrap();
+                                        let price = World::shop_sell_price(
+                                            &item,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
+                                        ch.gold = ch.gold.saturating_add(price);
+                                        sess.enc.push_cprice(0);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Sold {} for {price} gold.",
+                                            item.name
+                                        ));
+                                    }
+                                } else if let Some(ware) = npc.wares.get(slot).cloned() {
                                     let price = World::shop_buy_price(
                                         &ware,
                                         ch.eff_values[astonia_proto::V_BARTER],
@@ -412,7 +462,13 @@ pub(crate) fn consume_client_commands(
                                     } else if ch.citem.is_none() {
                                         ch.gold -= price;
                                         let name = ware.name.clone();
+                                        let cp = World::shop_sell_price(
+                                            &ware,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
                                         ch.citem = Some(ware);
+                                        sess.enc.push_cprice(cp);
                                         sess.enc.push_text(&format!(
                                             "\u{00B0}c2Bought {name} for {price} gold."
                                         ));
@@ -436,55 +492,75 @@ pub(crate) fn consume_client_commands(
             }
             CL_FASTSELL => {
                 let slot = pkt[1] as usize;
-                if let OpenContainer::Merchant(mcn) = sess.container {
-                    if !(12..INVENTORYSIZE).contains(&slot) {
-                        sess.enc.push_text("\u{00B0}c3Unequip an item before selling it.");
-                    } else {
-                        let mut out_of_range = false;
-                        if let (Some(ch), Some(world)) =
-                            (sess.char_rec.as_mut(), zones.zone(cur_area))
-                        {
-                            let near_merchant = world
-                                .npc_by_cn(mcn)
-                                .map(|npc| {
-                                    npc.is_alive()
-                                        && npc.is_merchant
-                                        && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
-                                })
-                                .unwrap_or(false);
-                            if !near_merchant {
-                                out_of_range = true;
-                            } else if let Some(item) =
-                                ch.inventory.get(slot).and_then(|o| o.clone())
-                            {
-                                if (item.flags & (IF_QUEST | IF_NODROP)) != 0 {
-                                    sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
-                                } else if item.value == 0 {
-                                    sess.enc.push_text("\u{00B0}c3That item has no resale value.");
-                                } else {
-                                    let price = World::shop_sell_price(
-                                        &item,
-                                        ch.eff_values[astonia_proto::V_BARTER],
-                                        ch.prof[P_TRADER],
-                                    );
-                                    ch.inventory[slot] = None;
-                                    ch.gold = ch.gold.saturating_add(price);
-                                    sess.enc.push_text(&format!(
-                                        "\u{00B0}c2Sold {} for {price} gold.",
-                                        item.name
-                                    ));
+                match sess.container {
+                    OpenContainer::Depot => {
+                        if let Some(ch) = sess.char_rec.as_mut() {
+                            match World::depot_fast_deposit(ch, slot) {
+                                Ok(m) => {
+                                    sess.enc.push_text(&m);
+                                    open_depot_window(&mut sess.enc, ch);
+                                    let _ = store.save_character(ch);
                                 }
+                                Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
                         }
-                        if out_of_range {
-                            sess.close_container();
-                            sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                    }
+                    OpenContainer::Merchant(mcn) => {
+                        if !(12..INVENTORYSIZE).contains(&slot) {
+                            sess.enc.push_text("\u{00B0}c3Unequip an item before selling it.");
+                        } else {
+                            let mut out_of_range = false;
+                            if let (Some(ch), Some(world)) =
+                                (sess.char_rec.as_mut(), zones.zone(cur_area))
+                            {
+                                let near_merchant = world
+                                    .npc_by_cn(mcn)
+                                    .map(|npc| {
+                                        npc.is_alive()
+                                            && npc.is_merchant
+                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                    })
+                                    .unwrap_or(false);
+                                if !near_merchant {
+                                    out_of_range = true;
+                                } else if let Some(item) =
+                                    ch.inventory.get(slot).and_then(|o| o.clone())
+                                {
+                                    if (item.flags & (IF_QUEST | IF_NODROP)) != 0 {
+                                        sess.enc.push_text("\u{00B0}c3You cannot sell that item.");
+                                    } else if item.value == 0 {
+                                        sess.enc
+                                            .push_text("\u{00B0}c3That item has no resale value.");
+                                    } else {
+                                        let price = World::shop_sell_price(
+                                            &item,
+                                            ch.eff_values[astonia_proto::V_BARTER],
+                                            ch.prof[P_TRADER],
+                                        );
+                                        ch.inventory[slot] = None;
+                                        ch.gold = ch.gold.saturating_add(price);
+                                        sess.enc.push_itemprice(slot as u8, 0);
+                                        sess.enc.push_text(&format!(
+                                            "\u{00B0}c2Sold {} for {price} gold.",
+                                            item.name
+                                        ));
+                                    }
+                                }
+                            }
+                            if out_of_range {
+                                sess.close_container();
+                                sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                            }
                         }
                     }
+                    OpenContainer::None => {}
                 }
             }
             CL_HEAL | CL_BLESS | CL_MAGICSHIELD | CL_FIREBALL | CL_BALL | CL_FLASH | CL_FREEZE
             | CL_WARCRY | CL_PULSE => {
+                if tick < sess.frozen_until_tick || sess.combat_cooldown > 0 {
+                    continue;
+                }
                 // Ally targeting for Heal & Bless (Companion or another online player).
                 if matches!(op, CL_HEAL | CL_BLESS) {
                     let target_cn = u16::from_le_bytes([pkt[1], pkt[2]]);
@@ -688,6 +764,7 @@ pub(crate) fn consume_client_commands(
                         sess.duration = d as u8;
                         sess.step = 0;
                         sess.walk_to = None;
+                        sess.combat_cooldown = combat_cooldown_ticks(ch, 14);
                     }
                     ks
                 } else {
@@ -770,7 +847,17 @@ pub(crate) fn consume_client_commands(
                             npc.name
                         ));
                         sess.intent = PlayerIntent::OpenMerchant(cn);
-                    } else if let Some(hint) = quests.greeting_for_npc(&npc.name) {
+                    } else if let Some(hint) = quests.greeting_for_npc_progress(
+                        &npc.name,
+                        sess.char_rec.as_ref().map(|c| c.level).unwrap_or(1),
+                        &sess.flags,
+                        |qid| {
+                            sess.quest_progress
+                                .get(qid)
+                                .copied()
+                                .unwrap_or((QuestState::NotStarted, 0))
+                        },
+                    ) {
                         sess.enc.push_text(&format!(
                             "\u{00B0}c5{} says: \u{00B0}c0\"{hint}\"",
                             npc.name
@@ -833,7 +920,7 @@ pub(crate) fn consume_client_commands(
             }
             CL_TEXT => {
                 let text = read_cstr(&pkt[2..]);
-                if let Some(msg) = handle_command(
+                if let Some((speaker, msg)) = handle_command(
                     sess,
                     &text,
                     store,
@@ -844,7 +931,12 @@ pub(crate) fn consume_client_commands(
                     online_names,
                     social,
                 ) {
-                    broadcasts.push(msg);
+                    let (area, sx, sy) = sess
+                        .char_rec
+                        .as_ref()
+                        .map(|c| (c.area_id, c.x, c.y))
+                        .unwrap_or((cur_area, 0, 0));
+                    broadcasts.push((area, sx, sy, speaker, msg));
                 }
             }
             CL_PING => {
@@ -1170,8 +1262,12 @@ pub(crate) fn step_player_intent(
                 PlayerIntent::AttackNpc(cn) => {
                     if sess.combat_cooldown == 0 {
                         let tpos = world.npc_by_cn(cn).map(|n| (n.x, n.y)).unwrap_or((ch.x, ch.y));
+                        let prev_speed = ch.speed_mode;
                         let (msgs, anim, killed) =
                             world.player_melee_attack(ch, sess.cn, cn, &mut sess.rage, rates, tick);
+                        if ch.speed_mode != prev_speed {
+                            sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                        }
                         if anim != AC_IDLE {
                             let (v, p) =
                                 sound_vol_pan(ch.x, ch.y, tpos.0, tpos.1).unwrap_or((-200, 0));
@@ -1198,7 +1294,7 @@ pub(crate) fn step_player_intent(
                         sess.duration = d as u8;
                         sess.step = 0;
                         sess.walk_to = None;
-                        sess.combat_cooldown = ticks_from_legacy(16);
+                        sess.combat_cooldown = combat_cooldown_ticks(ch, 16);
                     }
                 }
                 PlayerIntent::GiveNpc(cn) => {
@@ -1270,16 +1366,22 @@ pub(crate) fn step_player_intent(
                 let dy = ny - ch.y;
                 ch.dir = dir_from_delta(dx, dy);
                 let bonus_ticks = (rates.player_speed_bonus / 60).min(8);
+                let stat_speed_bonus = ((ch.eff_values[V_SPEED].max(0) as u32 / 12)
+                    + (ch.prof[P_ATHLETE] as u32 / 8))
+                    .min(5);
                 let speed_mode_bonus = if ch.speed_mode == 1 && ch.endurance > 0 {
                     ch.endurance = (ch.endurance - 1).max(0);
                     2
                 } else {
                     0
                 };
+                let stealth_slow = if ch.speed_mode == 2 { 2 } else { 0 };
                 let dur = ticks_from_legacy(6)
                     .saturating_sub(bonus_ticks)
+                    .saturating_sub(stat_speed_bonus)
                     .saturating_sub(speed_mode_bonus)
-                    .clamp(6, 20);
+                    .saturating_add(stealth_slow)
+                    .clamp(5, 22);
                 // Begin AC_WALK from the current tile; ch.x/ch.y commit when step reaches dur.
                 sess.walk_to = Some((nx, ny));
                 sess.action = AC_WALK;

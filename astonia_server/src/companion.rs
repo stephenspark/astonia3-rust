@@ -204,6 +204,22 @@ impl CompanionState {
         self.active && self.rally_until_tick.is_none()
     }
 
+    fn open_tile_near(world: &World, cx: i32, cy: i32) -> (i32, i32) {
+        const OFFSETS: [(i32, i32); 8] =
+            [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
+        for (dx, dy) in OFFSETS {
+            let (tx, ty) = (cx + dx, cy + dy);
+            if (1..255).contains(&tx)
+                && (1..255).contains(&ty)
+                && !world.map.is_blocked(tx, ty)
+                && !world.npc_pos.contains_key(&(tx, ty))
+            {
+                return (tx, ty);
+            }
+        }
+        (cx, cy)
+    }
+
     pub fn tick_companion(
         &mut self,
         owner: &mut CharacterRecord,
@@ -211,10 +227,11 @@ impl CompanionState {
         world: &mut World,
         rates: &WorldRates,
         tick: u32,
-    ) -> Vec<String> {
+    ) -> (Vec<String>, Vec<(String, String)>) {
         let mut msgs = Vec::new();
+        let mut kills = Vec::new();
         if !self.active {
-            return msgs;
+            return (msgs, kills);
         }
         self.sync_level(owner.level);
 
@@ -226,11 +243,12 @@ impl CompanionState {
                 self.mana = self.max_mana;
                 self.shield = self.max_shield;
                 self.area_id = owner.area_id;
-                self.x = owner.x + 1;
-                self.y = owner.y;
+                let (rx, ry) = Self::open_tile_near(world, owner.x, owner.y);
+                self.x = rx;
+                self.y = ry;
                 msgs.push(format!("\u{00B0}c2{} has rallied to your side!", self.display_name()));
             }
-            return msgs;
+            return (msgs, kills);
         }
 
         if self.action != AC_IDLE {
@@ -253,26 +271,28 @@ impl CompanionState {
         // Keep synced with owner zone
         if self.area_id != owner.area_id {
             self.area_id = owner.area_id;
-            self.x = owner.x + 1;
-            self.y = owner.y;
+            let (rx, ry) = Self::open_tile_near(world, owner.x, owner.y);
+            self.x = rx;
+            self.y = ry;
             self.walk_dest = None;
             self.action = AC_IDLE;
             self.step = 0;
         }
 
-        // Teleport beside owner if too far away
+        // Teleport beside owner if too far away or stuck on a blocked tile
         let dist_owner = (owner.x - self.x).abs().max((owner.y - self.y).abs());
-        if dist_owner > 12 {
-            self.x = owner.x + 1;
-            self.y = owner.y;
+        if dist_owner > 12 || world.map.is_blocked(self.x, self.y) {
+            let (rx, ry) = Self::open_tile_near(world, owner.x, owner.y);
+            self.x = rx;
+            self.y = ry;
             self.walk_dest = None;
             self.action = AC_IDLE;
             self.step = 0;
-            return msgs;
+            return (msgs, kills);
         }
 
         if self.action == AC_WALK {
-            return msgs;
+            return (msgs, kills);
         }
 
         // Passive regeneration every 2 seconds
@@ -284,7 +304,7 @@ impl CompanionState {
         }
 
         if tick < self.cooldown_until_tick {
-            return msgs;
+            return (msgs, kills);
         }
 
         // Mage & Seyan'Du companion heals owner when HP drops below 65%
@@ -305,7 +325,7 @@ impl CompanionState {
                 tick + ticks_from_legacy(24),
             );
             msgs.push(format!("\u{00B0}c2{} heals you for +{heal} HP.", self.display_name()));
-            return msgs;
+            return (msgs, kills);
         }
 
         // Combat scan when not Passive
@@ -349,7 +369,7 @@ impl CompanionState {
                         self.display_name(),
                         world.npcs[idx].name
                     ));
-                    return msgs;
+                    return (msgs, kills);
                 }
 
                 // Knight / Seyan'Du Warcry stun on adjacent unstunned hostiles.
@@ -372,7 +392,7 @@ impl CompanionState {
                         self.display_name(),
                         world.npcs[idx].name
                     ));
-                    return msgs;
+                    return (msgs, kills);
                 }
 
                 if can_cast && d_target <= 5 && self.mana >= 2 {
@@ -389,10 +409,13 @@ impl CompanionState {
                         &[CEF_EXPLODE, tick as i32, 59000],
                         tick + ticks_from_legacy(18),
                     );
-                    let (dmsgs, _) =
+                    let (dmsgs, k) =
                         world.damage_npc_magic(idx, owner, dmg, "Companion Firebolt", rates, tick);
                     msgs.extend(dmsgs);
-                    return msgs;
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                    return (msgs, kills);
                 }
 
                 if d_target <= 1 {
@@ -402,10 +425,13 @@ impl CompanionState {
                     self.duration = d as u8;
                     self.action_end_tick = tick + d;
                     self.cooldown_until_tick = tick + ticks_from_legacy(20);
-                    let (dmsgs, _) =
+                    let (dmsgs, k) =
                         world.damage_npc_magic(idx, owner, dmg, self.display_name(), rates, tick);
                     msgs.extend(dmsgs);
-                    return msgs;
+                    if let Some(ki) = k {
+                        kills.push(ki);
+                    }
+                    return (msgs, kills);
                 }
 
                 if let Some((nx, ny)) = self.next_step_cached(world, (tx, ty)) {
@@ -417,7 +443,7 @@ impl CompanionState {
                     self.step = 0;
                     self.action_end_tick = tick + d;
                     self.cooldown_until_tick = tick + ticks_from_legacy(7);
-                    return msgs;
+                    return (msgs, kills);
                 }
             }
         }
@@ -436,7 +462,7 @@ impl CompanionState {
             }
         }
 
-        msgs
+        (msgs, kills)
     }
 }
 
@@ -489,7 +515,7 @@ mod tests {
         let rates = WorldRates::default();
 
         let mut comp = CompanionState::summon(&owner, 301, COMP_TYPE_MAGE);
-        let msgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 10);
+        let (msgs, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 10);
         assert!(owner.hp > 10);
         assert!(msgs.iter().any(|m| m.contains("heals you")));
         assert!(!world.effects.is_empty());
@@ -497,8 +523,10 @@ mod tests {
         // Now attack a hostile bear nearby
         world.spawn_npc("baby_bear", 17, 15);
         owner.hp = owner.max_hp;
-        let msgs2 = comp.tick_companion(&mut owner, 100, &mut world, &rates, 100);
+        let (msgs2, kills2) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 100);
         assert!(msgs2.iter().any(|m| m.contains("Companion Firebolt")));
+        assert_eq!(kills2.len(), 1);
+        assert_eq!(kills2[0].1, "baby_bear");
     }
 
     #[test]
@@ -530,14 +558,14 @@ mod tests {
         let bcn = world.spawn_npc("baby_bear", 17, 15).unwrap();
         let bidx = world.npc_idx_by_cn(bcn).unwrap();
         // tick % 3 == 0 triggers Freeze on unfrozen hostile
-        let fmsgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 102);
+        let (fmsgs, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 102);
         assert_eq!(comp.level, 20);
         assert!(fmsgs.iter().any(|m| m.contains("freezes")));
         assert!(world.npcs[bidx].frozen_until_tick > 102);
 
         // tick % 5 == 0 (not % 3) triggers Warcry on adjacent unstunned hostile
         comp.cooldown_until_tick = 0;
-        let wmsgs = comp.tick_companion(&mut owner, 100, &mut world, &rates, 110);
+        let (wmsgs, _) = comp.tick_companion(&mut owner, 100, &mut world, &rates, 110);
         assert!(wmsgs.iter().any(|m| m.contains("Warcry")));
         assert!(world.npcs[bidx].stunned_until_tick > 110);
     }
