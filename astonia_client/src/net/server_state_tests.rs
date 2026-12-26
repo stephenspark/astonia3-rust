@@ -170,3 +170,14 @@ fn parse_speech_line_extracts_companion_and_npc_quotes() {
     assert_eq!(parse_speech_line("[System] says: \"ignored\""), None);
     assert_eq!(parse_speech_line("Summoned Seyan'Du Companion."), None);
 }
+
+#[test]
+fn thread_local_net_and_world_structs_stay_compact_for_linux_tls() {
+    use crate::net::{NetConn, TickSync, WorldState};
+    assert!(std::mem::size_of::<NetConn>() < 4096, "NetConn buffers must stay heap-allocated");
+    assert!(std::mem::size_of::<TickSync>() < 4096, "TickSync queue must stay heap-allocated");
+    assert!(
+        std::mem::size_of::<WorldState>() < 16_384,
+        "WorldState map/player arrays must stay heap-allocated"
+    );
+}

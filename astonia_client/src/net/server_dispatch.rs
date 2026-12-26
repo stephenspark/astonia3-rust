@@ -78,13 +78,16 @@ const QUESTLOG_LEN: usize = 101 + std::mem::size_of::<CShrinePpd>();
 const COMPANION_LEN: usize = 20;
 const Q_SIZE: usize = 16;
 
-#[repr(C)]
 pub struct CQueueSlot {
-    pub buf: [u8; 131_072],
+    pub buf: Box<[u8]>,
     pub size: i32,
 }
 
-const _: () = assert!(std::mem::size_of::<CQueueSlot>() == 131_076);
+impl CQueueSlot {
+    pub fn new() -> Self {
+        Self { buf: vec![0u8; 131_072].into_boxed_slice(), size: 0 }
+    }
+}
 
 #[inline]
 fn fixed_len(rem: &[u8], needed: usize) -> Option<usize> {

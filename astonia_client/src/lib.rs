@@ -103,10 +103,10 @@ pub fn with_render_cfg<R>(f: impl FnOnce(&mut RenderConfig) -> R) -> R {
     RENDER_CFG.with_borrow_mut(f)
 }
 
-static RENDERER: OnceLock<Mutex<Option<WgpuRenderer>>> = OnceLock::new();
+static RENDERER: OnceLock<Mutex<Option<Box<WgpuRenderer>>>> = OnceLock::new();
 static LOGIN: OnceLock<Mutex<LoginState>> = OnceLock::new();
 
-fn ren_cell() -> &'static Mutex<Option<WgpuRenderer>> {
+fn ren_cell() -> &'static Mutex<Option<Box<WgpuRenderer>>> {
     RENDERER.get_or_init(|| Mutex::new(None))
 }
 
@@ -153,7 +153,7 @@ pub fn hd_init_window(
                 r.adapter_name, r.backend_name, w, h
             );
             if let Ok(mut guard) = ren_cell().lock() {
-                *guard = Some(r);
+                *guard = Some(Box::new(r));
             }
             0
         }

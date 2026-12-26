@@ -183,13 +183,13 @@ pub struct NetConn {
     pub inused: i32,
     pub indone: i32,
     pub login_done: i32,
-    pub inbuf: [u8; MAX_INBUF],
+    pub inbuf: Box<[u8]>,
     pub outused: i32,
-    pub outbuf: [u8; MAX_OUTBUF],
+    pub outbuf: Box<[u8]>,
 }
 
 impl NetConn {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         let mut sock_user = [0u8; 80];
         sock_user[0] = b'a';
         sock_user[1] = b's';
@@ -224,9 +224,9 @@ impl NetConn {
             inused: 0,
             indone: 0,
             login_done: 0,
-            inbuf: [0; MAX_INBUF],
+            inbuf: vec![0u8; MAX_INBUF].into_boxed_slice(),
             outused: 0,
-            outbuf: [0; MAX_OUTBUF],
+            outbuf: vec![0u8; MAX_OUTBUF].into_boxed_slice(),
         }
     }
 }
@@ -239,7 +239,7 @@ pub struct TickSync {
     pub lasttick: i32,
     pub lastticksize: i32,
     pub realtime: i32,
-    pub queue: [CQueueSlot; Q_SIZE],
+    pub queue: Box<[CQueueSlot]>,
     pub q_in: i32,
     pub q_out: i32,
     pub q_size: i32,
@@ -251,7 +251,7 @@ pub struct TickSync {
 }
 
 impl TickSync {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             tick: 0,
             mirror: 0,
@@ -259,7 +259,7 @@ impl TickSync {
             lasttick: 0,
             lastticksize: 0,
             realtime: 0,
-            queue: [const { CQueueSlot { buf: [0; 131_072], size: 0 } }; Q_SIZE],
+            queue: (0..Q_SIZE).map(|_| CQueueSlot::new()).collect(),
             q_in: 0,
             q_out: 0,
             q_size: 0,
@@ -276,19 +276,19 @@ pub fn current_tickrate() -> i32 {
 }
 
 thread_local! {
-    pub static NET: RefCell<NetConn> = const { RefCell::new(NetConn::new()) };
-    pub static SYNC: RefCell<TickSync> = const { RefCell::new(TickSync::new()) };
-    pub static WORLD: RefCell<WorldState> = const { RefCell::new(WorldState::new()) };
+    pub static NET: RefCell<NetConn> = RefCell::new(NetConn::new());
+    pub static SYNC: RefCell<TickSync> = RefCell::new(TickSync::new());
+    pub static WORLD: RefCell<WorldState> = RefCell::new(WorldState::new());
 }
 
 /// World tile grids, character/effect tables, inventory, skills, and quests.
 pub struct WorldState {
-    pub map: [CMap; MAP_CELLS],
-    pub map2: [CMap; MAP_CELLS],
+    pub map: Box<[CMap]>,
+    pub map2: Box<[CMap]>,
     pub value: [[i32; V_MAX]; 2],
     pub item: [i32; INVENTORYSIZE],
     pub item_flags: [i32; INVENTORYSIZE],
-    pub player: [CPlayer; MAXCHARS],
+    pub player: Box<[CPlayer]>,
     pub ceffect: [CCeffectSlot; MAXEF],
     pub ueffect: [u8; MAXEF],
     pub pent_str: [[u8; 80]; 7],
@@ -298,14 +298,14 @@ pub struct WorldState {
 }
 
 impl WorldState {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
-            map: [ZERO_MAP; MAP_CELLS],
-            map2: [ZERO_MAP; MAP_CELLS],
+            map: vec![ZERO_MAP; MAP_CELLS].into_boxed_slice(),
+            map2: vec![ZERO_MAP; MAP_CELLS].into_boxed_slice(),
             value: [[0; V_MAX]; 2],
             item: [0; INVENTORYSIZE],
             item_flags: [0; INVENTORYSIZE],
-            player: [ZERO_PLAYER; MAXCHARS],
+            player: vec![ZERO_PLAYER; MAXCHARS].into_boxed_slice(),
             ceffect: [CCeffectSlot { words: [0; 8] }; MAXEF],
             ueffect: [0; MAXEF],
             pent_str: [[0; 80]; 7],
