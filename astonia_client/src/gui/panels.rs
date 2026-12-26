@@ -387,19 +387,13 @@ pub fn display_look() {
 
         let mut lp = LOOK_PREVIEW.get();
         let mut fx = zero_fx();
+        let cur_tick = SYNC.with_borrow(|s| s.tick);
+        let step_idx = (cur_tick / 2).rem_euclid(16);
+        let cycle = (cur_tick / 32).rem_euclid(12);
+        lp.anim = 4 + (cycle % 3);
+        lp.dir = ((cycle / 3) * 2) % 8;
+        lp.step = step_idx;
         fx.sprite = get_player_sprite(cs, lp.dir, lp.anim, lp.step, 16);
-        lp.step += 1;
-        if lp.step == 16 {
-            lp.step = 0;
-            lp.anim += 1;
-            if lp.anim > 6 {
-                lp.anim = 4;
-                lp.dir += 2;
-                if lp.dir > 7 {
-                    lp.dir = 0;
-                }
-            }
-        }
         LOOK_PREVIEW.set(lp);
         fx.scale = scale as u8;
         fx.shine = shine as u16;
@@ -454,6 +448,7 @@ pub fn display_inventory() {
                     let add = additional_sprite(items[i], SYNC.with_borrow(|s| s.tick));
                     if add != 0 {
                         fx.sprite = add;
+                        crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
                         dd_copysprite_fx(&mut fx, x, y);
                     }
                 }
@@ -591,12 +586,15 @@ unsafe fn draw_modern_scrollbar(
 
 pub fn display_scrollbars() {
     unsafe {
-        let con_cnt = CON.with_borrow(|c| c.cnt);
-        let show_left = con_cnt > 0
-            || (crate::render_cfg().drawer_mode == 2
-                && gui_panel().display_help == 0
-                && gui_panel().display_quest == 0);
-        let show_right = con_cnt > 0 || crate::render_cfg().drawer_mode == 1;
+        let con_open = CON.with_borrow(|c| c.cnt > 0);
+        let help_or_quest = gui_panel().display_help != 0 || gui_panel().display_quest != 0;
+        let (bag_visible, con_visible, skl_visible) = crate::gui::pick::active_gui_panels(
+            crate::render_cfg().drawer_mode,
+            con_open,
+            help_or_quest,
+        );
+        let show_left = con_visible || skl_visible;
+        let show_right = bag_visible;
 
         if show_left {
             let (up, tr, dw) = GUI_BUFS.with_borrow(|b| {
@@ -649,8 +647,10 @@ pub fn display_citem() {
             crate::hd_set_next_ui_icon_box(x as f32, y as f32, 30.0);
             dd_copysprite_fx(&mut fx, x, y);
         }
-        let cprice = CON.with_borrow(|c| c.cprice);
-        if cprice != 0 {
+        let (cprice, shop_open) = CON.with_borrow(|c| (c.cprice, c.cnt > 0 && c.kind == 2));
+        let is_gold_pouch = (crate::gui::state::SPR_GOLD_BEG..=crate::gui::state::SPR_GOLD_END)
+            .contains(&player_state().csprite);
+        if cprice != 0 && (shop_open || is_gold_pouch) {
             dx_drawtext_gold(x, y + 5 + 12, gui_colors().text, cprice);
         }
         crate::hd_end_cursor_item();
@@ -681,11 +681,13 @@ pub fn display_skill() {
                         break;
                     }
                     rows.push(crate::renderer::ui::drawers::ModernSkillRow {
+                        skill_id: -1,
                         name: String::new(),
                         value_text: String::new(),
                         shield_suffix: None,
                         value_prefix: None,
                         barsize: 0,
+                        raisecost: 0,
                         can_raise: false,
                         has_pip: false,
                         is_empty: true,
@@ -737,11 +739,13 @@ pub fn display_skill() {
                     }
                 };
                 rows.push(crate::renderer::ui::drawers::ModernSkillRow {
+                    skill_id: sk.v,
                     name,
                     value_text,
                     shield_suffix,
                     value_prefix,
                     barsize: if sk.v == STV_JUSTAVALUE { 0 } else { sk.barsize },
+                    raisecost: sk.raisecost,
                     can_raise: (bt.flags & BUTF_NOHIT) == 0,
                     has_pip: sk.button != 0 || (bt.flags & BUTF_NOHIT) == 0,
                     is_empty: false,

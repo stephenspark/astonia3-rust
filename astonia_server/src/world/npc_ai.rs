@@ -10,17 +10,14 @@ use crate::quests::QuestCatalog;
 const GREET_COOLDOWN_TICKS: u32 = 90 * TICKS;
 const BARK_COOLDOWN_TICKS: u32 = 30 * TICKS;
 
-fn is_guard_npc(name: &str, driver: u16) -> bool {
+pub(crate) fn is_guard_npc(name: &str, driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
-    (lower.contains("guard") && !lower.contains("thief"))
-        || lower.contains("watch")
-        || driver == 49
-        || driver == 62
+    (lower.contains("guard") && !lower.contains("thief")) || lower.contains("watch") || driver == 62
 }
 
-pub fn is_banker_npc(name: &str, driver: u16) -> bool {
+pub fn is_banker_npc(name: &str, _driver: u16) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.contains("bank") || lower.contains("teller") || lower.contains("keramond") || driver == 27
+    lower.contains("bank") || lower.contains("teller") || lower.contains("keramond")
 }
 
 pub fn is_clan_clerk_npc(name: &str, driver: u16) -> bool {
@@ -98,7 +95,7 @@ fn bandit_bark(seed: u32) -> &'static str {
 }
 
 impl World {
-    fn can_npc_step_to(
+    pub(crate) fn can_npc_step_to(
         &self,
         tx: i32,
         ty: i32,
@@ -113,6 +110,35 @@ impl World {
             }
         }
         !self.npc_pos.contains_key(&(tx, ty)) && !player_positions.contains(&(tx, ty))
+    }
+
+    /// Like `can_npc_step_to`, also preventing diagonal steps from cutting through solid wall
+    /// corners or closed doors.
+    pub(crate) fn can_npc_step_from(
+        &self,
+        fx: i32,
+        fy: i32,
+        tx: i32,
+        ty: i32,
+        player_positions: &std::collections::HashSet<(i32, i32)>,
+    ) -> bool {
+        if !self.can_npc_step_to(tx, ty, player_positions) {
+            return false;
+        }
+        if fx != tx && fy != ty {
+            let corner_blocked = |bx: i32, by: i32| {
+                self.map.is_blocked(bx, by)
+                    || self
+                        .items
+                        .get(&(bx, by))
+                        .map(|wi| (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open)
+                        .unwrap_or(false)
+            };
+            if corner_blocked(tx, fy) || corner_blocked(fx, ty) {
+                return false;
+            }
+        }
+        true
     }
 
     /// Run ambient life for friendly NPCs, idle hostile pacing, and humanoid aggro barks.
@@ -197,6 +223,9 @@ impl World {
                             && other.is_hostile
                             && (other.x - nx).abs().max((other.y - ny).abs()) <= 8
                             && (other.x - hx).abs().max((other.y - hy).abs()) <= 12
+                            && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
                     })
                     .min_by_key(|(_, other)| (other.x - nx).abs().max((other.y - ny).abs()))
                     .map(|(j, other)| (j, other.x, other.y));
@@ -223,7 +252,13 @@ impl World {
                         self.npcs[hidx].hp = (self.npcs[hidx].hp - dmg).max(0);
                         if self.npcs[hidx].hp <= 0 {
                             self.clear_npc_walk_dest(hidx);
-                            let (mx, my) = (self.npcs[hidx].x, self.npcs[hidx].y);
+                            let (mx, my, mname, mspr, mdir) = (
+                                self.npcs[hidx].x,
+                                self.npcs[hidx].y,
+                                self.npcs[hidx].name.clone(),
+                                self.npcs[hidx].sprite,
+                                self.npcs[hidx].dir,
+                            );
                             self.npc_pos.remove(&(mx, my));
                             self.npcs[hidx].dead_until_tick =
                                 Some(tick + self.npcs[hidx].respawn_ticks);
@@ -231,11 +266,17 @@ impl World {
                             self.npcs[hidx].step = 0;
                             self.npcs[hidx].target_player_cn = None;
                             self.npcs[hidx].aggro_ready_tick = 0;
+                            self.npcs[hidx].frozen_until_tick = 0;
+                            self.npcs[hidx].stunned_until_tick = 0;
+                            self.npcs[hidx].burn_until_tick = 0;
+                            let hcn = self.npcs[hidx].cn;
+                            self.clear_char_debuffs(hcn);
+                            self.spawn_corpse(mx, my, &mname, mspr, mdir, tick);
                         }
                     } else if self.npcs[idx].action == AC_IDLE {
                         let sx = nx + (tx - nx).signum();
                         let sy = ny + (ty - ny).signum();
-                        if self.can_npc_step_to(sx, sy, &player_positions) {
+                        if self.can_npc_step_from(nx, ny, sx, sy, &player_positions) {
                             self.begin_npc_walk(
                                 idx,
                                 sx,
@@ -253,7 +294,7 @@ impl World {
                 {
                     let sx = nx + (hx - nx).signum();
                     let sy = ny + (hy - ny).signum();
-                    if self.can_npc_step_to(sx, sy, &player_positions) {
+                    if self.can_npc_step_from(nx, ny, sx, sy, &player_positions) {
                         self.begin_npc_walk(
                             idx,
                             sx,

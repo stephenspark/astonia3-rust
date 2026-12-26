@@ -167,6 +167,7 @@ pub struct NetConn {
     pub socktimeout: i32,
     pub change_area: i32,
     pub kicked_out: i32,
+    pub disconnect_reason: [u8; 200],
     pub target_port: i32,
     pub backup_server: i32,
     pub developer_server: i32,
@@ -182,13 +183,13 @@ pub struct NetConn {
     pub inused: i32,
     pub indone: i32,
     pub login_done: i32,
-    pub inbuf: [u8; MAX_INBUF],
+    pub inbuf: Box<[u8]>,
     pub outused: i32,
-    pub outbuf: [u8; MAX_OUTBUF],
+    pub outbuf: Box<[u8]>,
 }
 
 impl NetConn {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         let mut sock_user = [0u8; 80];
         sock_user[0] = b'a';
         sock_user[1] = b's';
@@ -206,6 +207,7 @@ impl NetConn {
             socktimeout: 0,
             change_area: 0,
             kicked_out: 0,
+            disconnect_reason: [0; 200],
             target_port: 5556,
             backup_server: 0,
             developer_server: 0,
@@ -222,9 +224,9 @@ impl NetConn {
             inused: 0,
             indone: 0,
             login_done: 0,
-            inbuf: [0; MAX_INBUF],
+            inbuf: vec![0u8; MAX_INBUF].into_boxed_slice(),
             outused: 0,
-            outbuf: [0; MAX_OUTBUF],
+            outbuf: vec![0u8; MAX_OUTBUF].into_boxed_slice(),
         }
     }
 }
@@ -237,7 +239,7 @@ pub struct TickSync {
     pub lasttick: i32,
     pub lastticksize: i32,
     pub realtime: i32,
-    pub queue: [CQueueSlot; Q_SIZE],
+    pub queue: Box<[CQueueSlot]>,
     pub q_in: i32,
     pub q_out: i32,
     pub q_size: i32,
@@ -249,7 +251,7 @@ pub struct TickSync {
 }
 
 impl TickSync {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             tick: 0,
             mirror: 0,
@@ -257,7 +259,7 @@ impl TickSync {
             lasttick: 0,
             lastticksize: 0,
             realtime: 0,
-            queue: [const { CQueueSlot { buf: [0; 131_072], size: 0 } }; Q_SIZE],
+            queue: (0..Q_SIZE).map(|_| CQueueSlot::new()).collect(),
             q_in: 0,
             q_out: 0,
             q_size: 0,
@@ -274,19 +276,19 @@ pub fn current_tickrate() -> i32 {
 }
 
 thread_local! {
-    pub static NET: RefCell<NetConn> = const { RefCell::new(NetConn::new()) };
-    pub static SYNC: RefCell<TickSync> = const { RefCell::new(TickSync::new()) };
-    pub static WORLD: RefCell<WorldState> = const { RefCell::new(WorldState::new()) };
+    pub static NET: RefCell<NetConn> = RefCell::new(NetConn::new());
+    pub static SYNC: RefCell<TickSync> = RefCell::new(TickSync::new());
+    pub static WORLD: RefCell<WorldState> = RefCell::new(WorldState::new());
 }
 
 /// World tile grids, character/effect tables, inventory, skills, and quests.
 pub struct WorldState {
-    pub map: [CMap; MAP_CELLS],
-    pub map2: [CMap; MAP_CELLS],
+    pub map: Box<[CMap]>,
+    pub map2: Box<[CMap]>,
     pub value: [[i32; V_MAX]; 2],
     pub item: [i32; INVENTORYSIZE],
     pub item_flags: [i32; INVENTORYSIZE],
-    pub player: [CPlayer; MAXCHARS],
+    pub player: Box<[CPlayer]>,
     pub ceffect: [CCeffectSlot; MAXEF],
     pub ueffect: [u8; MAXEF],
     pub pent_str: [[u8; 80]; 7],
@@ -296,14 +298,14 @@ pub struct WorldState {
 }
 
 impl WorldState {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
-            map: [ZERO_MAP; MAP_CELLS],
-            map2: [ZERO_MAP; MAP_CELLS],
+            map: vec![ZERO_MAP; MAP_CELLS].into_boxed_slice(),
+            map2: vec![ZERO_MAP; MAP_CELLS].into_boxed_slice(),
             value: [[0; V_MAX]; 2],
             item: [0; INVENTORYSIZE],
             item_flags: [0; INVENTORYSIZE],
-            player: [ZERO_PLAYER; MAXCHARS],
+            player: vec![ZERO_PLAYER; MAXCHARS].into_boxed_slice(),
             ceffect: [CCeffectSlot { words: [0; 8] }; MAXEF],
             ueffect: [0; MAXEF],
             pent_str: [[0; 80]; 7],
@@ -576,6 +578,8 @@ pub fn bzero_client(part: i32) {
             p.originy = 0;
             p.pspeed = 0;
             p.pcombat = 0;
+            p.display_gfx = 0;
+            p.display_time = 0;
         });
         WORLD.with_borrow_mut(|w| {
             w.map.fill(ZERO_MAP);
@@ -586,11 +590,14 @@ pub fn bzero_client(part: i32) {
             w.player.fill(ZERO_PLAYER);
             w.ceffect.fill(CCeffectSlot { words: [0; 8] });
             w.ueffect.fill(0);
+            w.quest.fill(CQuest { bits: 0 });
+            w.shrine = CShrinePpd { used: [0; MAXSHRINE / 32], continuity: 0 };
             for row in &mut w.pent_str {
                 row[0] = 0;
             }
             w.may_teleport.fill(0);
         });
+        crate::questlog::reset();
         with_vitals(|v| {
             v.hp = 0;
             v.mana = 0;
@@ -600,16 +607,57 @@ pub fn bzero_client(part: i32) {
             v.experience_used = 0;
             v.mil_exp = 0;
             v.gold = 0;
+            v.rage = 0;
         });
         CON.with_borrow_mut(|c| {
             c.cnt = 0;
+            c.kind = 0;
+            c.name.fill(0);
             c.items.fill(0);
             c.price.fill(0);
             c.itemprice.fill(0);
             c.cprice = 0;
         });
-        LOOK.with_borrow_mut(|l| l.inv.fill(0));
-        with_gui_panel(|p| p.show_look = 0);
+        LOOK.with_borrow_mut(|l| {
+            l.inv.fill(0);
+            l.sprite = 0;
+            l.c1 = 0;
+            l.c2 = 0;
+            l.c3 = 0;
+            l.name.fill(0);
+            l.desc.fill(0);
+        });
+        crate::gui::popups::POPUP_STATE.with_borrow_mut(|pop| {
+            pop.teleporter = 0;
+            pop.clan_offset = 0;
+            pop.show_tutor = 0;
+            pop.tutor_text.fill(0);
+            pop.show_color = 0;
+        });
+        crate::game::display_list::TARGET_LOCK.set(crate::game::display_list::TargetLock::new());
+        crate::gui::state::with_sel(|s| {
+            s.capbut = -1;
+            s.takegold = 0;
+        });
+        with_gui_panel(|p| {
+            p.show_look = 0;
+            p.display_help = 0;
+            p.display_quest = 0;
+            p.invoff = 0;
+            p.conoff = 0;
+            p.skloff = 0;
+            p.update_skltab = 1;
+        });
+        crate::gui::cmd::CMD_STATE.with_borrow_mut(|c| {
+            c.cmdline.fill(0);
+            for row in &mut c.rem_buf {
+                row.fill(0);
+            }
+            c.rem_in = 0;
+            c.rem_out = 0;
+        });
+        crate::display::text::dd_clear_text();
+        crate::hd_reset_session();
     }
 }
 
@@ -973,15 +1021,12 @@ pub fn poll_network() -> i32 {
     // Receive encrypted incoming bytes and decrypt frames into `inbuf`
     let mut raw_tmp = [0u8; 8192];
     let mut got_bytes = false;
+    let mut read_closed: Option<String> = None;
     loop {
         match stream.read(&mut raw_tmp) {
             Ok(0) => {
-                crate::log_addline!("connection lost during read (EOF)\n");
-                NET.with_borrow_mut(|n| {
-                    n.sockstate = 0;
-                    n.socktimeout = unix_now();
-                });
-                return -1;
+                read_closed = Some("connection lost during read (EOF)".into());
+                break;
             }
             Ok(nread) => {
                 got_bytes = true;
@@ -994,13 +1039,8 @@ pub fn poll_network() -> i32 {
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock => break,
             Err(e) => {
-                let msg = format!("connection lost during read ({e})\n\0");
-                crate::log::addline_str(&msg);
-                NET.with_borrow_mut(|n| {
-                    n.sockstate = 0;
-                    n.socktimeout = unix_now();
-                });
-                return -1;
+                read_closed = Some(format!("connection lost during read ({e})"));
+                break;
             }
         }
     }
@@ -1032,10 +1072,21 @@ pub fn poll_network() -> i32 {
         }
     }
     if !got_bytes {
+        if let Some(reason) = read_closed {
+            let msg = format!("{reason}\n\0");
+            crate::log::addline_str(&msg);
+            NET.with_borrow_mut(|n| {
+                n.sockstate = 0;
+                n.socktime = crate::util::ticks_ms().wrapping_add(3000);
+                n.socktimeout = unix_now();
+            });
+            return -1;
+        }
         return 0;
     }
 
-    // Count complete ticks currently buffered in `inbuf`
+    // Count complete ticks currently buffered in `inbuf` (even if the server closed right after
+    // sending `SV_EXIT`, so `do_tick()` processes the exit reason before closing).
     NET.with_borrow(|n| {
         let total = n.inused as usize;
         SYNC.with_borrow_mut(|s| loop {

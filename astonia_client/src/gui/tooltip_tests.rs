@@ -1,5 +1,7 @@
 use super::*;
 
+static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn strip_color_codes_parses_c5_header_and_strips_god_suffix() {
     let raw = b"\xB0c5Silver Dagger:";
@@ -15,6 +17,7 @@ fn strip_color_codes_parses_c5_header_and_strips_god_suffix() {
 
 #[test]
 fn fifo_pending_parses_full_item_modifiers_and_preserves_chat() {
+    let _g = TEST_LOCK.lock().unwrap();
     {
         let mut s = st().lock().unwrap();
         s.cache.clear();
@@ -57,10 +60,12 @@ fn fifo_pending_parses_full_item_modifiers_and_preserves_chat() {
 
 #[test]
 fn manual_look_allows_chat_output() {
+    let _g = TEST_LOCK.lock().unwrap();
     {
         let mut s = st().lock().unwrap();
         s.pending.clear();
         s.capture = None;
+        s.manual_look_until_ms = 0;
         s.pending.push_back(PendingReq {
             key: ItemTipKey::Inv(2),
             sprite: 111,
@@ -69,4 +74,28 @@ fn manual_look_allows_chat_output() {
     }
     mark_manual_look();
     assert!(!intercept_sv_text(b"\xB0c5Cape:"));
+}
+
+#[test]
+fn manual_look_for_consumes_inflight_hover_to_prevent_duplicate_chat() {
+    let _g = TEST_LOCK.lock().unwrap();
+    {
+        let mut s = st().lock().unwrap();
+        s.pending.clear();
+        s.capture = None;
+        s.manual_look_until_ms = 0;
+        s.pending.push_back(PendingReq {
+            key: ItemTipKey::Con(0),
+            sprite: 222,
+            sent_ms: ticks_ms(),
+        });
+    }
+    assert!(
+        mark_manual_look_for(ItemTipKey::Con(0)),
+        "matching in-flight hover should be consumed without resending"
+    );
+    assert!(
+        !mark_manual_look_for(ItemTipKey::Con(0)),
+        "second manual look after consumption should send a fresh request"
+    );
 }

@@ -92,11 +92,7 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -60.0
-            || lx > self.log_w as f32 + 60.0
-            || ly < -20.0
-            || ly > self.log_h as f32 + 20.0
-        {
+        if lx < 4.0 || lx > self.log_w as f32 - 4.0 || ly < 4.0 || ly > self.log_h as f32 - 4.0 {
             return;
         }
         self.world_labels.push(WorldLabel { lx, ly, text, kind });
@@ -250,7 +246,7 @@ impl WgpuRenderer {
         let target_frame = [((lw - tf_w) * 0.5).floor(), 10.0, tf_w, tf_h];
 
         // Keep top-left strip generous for longer rank/gold labels without overlapping Target Frame.
-        let top_w = (target_frame[0] - 24.0).clamp(320.0, 408.0);
+        let top_w = (target_frame[0] - 20.0).clamp(220.0, 408.0);
         let top_strip = [12.0, 10.0, top_w, 26.0];
 
         // Focused combat dock flanked by circular refractive HP & MP globes (108px each)
@@ -449,55 +445,60 @@ impl WgpuRenderer {
         let Some(r) = self.quest_tracker_rect() else {
             return;
         };
-        let [x, y, w, h] = r;
+        let [x, y, w, _h] = r;
         let hm = (self.hover_mx, self.hover_my);
         let hdr_hov = Self::point_in_rect(hm.0, hm.1, [x, y, w, 22.0]);
-        self.draw_hud_fill(x + 1.0, y + 2.0, w, h, [0.0, 0.0, 0.0, 0.40], sc);
-        self.draw_ui_box(
+        self.draw_ornate_frame(
             r,
-            [0.028, 0.026, 0.030, 0.84],
-            if hdr_hov { [0.82, 0.66, 0.36, 0.86] } else { [0.46, 0.39, 0.28, 0.62] },
+            [0.034, 0.029, 0.026, 0.90],
+            if hdr_hov { [0.88, 0.72, 0.38, 0.92] } else { [0.58, 0.47, 0.29, 0.76] },
             sc,
         );
-        self.draw_hud_fill(x + 1.0, y + 1.0, w - 2.0, 20.0, [0.055, 0.048, 0.042, 0.82], sc);
-        self.draw_overlay_text(3, x + 8.0, y + 6.0, [0.94, 0.82, 0.52, 0.96], sc, "ACTIVE QUESTS");
+        // Carved antique-bronze header banner with tiny diamond emblem
+        self.draw_hud_fill(x + 2.0, y + 2.0, w - 4.0, 19.0, [0.068, 0.056, 0.044, 0.88], sc);
+        self.draw_hud_fill(x + 8.0, y + 9.0, 4.0, 4.0, [0.92, 0.76, 0.36, 0.96], sc);
+        self.draw_overlay_text(1, x + 16.0, y + 5.0, [0.96, 0.85, 0.56, 1.0], sc, "Active Quests");
         let arrow = if self.quest_tracker_collapsed { "+" } else { "-" };
-        self.draw_overlay_text_right(3, x + w - 8.0, y + 6.0, [0.86, 0.78, 0.60, 0.92], sc, arrow);
+        self.draw_overlay_text_right(3, x + w - 9.0, y + 6.0, [0.86, 0.78, 0.60, 0.94], sc, arrow);
         if self.quest_tracker_collapsed {
             return;
         }
-        self.draw_hud_fill(x + 6.0, y + 21.0, w - 12.0, 1.0, [0.58, 0.48, 0.30, 0.45], sc);
+        // Etched bronze rule beneath header
+        self.draw_hud_fill(x + 7.0, y + 21.5, w - 14.0, 1.0, [0.64, 0.52, 0.30, 0.55], sc);
         let quests = self.active_quests.clone();
         if quests.is_empty() {
             self.draw_overlay_text(
-                3,
-                x + 8.0,
+                0,
+                x + 9.0,
                 y + 27.0,
-                [0.78, 0.75, 0.68, 0.88],
+                [0.80, 0.76, 0.66, 0.90],
                 sc,
-                "Say 'hi' to James or Lydia",
+                "Speak to James or Lydia",
             );
             return;
         }
         for (i, (qname, sub)) in quests.iter().take(3).enumerate() {
             let ry = y + 25.0 + i as f32 * 28.0;
-            let row_hov = Self::point_in_rect(hm.0, hm.1, [x + 2.0, ry, w - 4.0, 26.0]);
+            let row_hov = Self::point_in_rect(hm.0, hm.1, [x + 3.0, ry, w - 6.0, 26.0]);
             if row_hov {
-                self.draw_hud_fill(x + 3.0, ry, w - 6.0, 25.0, [0.14, 0.11, 0.07, 0.68], sc);
+                self.draw_hud_fill(x + 3.0, ry, w - 6.0, 25.0, [0.16, 0.125, 0.08, 0.72], sc);
+                self.draw_hud_fill(x + 3.0, ry + 1.0, 2.0, 23.0, [0.94, 0.76, 0.36, 0.95], sc);
             }
-            self.draw_hud_fill(x + 7.0, ry + 5.0, 3.0, 3.0, [0.95, 0.76, 0.30, 0.96], sc);
+            // Gold wax-seal bullet pip
+            self.draw_hud_fill(x + 8.0, ry + 5.5, 4.0, 4.0, [0.94, 0.76, 0.32, 0.98], sc);
+            self.draw_hud_fill(x + 9.0, ry + 6.5, 2.0, 2.0, [1.0, 0.94, 0.72, 0.95], sc);
             let title =
-                if qname.len() > 24 { format!("{}..", &qname[..22]) } else { qname.clone() };
-            let sub_s = if sub.len() > 28 { format!("{}..", &sub[..26]) } else { sub.clone() };
+                if qname.len() > 22 { format!("{}..", &qname[..20]) } else { qname.clone() };
+            let sub_s = if sub.len() > 27 { format!("{}..", &sub[..25]) } else { sub.clone() };
             self.draw_overlay_text(
-                3,
-                x + 14.0,
-                ry + 2.5,
-                if row_hov { [1.0, 0.95, 0.76, 1.0] } else { [0.94, 0.91, 0.84, 0.96] },
+                1,
+                x + 16.0,
+                ry + 2.0,
+                if row_hov { [1.0, 0.95, 0.76, 1.0] } else { [0.94, 0.90, 0.80, 0.98] },
                 sc,
                 &title,
             );
-            self.draw_overlay_text(3, x + 14.0, ry + 13.5, [0.68, 0.65, 0.58, 0.88], sc, &sub_s);
+            self.draw_overlay_text(3, x + 16.0, ry + 14.0, [0.72, 0.67, 0.58, 0.90], sc, &sub_s);
         }
     }
 

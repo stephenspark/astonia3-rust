@@ -159,10 +159,27 @@ fn prune_expired(s: &mut TooltipState, now: u32) {
 }
 
 /// Mark that the player manually right-clicked to look, so the next response prints in chat.
+#[cfg(test)]
 pub fn mark_manual_look() {
     if let Ok(mut s) = st().lock() {
         s.manual_look_until_ms = ticks_ms().wrapping_add(1200);
     }
+}
+
+/// Mark manual look for `key`; returns `true` if an identical silent hover request is already
+/// in-flight on the wire (popped from `pending` so its reply prints to chat once without needing
+/// a duplicate packet).
+pub fn mark_manual_look_for(key: ItemTipKey) -> bool {
+    if let Ok(mut s) = st().lock() {
+        let now = ticks_ms();
+        prune_expired(&mut s, now);
+        s.manual_look_until_ms = now.wrapping_add(1200);
+        if let Some(idx) = s.pending.iter().position(|r| r.key == key) {
+            s.pending.remove(idx);
+            return true;
+        }
+    }
+    false
 }
 
 pub fn invalidate_inv(slot: usize) {
@@ -494,12 +511,19 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
         }
     }
 
+    let manual_active =
+        s.manual_look_until_ms != 0 && now.wrapping_sub(s.manual_look_until_ms) > 0x8000_0000;
     let hovered_ms = now.wrapping_sub(s.hover_since_ms);
     let already_pending = s.pending.iter().any(|r| r.key == key && r.sprite == sprite);
     let recently_req = s.last_req_key.as_ref().is_some_and(|(lk, ls)| {
         lk == &key && *ls == sprite && now.wrapping_sub(s.last_req_ms) < SAME_SLOT_COOLDOWN_MS
     });
-    if hovered_ms >= HOVER_DEBOUNCE_MS && !already_pending && !recently_req && s.pending.len() < 4 {
+    if !manual_active
+        && hovered_ms >= HOVER_DEBOUNCE_MS
+        && !already_pending
+        && !recently_req
+        && s.pending.len() < 4
+    {
         s.last_req_key = Some((key.clone(), sprite));
         s.last_req_ms = now;
         s.pending.push_back(PendingReq { key: key.clone(), sprite, sent_ms: now });

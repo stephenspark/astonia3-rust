@@ -42,9 +42,9 @@ impl WgpuRenderer {
         let has_world = self.world_batch_end > 0;
         let shader_mode = crate::render_cfg().shader_mode;
 
-        // Decay micro camera shake
+        // Decay micro camera shake crisply so hits never wobble
         if self.shake_mag > 0.01 {
-            self.shake_mag *= (-14.0 * dt).exp();
+            self.shake_mag *= (-18.0 * dt).exp();
         } else {
             self.shake_mag = 0.0;
         }
@@ -480,11 +480,15 @@ impl WgpuRenderer {
                 TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiClassWarrior => self.ui_class_warrior.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiClassMage => self.ui_class_mage.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassSeyan => self.ui_class_seyan.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiWarningCrest => self.ui_warning_crest.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiCardBezel => self.ui_card_bezel.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiSlotWell => self.ui_slot_well.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiPortraitFrame => self.ui_portrait_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiTeleportMap => self.ui_teleport_map.as_ref().map(|t| &t.bg_linear),
+                TexKey::SpellIcon(i) => {
+                    self.spell_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
+                }
                 TexKey::FkeyIcon(i) => self.fkey_tex[i.min(3)].1.as_ref().map(|t| &t.bg_linear),
                 TexKey::Minimap => Some(&self.minimap_tex.bg_nearest),
             }
@@ -824,7 +828,8 @@ impl WgpuRenderer {
                 view_formats: &[],
             });
             let shot_view = shot_tex.create_view(&wgpu::TextureViewDescriptor::default());
-            let bpp = 4u32;
+            let is_f16 = fmt == wgpu::TextureFormat::Rgba16Float;
+            let bpp = if is_f16 { 8u32 } else { 4u32 };
             let unpadded_bpr = w * bpp;
             let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
             let padded_bpr = (unpadded_bpr + align - 1) & !(align - 1);
@@ -891,7 +896,14 @@ impl WgpuRenderer {
                 for y in 0..h {
                     let row =
                         &data[(y * padded_bpr) as usize..(y * padded_bpr + unpadded_bpr) as usize];
-                    if is_bgra {
+                    if is_f16 {
+                        for px in row.as_chunks::<8>().0 {
+                            let r = scrgb_f16_to_srgb_u8(u16::from_le_bytes([px[0], px[1]]));
+                            let g = scrgb_f16_to_srgb_u8(u16::from_le_bytes([px[2], px[3]]));
+                            let b = scrgb_f16_to_srgb_u8(u16::from_le_bytes([px[4], px[5]]));
+                            rgba.extend_from_slice(&[r, g, b, 255]);
+                        }
+                    } else if is_bgra {
                         for px in row.as_chunks::<4>().0 {
                             rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
                         }
@@ -922,4 +934,37 @@ impl WgpuRenderer {
         self.in_game_frame = self.world_batch_end > 0;
         self.clear_frame();
     }
+}
+
+fn f16_bits_to_f32(bits: u16) -> f32 {
+    let sign = ((bits >> 15) & 1) as u32;
+    let exp = ((bits >> 10) & 0x1f) as i32;
+    let frac = (bits & 0x03ff) as u32;
+    let val = if exp == 0 {
+        if frac == 0 {
+            0.0f32
+        } else {
+            (frac as f32) * 2.0f32.powi(-24)
+        }
+    } else if exp == 31 {
+        if frac == 0 {
+            f32::INFINITY
+        } else {
+            0.0
+        }
+    } else {
+        (1.0 + (frac as f32) / 1024.0) * 2.0f32.powi(exp - 15)
+    };
+    if sign != 0 {
+        -val
+    } else {
+        val
+    }
+}
+
+fn scrgb_f16_to_srgb_u8(bits: u16) -> u8 {
+    // Normalize linear scRGB back by paper_white (2.5) and apply sRGB OETF for PNG output.
+    let lin = (f16_bits_to_f32(bits) / 2.5).clamp(0.0, 1.0);
+    let srgb = if lin <= 0.0031308 { lin * 12.92 } else { 1.055 * lin.powf(1.0 / 2.4) - 0.055 };
+    (srgb.clamp(0.0, 1.0) * 255.0).round() as u8
 }

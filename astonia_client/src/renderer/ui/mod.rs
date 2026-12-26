@@ -14,6 +14,21 @@ mod login;
 mod widgets;
 
 impl WgpuRenderer {
+    fn save_modern_settings_unlocked(&self) {
+        let mut s = crate::util::build_base_modern_settings();
+        s.show_minimap = self.tuning.show_minimap;
+        s.rtgi_enabled = self.tuning.rtgi_enabled;
+        s.sun_shadows = self.tuning.sun_shadows;
+        s.water_fx = self.tuning.water_fx;
+        s.shadows_enabled = self.tuning.shadows_enabled;
+        s.hdr_output = self.tuning.hdr_output;
+        s.weather_mode = self.tuning.weather_mode;
+        s.dof_strength = self.tuning.dof_strength;
+        s.bloom_intensity = self.tuning.bloom_intensity;
+        s.cas_sharpness = self.tuning.cas_sharpness;
+        crate::util::write_modern_settings(&s);
+    }
+
     pub fn draw_frosted_panel_hud(&mut self, bounds: [i32; 4], title: &str, offset: [i32; 2]) {
         let [sx, sy, ex, ey] = bounds;
         let [x_offset, y_offset] = offset;
@@ -168,14 +183,20 @@ impl WgpuRenderer {
             if self.quest_tracker_rect().is_some_and(|r| Self::point_in_rect(lx, ly, r)) {
                 return true;
             }
-            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            let gp = crate::gui::state::gui_panel();
+            let (bag_open, con_open, _) = crate::gui::pick::active_gui_panels(
+                crate::render_cfg().drawer_mode,
+                self.hud_state.con_cnt > 0,
+                gp.display_help != 0 || gp.display_quest != 0,
+            );
             if bag_open
                 && (self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
                     || self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r)))
             {
                 return true;
             }
-            if self.hud_state.con_cnt > 0
+            if con_open
+                && crate::net::CON.with_borrow(|c| c.kind == 2)
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
             {
                 return true;
@@ -189,6 +210,20 @@ impl WgpuRenderer {
     pub fn handle_mouse(&mut self, lx: f32, ly: f32, event: i32) -> bool {
         self.hover_mx = lx;
         self.hover_my = ly;
+
+        if self.disconnect_overlay.is_some() {
+            if event == 1 {
+                let (_card, retry_r, login_r, quit_r) = self.disconnect_overlay_rects();
+                if Self::point_in_rect(lx, ly, retry_r) {
+                    self.hud_pending_action = 42;
+                } else if Self::point_in_rect(lx, ly, login_r) {
+                    self.hud_pending_action = 40;
+                } else if Self::point_in_rect(lx, ly, quit_r) {
+                    self.hud_pending_action = 41;
+                }
+            }
+            return true;
+        }
 
         if crate::render_cfg().show_overlay == 0 {
             self.dragging_slider = None;
@@ -215,8 +250,12 @@ impl WgpuRenderer {
             if event == 2
                 && (self.panel_mouse_captured || self.dragging_slider.is_some() || in_panel)
             {
+                let was_dragging = self.dragging_slider.is_some();
                 self.dragging_slider = None;
                 self.panel_mouse_captured = false;
+                if was_dragging {
+                    self.save_modern_settings_unlocked();
+                }
                 return true;
             }
             if event == 0 {
@@ -232,6 +271,14 @@ impl WgpuRenderer {
             if event == 1 && in_panel {
                 self.panel_mouse_captured = true;
 
+                // Header [X] close button
+                if Self::point_in_rect(lx, ly, self.f12_close_rect(ox, oy, pw)) {
+                    crate::with_render_cfg(|c| c.show_overlay = 0);
+                    self.dragging_slider = None;
+                    self.panel_mouse_captured = false;
+                    return true;
+                }
+
                 // Check 4 Tab buttons
                 let tab_gap = 4.0;
                 let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
@@ -246,45 +293,50 @@ impl WgpuRenderer {
                     }
                 }
 
-                // Check 8 Toggle buttons (2 columns x 4 rows)
+                // Check 8 Toggle buttons (2 columns x 4 rows), skipped on read-only World Rates
                 let col_gap = 10.0;
                 let col_w = (inner_w - col_gap) * 0.5;
-                for row in 0..4 {
-                    let by = btn_y0 + row as f32 * btn_gap;
-                    if ly >= by && ly <= by + btn_h {
-                        if lx >= inner_x && lx <= inner_x + col_w {
-                            self.trigger_toggle(row * 2);
-                            return true;
+                let read_only_rates = self.tuning.f12_tab == 3 && !self.is_admin;
+                if !read_only_rates {
+                    for row in 0..4 {
+                        let by = btn_y0 + row as f32 * btn_gap;
+                        if ly >= by && ly <= by + btn_h {
+                            if lx >= inner_x && lx <= inner_x + col_w {
+                                self.trigger_toggle(row * 2);
+                                self.save_modern_settings_unlocked();
+                                return true;
+                            }
+                            if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
+                                self.trigger_toggle(row * 2 + 1);
+                                self.save_modern_settings_unlocked();
+                                return true;
+                            }
                         }
-                        if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
-                            self.trigger_toggle(row * 2 + 1);
+                    }
+
+                    // Check sliders for active tab
+                    let slider_count = match self.tuning.f12_tab {
+                        0 => 6,
+                        1 => 6,
+                        2 => 3,
+                        _ => 5,
+                    };
+                    for idx in 0..slider_count {
+                        let sy = slider_y0 + idx as f32 * slider_step;
+                        if ly >= sy - 2.0
+                            && ly <= sy + 16.0
+                            && lx >= slider_x - 6.0
+                            && lx <= slider_x + slider_w + 6.0
+                        {
+                            self.dragging_slider = Some(idx);
+                            let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
+                            self.apply_slider(idx, t);
                             return true;
                         }
                     }
                 }
 
-                // Check sliders for active tab
-                let slider_count = match self.tuning.f12_tab {
-                    0 => 6,
-                    1 => 7,
-                    2 => 3,
-                    _ => 5,
-                };
-                for idx in 0..slider_count {
-                    let sy = slider_y0 + idx as f32 * slider_step;
-                    if ly >= sy - 2.0
-                        && ly <= sy + 16.0
-                        && lx >= slider_x - 6.0
-                        && lx <= slider_x + slider_w + 6.0
-                    {
-                        self.dragging_slider = Some(idx);
-                        let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
-                        self.apply_slider(idx, t);
-                        return true;
-                    }
-                }
-
-                // Bottom action buttons
+                // Bottom action buttons (Row 1: Reload Shaders / Reset Defaults)
                 let half_act = (inner_w - col_gap) * 0.5;
                 if ly >= act_y && ly <= act_y + act_h {
                     if lx >= inner_x && lx <= inner_x + half_act {
@@ -295,23 +347,36 @@ impl WgpuRenderer {
                         let keep_tab = self.tuning.f12_tab;
                         self.tuning = RenderTuning::default();
                         self.tuning.f12_tab = keep_tab;
-                        if keep_tab == 3 {
+                        if keep_tab == 3 && self.is_admin {
                             Self::send_raw_cmd("/rates reset");
                         }
                         self.apply_hdr_swapchain();
                         crate::with_render_cfg(|c| {
                             c.zoom = 0.75;
                             c.shader_mode = 2;
+                            c.action_keys = 1;
+                            c.view_scale = 1.0;
+                            c.viewport_dirty = 1;
                         });
+                        crate::audio::set_sfx_vol(100);
+                        crate::audio::set_music_vol(55);
                         crate::audio::set_reverb_pct(45);
-                        self.spawn_popup(
-                            "Settings Reset!",
-                            255,
-                            220,
-                            110,
-                            self.log_w / 2 - 45,
-                            120,
-                        );
+                        self.save_modern_settings_unlocked();
+                        self.spawn_popup("Settings Reset!", 255, 220, 110, self.log_w / 2, 118);
+                        return true;
+                    }
+                }
+
+                // Bottom session row (Row 2: Logout to Login / Quit Game)
+                let act_y2 = act_y + 30.0;
+                if ly >= act_y2 && ly <= act_y2 + act_h {
+                    if lx >= inner_x && lx <= inner_x + half_act {
+                        crate::with_render_cfg(|c| c.show_overlay = 0);
+                        self.hud_pending_action = 40;
+                        return true;
+                    }
+                    if lx >= inner_x + half_act + col_gap && lx <= inner_x + inner_w {
+                        self.hud_pending_action = 41;
                         return true;
                     }
                 }
@@ -323,6 +388,14 @@ impl WgpuRenderer {
         // Modern HUD click / hover handling (uses persisted `in_game_frame` since Win32 mouse
         // events arrive between frames after `clear_frame()` resets `world_batch_end`!)
         if !self.tuning.photo_mode && self.in_game_frame {
+            let legacy_modal_open = crate::gui::popups::POPUP_STATE
+                .with_borrow(|p| p.teleporter != 0 || p.show_color != 0);
+            if legacy_modal_open {
+                if event == 2 {
+                    self.hud_mouse_captured = false;
+                }
+                return false;
+            }
             if self.handle_info_card_mouse(lx, ly, event)
                 || self.handle_companion_mouse(lx, ly, event)
                 || self.handle_actions_mouse(lx, ly, event)
@@ -338,12 +411,18 @@ impl WgpuRenderer {
             let in_tf = self.target_frame.active
                 && self.target_frame.locked
                 && Self::point_in_rect(lx, ly, target_frame);
-            let bag_open = crate::render_cfg().drawer_mode == 1 || self.hud_state.con_cnt > 0;
+            let gp = crate::gui::state::gui_panel();
+            let (bag_open, con_open, _) = crate::gui::pick::active_gui_panels(
+                crate::render_cfg().drawer_mode,
+                self.hud_state.con_cnt > 0,
+                gp.display_help != 0 || gp.display_quest != 0,
+            );
             let in_sort =
                 bag_open && self.bag_sort_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_loot =
                 bag_open && self.bag_loot_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
-            let in_sell_junk = self.hud_state.con_cnt > 0
+            let in_sell_junk = con_open
+                && crate::net::CON.with_borrow(|c| c.kind == 2)
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_spell_bar =
                 self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r));
@@ -463,8 +542,8 @@ impl WgpuRenderer {
                                 }
                             } else if (158.0..224.0).contains(&rx) {
                                 self.hud_pending_action = 10; // Movement stance cycle
-                            } else if rx >= 228.0 {
-                                self.hud_pending_action = 13; // Smart Interact [E]
+                            } else if rx >= 230.0 {
+                                self.hud_pending_action = 18; // Combat stance cycle
                             }
                         }
                     }
@@ -503,8 +582,8 @@ impl WgpuRenderer {
         self.render_companion_frame(sc);
         self.render_actions_drawer(sc);
 
-        // 1. Floating XP / Gold / HP popups
-        let active_popups: Vec<(String, f32, f32, [f32; 4])> = self
+        // 1. Dark-Fantasy Floating Combat, Loot & Event Popups
+        let active_popups: Vec<(PopupKind, String, f32, f32, [f32; 4])> = self
             .popups
             .iter_mut()
             .filter_map(|p| {
@@ -516,10 +595,17 @@ impl WgpuRenderer {
                     p.active = false;
                     return None;
                 }
-                let t = elapsed as f32 / p.dur_ms as f32;
-                let py = p.y - t * 38.0;
-                let alpha = if t < 0.7 { 1.0 } else { 1.0 - (t - 0.7) / 0.3 };
+                let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
+                // Smooth cubic ease-out float arc instead of linear robotic drift
+                let ease = 1.0 - (1.0 - t).powi(3);
+                let rise = if p.kind == PopupKind::Banner { 18.0 } else { 32.0 };
+                let py = p.y - ease * rise;
+                let fade_in = (t / 0.12).clamp(0.0, 1.0);
+                let fade_out =
+                    if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
+                let alpha = fade_in * fade_out;
                 Some((
+                    p.kind,
                     p.text.clone(),
                     p.x,
                     py,
@@ -528,9 +614,59 @@ impl WgpuRenderer {
             })
             .collect();
 
-        for (txt, px, py, col) in active_popups {
-            self.draw_overlay_text(2, px + 1.0, py + 1.0, [0.0, 0.0, 0.0, col[3]], sc, &txt);
-            self.draw_overlay_text(2, px, py, col, sc, &txt);
+        for (kind, txt, px, py, col) in active_popups {
+            let a = col[3];
+            if a <= 0.02 {
+                continue;
+            }
+            if kind == PopupKind::Banner {
+                // Forged smoked-obsidian announcement ribbon with antique-gold filigree rules
+                let tw = self.measure_ttf_text(2, &txt);
+                let bw = (tw + 38.0).clamp(112.0, self.log_w as f32 - 32.0);
+                let bh = 24.0f32;
+                let bx =
+                    (px - bw * 0.5).clamp(12.0, (self.log_w as f32 - bw - 12.0).max(12.0)).floor();
+                let by =
+                    (py - bh * 0.5).clamp(12.0, (self.log_h as f32 - bh - 12.0).max(12.0)).floor();
+                let gold_rule = [col[0] * 0.92, col[1] * 0.80, col[2] * 0.48, 0.85 * a];
+                self.draw_hud_fill(
+                    bx + 6.0,
+                    by + 1.0,
+                    bw - 12.0,
+                    bh,
+                    [0.02, 0.016, 0.014, 0.78 * a],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + 1.0,
+                    by + 3.0,
+                    5.0,
+                    bh - 6.0,
+                    [0.02, 0.016, 0.014, 0.45 * a],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    bx + bw - 6.0,
+                    by + 3.0,
+                    5.0,
+                    bh - 6.0,
+                    [0.02, 0.016, 0.014, 0.45 * a],
+                    sc,
+                );
+                self.draw_hud_fill(bx + 10.0, by, bw - 20.0, 1.0, gold_rule, sc);
+                self.draw_hud_fill(bx + 10.0, by + bh - 1.0, bw - 20.0, 1.0, gold_rule, sc);
+                // Flanking gold diamonds
+                self.draw_hud_fill(bx + 7.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + bw - 10.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                let tx = (bx + (bw - tw) * 0.5).floor();
+                self.draw_outlined_text(2, tx, by + 4.5, col, sc, &txt);
+            } else {
+                // Crisp dark-ink outlined medieval serif combat/loot numerals centered on anchor
+                let tw = self.measure_ttf_text(1, &txt);
+                let tx =
+                    (px - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
+                self.draw_outlined_text(1, tx, py.floor(), col, sc, &txt);
+            }
         }
 
         // 2. Quiet Top-Right FPS / Backend / Zoom Status Pill (F7)
@@ -579,9 +715,18 @@ impl WgpuRenderer {
         if crate::render_cfg().show_overlay != 0 {
             self.render_f12_panel(sc);
         }
+
+        // 6. Connection / Disconnected Recovery Modal (always topmost)
+        if self.disconnect_overlay.is_some() {
+            self.render_disconnect_overlay(sc);
+        }
     }
 
     pub fn logical_size(&self) -> (f32, f32) {
         (self.log_w as f32, self.log_h as f32)
+    }
+
+    pub fn set_disconnect_overlay(&mut self, state: Option<(bool, String)>) {
+        self.disconnect_overlay = state;
     }
 }

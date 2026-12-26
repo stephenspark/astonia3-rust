@@ -171,6 +171,7 @@ impl WgpuRenderer {
         clipex: i32,
         clipey: i32,
         rgbfx_freeze_lut: *const *const u16,
+        shade: upscale::SpriteShade,
     ) {
         let hl_kind = self.next_highlight_kind;
         self.next_highlight_kind = 0;
@@ -202,6 +203,7 @@ impl WgpuRenderer {
                 xoff,
                 yoff,
                 rgbfx_freeze_lut,
+                shade,
             );
             if let Some(region) = self.atlas.upload(
                 &self.device,

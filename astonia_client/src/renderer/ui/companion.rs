@@ -1,6 +1,6 @@
 //! In-game Companion Party Frame and Summon / Swap / Dismiss / Stance UI.
-//! Reuses existing `ui_class_warrior.png`, `ui_class_mage.png`, `ui_button_iron.png`,
-//! `ui_button_crimson.png`, and `ui_bar_frame.png` assets with zero extra textures.
+//! Uses `ui_class_warrior.png`, `ui_class_mage.png`, `ui_class_seyan.png`,
+//! `ui_button_iron.png`, `ui_button_crimson.png`, and `ui_bar_frame.png`.
 
 use crate::renderer::*;
 
@@ -11,7 +11,6 @@ pub const COMP_STATE_DISMISSED: u8 = 0;
 pub const COMP_STATE_ALIVE: u8 = 1;
 pub const COMP_STATE_RALLYING: u8 = 2;
 
-#[cfg(test)]
 pub const COMP_TYPE_WARRIOR: u8 = 1;
 pub const COMP_TYPE_MAGE: u8 = 2;
 pub const COMP_TYPE_SEYAN: u8 = 3;
@@ -30,9 +29,10 @@ pub const ACT_COMP_PASSIVE: i32 = 34;
 pub const ACT_COMP_DISMISS: i32 = 35;
 pub const ACT_COMP_SEYAN: i32 = 36;
 
-// Exact 1:1 square upper-head/shoulders UV crops for 384x512 portrait PNGs
+// Exact 1:1 square upper-head/shoulders UV crops for portrait PNGs
 const WARRIOR_UV: [f32; 4] = [0.30, 0.105, 0.72, 0.420];
 const MAGE_UV: [f32; 4] = [0.30, 0.100, 0.72, 0.415];
+const SEYAN_UV: [f32; 4] = [0.06, 0.04, 0.94, 0.92];
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CompanionPopover {
@@ -366,14 +366,14 @@ impl WgpuRenderer {
     pub(super) unsafe fn draw_companion_portrait(
         &mut self,
         r: [f32; 4],
-        is_mage: bool,
+        kind: u8,
         tint: [f32; 4],
         sc: [u32; 4],
     ) {
-        let (tex_key, uv, has_tex) = if is_mage {
-            (TexKey::UiClassMage, MAGE_UV, self.ui_class_mage.is_some())
-        } else {
-            (TexKey::UiClassWarrior, WARRIOR_UV, self.ui_class_warrior.is_some())
+        let (tex_key, uv, has_tex) = match kind {
+            COMP_TYPE_SEYAN => (TexKey::UiClassSeyan, SEYAN_UV, self.ui_class_seyan.is_some()),
+            COMP_TYPE_MAGE => (TexKey::UiClassMage, MAGE_UV, self.ui_class_mage.is_some()),
+            _ => (TexKey::UiClassWarrior, WARRIOR_UV, self.ui_class_warrior.is_some()),
         };
         if has_tex {
             self.push_quad_px(
@@ -397,7 +397,11 @@ impl WgpuRenderer {
                 r[1],
                 r[2],
                 r[3],
-                if is_mage { [0.10, 0.16, 0.28, 0.96] } else { [0.22, 0.11, 0.10, 0.96] },
+                match kind {
+                    COMP_TYPE_SEYAN => [0.16, 0.11, 0.24, 0.96],
+                    COMP_TYPE_MAGE => [0.10, 0.16, 0.28, 0.96],
+                    _ => [0.22, 0.11, 0.10, 0.96],
+                },
                 sc,
             );
         }
@@ -445,10 +449,10 @@ impl WgpuRenderer {
             self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, c_plus, sc);
             self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, c_plus, sc);
             self.draw_overlay_text(
-                0,
+                1,
                 r.frame[0] + 26.0,
-                r.frame[1] + 8.5,
-                if hov { [0.98, 0.92, 0.78, 1.0] } else { [0.88, 0.82, 0.70, 0.96] },
+                r.frame[1] + 7.5,
+                if hov { [1.0, 0.94, 0.76, 1.0] } else { [0.92, 0.85, 0.70, 0.98] },
                 sc,
                 "Summon Companion",
             );
@@ -471,44 +475,70 @@ impl WgpuRenderer {
             if let Some(pop) = r.popover {
                 self.draw_ornate_frame(
                     [pop[0], pop[1], pop[2], pop[3]],
-                    [0.030, 0.027, 0.030, 0.94],
-                    [0.64, 0.53, 0.35, 0.84],
+                    [0.036, 0.030, 0.027, 0.96],
+                    [0.72, 0.58, 0.34, 0.90],
                     sc,
                 );
                 self.draw_overlay_text_centered(
-                    0,
+                    1,
                     pop[0] + pop[2] * 0.5,
-                    pop[1] + 6.0,
-                    [0.90, 0.78, 0.48, 0.96],
+                    pop[1] + 5.5,
+                    [0.96, 0.84, 0.52, 1.0],
                     sc,
-                    "CHOOSE COMPANION",
+                    "Choose Companion",
                 );
                 self.draw_hud_fill(
-                    pop[0] + 8.0,
-                    pop[1] + 19.0,
-                    pop[2] - 16.0,
+                    pop[0] + 10.0,
+                    pop[1] + 19.5,
+                    pop[2] - 20.0,
                     1.0,
-                    [0.64, 0.54, 0.36, 0.30],
+                    [0.68, 0.55, 0.32, 0.46],
+                    sc,
+                );
+                self.draw_hud_fill(
+                    pop[0] + pop[2] * 0.5 - 1.5,
+                    pop[1] + 18.5,
+                    3.0,
+                    3.0,
+                    [0.92, 0.76, 0.38, 0.92],
                     sc,
                 );
 
-                for (cr, is_mage, title, role) in [
-                    (r.pick_knight, false, "Companion Knight", "Melee Tank  |  Warcry"),
-                    (r.pick_mage, true, "Companion Mage", "Healer / Freeze  |  HP / MP"),
-                    (r.pick_seyan, true, "Companion Seyan'Du", "Hybrid  |  Blade & Spells"),
+                for (cr, kind, title, role, badge_col) in [
+                    (
+                        r.pick_knight,
+                        COMP_TYPE_WARRIOR,
+                        "Companion Knight",
+                        "Vanguard  |  Melee & Warcry",
+                        [0.88, 0.42, 0.34, 0.95],
+                    ),
+                    (
+                        r.pick_mage,
+                        COMP_TYPE_MAGE,
+                        "Companion Mage",
+                        "Arcanist  |  Heal & Freeze",
+                        [0.44, 0.78, 0.98, 0.95],
+                    ),
+                    (
+                        r.pick_seyan,
+                        COMP_TYPE_SEYAN,
+                        "Companion Seyan'Du",
+                        "Spellblade  |  Blade & Magic",
+                        [0.78, 0.56, 0.98, 0.95],
+                    ),
                 ] {
                     let chov = Self::point_in_rect(hx, hy, cr);
-                    self.draw_ui_box(
+                    self.draw_ornate_frame(
                         [cr[0], cr[1], cr[2], cr[3]],
-                        if chov { [0.13, 0.11, 0.09, 0.96] } else { [0.06, 0.055, 0.058, 0.92] },
-                        if chov { [0.88, 0.70, 0.36, 0.94] } else { [0.42, 0.36, 0.28, 0.72] },
+                        if chov { [0.13, 0.105, 0.080, 0.96] } else { [0.056, 0.048, 0.044, 0.94] },
+                        if chov { [0.92, 0.74, 0.38, 0.94] } else { [0.46, 0.38, 0.26, 0.76] },
                         sc,
                     );
                     let av = [cr[0] + 4.0, cr[1] + 4.0, 32.0, 32.0];
                     self.draw_companion_portrait(
                         av,
-                        is_mage,
-                        if chov { [1.06, 1.02, 0.96, 1.0] } else { [0.92, 0.90, 0.88, 0.98] },
+                        kind,
+                        if chov { [1.06, 1.02, 0.96, 1.0] } else { [0.94, 0.92, 0.90, 0.98] },
                         sc,
                     );
                     self.draw_forged_frame(
@@ -517,24 +547,24 @@ impl WgpuRenderer {
                         av[2] + 2.0,
                         av[3] + 2.0,
                         [0.0, 0.0, 0.0, 0.0],
-                        if chov { [0.88, 0.72, 0.38, 0.94] } else { [0.62, 0.50, 0.30, 0.82] },
+                        if chov { [0.92, 0.74, 0.38, 0.96] } else { badge_col },
                         [0.20, 0.16, 0.12, 0.90],
                         false,
                         sc,
                     );
                     self.draw_overlay_text(
-                        0,
+                        1,
                         cr[0] + 43.0,
-                        cr[1] + 8.0,
-                        if chov { [0.98, 0.92, 0.78, 1.0] } else { [0.92, 0.87, 0.76, 1.0] },
+                        cr[1] + 7.0,
+                        if chov { [1.0, 0.94, 0.76, 1.0] } else { [0.94, 0.89, 0.76, 1.0] },
                         sc,
                         title,
                     );
                     self.draw_overlay_text(
-                        0,
+                        3,
                         cr[0] + 43.0,
                         cr[1] + 23.0,
-                        [0.72, 0.68, 0.62, 0.90],
+                        [0.74, 0.68, 0.58, 0.92],
                         sc,
                         role,
                     );
@@ -552,7 +582,7 @@ impl WgpuRenderer {
             );
             self.draw_companion_portrait(
                 r.portrait,
-                data.is_mage(),
+                data.kind,
                 if rallying { [0.46, 0.43, 0.40, 0.92] } else { [1.0, 1.0, 1.0, 1.0] },
                 sc,
             );
@@ -636,7 +666,7 @@ impl WgpuRenderer {
             let phov = Self::point_in_rect(hx, hy, pr);
             self.draw_companion_portrait(
                 pr,
-                is_mage,
+                data.kind,
                 if rallying {
                     [0.45, 0.42, 0.40, 0.92]
                 } else if phov {
@@ -695,23 +725,23 @@ impl WgpuRenderer {
                 ));
             }
 
-            // Header row: Name + Lv + Swap/Collapse tiny buttons
-            let name_y = if is_mage { f[1] + 6.5 } else { f[1] + 8.0 };
+            // Header row: Bold serif Name + Antique-Gold Lv badge + Swap/Collapse tiny buttons
+            let name_y = if is_mage { f[1] + 5.5 } else { f[1] + 7.5 };
             self.draw_overlay_text(
-                0,
+                1,
                 f[0] + 54.0,
                 name_y,
-                [0.96, 0.91, 0.80, 1.0],
+                [0.98, 0.92, 0.78, 1.0],
                 sc,
                 data.short_name(),
             );
-            let name_w = self.measure_ttf_text(0, data.short_name());
+            let name_w = self.measure_ttf_text(1, data.short_name());
             let lv_s = format!("Lv.{}", data.level);
             self.draw_overlay_text(
-                0,
+                3,
                 f[0] + 54.0 + name_w + 6.0,
-                name_y,
-                [0.90, 0.78, 0.48, 0.96],
+                name_y + 1.2,
+                [0.92, 0.78, 0.46, 0.98],
                 sc,
                 &lv_s,
             );
@@ -821,15 +851,27 @@ impl WgpuRenderer {
                     sc,
                 );
                 if Self::point_in_rect(hx, hy, hb) {
-                    let s = if !is_mage {
-                        "Companion Knight - Melee tank (no Mana)".to_string()
+                    let s = if data.kind == COMP_TYPE_SEYAN {
+                        if data.max_shield > 0 && data.shield > 0 {
+                            format!(
+                                "Companion Seyan'Du | HP {}/{} | Shield {}/{}",
+                                data.hp, data.max_hp, data.shield, data.max_shield
+                            )
+                        } else {
+                            format!(
+                                "Companion Seyan'Du | HP {}/{} (Spellblade)",
+                                data.hp, data.max_hp
+                            )
+                        }
+                    } else if !is_mage {
+                        format!("Companion Knight | HP {}/{} (Vanguard)", data.hp, data.max_hp)
                     } else if data.max_shield > 0 && data.shield > 0 {
                         format!(
-                            "Companion Mage - HP {}/{} | Shield {}/{}",
+                            "Companion Mage | HP {}/{} | Shield {}/{}",
                             data.hp, data.max_hp, data.shield, data.max_shield
                         )
                     } else {
-                        format!("Companion Mage - HP {}/{} (Healer)", data.hp, data.max_hp)
+                        format!("Companion Mage | HP {}/{} (Arcanist)", data.hp, data.max_hp)
                     };
                     tip = Some((s, f[0] + f[2] * 0.5, f[1] + f[3] + 6.0));
                 }
@@ -911,15 +953,15 @@ impl WgpuRenderer {
 
                 for (sw, kind) in r.swap_opts {
                     let swh = Self::point_in_rect(hx, hy, sw);
-                    self.draw_ui_box(
+                    self.draw_ornate_frame(
                         [sw[0], sw[1], sw[2], sw[3]],
-                        if swh { [0.14, 0.12, 0.095, 0.96] } else { [0.065, 0.058, 0.058, 0.92] },
-                        if swh { [0.88, 0.70, 0.36, 0.94] } else { [0.44, 0.38, 0.30, 0.74] },
+                        if swh { [0.14, 0.115, 0.088, 0.96] } else { [0.06, 0.052, 0.048, 0.94] },
+                        if swh { [0.90, 0.72, 0.36, 0.95] } else { [0.48, 0.39, 0.28, 0.78] },
                         sc,
                     );
                     self.draw_companion_portrait(
                         [sw[0] + 5.0, sw[1] + 4.0, 18.0, 18.0],
-                        kind == COMP_TYPE_MAGE || kind == COMP_TYPE_SEYAN,
+                        kind,
                         [1.0, 1.0, 1.0, 1.0],
                         sc,
                     );
@@ -929,10 +971,10 @@ impl WgpuRenderer {
                         _ => "Swap to Knight",
                     };
                     self.draw_overlay_text(
-                        0,
+                        1,
                         sw[0] + 30.0,
-                        sw[1] + 8.0,
-                        [0.95, 0.90, 0.78, 1.0],
+                        sw[1] + 7.5,
+                        if swh { [1.0, 0.95, 0.78, 1.0] } else { [0.94, 0.89, 0.76, 1.0] },
                         sc,
                         sw_lbl,
                     );
@@ -983,15 +1025,15 @@ impl WgpuRenderer {
         }
 
         if let Some((txt, anchor_cx, anchor_y)) = tip {
-            let tw = self.measure_ttf_text(0, &txt) + 20.0;
+            let tw = self.measure_ttf_text(0, &txt) + 22.0;
             let tx =
                 (anchor_cx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
             let ty = anchor_y.clamp(8.0, (self.log_h as f32 - 26.0).max(8.0)).floor();
-            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(
-                [tx, ty, tw, 18.0],
-                [0.032, 0.028, 0.030, 0.94],
-                [0.66, 0.54, 0.34, 0.84],
+            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 19.0, [0.0, 0.0, 0.0, 0.52], sc);
+            self.draw_ornate_frame(
+                [tx, ty, tw, 19.0],
+                [0.036, 0.031, 0.028, 0.96],
+                [0.74, 0.60, 0.34, 0.90],
                 sc,
             );
             self.draw_overlay_text_centered(

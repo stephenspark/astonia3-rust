@@ -280,15 +280,15 @@ pub fn set_modifiers(shift: bool, ctrl: bool, alt: bool) {
 }
 
 pub fn shift_down() -> bool {
-    state().lock().map(|st| st.shift).unwrap_or(false)
+    state().lock().map(|st| st.shift).unwrap_or(false) || crate::autotest::force_shift()
 }
 
 pub fn ctrl_down() -> bool {
-    state().lock().map(|st| st.ctrl).unwrap_or(false)
+    state().lock().map(|st| st.ctrl).unwrap_or(false) || crate::autotest::force_ctrl()
 }
 
 pub fn alt_down() -> bool {
-    state().lock().map(|st| st.alt).unwrap_or(false)
+    state().lock().map(|st| st.alt).unwrap_or(false) || crate::autotest::force_alt()
 }
 
 pub fn set_focused(focused: bool) {

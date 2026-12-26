@@ -386,19 +386,19 @@ pub fn get_sink(mn: i32, cmap: *const CMap) -> i32 {
         let mut tot = 0i32;
         let mut mn2: Option<usize> = None;
 
-        if x > 0 && y == 0 && xp < MAPDX - 1 {
+        if x > 0 && y == 0 && xp < MAPDX - 1 && yp > 0 {
             tot = 40;
             mn2 = Some(idx - MAPDX + 1);
         }
-        if x < 0 && y == 0 && xp > 0 {
+        if x < 0 && y == 0 && xp > 0 && yp < MAPDY - 1 {
             tot = 40;
             mn2 = Some(idx + MAPDX - 1);
         }
-        if x == 0 && y > 0 && yp < MAPDY - 1 {
+        if x == 0 && y > 0 && xp < MAPDX - 1 && yp < MAPDY - 1 {
             tot = 20;
             mn2 = Some(idx + MAPDX + 1);
         }
-        if x == 0 && y < 0 && yp > 0 {
+        if x == 0 && y < 0 && xp > 0 && yp > 0 {
             tot = 20;
             mn2 = Some(idx - MAPDX - 1);
         }
@@ -434,6 +434,9 @@ pub fn display_pents() {
     const DD_SMALL: i32 = 8;
     const DD_FRAME: i32 = 16;
     unsafe {
+        let v = crate::display::window::view();
+        let px = v.XRES - v.x_offset - 196;
+        let py = -v.y_offset + 196;
         WORLD.with_borrow(|w| {
             for (n, row) in w.pent_str.iter().enumerate() {
                 let col = match row[0] {
@@ -444,8 +447,8 @@ pub fn display_pents() {
                     _ => continue,
                 };
                 dd_drawtext(
-                    600,
-                    350 + (n as i32) * 10,
+                    px,
+                    py + (n as i32) * 11,
                     col,
                     DD_SMALL | DD_FRAME,
                     row.as_ptr().add(1) as *const c_char,

@@ -76,7 +76,7 @@ impl RenderConfig {
             shader_mode: 2,
             zoom: 0.75,
             underwater_flag: 0,
-            action_keys: 0,
+            action_keys: 1,
             highlight_all: 0,
             drawer_mode: 0,
             chat_focused: 0,
@@ -103,10 +103,10 @@ pub fn with_render_cfg<R>(f: impl FnOnce(&mut RenderConfig) -> R) -> R {
     RENDER_CFG.with_borrow_mut(f)
 }
 
-static RENDERER: OnceLock<Mutex<Option<WgpuRenderer>>> = OnceLock::new();
+static RENDERER: OnceLock<Mutex<Option<Box<WgpuRenderer>>>> = OnceLock::new();
 static LOGIN: OnceLock<Mutex<LoginState>> = OnceLock::new();
 
-fn ren_cell() -> &'static Mutex<Option<WgpuRenderer>> {
+fn ren_cell() -> &'static Mutex<Option<Box<WgpuRenderer>>> {
     RENDERER.get_or_init(|| Mutex::new(None))
 }
 
@@ -153,7 +153,7 @@ pub fn hd_init_window(
                 r.adapter_name, r.backend_name, w, h
             );
             if let Ok(mut guard) = ren_cell().lock() {
-                *guard = Some(r);
+                *guard = Some(Box::new(r));
             }
             0
         }
@@ -679,6 +679,14 @@ pub fn hd_set_armed_spell(op: Option<u8>) {
     }
 }
 
+pub fn hd_set_player_cast(cast: Option<renderer::PlayerCastState>) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_player_cast(cast);
+        }
+    }
+}
+
 pub fn hd_spell_bar_rclick(lx: i32, ly: i32) -> bool {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
@@ -866,6 +874,14 @@ pub fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
     0
 }
 
+pub fn hd_reset_session() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(ren) = guard.as_mut() {
+            ren.reset_session();
+        }
+    }
+}
+
 pub fn hd_adjust_zoom(delta: f32) {
     with_render_cfg(|c| {
         c.zoom = (c.zoom + delta).clamp(0.75, 2.0);
@@ -950,6 +966,7 @@ pub unsafe fn hd_draw_sprite(
     clipey: i32,
     _scr2rgb_lut: *const u16,
     rgbfx_freeze_lut: *const *const u16,
+    shade: crate::upscale::SpriteShade,
 ) {
     if sidx < 0 {
         return;
@@ -979,6 +996,7 @@ pub unsafe fn hd_draw_sprite(
                     clipex,
                     clipey,
                     rgbfx_freeze_lut,
+                    shade,
                 );
             }
         }
@@ -1160,6 +1178,14 @@ pub unsafe fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_mut() {
             ren.spawn_popup(&s, r, g, b, scrx, scry);
+        }
+    }
+}
+
+pub fn hd_push_speech_bubble(speaker: &str, text: &str) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(ren) = guard.as_mut() {
+            ren.push_speech_bubble(speaker, text);
         }
     }
 }
@@ -1474,6 +1500,57 @@ pub fn hd_draw_item_tooltip(data: &gui::tooltip::ItemTooltipData, anchor_x: f32,
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             unsafe { r.draw_item_tooltip(data, anchor_x, anchor_y) };
+        }
+    }
+}
+
+pub fn hd_set_disconnect_overlay(is_kicked: bool, reason: &str) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_disconnect_overlay(Some((is_kicked, reason.to_string())));
+        }
+    }
+}
+
+pub fn hd_clear_disconnect_overlay() {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.set_disconnect_overlay(None);
+        }
+    }
+}
+
+pub fn hd_apply_modern_settings(s: &util::ModernSettings) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.tuning.show_minimap = s.show_minimap;
+            r.tuning.rtgi_enabled = s.rtgi_enabled;
+            r.tuning.sun_shadows = s.sun_shadows;
+            r.tuning.water_fx = s.water_fx;
+            r.tuning.shadows_enabled = s.shadows_enabled;
+            r.tuning.hdr_output = s.hdr_output;
+            r.tuning.weather_mode = s.weather_mode;
+            r.tuning.dof_strength = s.dof_strength;
+            r.tuning.bloom_intensity = s.bloom_intensity;
+            r.tuning.cas_sharpness = s.cas_sharpness;
+            r.apply_hdr_swapchain();
+        }
+    }
+}
+
+pub fn hd_collect_modern_settings(s: &mut util::ModernSettings) {
+    if let Ok(guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_ref() {
+            s.show_minimap = r.tuning.show_minimap;
+            s.rtgi_enabled = r.tuning.rtgi_enabled;
+            s.sun_shadows = r.tuning.sun_shadows;
+            s.water_fx = r.tuning.water_fx;
+            s.shadows_enabled = r.tuning.shadows_enabled;
+            s.hdr_output = r.tuning.hdr_output;
+            s.weather_mode = r.tuning.weather_mode;
+            s.dof_strength = r.tuning.dof_strength;
+            s.bloom_intensity = r.tuning.bloom_intensity;
+            s.cas_sharpness = r.tuning.cas_sharpness;
         }
     }
 }

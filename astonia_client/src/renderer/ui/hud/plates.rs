@@ -1,8 +1,11 @@
-//! World unit plates, nameplates, and target frame rendering.
+//! World unit plates, medieval serif floating nameplates, and world labels.
 
 use super::*;
 
 impl WgpuRenderer {
+    /// Returns `(show_name, show_banner, show_hp, show_mana, show_cast)`.
+    /// Idle friendly town NPCs show clean dark-outlined medieval serif names without bar clutter;
+    /// hostile foes, companions, damaged/shielded units, hovered, and Tab-locked units reveal full context.
     pub(in crate::renderer) fn unit_plate_visibility(
         p: &WorldUnitPlate,
     ) -> (bool, bool, bool, bool, bool) {
@@ -11,13 +14,20 @@ impl WgpuRenderer {
         let casting = p.cast_pct > 0.01;
         let mana_low = p.mana_pct > 0.01 && p.mana_pct < 0.99;
         let active_focus = p.is_locked || p.is_hovered || p.highlight_all;
-        let show_hp = p.hp_pct > 0.01 && (!p.is_self || damaged || has_shield || active_focus);
+        let show_hp = p.hp_pct > 0.01
+            && if p.is_self {
+                damaged || has_shield || active_focus
+            } else if p.is_friendly && !p.is_companion {
+                damaged || has_shield || casting || active_focus
+            } else {
+                true
+            };
         let show_mana = p.mana_pct > 0.01 && (mana_low || (active_focus && !p.is_self));
         let show_cast = casting;
-        let show_pill_bg = damaged || has_shield || casting || active_focus;
+        let show_banner = damaged || has_shield || casting || active_focus;
         let show_name =
             if p.is_self { damaged || has_shield || casting || p.highlight_all } else { true };
-        (show_name, show_pill_bg, show_hp || has_shield, show_mana, show_cast)
+        (show_name, show_banner, show_hp || has_shield, show_mana, show_cast)
     }
 
     pub(in crate::renderer) unsafe fn render_world_unit_plates(
@@ -30,9 +40,12 @@ impl WgpuRenderer {
             return placed;
         }
         let plates = std::mem::take(&mut self.world_unit_plates);
+        let now_ms = crate::util::ticks_ms();
+        self.speech_bubbles.retain(|b| now_ms.wrapping_sub(b.start_ms) < b.dur_ms);
+        let active_bubbles = self.speech_bubbles.clone();
         let t = self.start_time.elapsed().as_secs_f32();
         let z = crate::render_cfg().zoom;
-        let bar_w = (46.0 * (0.85 + 0.15 * z)).clamp(38.0, 56.0).round();
+        let bar_w = (50.0 * (0.86 + 0.14 * z)).clamp(44.0, 60.0).round();
         let show_bars_cfg = self.tuning.native_unit_bars;
 
         // Priority: TargetLock (0) > Self (1) > Hostile (2) > Companion (3) > Hovered (4) > NPC (5),
@@ -61,7 +74,7 @@ impl WgpuRenderer {
 
         for idx in order {
             let p = &plates[idx];
-            let (show_name, show_pill_bg, mut show_hp, mut show_mana, mut show_cast) =
+            let (show_name, _show_banner, mut show_hp, mut show_mana, mut show_cast) =
                 Self::unit_plate_visibility(p);
             if !show_bars_cfg {
                 show_hp = false;
@@ -73,40 +86,52 @@ impl WgpuRenderer {
             }
 
             let name_txt = p.name.as_str();
-            let lv_txt = if p.level > 0 { format!("Lv.{}", p.level) } else { String::new() };
+            let show_crest = p.level > 0 && show_hp && !p.is_self;
+            let crest_w = if show_crest {
+                if p.level >= 100 {
+                    19.0
+                } else if p.level >= 10 {
+                    15.0
+                } else {
+                    12.0
+                }
+            } else {
+                0.0
+            };
             let name_w = if show_name { self.measure_ttf_text(1, name_txt) } else { 0.0 };
             let pk_w = if show_name && !p.pk_sign.is_empty() {
                 self.measure_ttf_text(3, &p.pk_sign) + 3.0
             } else {
                 0.0
             };
-            let lv_w = if show_name && !lv_txt.is_empty() {
-                self.measure_ttf_text(3, &lv_txt) + 5.0
+            let title_w = if show_name {
+                (name_w + pk_w + if p.is_locked { 18.0 } else { 8.0 }).clamp(36.0, 186.0)
             } else {
                 0.0
             };
-            let pill_w =
-                if show_name { (name_w + pk_w + lv_w + 12.0).clamp(40.0, 176.0) } else { 0.0 };
-            let pill_h = if show_name { 14.0 } else { 0.0 };
+            let title_h = if show_name { 14.0 } else { 0.0 };
+            let bar_total_w =
+                if show_hp || show_mana || show_cast { bar_w + crest_w + 4.0 } else { 0.0 };
 
             let mut stack_h = 0.0f32;
             if show_cast {
-                stack_h += 4.0;
+                stack_h += 4.5;
             }
             if show_mana {
                 stack_h += 3.5;
             }
             if show_hp {
-                stack_h += 6.0;
+                stack_h += 8.0;
             }
             if show_name {
                 if stack_h > 0.0 {
                     stack_h += 2.0;
+                } else {
+                    stack_h += 2.0; // subtle filigree underline clearance
                 }
-                stack_h += pill_h;
+                stack_h += title_h;
             }
-            let total_w =
-                pill_w.max(if show_hp || show_mana || show_cast { bar_w + 2.0 } else { 0.0 });
+            let total_w = title_w.max(bar_total_w);
             let px =
                 (p.lx - total_w * 0.5).clamp(4.0, (self.log_w as f32 - total_w - 4.0).max(4.0));
             let mut base_y =
@@ -125,57 +150,57 @@ impl WgpuRenderer {
                 }
                 base_y = (base_y - (stack_h + 3.0)).max(stack_h + 4.0);
             }
-            placed.push([px, base_y - stack_h, total_w, stack_h]);
+            let plate_top_y = base_y - stack_h;
+            placed.push([px, plate_top_y, total_w, stack_h]);
 
-            let center_x = px + total_w * 0.5;
-            let bx = center_x - bar_w * 0.5;
+            let center_x = (px + total_w * 0.5).floor();
+            let bar_group_x = (center_x - (bar_w + crest_w) * 0.5).floor();
+            let bx = bar_group_x + crest_w;
             let mut cy = base_y;
 
-            // Optional caret for Tab-locked target
+            // Gilded downward chevron caret for Tab-locked target
             if p.is_locked {
+                let pulse = 0.80 + 0.20 * (t * 5.0).sin();
+                let gcol = [1.0, 0.84 * pulse + 0.12, 0.34, 0.98];
                 self.draw_hud_fill(
-                    center_x - 3.0,
+                    center_x - 4.0,
                     cy + 1.0,
-                    6.0,
+                    8.0,
                     1.5,
-                    [0.98, 0.80, 0.30, 0.96],
+                    [0.02, 0.015, 0.01, 0.85],
                     sc,
                 );
-                self.draw_hud_fill(
-                    center_x - 1.5,
-                    cy + 2.5,
-                    3.0,
-                    1.5,
-                    [0.98, 0.80, 0.30, 0.96],
-                    sc,
-                );
+                self.draw_hud_fill(center_x - 3.5, cy + 1.0, 7.0, 1.2, gcol, sc);
+                self.draw_hud_fill(center_x - 2.0, cy + 2.2, 4.0, 1.2, gcol, sc);
+                self.draw_hud_fill(center_x - 0.75, cy + 3.4, 1.5, 1.2, gcol, sc);
             }
 
-            // 1. Cast bar (bottom-most, only while casting)
+            // 1. World Cast bar (bottom-most, only while unit is casting)
             if show_cast {
-                cy -= 3.0;
+                cy -= 3.5;
                 self.draw_hud_fill(
                     bx - 1.0,
                     cy - 1.0,
                     bar_w + 2.0,
                     5.0,
-                    [0.03, 0.026, 0.028, 0.90],
+                    [0.03, 0.024, 0.020, 0.94],
                     sc,
                 );
-                self.draw_hud_fill(bx, cy, bar_w, 3.0, [0.08, 0.06, 0.04, 0.90], sc);
-                let fw = (bar_w * p.cast_pct.clamp(0.0, 1.0)).max(1.0);
-                self.draw_hud_fill(bx, cy, fw, 3.0, [0.96, 0.58, 0.16, 0.96], sc);
+                self.draw_hud_fill(bx, cy, bar_w, 3.0, [0.09, 0.06, 0.03, 0.92], sc);
+                let fw = (bar_w * p.cast_pct.clamp(0.0, 1.0)).max(1.5);
+                self.draw_hud_fill(bx, cy, fw, 3.0, [0.94, 0.56, 0.14, 0.98], sc);
+                self.draw_hud_fill(bx, cy, fw, 1.0, [1.0, 0.86, 0.46, 0.80], sc);
                 self.draw_hud_fill(
                     (bx + fw - 2.0).max(bx),
                     cy,
                     2.0,
                     3.0,
-                    [1.0, 0.90, 0.56, 1.0],
+                    [1.0, 0.96, 0.72, 1.0],
                     sc,
                 );
                 cy -= 1.0;
             }
-            // 2. Mana bar (sapphire)
+            // 2. Sapphire Mana bar
             if show_mana {
                 cy -= 2.5;
                 self.draw_hud_fill(
@@ -183,93 +208,303 @@ impl WgpuRenderer {
                     cy - 1.0,
                     bar_w + 2.0,
                     4.5,
-                    [0.03, 0.026, 0.032, 0.90],
+                    [0.03, 0.028, 0.036, 0.92],
                     sc,
                 );
-                self.draw_hud_fill(bx, cy, bar_w, 2.5, [0.04, 0.06, 0.12, 0.88], sc);
+                self.draw_hud_fill(bx, cy, bar_w, 2.5, [0.035, 0.055, 0.11, 0.92], sc);
                 let fw = (bar_w * p.mana_pct.clamp(0.0, 1.0)).max(1.0);
-                self.draw_hud_fill(bx, cy, fw, 2.5, [0.20, 0.54, 0.96, 0.96], sc);
+                self.draw_hud_fill(bx, cy, fw, 2.5, [0.18, 0.52, 0.94, 0.96], sc);
+                self.draw_hud_fill(bx, cy, fw, 0.8, [0.58, 0.84, 1.0, 0.55], sc);
                 cy -= 1.0;
             }
-            // 3. HP bar + integrated crystalline ice-violet Shield overlay (distinct from amber HP!)
+            // 3. Forged Hammered-Iron & Tarnished-Bronze HP Bar + Integrated Left Level Crest
             if show_hp {
-                cy -= 5.0;
-                let border_col = if p.shield_pct > 0.01 {
-                    [0.52, 0.72, 0.96, 0.96]
+                cy -= 6.0;
+                let bar_h = 5.0f32;
+                let rim_col = if p.is_locked {
+                    [0.94, 0.76, 0.34, 0.96]
+                } else if p.shield_pct > 0.01 {
+                    [0.52, 0.76, 0.98, 0.96]
+                } else if !p.is_friendly && !p.is_self {
+                    [0.54, 0.34, 0.24, 0.90]
                 } else {
-                    [0.03, 0.026, 0.028, 0.92]
+                    [0.54, 0.45, 0.30, 0.88]
                 };
-                self.draw_hud_fill(bx - 1.0, cy, bar_w + 2.0, 7.0, [0.0, 0.0, 0.0, 0.42], sc);
-                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 7.0, border_col, sc);
-                self.draw_hud_fill(bx, cy, bar_w, 5.0, [0.06, 0.04, 0.04, 0.92], sc);
+
+                // Grounding shadow
+                self.draw_hud_fill(
+                    bar_group_x - 1.0,
+                    cy + 1.0,
+                    bar_w + crest_w + 3.0,
+                    bar_h + 2.5,
+                    [0.0, 0.0, 0.0, 0.50],
+                    sc,
+                );
+                // Hammered dark-iron outer frame
+                self.draw_hud_fill(
+                    bx - 1.5,
+                    cy - 1.5,
+                    bar_w + 3.0,
+                    bar_h + 3.0,
+                    [0.045, 0.038, 0.034, 0.96],
+                    sc,
+                );
+                // Tarnished bronze inner top/bottom bevel lines
+                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 1.0, rim_col, sc);
+                self.draw_hud_fill(
+                    bx - 1.0,
+                    cy + bar_h,
+                    bar_w + 2.0,
+                    1.0,
+                    [rim_col[0] * 0.55, rim_col[1] * 0.55, rim_col[2] * 0.55, 0.82],
+                    sc,
+                );
+                // Flanged iron end-cap rivet on right edge (and left edge when no level crest)
+                self.draw_hud_fill(bx + bar_w, cy - 1.5, 2.0, bar_h + 3.0, rim_col, sc);
+                if !show_crest {
+                    self.draw_hud_fill(bx - 2.0, cy - 1.5, 2.0, bar_h + 3.0, rim_col, sc);
+                }
+                // Recessed obsidian trough
+                self.draw_hud_fill(bx, cy, bar_w, bar_h, [0.055, 0.032, 0.030, 0.95], sc);
+
                 if p.hp_pct > 0.01 {
                     let hp_col = if !p.is_friendly && !p.is_self {
-                        [0.86, 0.20, 0.22, 0.96]
+                        [0.80, 0.16, 0.18, 0.98]
                     } else if p.hp_pct > 0.55 {
-                        [0.24, 0.78, 0.36, 0.96]
+                        [0.24, 0.72, 0.34, 0.98]
                     } else if p.hp_pct > 0.25 {
-                        [0.94, 0.70, 0.18, 0.96]
+                        [0.90, 0.64, 0.16, 0.98]
                     } else {
                         let pulse =
                             if p.hp_pct < 0.20 { 0.80 + 0.20 * (t * 6.0).sin() } else { 1.0 };
-                        [0.92 * pulse, 0.22, 0.20, 0.98]
+                        [0.90 * pulse, 0.20, 0.18, 0.98]
                     };
-                    let fw = (bar_w * p.hp_pct.clamp(0.0, 1.0)).max(1.0);
-                    self.draw_hud_fill(bx, cy, fw, 5.0, hp_col, sc);
-                    self.draw_hud_fill(bx, cy, fw, 1.0, [1.0, 1.0, 1.0, 0.20], sc);
-                    self.draw_hud_fill(bx, cy + 4.0, fw, 1.0, [0.0, 0.0, 0.0, 0.28], sc);
+                    let fw = (bar_w * p.hp_pct.clamp(0.0, 1.0)).max(1.5);
+                    let deep = [hp_col[0] * 0.55, hp_col[1] * 0.55, hp_col[2] * 0.55, 0.98];
+                    self.draw_hud_fill(bx, cy, fw, bar_h, deep, sc);
+                    self.draw_hud_fill(bx, cy, fw, bar_h * 0.66, hp_col, sc);
+                    self.draw_hud_fill(bx, cy, fw, 1.0, [1.0, 0.96, 0.90, 0.28], sc);
+                    // Subtle engraved quarter ticks on the HP bar
+                    for q in [0.25f32, 0.50, 0.75] {
+                        let tx = (bx + bar_w * q).floor();
+                        self.draw_hud_fill(
+                            tx,
+                            cy + 1.0,
+                            1.0,
+                            bar_h - 1.0,
+                            [0.0, 0.0, 0.0, 0.22],
+                            sc,
+                        );
+                    }
                 }
                 if p.shield_pct > 0.01 {
                     let sw = (bar_w * p.shield_pct.clamp(0.0, 1.0)).max(2.0);
-                    self.draw_hud_fill(bx, cy, sw, 2.0, [0.68, 0.86, 1.0, 0.94], sc);
-                    self.draw_hud_fill(bx, cy, sw, 1.0, [0.92, 0.97, 1.0, 1.0], sc);
+                    self.draw_hud_fill(bx, cy, sw, 2.0, [0.64, 0.84, 1.0, 0.95], sc);
+                    self.draw_hud_fill(bx, cy, sw, 0.9, [0.94, 0.98, 1.0, 1.0], sc);
                 }
-                cy -= 2.0;
+
+                // Integrated beveled dark-iron & bronze Level Crest docked left of the HP bar
+                if show_crest {
+                    let cr_x = bar_group_x - 1.0;
+                    let cr_y = cy - 3.0;
+                    let cr_w = crest_w + 1.0;
+                    let cr_h = 11.0;
+                    self.draw_ui_box(
+                        [cr_x, cr_y, cr_w, cr_h],
+                        [0.055, 0.045, 0.038, 0.98],
+                        rim_col,
+                        sc,
+                    );
+                    let lv_num = format!("{}", p.level);
+                    let lv_col = if p.is_locked {
+                        [1.0, 0.92, 0.60, 1.0]
+                    } else if !p.is_friendly {
+                        [0.98, 0.80, 0.52, 1.0]
+                    } else {
+                        [0.92, 0.82, 0.56, 0.98]
+                    };
+                    self.draw_overlay_text_centered(
+                        3,
+                        cr_x + cr_w * 0.5 + 0.5,
+                        cr_y + 1.2,
+                        lv_col,
+                        sc,
+                        &lv_num,
+                    );
+                }
+                cy -= 2.5;
             }
-            // 4. Name plate (TrueType + Arabic Lv.X + optional PK tag)
+
+            // 4. Floating Medieval Serif Name (dark-ink outlined, zero clunky opaque rectangles!)
             if show_name {
-                let ny = cy - pill_h;
-                let nx = center_x - pill_w * 0.5;
+                let ny = cy - title_h;
                 let (name_col, accent) = if p.is_locked {
-                    let pulse = 0.78 + 0.22 * (t * 4.8).sin();
-                    ([1.0, 0.94, 0.72, 1.0], [0.98, 0.80 * pulse, 0.30, 0.96])
+                    let pulse = 0.82 + 0.18 * (t * 4.8).sin();
+                    ([1.0, 0.93, 0.70, 1.0], [0.98, 0.80 * pulse, 0.30, 0.96])
                 } else if p.is_self {
-                    ([0.96, 0.93, 0.86, 1.0], [0.76, 0.62, 0.34, 0.78])
+                    ([0.96, 0.93, 0.85, 1.0], [0.78, 0.64, 0.36, 0.84])
                 } else if p.is_companion {
-                    ([0.86, 0.95, 1.0, 1.0], [0.42, 0.78, 0.92, 0.84])
+                    ([0.84, 0.94, 0.99, 1.0], [0.46, 0.78, 0.92, 0.88])
                 } else if !p.is_friendly {
-                    ([0.98, 0.80, 0.78, 1.0], [0.88, 0.30, 0.28, 0.86])
+                    ([0.98, 0.82, 0.78, 1.0], [0.84, 0.30, 0.26, 0.88])
+                } else if p.is_hovered {
+                    ([0.98, 0.95, 0.86, 1.0], [0.78, 0.68, 0.44, 0.85])
                 } else {
-                    ([0.88, 0.94, 0.98, 0.96], [0.42, 0.76, 0.90, 0.72])
+                    ([0.91, 0.89, 0.83, 0.96], [0.64, 0.55, 0.38, 0.58])
                 };
-                if show_pill_bg {
-                    let bg_a = if p.is_locked { 0.88 } else { 0.76 };
-                    self.draw_hud_fill(nx, ny + 1.0, pill_w, pill_h, [0.0, 0.0, 0.0, 0.36], sc);
-                    self.draw_hud_fill(nx, ny, pill_w, pill_h, [0.028, 0.026, 0.030, bg_a], sc);
-                    self.draw_hud_fill(nx + 2.0, ny + pill_h - 1.0, pill_w - 4.0, 1.0, accent, sc);
-                    if p.is_locked {
-                        self.draw_hud_fill(nx + 2.0, ny, pill_w - 4.0, 1.0, accent, sc);
-                    }
+
+                if p.is_locked {
+                    // Tapered smoked-obsidian filigree banner exclusively for the locked target
+                    let bw = title_w;
+                    let nx = center_x - bw * 0.5;
+                    self.draw_hud_fill(
+                        nx + 4.0,
+                        ny,
+                        bw - 8.0,
+                        title_h,
+                        [0.025, 0.020, 0.018, 0.76],
+                        sc,
+                    );
+                    self.draw_hud_fill(
+                        nx + 1.0,
+                        ny + 2.0,
+                        3.0,
+                        title_h - 4.0,
+                        [0.025, 0.020, 0.018, 0.50],
+                        sc,
+                    );
+                    self.draw_hud_fill(
+                        nx + bw - 4.0,
+                        ny + 2.0,
+                        3.0,
+                        title_h - 4.0,
+                        [0.025, 0.020, 0.018, 0.50],
+                        sc,
+                    );
+                    self.draw_hud_fill(nx + 6.0, ny, bw - 12.0, 1.0, accent, sc);
+                    self.draw_hud_fill(nx + 6.0, ny + title_h - 1.0, bw - 12.0, 1.0, accent, sc);
+                    // Small antique-gold diamond flourishes flanking the locked name
+                    self.draw_hud_fill(nx + 3.0, ny + title_h * 0.5 - 1.5, 3.0, 3.0, accent, sc);
+                    self.draw_hud_fill(
+                        nx + bw - 6.0,
+                        ny + title_h * 0.5 - 1.5,
+                        3.0,
+                        3.0,
+                        accent,
+                        sc,
+                    );
+                } else if !show_hp {
+                    // Whisper-thin antique-bronze filigree rule under idle friendly town NPCs
+                    let fw = (name_w * 0.55).clamp(14.0, 36.0);
+                    let fx = (center_x - fw * 0.5).floor();
+                    self.draw_hud_fill(fx, ny + title_h - 1.0, fw, 1.0, accent, sc);
+                    self.draw_hud_fill(
+                        center_x - 1.0,
+                        ny + title_h - 1.5,
+                        2.0,
+                        2.0,
+                        [0.84, 0.72, 0.44, 0.78],
+                        sc,
+                    );
                 }
-                let tx = nx + 6.0;
-                self.draw_overlay_text(1, tx, ny + 2.0, name_col, sc, name_txt);
+
+                let text_total_w = name_w + pk_w;
+                let tx = (center_x - text_total_w * 0.5).floor();
+                self.draw_outlined_text(1, tx, ny + 1.5, name_col, sc, name_txt);
                 if !p.pk_sign.is_empty() {
                     let pk_col = if p.pk_sign.contains('*') {
                         [0.98, 0.34, 0.32, 1.0]
                     } else {
                         [0.96, 0.82, 0.38, 1.0]
                     };
-                    self.draw_overlay_text(3, tx + name_w + 3.0, ny + 3.0, pk_col, sc, &p.pk_sign);
+                    self.draw_outlined_text(3, tx + name_w + 3.0, ny + 2.5, pk_col, sc, &p.pk_sign);
                 }
-                if !lv_txt.is_empty() && (show_pill_bg || p.is_companion || !p.is_friendly) {
-                    self.draw_overlay_text(
-                        3,
-                        tx + name_w + pk_w + 5.0,
-                        ny + 3.0,
-                        [0.86, 0.73, 0.44, 0.96],
+            }
+
+            // 5. Overhead Medieval Dialogue Plaque (companions & NPCs speaking in world)
+            if let Some(bubble) =
+                active_bubbles.iter().find(|b| b.speaker.eq_ignore_ascii_case(name_txt))
+            {
+                let elapsed = now_ms.wrapping_sub(bubble.start_ms) as f32;
+                let dur = bubble.dur_ms.max(1) as f32;
+                let fade_in = (elapsed / 180.0).clamp(0.0, 1.0);
+                let fade_out = ((dur - elapsed) / 650.0).clamp(0.0, 1.0);
+                let alpha = (fade_in * fade_out).clamp(0.0, 1.0);
+                if alpha > 0.03 {
+                    let max_line_w = 156.0f32;
+                    let mut lines = self.wrap_ttf_lines(0, &bubble.text, max_line_w);
+                    if lines.len() > 3 {
+                        lines.truncate(3);
+                        if let Some(last) = lines.last_mut() {
+                            if last.len() > 3 {
+                                last.truncate(last.len().saturating_sub(2));
+                            }
+                            last.push_str("..");
+                        }
+                    }
+                    let text_w =
+                        lines.iter().map(|l| self.measure_ttf_text(0, l)).fold(0.0f32, f32::max);
+                    let bw = (text_w + 18.0).clamp(56.0, max_line_w + 18.0).floor();
+                    let line_h = 12.5f32;
+                    let bh = (lines.len().max(1) as f32 * line_h + 10.0).floor();
+                    let bx = (center_x - bw * 0.5)
+                        .clamp(6.0, (self.log_w as f32 - bw - 6.0).max(6.0))
+                        .floor();
+                    let mut by = (plate_top_y - bh - 7.0)
+                        .clamp(42.0, (self.log_h as f32 - bh - 12.0).max(42.0))
+                        .floor();
+                    for _ in 0..4 {
+                        let hit = placed.iter().any(|r| {
+                            bx < r[0] + r[2] + 3.0
+                                && bx + bw + 3.0 > r[0]
+                                && by < r[1] + r[3] + 3.0
+                                && by + bh + 3.0 > r[1]
+                        });
+                        if !hit {
+                            break;
+                        }
+                        by = (by - (bh + 4.0)).max(42.0);
+                    }
+                    placed.push([bx, by, bw, bh + 4.0]);
+
+                    let border_col = if p.is_companion {
+                        [0.64, 0.80, 0.90, 0.88 * alpha]
+                    } else if !p.is_friendly {
+                        [0.86, 0.36, 0.30, 0.88 * alpha]
+                    } else {
+                        [0.74, 0.60, 0.34, 0.86 * alpha]
+                    };
+                    let text_col = if p.is_companion {
+                        [0.95, 0.92, 0.82, alpha]
+                    } else {
+                        [0.92, 0.89, 0.80, alpha]
+                    };
+
+                    // Smoked-obsidian parchment dialogue plaque + subtle bronze/cerulean bezel
+                    self.draw_ornate_frame(
+                        [bx, by, bw, bh],
+                        [0.042, 0.035, 0.029, 0.92 * alpha],
+                        border_col,
                         sc,
-                        &lv_txt,
                     );
+                    // Crisp downward speech pointer anchored toward speaker's head
+                    let tail_x = center_x.clamp(bx + 10.0, bx + bw - 10.0).floor();
+                    self.draw_hud_fill(
+                        tail_x - 3.0,
+                        by + bh - 1.0,
+                        6.0,
+                        2.0,
+                        [0.042, 0.035, 0.029, 0.92 * alpha],
+                        sc,
+                    );
+                    self.draw_hud_fill(tail_x - 2.5, by + bh, 5.0, 1.5, border_col, sc);
+                    self.draw_hud_fill(tail_x - 1.5, by + bh + 1.5, 3.0, 1.5, border_col, sc);
+                    self.draw_hud_fill(tail_x - 0.5, by + bh + 3.0, 1.0, 1.2, border_col, sc);
+
+                    for (li, line) in lines.iter().enumerate() {
+                        let ly = by + 5.0 + li as f32 * line_h;
+                        self.draw_overlay_text_centered(0, bx + bw * 0.5, ly, text_col, sc, line);
+                    }
                 }
             }
         }
@@ -292,36 +527,39 @@ impl WgpuRenderer {
         for idx in order {
             let lbl = &labels[idx];
             let (bg, accent, name_col) = match lbl.kind {
-                1 => ([0.04, 0.035, 0.02, 0.80], [0.92, 0.74, 0.28, 0.85], [0.98, 0.88, 0.56, 1.0]), // Loot
+                1 => {
+                    ([0.045, 0.036, 0.022, 0.90], [0.88, 0.70, 0.30, 0.90], [0.98, 0.88, 0.56, 1.0])
+                } // Loot
                 2 => {
-                    ([0.05, 0.022, 0.026, 0.78], [0.88, 0.30, 0.28, 0.82], [0.98, 0.78, 0.76, 1.0])
+                    ([0.055, 0.024, 0.024, 0.88], [0.84, 0.30, 0.26, 0.88], [0.98, 0.80, 0.76, 1.0])
                 } // Enemy
                 3 => {
-                    ([0.024, 0.036, 0.046, 0.78], [0.42, 0.78, 0.92, 0.78], [0.88, 0.95, 0.98, 1.0])
+                    ([0.028, 0.036, 0.042, 0.88], [0.48, 0.76, 0.88, 0.82], [0.90, 0.95, 0.98, 1.0])
                 } // NPC
                 4 => {
-                    ([0.024, 0.042, 0.032, 0.78], [0.36, 0.82, 0.54, 0.78], [0.84, 0.96, 0.88, 1.0])
+                    ([0.026, 0.042, 0.030, 0.88], [0.42, 0.78, 0.50, 0.82], [0.86, 0.96, 0.88, 1.0])
                 } // Use
                 _ => {
-                    let pulse = 0.78 + 0.22 * (t * 4.8).sin();
+                    let pulse = 0.80 + 0.20 * (t * 4.8).sin();
                     (
-                        [0.06, 0.045, 0.02, 0.88],
+                        [0.06, 0.045, 0.022, 0.92],
                         [0.98, 0.80 * pulse, 0.30, 0.96],
                         [1.0, 0.94, 0.72, 1.0],
                     )
                 }
             };
             let bob = if lbl.kind == 5 { (t * 4.6).sin() * 1.8 } else { 0.0 };
-            // Split optional "  Lv.X" suffix so the level renders in subtle antique gold
+            // Split optional "  Lv.X" suffix so the level renders in antique gold
             let (base_name, lv_part) = if let Some(pos) = lbl.text.find("  Lv.") {
                 (&lbl.text[..pos], Some(&lbl.text[pos + 2..]))
             } else {
                 (lbl.text.as_str(), None)
             };
-            let base_w = self.measure_ttf_text(0, base_name);
-            let lv_w = lv_part.map(|s| self.measure_ttf_text(0, s) + 6.0).unwrap_or(0.0);
-            let w = (base_w + lv_w + 14.0).clamp(32.0, 196.0);
-            let h = 15.0;
+            let font_idx = if lbl.kind == 5 { 1 } else { 0 };
+            let base_w = self.measure_ttf_text(font_idx, base_name);
+            let lv_w = lv_part.map(|s| self.measure_ttf_text(3, s) + 6.0).unwrap_or(0.0);
+            let w = (base_w + lv_w + 16.0).clamp(36.0, 204.0);
+            let h = 16.0;
             let x = (lbl.lx - w * 0.5).clamp(4.0, (self.log_w as f32 - w - 4.0).max(4.0));
             let mut y = (lbl.ly - h + bob).clamp(4.0, (self.log_h as f32 - h - 4.0).max(4.0));
             for _ in 0..5 {
@@ -337,20 +575,28 @@ impl WgpuRenderer {
                 y = (y - (h + 3.0)).max(4.0);
             }
             placed.push([x, y, w, h]);
-            // Minimalist borderless obsidian nameplate with a single crisp bottom accent hairline
-            self.draw_hud_fill(x, y + 1.0, w, h, [0.0, 0.0, 0.0, 0.36], sc);
-            self.draw_hud_fill(x, y, w, h, bg, sc);
+            // Medieval wrought-iron & tarnished-bronze plaque with tiny corner rivets
+            self.draw_hud_fill(x + 1.0, y + 2.0, w, h, [0.0, 0.0, 0.0, 0.46], sc);
+            self.draw_ui_box(
+                [x, y, w, h],
+                bg,
+                [accent[0] * 0.72, accent[1] * 0.72, accent[2] * 0.72, 0.78],
+                sc,
+            );
             self.draw_hud_fill(x + 2.0, y + h - 1.0, w - 4.0, 1.0, accent, sc);
+            // Tiny corner rivets
+            self.draw_hud_fill(x + 2.0, y + 2.0, 1.5, 1.5, accent, sc);
+            self.draw_hud_fill(x + w - 3.5, y + 2.0, 1.5, 1.5, accent, sc);
             if lbl.kind == 5 {
                 self.draw_hud_fill(x + 2.0, y, w - 4.0, 1.0, accent, sc);
             }
-            self.draw_overlay_text(0, x + 7.0, y + 3.0, name_col, sc, base_name);
+            self.draw_overlay_text(font_idx, x + 8.0, y + 3.0, name_col, sc, base_name);
             if let Some(lv) = lv_part {
                 self.draw_overlay_text(
-                    0,
-                    x + 7.0 + base_w + 6.0,
-                    y + 3.0,
-                    [0.84, 0.72, 0.44, 0.92],
+                    3,
+                    x + 8.0 + base_w + 5.0,
+                    y + 4.0,
+                    [0.88, 0.74, 0.44, 0.96],
                     sc,
                     lv,
                 );

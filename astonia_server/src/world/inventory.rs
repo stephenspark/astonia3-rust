@@ -40,7 +40,7 @@ impl World {
             return Err("Invalid depot slot.".into());
         }
         if let Some(ref ci) = ch.citem {
-            if (ci.flags & IF_NODEPOT) != 0 {
+            if (ci.flags & (IF_NODEPOT | IF_MONEY)) != 0 {
                 return Err("You cannot store that item in your depot.".into());
             }
         }
@@ -64,7 +64,7 @@ impl World {
             return Err("Your backpack is full.".into());
         }
         if let Some(ref ci) = ch.citem {
-            if (ci.flags & IF_NODEPOT) != 0 {
+            if (ci.flags & (IF_NODEPOT | IF_MONEY)) != 0 {
                 return Err("You cannot store that item in your depot.".into());
             }
             let item = ch.citem.take().unwrap();
@@ -73,6 +73,26 @@ impl World {
             return Ok(format!("Stored {name} in depot."));
         }
         Err("Nothing in that depot slot.".into())
+    }
+
+    /// Fast-deposit a backpack item (`inv_slot >= BAG_START`) directly into the first free depot slot.
+    pub fn depot_fast_deposit(ch: &mut CharacterRecord, inv_slot: usize) -> Result<String, String> {
+        if !(BAG_START..INVENTORYSIZE).contains(&inv_slot) {
+            return Err("Unequip an item before storing it in your depot.".into());
+        }
+        let Some(ref item) = ch.inventory[inv_slot] else {
+            return Err("No item in that backpack slot.".into());
+        };
+        if (item.flags & (IF_NODEPOT | IF_MONEY)) != 0 {
+            return Err("You cannot store that item in your depot.".into());
+        }
+        let Some(free_slot) = ch.depot.iter().position(|s| s.is_none()) else {
+            return Err("Your depot is full.".into());
+        };
+        let item = ch.inventory[inv_slot].take().unwrap();
+        let name = item.name.clone();
+        ch.depot[free_slot] = Some(item);
+        Ok(format!("Stored {name} in depot."))
     }
 
     pub fn swap_item(
@@ -87,6 +107,17 @@ impl World {
         // Reject spells range (12..30)
         if (12..BAG_START).contains(&slot) {
             return Err("Cannot place items in spell slots.".into());
+        }
+        // Dropping held gold pouch (`IF_MONEY`) onto any backpack slot returns it cleanly to purse.
+        if let Some(ref ci) = ch.citem {
+            if (ci.flags & IF_MONEY) != 0 {
+                if slot < 12 {
+                    return Err("You cannot equip gold.".into());
+                }
+                let pouch = ch.citem.take().unwrap();
+                ch.gold = ch.gold.saturating_add(pouch.value);
+                return Ok(());
+            }
         }
         if slot < 12 {
             if let Some(ref citem) = ch.citem {
@@ -228,24 +259,30 @@ impl World {
         };
         let flask_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
             o.as_ref().and_then(|it| {
-                (it.driver == 32 || it.template_key.starts_with("empty_potion")).then_some(i)
+                let is_empty_flask = it.template_key.starts_with("empty_potion")
+                    || (it.driver == 32 && it.mods.iter().all(|&(mi, mv)| mi < 0 || mv <= 0));
+                is_empty_flask.then_some(i)
             })
         });
         let Some(fslot) = flask_slot else {
             return Err("You need an Empty Potion flask in your backpack.".into());
         };
-        let ing_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
-            o.as_ref().and_then(|it| {
-                (i != fslot && (it.template_key.starts_with("alc_") || it.id == 0x0100_0043))
-                    .then_some(i)
+        let citem_is_herb = ch
+            .citem
+            .as_ref()
+            .map(|it| it.template_key.starts_with("alc_") || it.id == 0x0100_0043)
+            .unwrap_or(false);
+        let ing_slot = if citem_is_herb {
+            None
+        } else {
+            ch.inventory.iter().enumerate().find_map(|(i, o)| {
+                o.as_ref().and_then(|it| {
+                    (i != fslot && (it.template_key.starts_with("alc_") || it.id == 0x0100_0043))
+                        .then_some(i)
+                })
             })
-        });
-        let ing_in_citem = ing_slot.is_none()
-            && ch
-                .citem
-                .as_ref()
-                .map(|it| it.template_key.starts_with("alc_") || it.id == 0x0100_0043)
-                .unwrap_or(false);
+        };
+        let ing_in_citem = citem_is_herb;
         if ing_slot.is_none() && !ing_in_citem {
             return Err("You need a gathered herb/berry/mushroom (alc_*) to brew.".into());
         }
@@ -924,6 +961,16 @@ impl World {
                 potion_buff: None,
             });
         }
+        // Edible Apples (`village_apple` / fruit food items).
+        if item.template_key == "village_apple" || item.name.eq_ignore_ascii_case("apple") {
+            ch.hp = (ch.hp + 10).min(ch.max_hp);
+            ch.endurance = (ch.endurance + 10).min(ch.max_endurance);
+            ch.inventory[slot] = None;
+            return Ok(plain(format!(
+                "\u{00B0}c2You eat the {}, restoring +10 HP and +10 Endurance.",
+                item.name
+            )));
+        }
         Err(format!("You cannot use {}.", item.name))
     }
 
@@ -992,8 +1039,8 @@ impl World {
         let Some(item) = ch.citem.clone() else {
             return Err("You are not holding an item.".into());
         };
-        if (item.flags & IF_QUEST) != 0 {
-            return Err("You cannot drop a quest item.".into());
+        if (item.flags & (IF_QUEST | astonia_proto::IF_NODROP)) != 0 {
+            return Err("You cannot drop that item.".into());
         }
         if self.map.is_blocked(x, y) || self.items.contains_key(&(x, y)) {
             return Err("You cannot drop that here.".into());
@@ -1016,8 +1063,67 @@ impl World {
         Ok(format!("Dropped {name}."))
     }
 
+    /// Returns `true` if `item` is a door that can open/close.
+    pub fn is_door_item(item: &ItemInstance) -> bool {
+        matches!(
+            item.driver,
+            2 | 31 | 38 | 41 | 47 | 58 | 62 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+        ) || (item.flags & IF_DOOR) != 0
+    }
+
+    /// Returns `true` if `(x, y)` holds a closed door that `ch` can automatically open while
+    /// walking along a path (unlocked standard doors, keyed doors for which `ch` carries the
+    /// key or has sufficient Thief lockpicking skill, and non-puzzle toggle doors).
+    pub fn can_auto_open_door(&self, ch: &CharacterRecord, x: i32, y: i32) -> bool {
+        let Some(wi) = self.items.get(&(x, y)) else {
+            return false;
+        };
+        if wi.is_door_open {
+            return false;
+        }
+        if wi.item.driver == 2 {
+            if wi.item.drdata.len() >= 5 {
+                let key_id = u32::from_le_bytes([
+                    wi.item.drdata[1],
+                    wi.item.drdata[2],
+                    wi.item.drdata[3],
+                    wi.item.drdata[4],
+                ]);
+                if key_id != 0 && !Self::has_key(ch, key_id) {
+                    let can_pick = ch.prof[P_THIEF] >= 5
+                        && (key_id & 0xFF) > 0
+                        && (key_id & 0xFF) <= (ch.prof[P_THIEF] as u32 * 2);
+                    return can_pick;
+                }
+            }
+            return true;
+        }
+        if matches!(
+            wi.item.driver,
+            31 | 38 | 41 | 47 | 58 | 62 | 70 | 79 | 81 | 125 | 134 | 137 | 187 | 188
+        ) {
+            return true;
+        }
+        wi.item.driver == 0 && (wi.item.flags & IF_DOOR) != 0
+    }
+
     /// Interact with a world item (doors, chests, mines, pentagrams, puzzle torches/levers, teleporters, depots, shrines, signs).
     pub fn use_world_item(
+        &mut self,
+        ch: &mut CharacterRecord,
+        x: i32,
+        y: i32,
+        rates: &WorldRates,
+        tick: u32,
+    ) -> WorldUseOutcome {
+        let out = self.use_world_item_inner(ch, x, y, rates, tick);
+        // Any world-item interaction (door toggle, lever, switch, chest, herb harvest) may
+        // mutate item sprite/flags/open-state; bump `items_gen` so viewport caches resync cleanly.
+        self.mark_items_dirty();
+        out
+    }
+
+    fn use_world_item_inner(
         &mut self,
         ch: &mut CharacterRecord,
         x: i32,
@@ -1041,6 +1147,12 @@ impl World {
         else {
             return WorldUseOutcome::None;
         };
+
+        if tpl_key == "dead_body" {
+            return WorldUseOutcome::Messages(vec![format!(
+                "You search {item_name}, but find nothing else."
+            )]);
+        }
 
         // Mining ore veins (`driver == 60`, Zone 12 Aston Mines & Zone 31 Deep Mines)
         if driver == 60 {
@@ -1072,8 +1184,6 @@ impl World {
                 2 + (mine_lvl / 2) + (miner_prof.max(0) as u32 / 2) + (self.next_rand() % 4);
             let units = base_units.saturating_mul(rates.gold_multiplier).max(1);
             let exp_gain = (12 + mine_lvl * 4).saturating_mul(rates.exp_multiplier);
-            ch.exp = ch.exp.saturating_add(exp_gain);
-            ch.level = exp2level(ch.exp);
 
             let metal_kind: u8 = if is_gold { 2 } else { 1 };
             let metal_name = if is_gold { "Gold" } else { "Silver" };
@@ -1125,6 +1235,10 @@ impl World {
                     return WorldUseOutcome::Messages(vec!["Your backpack is full.".into()]);
                 }
             }
+
+            // Award EXP only after the ore fits into inventory so a full bag cannot farm infinite EXP.
+            ch.exp = ch.exp.saturating_add(exp_gain);
+            ch.level = exp2level(ch.exp);
 
             if let Some(wi) = self.items.get_mut(&(x, y)) {
                 wi.is_door_open = true;
@@ -1308,6 +1422,11 @@ impl World {
                     ]);
                 }
             }
+            if Self::find_free_bag_slot(ch).is_none() && ch.citem.is_none() {
+                return WorldUseOutcome::Messages(vec![
+                    "Your backpack is full. Free a slot before using the Orb Spawner.".into(),
+                ]);
+            }
             self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
             self.spawn_tile_effect(x, y, &[CEF_PULSE, tick as i32], tick + TICKS);
             let pool = [
@@ -1483,6 +1602,14 @@ impl World {
         // Fire Demon Crystal Loader (`driver == 45`): charges crystal, restores mana, opens nearby gate.
         if driver == 45 {
             if let Some(wi) = self.items.get_mut(&(x, y)) {
+                if wi.is_door_open {
+                    let occupied = (ch.x == x && ch.y == y) || self.npc_pos.contains_key(&(x, y));
+                    if occupied {
+                        return WorldUseOutcome::Messages(vec![
+                            "Something is blocking the doorway.".into(),
+                        ]);
+                    }
+                }
                 wi.is_door_open = !wi.is_door_open;
                 wi.item.sprite = if wi.is_door_open {
                     wi.closed_sprite.saturating_add(1)
@@ -1573,6 +1700,15 @@ impl World {
             if kind == 2 {
                 let pressed = {
                     let wi = self.items.get_mut(&(x, y)).unwrap();
+                    if wi.is_door_open {
+                        let occupied =
+                            (ch.x == x && ch.y == y) || self.npc_pos.contains_key(&(x, y));
+                        if occupied {
+                            return WorldUseOutcome::Messages(vec![
+                                "Something is blocking the doorway.".into(),
+                            ]);
+                        }
+                    }
                     wi.is_door_open = !wi.is_door_open;
                     wi.item.sprite = if wi.is_door_open {
                         wi.closed_sprite.saturating_add(1)
@@ -1693,6 +1829,14 @@ impl World {
             }
             // Labyrinth steel door
             if let Some(wi) = self.items.get_mut(&(x, y)) {
+                if wi.is_door_open {
+                    let occupied = (ch.x == x && ch.y == y) || self.npc_pos.contains_key(&(x, y));
+                    if occupied {
+                        return WorldUseOutcome::Messages(vec![
+                            "Something is blocking the doorway.".into(),
+                        ]);
+                    }
+                }
                 wi.is_door_open = !wi.is_door_open;
                 if wi.is_door_open {
                     wi.item.sprite = wi.closed_sprite.saturating_add(1);
@@ -2028,7 +2172,7 @@ impl World {
             if let Some(wi) = self.items.get_mut(&(x, y)) {
                 wi.respawn_at_tick = Some(tick + 10 * TICKS);
             }
-            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, 1, 3], tick + TICKS / 2);
+            self.spawn_tile_effect(x, y, &[CEF_EXPLODE, tick as i32, 50450], tick + TICKS / 2);
             let mut hits = 0u32;
             for n in &mut self.npcs {
                 if n.is_alive() && n.is_hostile && (n.x - x).abs().max((n.y - y).abs()) <= 7 {
@@ -2154,6 +2298,14 @@ impl World {
         // Wall switch / lever / puzzle pad (`driver == 6`)
         if driver == 6 {
             if let Some(wi) = self.items.get_mut(&(x, y)) {
+                if wi.is_door_open {
+                    let occupied = (ch.x == x && ch.y == y) || self.npc_pos.contains_key(&(x, y));
+                    if occupied {
+                        return WorldUseOutcome::Messages(vec![
+                            "Something is blocking the doorway.".into(),
+                        ]);
+                    }
+                }
                 wi.is_door_open = !wi.is_door_open;
                 wi.item.sprite = if wi.is_door_open {
                     wi.closed_sprite.saturating_add(1)
@@ -2288,6 +2440,14 @@ impl World {
                     ]);
                 }
             }
+            if wi.is_door_open {
+                let occupied = (ch.x == x && ch.y == y) || self.npc_pos.contains_key(&(x, y));
+                if occupied {
+                    return WorldUseOutcome::Messages(vec![
+                        "Something is blocking the doorway.".into()
+                    ]);
+                }
+            }
             wi.is_door_open = !wi.is_door_open;
             if wi.is_door_open {
                 wi.item.sprite = wi.closed_sprite.saturating_add(1);
@@ -2298,7 +2458,9 @@ impl World {
                 ) {
                     wi.item.drdata.get(6).copied().unwrap_or(1) != 0
                 } else {
-                    wi.item.drdata.get(5).copied().unwrap_or(0) != 0
+                    // Default standard doors (including `walldoor` with empty `arg`) to auto-close
+                    // after 15s unless explicitly disabled via `drdata[5] == 0`.
+                    wi.item.drdata.get(5).copied().unwrap_or(1) != 0
                 };
                 if auto_close {
                     wi.auto_close_at_tick = Some(tick + 15 * TICKS);
@@ -2370,23 +2532,29 @@ impl World {
                     return WorldUseOutcome::Messages(vec!["The chest is empty.".into()]);
                 }
             }
-            self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
             let treasure_key = format!("treasure_{nr}");
             if let Some(tpl) = self.templates.items.get(&treasure_key) {
                 let inst = ItemInstance::from_template(tpl);
                 let name = inst.name.clone();
                 if let Some(slot) = Self::find_free_bag_slot(ch) {
+                    self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
                     ch.inventory[slot] = Some(inst);
                     return WorldUseOutcome::Messages(vec![format!(
                         "\u{00B0}c2You found {name} inside the chest!"
                     )]);
                 } else if ch.citem.is_none() {
+                    self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
                     ch.citem = Some(inst);
                     return WorldUseOutcome::Messages(vec![format!(
                         "\u{00B0}c2You found {name} inside the chest!"
                     )]);
+                } else {
+                    return WorldUseOutcome::Messages(vec![
+                        "Your backpack is full. Free a slot before opening this chest.".into(),
+                    ]);
                 }
             }
+            self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
             let gold = 25u32.saturating_mul(rates.gold_multiplier);
             ch.gold = ch.gold.saturating_add(gold);
             return WorldUseOutcome::Messages(vec![format!(
@@ -2584,7 +2752,9 @@ impl World {
         let mut total = 0u32;
         for slot_ref in &mut ch.inventory[(BAG_START + 4)..INVENTORYSIZE] {
             let is_junk = slot_ref.as_ref().is_some_and(|it| {
-                if it.value == 0 || (it.flags & (IF_QUEST | IF_BEYONDMAXMOD | IF_NODEPOT)) != 0 {
+                if it.value == 0
+                    || (it.flags & (IF_QUEST | IF_BEYONDMAXMOD | IF_NODEPOT | IF_MONEY)) != 0
+                {
                     return false;
                 }
                 if matches!(

@@ -63,9 +63,8 @@ impl WgpuRenderer {
                 *f == wgpu::TextureFormat::Bgra8Unorm || *f == wgpu::TextureFormat::Rgba8Unorm
             })
             .unwrap_or(caps.formats[0]);
-        let hdr_format_opt = caps.formats.iter().copied().find(|f| {
-            *f == wgpu::TextureFormat::Rgba16Float || *f == wgpu::TextureFormat::Rgb10a2Unorm
-        });
+        let hdr_format_opt =
+            caps.formats.iter().copied().find(|f| *f == wgpu::TextureFormat::Rgba16Float);
         let swap_format = sdr_format;
 
         let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
@@ -709,11 +708,13 @@ impl WgpuRenderer {
             ui_globe_frame: None,
             ui_class_warrior: None,
             ui_class_mage: None,
+            ui_class_seyan: None,
             ui_warning_crest: None,
             ui_card_bezel: None,
             ui_slot_well: None,
             ui_portrait_frame: None,
             ui_teleport_map: None,
+            spell_icons: std::array::from_fn(|_| None),
             fkey_tex: [(0, None), (0, None), (0, None), (0, None)],
             ttf_fonts_ready: false,
             login_assets_ready: false,
@@ -763,6 +764,7 @@ impl WgpuRenderer {
             hover_my: 0.0,
             world_labels: Vec::with_capacity(64),
             world_unit_plates: Vec::with_capacity(64),
+            speech_bubbles: Vec::with_capacity(16),
             target_frame: TargetFrameState::default(),
             hud_state: ModernHudState::default(),
             hud_chat_lines: Vec::with_capacity(16),
@@ -779,6 +781,7 @@ impl WgpuRenderer {
             actions_tab: 0,
             pending_slash_cmd: None,
             spell_bar: Vec::new(),
+            player_cast: None,
             pending_spell_cast: None,
             armed_spell: None,
             citem_batch_start: None,
@@ -789,6 +792,7 @@ impl WgpuRenderer {
             active_quests: Vec::new(),
             info_card: None,
             companion: ui::companion::CompanionUiState::default(),
+            disconnect_overlay: None,
         })
     }
 
@@ -1101,7 +1105,7 @@ impl WgpuRenderer {
             }
         }
         let Some((path, src)) = src_opt else {
-            self.spawn_popup("shaders.wgsl not found", 255, 120, 90, self.log_w / 2 - 60, 120);
+            self.spawn_popup("shaders.wgsl not found", 255, 120, 90, self.log_w / 2, 118);
             return false;
         };
 
@@ -1134,12 +1138,12 @@ impl WgpuRenderer {
         } else {
             self.pipes = new_pipes;
             println!("NOTE: Hot-reloaded WGSL shaders from {path}");
-            self.spawn_popup("WGSL Shaders Reloaded!", 120, 255, 160, self.log_w / 2 - 60, 120);
+            self.spawn_popup("WGSL Shaders Reloaded!", 120, 255, 160, self.log_w / 2, 118);
             true
         }
     }
 
-    pub(super) fn apply_hdr_swapchain(&mut self) {
+    pub(crate) fn apply_hdr_swapchain(&mut self) {
         let target_fmt = if self.tuning.hdr_output {
             self.hdr_format_opt.unwrap_or(self.sdr_format)
         } else {

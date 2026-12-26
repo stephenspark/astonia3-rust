@@ -53,12 +53,18 @@ pub struct TtfAtlasData {
 }
 
 fn find_system_font(face_name: &str, bold: bool) -> Option<Vec<u8>> {
-    let want_serif = face_name.eq_ignore_ascii_case("Georgia")
-        || face_name.to_ascii_lowercase().contains("serif");
+    let low = face_name.to_ascii_lowercase();
+    let want_serif = low.contains("palatino")
+        || low.contains("georgia")
+        || low.contains("medieval")
+        || low.contains("serif");
     let candidates: &[&str] = if want_serif {
         if bold {
             &[
                 "res/ui_serif_bold.ttf",
+                "C:\\Windows\\Fonts\\palab.ttf",
+                "C:\\Windows\\Fonts\\ANTQUAB.TTF",
+                "C:\\Windows\\Fonts\\constanb.ttf",
                 "C:\\Windows\\Fonts\\georgiab.ttf",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
                 "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
@@ -68,6 +74,9 @@ fn find_system_font(face_name: &str, bold: bool) -> Option<Vec<u8>> {
         } else {
             &[
                 "res/ui_serif.ttf",
+                "C:\\Windows\\Fonts\\pala.ttf",
+                "C:\\Windows\\Fonts\\BKANT.TTF",
+                "C:\\Windows\\Fonts\\constan.ttf",
                 "C:\\Windows\\Fonts\\georgia.ttf",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
                 "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",

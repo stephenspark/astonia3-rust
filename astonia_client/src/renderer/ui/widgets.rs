@@ -451,6 +451,149 @@ impl WgpuRenderer {
         self.draw_overlay_text(font_idx, (right_x - tw).floor(), ly, color, sc, text);
     }
 
+    /// Dark-fantasy world text with crisp 8-way obsidian ink outline + grounding shadow so floating
+    /// character names read effortlessly over bright stone, torches, and foliage without clunky boxes.
+    pub(super) unsafe fn draw_outlined_text(
+        &mut self,
+        font_idx: usize,
+        lx: f32,
+        ly: f32,
+        color: [f32; 4],
+        sc: [u32; 4],
+        text: &str,
+    ) {
+        let a = color[3].clamp(0.0, 1.0);
+        let sh = [0.02, 0.015, 0.012, 0.65 * a];
+        let ink = [0.03, 0.022, 0.018, 0.94 * a];
+        // Grounding drop shadow
+        self.draw_ui_ttf_run(font_idx, lx + 1.0, ly + 1.6, sh, sc, text);
+        // 4 cardinal + 4 diagonal ink outline passes
+        for (ox, oy) in [
+            (-0.95, 0.0),
+            (0.95, 0.0),
+            (0.0, -0.95),
+            (0.0, 0.95),
+            (-0.7, -0.7),
+            (0.7, -0.7),
+            (-0.7, 0.7),
+            (0.7, 0.7),
+        ] {
+            self.draw_ui_ttf_run(font_idx, lx + ox, ly + oy, ink, sc, text);
+        }
+        self.draw_ui_ttf_run(font_idx, lx, ly, color, sc, text);
+    }
+
+    /// Rich dark-fantasy RPG hover tooltip card (smoked-obsidian parchment, tarnished-bronze double
+    /// bezel, corner rivets, antique-gold serif title, right-aligned badge, etched rule, wrapped body).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn draw_rich_tooltip_card(
+        &mut self,
+        title: &str,
+        right_tag: Option<&str>,
+        subtitle: Option<(&str, [f32; 4])>,
+        body: &str,
+        footer: Option<(&str, [f32; 4])>,
+        accent: [f32; 4],
+        anchor_cx: f32,
+        anchor_bottom_y: f32,
+        max_w: f32,
+        sc: [u32; 4],
+    ) {
+        let pad_x = 10.0f32;
+        let pad_y = 7.0f32;
+        let inner_max = (max_w - pad_x * 2.0).max(120.0);
+        let body_lines =
+            if body.is_empty() { Vec::new() } else { self.wrap_ttf_lines(0, body, inner_max) };
+        let title_w = self.measure_ttf_text(1, title)
+            + right_tag.map(|t| self.measure_ttf_text(3, t) + 14.0).unwrap_or(0.0);
+        let sub_w = subtitle.map(|(s, _)| self.measure_ttf_text(3, s)).unwrap_or(0.0);
+        let foot_w = footer.map(|(f, _)| self.measure_ttf_text(3, f)).unwrap_or(0.0);
+        let body_w = body_lines.iter().map(|l| self.measure_ttf_text(0, l)).fold(0.0f32, f32::max);
+        let card_w = (title_w.max(sub_w).max(foot_w).max(body_w) + pad_x * 2.0).clamp(132.0, max_w);
+
+        let mut card_h = pad_y * 2.0 + 14.0; // title
+        if subtitle.is_some() {
+            card_h += 12.0;
+        }
+        if !body_lines.is_empty() {
+            card_h += 6.0 + body_lines.len() as f32 * 13.0;
+        }
+        if footer.is_some() {
+            card_h += 14.0;
+        }
+
+        let tx = (anchor_cx - card_w * 0.5)
+            .clamp(8.0, (self.log_w as f32 - card_w - 8.0).max(8.0))
+            .floor();
+        let ty = (anchor_bottom_y - card_h)
+            .clamp(8.0, (self.log_h as f32 - card_h - 8.0).max(8.0))
+            .floor();
+
+        // Deep drop shadow + ornate parchment-obsidian frame
+        self.draw_hud_fill(tx + 2.0, ty + 3.0, card_w, card_h, [0.0, 0.0, 0.0, 0.56], sc);
+        self.draw_ornate_frame(
+            [tx, ty, card_w, card_h],
+            [0.036, 0.031, 0.028, 0.96],
+            [accent[0] * 0.88, accent[1] * 0.84, accent[2] * 0.78, 0.92],
+            sc,
+        );
+        // Subtle warm top glow wash under title
+        self.draw_hud_fill(
+            tx + 2.0,
+            ty + 2.0,
+            card_w - 4.0,
+            18.0,
+            [accent[0] * 0.24, accent[1] * 0.20, accent[2] * 0.14, 0.28],
+            sc,
+        );
+
+        let mut cy = ty + pad_y;
+        self.draw_overlay_text(1, tx + pad_x, cy, [0.98, 0.90, 0.62, 1.0], sc, title);
+        if let Some(tag) = right_tag {
+            self.draw_overlay_text_right(
+                3,
+                tx + card_w - pad_x,
+                cy + 1.5,
+                [0.86, 0.76, 0.52, 0.94],
+                sc,
+                tag,
+            );
+        }
+        cy += 14.0;
+
+        if let Some((sub, scol)) = subtitle {
+            self.draw_overlay_text(3, tx + pad_x, cy, scol, sc, sub);
+            cy += 12.0;
+        }
+
+        if !body_lines.is_empty() {
+            // Etched bronze divider with centered diamond
+            let div_y = cy + 1.0;
+            self.draw_hud_fill(
+                tx + pad_x,
+                div_y,
+                card_w - pad_x * 2.0,
+                1.0,
+                [accent[0] * 0.75, accent[1] * 0.68, accent[2] * 0.48, 0.42],
+                sc,
+            );
+            let dcx = (tx + card_w * 0.5).floor();
+            self.draw_hud_fill(dcx - 1.5, div_y - 1.0, 3.0, 3.0, accent, sc);
+            cy += 6.0;
+            for line in &body_lines {
+                if !line.is_empty() {
+                    self.draw_overlay_text(0, tx + pad_x, cy, [0.89, 0.86, 0.79, 0.98], sc, line);
+                }
+                cy += 13.0;
+            }
+        }
+
+        if let Some((foot, fcol)) = footer {
+            cy += 2.0;
+            self.draw_overlay_text(3, tx + pad_x, cy, fcol, sc, foot);
+        }
+    }
+
     /// Sleek smoked-obsidian & muted antique-bronze panel frame with soft shadow,
     /// translucent vertical depth, 1px hairline border, and subtle 3px corner ticks.
     pub(super) unsafe fn draw_ornate_frame(
@@ -710,10 +853,12 @@ impl WgpuRenderer {
             );
         }
 
+        let label_font = if lh <= 14.5 { 3 } else { 0 };
+        let label_h = if label_font == 3 { 8.0 } else { 9.5 };
         self.draw_overlay_text_centered(
-            0,
+            label_font,
             lx + lw * 0.5,
-            ly + (lh - 9.5) * 0.5,
+            ly + (lh - label_h) * 0.5,
             [0.98, 0.94, 0.86, 1.0],
             sc,
             label,

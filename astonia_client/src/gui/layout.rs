@@ -260,12 +260,12 @@ pub fn modern_teleport_pin_pos(kind: u8, idx: usize) -> Option<(i32, i32)> {
             2 => Some((150, 212)),  // Aston
             9 => Some((146, 76)),   // Teufelheim
             17 => Some((236, 78)),  // Nomads
-            20 => Some((186, 160)), // Exkordon
-            21 => Some((204, 186)), // Forest
+            20 => Some((204, 186)), // Forest
+            21 => Some((186, 160)), // Exkordon
             22 => Some((220, 128)), // Brannington
             23 => Some((188, 66)),  // Grimroot
             24 => Some((172, 118)), // Caligar
-            25 => Some((194, 244)), // Waystone #25
+            25 => Some((194, 244)), // Arkhata
             // Ice 1..5 in right ledger col 1
             12..=16 => Some((336, 166 + (idx as i32 - 12) * 12)),
             // More dungeons in right ledger col 2
@@ -296,17 +296,17 @@ pub fn modern_teleport_pin_pos(kind: u8, idx: usize) -> Option<(i32, i32)> {
     }
 }
 
-/// Authentic world/ledger label for Modern Teleport pins (no invented names).
+/// Authentic world/ledger label for Modern Teleport pins matching server `TELEPORT_NODES`.
 pub fn modern_teleport_world_label(idx: usize) -> Option<&'static str> {
     match idx {
         0 => Some("Cameron"),
         2 => Some("Aston"),
-        3 => Some("Zalina"),
-        4 => Some("Zalina Ent."),
-        5 => Some("Cerasa Tun."),
-        6 => Some("Cerasa Maze"),
-        7 => Some("Cerasa"),
-        8 => Some("Isara"),
+        3 => Some("Isara"),
+        4 => Some("Cerasa"),
+        5 => Some("Cerasa Maze"),
+        6 => Some("Cerasa Tun."),
+        7 => Some("Zalina Ent."),
+        8 => Some("Zalina"),
         9 => Some("Teufelheim"),
         12 => Some("Ice 1"),
         13 => Some("Ice 2"),
@@ -314,11 +314,12 @@ pub fn modern_teleport_world_label(idx: usize) -> Option<&'static str> {
         15 => Some("Ice 4"),
         16 => Some("Ice 5"),
         17 => Some("Nomads"),
-        20 => Some("Exkordon"),
-        21 => Some("Forest"),
+        20 => Some("Forest"),
+        21 => Some("Exkordon"),
         22 => Some("Brannington"),
         23 => Some("Grimroot"),
         24 => Some("Caligar"),
+        25 => Some("Arkhata"),
         _ => None,
     }
 }
@@ -634,7 +635,7 @@ pub fn gui_update_top_layout() {
                 40,
                 BUTID_SKL,
                 0,
-                if ry > sy1 - 18 { flags | 2 } else { flags },
+                if ry > sy1 - 24 { flags | 2 } else { flags & !2 },
             );
         }
 
@@ -670,13 +671,36 @@ pub fn gui_update_top_layout() {
                 l_dw_bt.flags,
             );
         } else {
-            GUI_BUFS.with_borrow_mut(|b| {
-                b.but_vec[BUT_SCL_UP].x = sx1 - 24;
-                b.but_vec[BUT_SCL_UP].y = sy0 + 46;
-                b.but_vec[BUT_SCL_TR].x = sx1 - 24;
-                b.but_vec[BUT_SCL_DW].x = sx1 - 24;
-                b.but_vec[BUT_SCL_DW].y = sy1 - 24;
+            let (l_up_bt, l_tr_bt, l_dw_bt) = GUI_BUFS.with_borrow(|b| {
+                (b.but_vec[BUT_SCL_UP], b.but_vec[BUT_SCL_TR], b.but_vec[BUT_SCL_DW])
             });
+            set_but(
+                BUT_SCL_UP as i32,
+                sx1 - 24,
+                sy0 + 46,
+                12,
+                l_up_bt.id,
+                l_up_bt.val,
+                l_up_bt.flags,
+            );
+            set_but(
+                BUT_SCL_TR as i32,
+                sx1 - 24,
+                l_tr_bt.y,
+                14,
+                l_tr_bt.id,
+                l_tr_bt.val,
+                l_tr_bt.flags,
+            );
+            set_but(
+                BUT_SCL_DW as i32,
+                sx1 - 24,
+                sy1 - 24,
+                12,
+                l_dw_bt.id,
+                l_dw_bt.val,
+                l_dw_bt.flags,
+            );
         }
     }
 

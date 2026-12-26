@@ -7,10 +7,14 @@ type F12Metrics = (f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f
 impl WgpuRenderer {
     pub(super) fn panel_rect(&self) -> (f32, f32, f32, f32) {
         let pw = 480.0f32.min((self.log_w as f32 - 28.0).max(380.0));
-        let ph = 384.0f32;
+        let ph = 414.0f32;
         let ox = ((self.log_w as f32 - pw) * 0.5).floor();
-        let oy = ((self.log_h as f32 - ph) * 0.36).clamp(24.0, 56.0).floor();
+        let oy = ((self.log_h as f32 - ph) * 0.34).clamp(20.0, 52.0).floor();
         (ox, oy, pw, ph)
+    }
+
+    pub(super) fn f12_close_rect(&self, ox: f32, oy: f32, pw: f32) -> [f32; 4] {
+        [ox + pw - 36.0, oy + 16.0, 19.0, 18.0]
     }
 
     /// Single source of truth for F12 inner layout geometry aligned to the 9-slice inner
@@ -28,7 +32,7 @@ impl WgpuRenderer {
         let slider_w = inner_w - 158.0;
         let slider_y0 = oy + 201.0;
         let slider_step = 19.0;
-        let act_y = oy + ph - 51.0;
+        let act_y = oy + ph - 78.0;
         let act_h = 24.0;
         (
             inner_x,
@@ -102,7 +106,8 @@ impl WgpuRenderer {
             }),
             (2, 6) => self.tuning.debug_view = (self.tuning.debug_view + 1) % 6,
             (2, 7) => self.tuning.photo_mode = !self.tuning.photo_mode,
-            // Tab 3: World Rates (multipliers default to vanilla; skill_max=500 & auto_vip=true kept)
+            // Tab 3: World Rates (admin only)
+            (3, _) if !self.is_admin => {}
             (3, 0) => {
                 self.tuning.rate_auto_vip = !self.tuning.rate_auto_vip;
                 let val = if self.tuning.rate_auto_vip { "on" } else { "off" };
@@ -160,14 +165,13 @@ impl WgpuRenderer {
             (0, 5) => {
                 crate::with_render_cfg(|c| c.zoom = 0.75 + t * 1.25);
             }
-            // Tab 1: VFX & Post
+            // Tab 1: VFX & Post (6 live sliders — dead WGSL Upscale removed)
             (1, 0) => self.tuning.dof_strength = t,
             (1, 1) => self.tuning.cas_sharpness = t,
-            (1, 2) => self.tuning.gpu_upscale = t,
-            (1, 3) => self.tuning.weather_intensity = t,
-            (1, 4) => crate::audio::set_sfx_vol((t * 100.0).round() as i32),
-            (1, 5) => crate::audio::set_music_vol((t * 100.0).round() as i32),
-            (1, 6) => crate::audio::set_reverb_pct((t * 100.0).round() as i32),
+            (1, 2) => self.tuning.weather_intensity = t,
+            (1, 3) => crate::audio::set_sfx_vol((t * 100.0).round() as i32),
+            (1, 4) => crate::audio::set_music_vol((t * 100.0).round() as i32),
+            (1, 5) => crate::audio::set_reverb_pct((t * 100.0).round() as i32),
             // Tab 2: UI & Debug
             (2, 0) => {
                 crate::with_render_cfg(|c| {
@@ -179,7 +183,8 @@ impl WgpuRenderer {
             (2, 2) => {
                 crate::with_render_cfg(|c| c.zoom = 0.75 + t * 1.25);
             }
-            // Tab 3: World Rates
+            // Tab 3: World Rates (admin only)
+            (3, _) if !self.is_admin => {}
             (3, 0) => {
                 let v = (1.0 + t * 199.0).round() as u32;
                 self.tuning.rate_exp = v.clamp(1, 200);
@@ -251,6 +256,23 @@ impl WgpuRenderer {
             [0.98, 0.89, 0.62, 1.0],
             sc,
             "Astonia 3 Remaster Engine (F12)",
+        );
+        // Header close [X] button
+        let close_r = self.f12_close_rect(ox, oy, pw);
+        let hov_close = Self::point_in_rect(self.hover_mx, self.hover_my, close_r);
+        self.draw_ui_box(
+            close_r,
+            if hov_close { [0.34, 0.12, 0.12, 0.96] } else { [0.14, 0.08, 0.08, 0.90] },
+            if hov_close { [0.95, 0.55, 0.45, 1.0] } else { [0.64, 0.48, 0.30, 0.85] },
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            0,
+            close_r[0] + close_r[2] * 0.5,
+            close_r[1] + 4.0,
+            [0.98, 0.90, 0.82, 1.0],
+            sc,
+            "X",
         );
 
         // 4 Tab Buttons (visually distinct top-attached underline tabs vs recessed toggles)
@@ -511,115 +533,177 @@ impl WgpuRenderer {
 
         let col_gap = 10.0;
         let col_w = (inner_w - col_gap) * 0.5;
-        for (i, (label, active)) in toggles.iter().enumerate() {
-            let row = i / 2;
-            let col = i % 2;
-            let bx = inner_x + if col == 0 { 0.0 } else { col_w + col_gap };
-            let by = btn_y0 + row as f32 * btn_gap;
-            let pip = if *active { [0.95, 0.78, 0.34, 1.0] } else { [0.36, 0.34, 0.32, 0.75] };
-            let accent = if *active { [0.86, 0.68, 0.34, 0.92] } else { [0.44, 0.40, 0.34, 0.68] };
-            self.draw_ornate_button(bx, by, col_w, btn_h, *active, accent, Some(pip), label, sc);
+        let read_only_rates = self.tuning.f12_tab == 3 && !self.is_admin;
+        if read_only_rates {
+            self.draw_ui_box(
+                [inner_x, btn_y0, inner_w, 162.0],
+                [0.055, 0.048, 0.042, 0.90],
+                [0.52, 0.42, 0.26, 0.72],
+                sc,
+            );
+            self.draw_overlay_text_centered(
+                1,
+                inner_x + inner_w * 0.5,
+                btn_y0 + 18.0,
+                [0.96, 0.84, 0.54, 1.0],
+                sc,
+                "Server World Rates (Read-Only)",
+            );
+            let lines = [
+                format!(
+                    "EXP: {}x   |   Gold: {}x   |   Military: {}x",
+                    self.tuning.rate_exp, self.tuning.rate_gold, self.tuning.rate_military
+                ),
+                format!(
+                    "Speed Bonus: +{}   |   Skill Cap: {}",
+                    self.tuning.rate_speed, self.tuning.rate_skill_max
+                ),
+                format!(
+                    "Auto-VIP: {}   |   No Fog of War: {}",
+                    if self.tuning.rate_auto_vip { "ON" } else { "OFF" },
+                    if self.tuning.rate_no_fog_of_war { "ON" } else { "OFF" }
+                ),
+                "Admin privileges are required to modify live server rates.".to_string(),
+            ];
+            for (li, line) in lines.iter().enumerate() {
+                let col = if li == 3 { [0.78, 0.72, 0.62, 0.88] } else { [0.92, 0.88, 0.78, 1.0] };
+                self.draw_overlay_text_centered(
+                    0,
+                    inner_x + inner_w * 0.5,
+                    btn_y0 + 50.0 + li as f32 * 24.0,
+                    col,
+                    sc,
+                    line,
+                );
+            }
+        } else {
+            for (i, (label, active)) in toggles.iter().enumerate() {
+                let row = i / 2;
+                let col = i % 2;
+                let bx = inner_x + if col == 0 { 0.0 } else { col_w + col_gap };
+                let by = btn_y0 + row as f32 * btn_gap;
+                let pip = if *active { [0.95, 0.78, 0.34, 1.0] } else { [0.36, 0.34, 0.32, 0.75] };
+                let accent =
+                    if *active { [0.86, 0.68, 0.34, 0.92] } else { [0.44, 0.40, 0.34, 0.68] };
+                self.draw_ornate_button(
+                    bx,
+                    by,
+                    col_w,
+                    btn_h,
+                    *active,
+                    accent,
+                    Some(pip),
+                    label,
+                    sc,
+                );
+            }
+            self.draw_hud_fill(
+                inner_x,
+                slider_y0 - 8.0,
+                inner_w,
+                1.0,
+                [0.58, 0.48, 0.30, 0.48],
+                sc,
+            );
         }
-        self.draw_hud_fill(inner_x, slider_y0 - 8.0, inner_w, 1.0, [0.58, 0.48, 0.30, 0.48], sc);
 
         let z = crate::render_cfg().zoom;
         let sfx = crate::audio::get_sfx_vol();
         let mus = crate::audio::get_music_vol();
         let rev = crate::audio::get_reverb_pct();
 
-        let sliders: Vec<(&str, f32, String)> = match self.tuning.f12_tab {
-            0 => vec![
-                (
-                    "Point Lights",
-                    self.tuning.light_strength * 0.5,
-                    format!("{:.1}x", self.tuning.light_strength),
-                ),
-                (
-                    "2.5D Normals",
-                    self.tuning.normal_strength,
-                    format!("{}%", (self.tuning.normal_strength * 100.0).round() as i32),
-                ),
-                (
-                    "Volumetric Fog",
-                    self.tuning.fog_strength,
-                    format!("{}%", (self.tuning.fog_strength * 100.0).round() as i32),
-                ),
-                (
-                    "Moonlit Tint",
-                    self.tuning.night_tint,
-                    format!("{}%", (self.tuning.night_tint * 100.0).round() as i32),
-                ),
-                (
-                    "Kawase Bloom",
-                    self.tuning.bloom_intensity,
-                    format!("{}%", (self.tuning.bloom_intensity * 100.0).round() as i32),
-                ),
-                ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{z:.2}x")),
-            ],
-            1 => vec![
-                (
-                    "Tilt-Shift DoF",
-                    self.tuning.dof_strength,
-                    format!("{}%", (self.tuning.dof_strength * 100.0).round() as i32),
-                ),
-                (
-                    "CAS Sharpen",
-                    self.tuning.cas_sharpness,
-                    format!("{}%", (self.tuning.cas_sharpness * 100.0).round() as i32),
-                ),
-                (
-                    "WGSL Upscale",
-                    self.tuning.gpu_upscale,
-                    format!("{}%", (self.tuning.gpu_upscale * 100.0).round() as i32),
-                ),
-                (
-                    "Weather Int.",
-                    self.tuning.weather_intensity,
-                    format!("{}%", (self.tuning.weather_intensity * 100.0).round() as i32),
-                ),
-                ("SFX Volume", sfx as f32 / 100.0, format!("{sfx}%")),
-                ("Music Volume", mus as f32 / 100.0, format!("{mus}%")),
-                ("Space Reverb", rev as f32 / 100.0, format!("{rev}%")),
-            ],
-            2 => {
-                let vs = crate::render_cfg().view_scale;
-                vec![
-                    ("View Scale", (vs - 1.0).clamp(0.0, 1.0), format!("{vs:.2}x")),
+        let sliders: Vec<(&str, f32, String)> = if read_only_rates {
+            Vec::new()
+        } else {
+            match self.tuning.f12_tab {
+                0 => vec![
+                    (
+                        "Point Lights",
+                        self.tuning.light_strength * 0.5,
+                        format!("{:.1}x", self.tuning.light_strength),
+                    ),
+                    (
+                        "2.5D Normals",
+                        self.tuning.normal_strength,
+                        format!("{}%", (self.tuning.normal_strength * 100.0).round() as i32),
+                    ),
+                    (
+                        "Volumetric Fog",
+                        self.tuning.fog_strength,
+                        format!("{}%", (self.tuning.fog_strength * 100.0).round() as i32),
+                    ),
+                    (
+                        "Moonlit Tint",
+                        self.tuning.night_tint,
+                        format!("{}%", (self.tuning.night_tint * 100.0).round() as i32),
+                    ),
+                    (
+                        "Kawase Bloom",
+                        self.tuning.bloom_intensity,
+                        format!("{}%", (self.tuning.bloom_intensity * 100.0).round() as i32),
+                    ),
+                    ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{z:.2}x")),
+                ],
+                1 => vec![
                     (
                         "Tilt-Shift DoF",
                         self.tuning.dof_strength,
                         format!("{}%", (self.tuning.dof_strength * 100.0).round() as i32),
                     ),
-                    ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{z:.2}x")),
-                ]
+                    (
+                        "CAS Sharpen",
+                        self.tuning.cas_sharpness,
+                        format!("{}%", (self.tuning.cas_sharpness * 100.0).round() as i32),
+                    ),
+                    (
+                        "Weather Int.",
+                        self.tuning.weather_intensity,
+                        format!("{}%", (self.tuning.weather_intensity * 100.0).round() as i32),
+                    ),
+                    ("SFX Volume", sfx as f32 / 100.0, format!("{sfx}%")),
+                    ("Music Volume", mus as f32 / 100.0, format!("{mus}%")),
+                    ("Space Reverb", rev as f32 / 100.0, format!("{rev}%")),
+                ],
+                2 => {
+                    let vs = crate::render_cfg().view_scale;
+                    vec![
+                        ("View Scale", (vs - 1.0).clamp(0.0, 1.0), format!("{vs:.2}x")),
+                        (
+                            "Tilt-Shift DoF",
+                            self.tuning.dof_strength,
+                            format!("{}%", (self.tuning.dof_strength * 100.0).round() as i32),
+                        ),
+                        ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{z:.2}x")),
+                    ]
+                }
+                _ => vec![
+                    (
+                        "EXP Mult.",
+                        (self.tuning.rate_exp.saturating_sub(1) as f32) / 199.0,
+                        format!("{}x", self.tuning.rate_exp),
+                    ),
+                    (
+                        "Gold Mult.",
+                        (self.tuning.rate_gold.saturating_sub(1) as f32) / 199.0,
+                        format!("{}x", self.tuning.rate_gold),
+                    ),
+                    (
+                        "Military Mult.",
+                        (self.tuning.rate_military.saturating_sub(1) as f32) / 199.0,
+                        format!("{}x", self.tuning.rate_military),
+                    ),
+                    (
+                        "Speed Bonus",
+                        self.tuning.rate_speed as f32 / 600.0,
+                        format!("+{}", self.tuning.rate_speed),
+                    ),
+                    (
+                        "Skill Cap",
+                        (self.tuning.rate_skill_max.saturating_sub(100) as f32) / 900.0,
+                        format!("{}", self.tuning.rate_skill_max),
+                    ),
+                ],
             }
-            _ => vec![
-                (
-                    "EXP Mult.",
-                    (self.tuning.rate_exp.saturating_sub(1) as f32) / 199.0,
-                    format!("{}x", self.tuning.rate_exp),
-                ),
-                (
-                    "Gold Mult.",
-                    (self.tuning.rate_gold.saturating_sub(1) as f32) / 199.0,
-                    format!("{}x", self.tuning.rate_gold),
-                ),
-                (
-                    "Military Mult.",
-                    (self.tuning.rate_military.saturating_sub(1) as f32) / 199.0,
-                    format!("{}x", self.tuning.rate_military),
-                ),
-                (
-                    "Speed Bonus",
-                    self.tuning.rate_speed as f32 / 600.0,
-                    format!("+{}", self.tuning.rate_speed),
-                ),
-                (
-                    "Skill Cap",
-                    (self.tuning.rate_skill_max.saturating_sub(100) as f32) / 900.0,
-                    format!("{}", self.tuning.rate_skill_max),
-                ),
-            ],
         };
 
         for (idx, (name, frac, val_str)) in sliders.iter().enumerate() {
@@ -761,5 +845,147 @@ impl WgpuRenderer {
             sc,
             "Reset Defaults",
         );
+
+        // Session footer row: Return to Login / Quit Game
+        let act_y2 = act_y + 30.0;
+        let hov_logout =
+            Self::point_in_rect(self.hover_mx, self.hover_my, [inner_x, act_y2, half_act, act_h]);
+        let hov_quit =
+            Self::point_in_rect(self.hover_mx, self.hover_my, [rx, act_y2, half_act, act_h]);
+        self.draw_ui_box(
+            [inner_x, act_y2, half_act, act_h],
+            if hov_logout { [0.16, 0.13, 0.09, 0.96] } else { [0.09, 0.08, 0.07, 0.94] },
+            if hov_logout { [0.88, 0.72, 0.40, 0.96] } else { [0.58, 0.48, 0.32, 0.88] },
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            1,
+            inner_x + half_act * 0.5,
+            act_y2 + 6.5,
+            [0.96, 0.89, 0.72, 1.0],
+            sc,
+            "Logout to Login",
+        );
+        self.draw_ui_box(
+            [rx, act_y2, half_act, act_h],
+            if hov_quit { [0.34, 0.11, 0.12, 0.96] } else { [0.22, 0.08, 0.09, 0.94] },
+            if hov_quit { [0.95, 0.48, 0.44, 0.98] } else { [0.72, 0.32, 0.32, 0.90] },
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            1,
+            rx + half_act * 0.5,
+            act_y2 + 6.5,
+            [0.98, 0.88, 0.84, 1.0],
+            sc,
+            "Quit Game",
+        );
+    }
+
+    pub(super) fn disconnect_overlay_rects(&self) -> ([f32; 4], [f32; 4], [f32; 4], [f32; 4]) {
+        let pw = 420.0f32.min((self.log_w as f32 - 32.0).max(320.0));
+        let ph = 186.0f32;
+        let ox = ((self.log_w as f32 - pw) * 0.5).floor();
+        let oy = ((self.log_h as f32 - ph) * 0.45).floor();
+        let pad = 24.0;
+        let gap = 10.0;
+        let bw = (pw - pad * 2.0 - gap * 2.0) / 3.0;
+        let by = oy + ph - 48.0;
+        let bh = 28.0;
+        (
+            [ox, oy, pw, ph],
+            [ox + pad, by, bw, bh],
+            [ox + pad + bw + gap, by, bw, bh],
+            [ox + pad + (bw + gap) * 2.0, by, bw, bh],
+        )
+    }
+
+    pub(super) unsafe fn render_disconnect_overlay(&mut self, sc: [u32; 4]) {
+        let Some((is_kicked, reason)) = self.disconnect_overlay.clone() else {
+            return;
+        };
+        // Subtle dark backdrop so the connection card reads cleanly at any resolution.
+        self.draw_hud_fill(
+            0.0,
+            0.0,
+            self.log_w as f32,
+            self.log_h as f32,
+            [0.02, 0.02, 0.03, 0.72],
+            sc,
+        );
+        let (card, retry_r, login_r, quit_r) = self.disconnect_overlay_rects();
+        if self.ui_drawer_panel.is_some() {
+            self.draw_drawer_nine_slice(card[0], card[1], card[2], card[3], sc);
+        } else {
+            self.draw_ornate_frame(card, [0.055, 0.048, 0.044, 0.96], [0.80, 0.62, 0.34, 0.95], sc);
+        }
+        let title = if is_kicked { "Disconnected from Server" } else { "Connecting to Server..." };
+        let title_col = if is_kicked { [0.98, 0.56, 0.46, 1.0] } else { [0.98, 0.88, 0.58, 1.0] };
+        self.draw_overlay_text_centered(
+            2,
+            card[0] + card[2] * 0.5,
+            card[1] + 24.0,
+            title_col,
+            sc,
+            title,
+        );
+        self.draw_hud_fill(
+            card[0] + 24.0,
+            card[1] + 48.0,
+            card[2] - 48.0,
+            1.0,
+            [0.64, 0.50, 0.30, 0.60],
+            sc,
+        );
+        let msg = if reason.is_empty() {
+            if is_kicked {
+                "Your session was closed by the server."
+            } else {
+                "Attempting to reach the game server..."
+            }
+        } else {
+            reason.as_str()
+        };
+        self.draw_overlay_text_centered(
+            0,
+            card[0] + card[2] * 0.5,
+            card[1] + 76.0,
+            [0.92, 0.88, 0.80, 1.0],
+            sc,
+            msg,
+        );
+
+        for (rect, label, is_danger) in
+            [(retry_r, "Retry", false), (login_r, "Back to Login", false), (quit_r, "Quit", true)]
+        {
+            let hov = Self::point_in_rect(self.hover_mx, self.hover_my, rect);
+            let bg = if is_danger {
+                if hov {
+                    [0.36, 0.12, 0.12, 0.96]
+                } else {
+                    [0.24, 0.09, 0.10, 0.94]
+                }
+            } else if hov {
+                [0.18, 0.14, 0.10, 0.96]
+            } else {
+                [0.10, 0.09, 0.08, 0.94]
+            };
+            let bdr = if is_danger {
+                [0.86, 0.38, 0.36, 0.95]
+            } else if hov {
+                [0.94, 0.76, 0.40, 0.98]
+            } else {
+                [0.64, 0.52, 0.32, 0.88]
+            };
+            self.draw_ui_box(rect, bg, bdr, sc);
+            self.draw_overlay_text_centered(
+                1,
+                rect[0] + rect[2] * 0.5,
+                rect[1] + 8.0,
+                [0.98, 0.92, 0.82, 1.0],
+                sc,
+                label,
+            );
+        }
     }
 }

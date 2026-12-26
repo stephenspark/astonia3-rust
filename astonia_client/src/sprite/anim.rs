@@ -60,63 +60,63 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             }
         }
         11139 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 4)
                 % 8;
         }
         13063 | 13071 | 13079 | 13087 | 13095 | 13214 | 13223 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 5)
                 % 8;
         }
         13232 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 5)
                 % 16;
         }
         12163 | 14353 => {
-            help = (mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            help = (mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick / 31);
             if help % 17 < 14 {
                 sprite = 14353
-                    + ((mn % 73 + player_state().originx)
-                        + (mn / 73 + player_state().originy) * 256
+                    + ((mn % 121 + player_state().originx)
+                        + (mn / 121 + player_state().originy) * 256
                         + (attick) / 5)
                         % 8;
             } else if help % 17 < 16 {
                 sprite = 14353
-                    + ((mn % 73 + player_state().originx)
-                        + (mn / 73 + player_state().originy) * 256
+                    + ((mn % 121 + player_state().originx)
+                        + (mn / 121 + player_state().originy) * 256
                         + (attick) / 9)
                         % 8;
             } else {
                 sprite = 14353
-                    + ((mn % 73 + player_state().originx)
-                        + (mn / 73 + player_state().originy) * 256
+                    + ((mn % 121 + player_state().originx)
+                        + (mn / 121 + player_state().originy) * 256
                         + (attick) / 2)
                         % 8;
             }
         }
         12164 | 12165 | 12166 | 14361 => {
             sprite = 14361
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 5)
                     % 8;
         }
         1024 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 3)
                 % 10;
         }
         1034 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick * 24 / crate::net::current_tickrate()) / 3)
                 % 24;
         }
@@ -127,8 +127,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14363 => {
             sprite = 14361
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 8)
                     % 8;
             light = -30;
@@ -136,8 +136,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14364 => {
             sprite = 14361
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 16)
                     % 8;
             light = -60;
@@ -145,8 +145,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14365 => {
             sprite = 14361
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 32)
                     % 8;
             light = -90;
@@ -154,8 +154,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14366 => {
             sprite = 14361
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 64)
                     % 8;
             light = -120;
@@ -172,8 +172,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14136 => {
             sprite = 14136
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 16, 0);
@@ -184,40 +184,40 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14138 => {
             sprite = 14136
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
         }
         14139 => {
             sprite = 14136
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
         }
         14140 => {
             sprite = 14136
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 0, 16);
         }
         14141 => {
             sprite = 14136
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 16, 24);
         }
         14159 => {
             sprite = 14159
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 16, 0);
@@ -227,128 +227,128 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14161 => {
             sprite = 14159
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
         }
         14162 => {
             sprite = 14159
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
         }
         14163 => {
             sprite = 14159
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 0, 16);
         }
         14164 => {
             sprite = 14159
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 16, 24);
         }
         14190 => {
             sprite = 14190
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 16, 0);
         }
         14191 => {
             sprite = 14190
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
         }
         14192 => {
             sprite = 14190
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
         }
         14193 => {
             sprite = 14190
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 0, 16);
         }
         14194 => {
             sprite = 14190
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 16, 24);
         }
         14200 => {
             sprite = 14200
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 4;
             c2 = irgb(0, 16, 0);
         }
         14201 => {
             sprite = 14200
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 4;
             c2 = irgb(16, 12, 0);
         }
         14202 => {
             sprite = 14200
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 4;
             c2 = irgb(16, 0, 0);
         }
         14203 => {
             sprite = 14200
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 4;
             c2 = irgb(0, 0, 16);
         }
         14275 => {
             sprite = 14275
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 16, 0);
         }
         14276 => {
             sprite = 14275
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
         }
         14277 => {
             sprite = 14275
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
@@ -361,8 +361,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14248 => {
             sprite = 14248
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
@@ -376,8 +376,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14379 => {
             sprite = 14378
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
@@ -388,8 +388,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14381 => {
             sprite = 14386
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
@@ -400,8 +400,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14383 => {
             sprite = 14394
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
@@ -412,16 +412,16 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         14385 => {
             sprite = 14402
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
         }
         14411 => {
             sprite = 14411
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
         }
@@ -489,60 +489,60 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             sprite = 21705;
         }
         20026 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 3)
                 % 8;
         }
         50022 | 10004 => {
             sprite = 10004
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 2)
                     % 8;
         }
         20044 | 20054 | 20064 | 20074 | 20283 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 4)
                 % 8;
         }
         20284 => {
             sprite = 20283
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             c3 = irgb(0, 12, 4);
         }
         20926 => {
             sprite = 20926
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
         }
         21086 | 21090 | 21094 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 3;
         }
         11113 | 20111 | 20521 | 20530 | 20704 | 20713 | 20722 | 20731 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 8;
         }
         20754 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 4)
                 % 3;
         }
         20388 | 20397 | 20406 | 20415 => {
-            help = ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            help = ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + attick / 10
                 + rrand(2));
             help %= 50;
@@ -555,32 +555,32 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             }
         }
         22500 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 8;
         }
         22508 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 8;
         }
         50132 | 50136 => {
-            sprite += ((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 4;
         }
         50265 => {
-            sprite += (((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += (((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 16);
         }
         50289 => {
-            help = (((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            help = (((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 16);
             if help > 7 {
@@ -589,8 +589,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             sprite += help;
         }
         50297 => {
-            help = (((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            help = (((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 16);
             if help > 7 {
@@ -608,15 +608,15 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             c2 = irgb(0, 0, abs(30 - (attick % 61)) / 2 + 10);
         }
         51600 => {
-            sprite += ((((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick))
                 % 8)
                 * 2);
         }
         51601 => {
-            sprite += ((((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            sprite += ((((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick))
                 % 8)
                 * 2);
@@ -625,8 +625,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
             cr = -30;
         }
         51625 => {
-            help = (((mn % 73 + player_state().originx)
-                + (mn / 73 + player_state().originy) * 256
+            help = (((mn % 121 + player_state().originx)
+                + (mn / 121 + player_state().originy) * 256
                 + (attick) / 2)
                 % 10);
             if help > 4 {
@@ -674,8 +674,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59029 => {
             sprite = 14248
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
@@ -858,32 +858,32 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59196 => {
             sprite = 51110
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 16, 0);
         }
         59197 => {
             sprite = 51110
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 12, 0);
         }
         59198 => {
             sprite = 51110
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 0, 0);
         }
         59199 => {
             sprite = 51110
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(0, 0, 16);
@@ -1331,8 +1331,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59494 => {
             sprite = sprite - 59494
                 + 20044
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1342,8 +1342,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59495 => {
             sprite = sprite - 59495
                 + 20054
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1353,8 +1353,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59496 => {
             sprite = sprite - 59496
                 + 20064
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1364,8 +1364,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59497 => {
             sprite = sprite - 59497
                 + 20074
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1395,8 +1395,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59515 => {
             sprite = sprite - 59515
                 + 20044
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1406,8 +1406,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59516 => {
             sprite = sprite - 59516
                 + 20054
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1417,8 +1417,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59517 => {
             sprite = sprite - 59517
                 + 20064
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1428,8 +1428,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         59518 => {
             sprite = sprite - 59518
                 + 20074
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1632,8 +1632,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59665 => {
             sprite = 51110
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 8;
             c2 = irgb(16, 16, 24);
@@ -1745,8 +1745,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59730 => {
             sprite = 20044
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1755,8 +1755,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59731 => {
             sprite = 20054
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1765,8 +1765,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59732 => {
             sprite = 20064
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1775,8 +1775,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59733 => {
             sprite = 20074
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = -20;
@@ -1785,8 +1785,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59734 => {
             sprite = 20044
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = 20;
@@ -1795,8 +1795,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59735 => {
             sprite = 20054
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = 20;
@@ -1805,8 +1805,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59736 => {
             sprite = 20064
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = 20;
@@ -1815,8 +1815,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59737 => {
             sprite = 20074
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 4)
                     % 8;
             light = 20;
@@ -1836,8 +1836,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59743 => {
             sprite = 14200
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 3)
                     % 4;
             c2 = irgb(16, 16, 24);
@@ -1883,8 +1883,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59798 => {
             sprite = 10004
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 2)
                     % 8;
             light = -20;
@@ -1899,8 +1899,8 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59800 => {
             sprite = 10004
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 2)
                     % 8;
             light = -20;
@@ -1915,16 +1915,16 @@ pub fn trans_asprite(mn: i32, mut sprite: i32, attick: i32, out: &mut AspriteOut
         }
         59802 => {
             sprite = 22500
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 2)
                     % 8;
             c3 = irgb(4, 6, 0);
         }
         59803 => {
             sprite = 22508
-                + ((mn % 73 + player_state().originx)
-                    + (mn / 73 + player_state().originy) * 256
+                + ((mn % 121 + player_state().originx)
+                    + (mn / 121 + player_state().originy) * 256
                     + (attick) / 2)
                     % 8;
             c3 = irgb(4, 6, 0);

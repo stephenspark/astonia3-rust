@@ -24,9 +24,12 @@ fn plate(is_self: bool, is_friendly: bool, vitals: [f32; 4], flags: [bool; 3]) -
 }
 
 #[test]
-fn idle_npc_shows_name_and_hp_bar_without_pill_clutter() {
+fn idle_friendly_npc_shows_clean_name_while_hostile_shows_hp_bar() {
     let friendly = plate(false, true, [1.0, 0.0, 1.0, 0.0], [false, false, false]);
-    assert_eq!(WgpuRenderer::unit_plate_visibility(&friendly), (true, false, true, false, false));
+    assert_eq!(WgpuRenderer::unit_plate_visibility(&friendly), (true, false, false, false, false));
+    let mut comp = plate(false, true, [1.0, 0.0, 1.0, 0.0], [false, false, false]);
+    comp.is_companion = true;
+    assert_eq!(WgpuRenderer::unit_plate_visibility(&comp), (true, false, true, false, false));
     let hostile = plate(false, false, [1.0, 0.0, 0.0, 0.0], [false, false, false]);
     assert_eq!(WgpuRenderer::unit_plate_visibility(&hostile), (true, false, true, false, false));
 }
@@ -65,4 +68,19 @@ fn spell_bar_slots_stay_centered_above_action_bar_without_overlap() {
     for r in &rects {
         assert!(r[1] + r[3] <= action_bar[1] - 20.0, "must clear top rail of action bar");
     }
+}
+
+#[test]
+fn cast_bar_maps_protocol_ac_actions_and_ignores_melee_or_death() {
+    use crate::game::overlays::classify_cast_action;
+    assert_eq!(classify_cast_action(16).map(|(n, i, _)| (n, i)), Some(("Bless", Some(0))));
+    assert_eq!(classify_cast_action(19).map(|(n, i, _)| (n, i)), Some(("Heal", Some(1))));
+    assert_eq!(classify_cast_action(10).map(|(n, i, _)| (n, i)), Some(("Fireball", Some(3))));
+    assert_eq!(classify_cast_action(14).map(|(n, i, _)| (n, i)), Some(("Magic Shield", Some(2))));
+    assert_eq!(classify_cast_action(23).map(|(n, i, _)| (n, i)), Some(("Warcry", Some(7))));
+    assert_eq!(classify_cast_action(27).map(|(n, i, _)| (n, i)), Some(("Pulse", Some(8))));
+    assert!(classify_cast_action(0).is_none()); // AC_IDLE
+    assert!(classify_cast_action(6).is_none()); // AC_ATTACK3 (melee)
+    assert!(classify_cast_action(7).is_none()); // AC_USE
+    assert!(classify_cast_action(50).is_none()); // AC_DIE
 }

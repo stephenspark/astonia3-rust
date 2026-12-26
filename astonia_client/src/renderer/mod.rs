@@ -164,11 +164,13 @@ enum TexKey {
     UiGlobeFrame,
     UiClassWarrior,
     UiClassMage,
+    UiClassSeyan,
     UiWarningCrest,
     UiCardBezel,
     UiSlotWell,
     UiPortraitFrame,
     UiTeleportMap,
+    SpellIcon(usize),
     FkeyIcon(usize),
     Minimap,
 }
@@ -215,15 +217,34 @@ impl Default for TtfSlot {
     }
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Default)]
+enum PopupKind {
+    #[default]
+    Banner,
+    Damage,
+    Heal,
+    Gold,
+    Exp,
+}
+
 #[derive(Clone, Default)]
 struct Popup {
     active: bool,
+    kind: PopupKind,
     text: String,
     r: u8,
     g: u8,
     b: u8,
     x: f32,
     y: f32,
+    start_ms: u32,
+    dur_ms: u32,
+}
+
+#[derive(Clone, Debug)]
+struct SpeechBubble {
+    speaker: String,
+    text: String,
     start_ms: u32,
     dur_ms: u32,
 }
@@ -398,9 +419,23 @@ pub struct SpellBarSlot {
     pub opcode: u8,
     pub key_hint: String,
     pub short_name: String,
+    pub name: String,
+    pub school: String,
+    pub mana_cost: i32,
+    pub desc: String,
+    pub icon_idx: usize,
     pub tooltip: String,
     pub can_afford: bool,
     pub active: bool,
+    pub accent: [f32; 4],
+}
+
+#[derive(Clone, Debug)]
+pub struct PlayerCastState {
+    pub spell_name: String,
+    pub icon_idx: Option<usize>,
+    pub progress: f32,
+    pub remaining_sec: f32,
     pub accent: [f32; 4],
 }
 
@@ -530,11 +565,13 @@ pub struct WgpuRenderer {
     ui_globe_frame: Option<GpuTex>,
     ui_class_warrior: Option<GpuTex>,
     ui_class_mage: Option<GpuTex>,
+    ui_class_seyan: Option<GpuTex>,
     ui_warning_crest: Option<GpuTex>,
     ui_card_bezel: Option<GpuTex>,
     ui_slot_well: Option<GpuTex>,
     ui_portrait_frame: Option<GpuTex>,
     ui_teleport_map: Option<GpuTex>,
+    spell_icons: [Option<GpuTex>; 9],
     fkey_tex: [(i32, Option<GpuTex>); 4],
     ttf_fonts_ready: bool,
     login_assets_ready: bool,
@@ -596,6 +633,7 @@ pub struct WgpuRenderer {
     // World labels (Alt highlight / Tab lock), Top-Center Target Frame & Modern ARPG HUD
     world_labels: Vec<WorldLabel>,
     world_unit_plates: Vec<WorldUnitPlate>,
+    speech_bubbles: Vec<SpeechBubble>,
     target_frame: TargetFrameState,
     hud_state: ModernHudState,
     hud_chat_lines: Vec<(String, [f32; 4])>,
@@ -612,6 +650,7 @@ pub struct WgpuRenderer {
     actions_tab: usize,
     pending_slash_cmd: Option<(String, bool)>,
     spell_bar: Vec<SpellBarSlot>,
+    player_cast: Option<PlayerCastState>,
     pending_spell_cast: Option<(u8, bool)>,
     armed_spell: Option<u8>,
     citem_batch_start: Option<usize>,
@@ -622,6 +661,7 @@ pub struct WgpuRenderer {
     active_quests: Vec<(String, String)>,
     info_card: Option<ui::cards::InfoCard>,
     companion: ui::companion::CompanionUiState,
+    disconnect_overlay: Option<(bool, String)>,
 }
 
 /// Detect animated water/lava sprites by verified Astonia 3 tileset IDs (from ice.pre / final_lava.pre / sprite.c)

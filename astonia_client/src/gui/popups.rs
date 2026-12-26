@@ -305,18 +305,12 @@ pub fn display_color() {
                 pop.col_paused,
             );
             if !pop.col_paused {
-                pop.col_step += 1;
-                if pop.col_step == 16 {
-                    pop.col_step = 0;
-                    pop.col_anim += 1;
-                    if pop.col_anim > 6 {
-                        pop.col_anim = 4;
-                        pop.col_dir += 2;
-                        if pop.col_dir > 7 {
-                            pop.col_dir = 0;
-                        }
-                    }
-                }
+                let cur_tick = SYNC.with_borrow(|s| s.tick);
+                let step_idx = (cur_tick / 2).rem_euclid(16);
+                let cycle = (cur_tick / 32).rem_euclid(12);
+                pop.col_step = step_idx;
+                pop.col_anim = 4 + (cycle % 3);
+                pop.col_dir = ((cycle / 3) * 2) % 8;
             }
             Some(snap)
         })

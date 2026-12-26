@@ -410,7 +410,9 @@ pub fn compute_actions_drawer_layout(
     let pw = base_w.min((log_w - 28.0).max(240.0));
     let ph = 286.0f32;
     let px = (log_w - pw - 14.0).max(8.0).floor();
-    let py = (log_h - 48.0 - ph).max(186.0).min((log_h - ph - 48.0).max(46.0)).floor();
+    let mp_right_est = (log_w * 0.5) + 278.0;
+    let bottom_pad = if px < mp_right_est + 8.0 { 116.0 } else { 48.0 };
+    let py = (log_h - bottom_pad - ph).max(46.0).floor();
     let panel = [px, py, pw, ph];
     let close_btn = [px + pw - 34.0, py + 15.0, 18.0, 17.0];
 
@@ -473,7 +475,13 @@ pub fn compute_actions_drawer_layout(
 
 impl WgpuRenderer {
     pub(in crate::renderer) fn actions_drawer_open(&self) -> bool {
-        !self.tuning.photo_mode && self.in_game_frame && crate::render_cfg().drawer_mode == 3
+        let gp = crate::gui::state::gui_panel();
+        !self.tuning.photo_mode
+            && self.in_game_frame
+            && crate::render_cfg().drawer_mode == 3
+            && self.hud_state.con_cnt == 0
+            && gp.display_help == 0
+            && gp.display_quest == 0
     }
 
     pub(in crate::renderer) fn actions_captures_point(&self, lx: f32, ly: f32) -> bool {

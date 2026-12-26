@@ -154,8 +154,11 @@ pub enum PlayerIntent {
 
 pub struct NpcAttackEvent {
     pub player_cn: u16,
+    pub npc_cn: u16,
     pub npc_name: String,
     pub dmg: i32,
+    pub attack_skill: i32,
+    pub is_melee: bool,
     pub inflict_poison: bool,
     pub inflict_burn: bool,
     pub inflict_freeze: bool,
@@ -308,8 +311,8 @@ impl World {
             }
         }
 
-        // Ensure James exists in the starting courtyard even on minimal/empty maps.
-        if !world.npcs.iter().any(|n| n.name.eq_ignore_ascii_case("James")) {
+        // Ensure James exists on minimal/empty test maps that have no char spawns at all.
+        if world.npcs.is_empty() {
             let tpl =
                 world.templates.chars.get("knight_castle_james").cloned().unwrap_or_else(|| {
                     CharTemplate {
@@ -372,6 +375,23 @@ impl World {
         payload: &[i32],
         expires_at_tick: u32,
     ) -> i32 {
+        // Deduplicate persistent char-attached buffs/debuffs by `(ef_type, target_cn)` so
+        // repeated hits or recasts never exhaust the zone's `MAXEF` (64) active-effect cap.
+        if let Some(&target_cn) = payload.first() {
+            if matches!(
+                ef_type,
+                CEF_BLESS
+                    | astonia_proto::CEF_POTION
+                    | CEF_CURSE
+                    | CEF_BURN
+                    | CEF_FREEZE
+                    | CEF_WARCRY
+            ) {
+                self.effects.retain(|e| {
+                    !(e.tile.is_none() && e.words[1] == ef_type && e.words[2] == target_cn)
+                });
+            }
+        }
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
@@ -468,9 +488,29 @@ impl World {
         });
     }
 
+    /// Purge all transient zone state owned by or targeting player `cn` on death, zone change,
+    /// or disconnect (`spell_fields`, char-attached effects, and NPC aggro targets).
+    pub fn clear_player_state(&mut self, cn: u16) {
+        let target = cn as i32;
+        self.spell_fields.retain(|f| f.owner_cn != cn);
+        self.effects.retain(|e| !(e.tile.is_none() && e.words[2] == target));
+        for npc in &mut self.npcs {
+            if npc.target_player_cn == Some(cn) {
+                npc.target_player_cn = None;
+                npc.aggro_ready_tick = 0;
+            }
+        }
+    }
+
     #[inline]
     pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
-        self.items.get(&(x, y)).map(|wi| (wi.item.flags & IF_SIGHTBLOCK) != 0).unwrap_or(false)
+        self.items
+            .get(&(x, y))
+            .map(|wi| {
+                (wi.item.flags & IF_SIGHTBLOCK) != 0
+                    || (!wi.is_door_open && Self::is_door_item(&wi.item))
+            })
+            .unwrap_or(false)
     }
 
     pub fn spawn_npc(&mut self, template_key: &str, x: i32, y: i32) -> Option<u16> {
@@ -600,7 +640,7 @@ impl World {
 
         let is_merchant = tpl.driver == 6 || tpl.driver == 72;
         let is_hostile = (tpl.is_aggressive()
-            || matches!(tpl.driver, 10 | 17 | 25 | 26 | 31 | 46 | 47 | 57 | 76 | 136 | 193))
+            || matches!(tpl.driver, 7 | 10 | 17 | 25 | 26 | 31 | 46 | 47 | 57 | 76 | 136 | 193))
             && !is_merchant
             && (tpl.flags & (CF_NOATTACK | CF_IMMORTAL | CF_PLAYERLIKE)) == 0;
         let teacher_prof = if tpl.driver == 55 {
@@ -754,12 +794,81 @@ impl World {
         }
     }
 
+    /// Format raw silver units consistently with the client HUD (`11s`, `2.50G`).
+    pub fn format_currency(silver: u32) -> String {
+        if silver >= 100 {
+            format!("{}.{:02}G", silver / 100, silver % 100)
+        } else {
+            format!("{silver}s")
+        }
+    }
+
+    /// Find the nearest walkable tile at or around `(tx, ty)` not occupied by any NPC, blocking
+    /// item, or coordinates in `occupied`.
+    pub fn find_open_tile_avoiding(&self, tx: i32, ty: i32, occupied: &[(i32, i32)]) -> (i32, i32) {
+        let is_free = |x: i32, y: i32| -> bool {
+            if !(1..255).contains(&x) || !(1..255).contains(&y) {
+                return false;
+            }
+            if self.map.is_blocked(x, y) || self.npc_pos.contains_key(&(x, y)) {
+                return false;
+            }
+            if occupied.contains(&(x, y)) {
+                return false;
+            }
+            if let Some(wi) = self.items.get(&(x, y)) {
+                if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                    return false;
+                }
+            }
+            true
+        };
+        let cx = tx.clamp(1, 254);
+        let cy = ty.clamp(1, 254);
+        if is_free(cx, cy) {
+            return (cx, cy);
+        }
+        for r in 1i32..=5 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let (nx, ny) = (cx + dx, cy + dy);
+                    if is_free(nx, ny) {
+                        return (nx, ny);
+                    }
+                }
+            }
+        }
+        (cx, cy)
+    }
+
+    pub fn nearby_quest_npc_dist(
+        &self,
+        x: i32,
+        y: i32,
+        npc_name: &str,
+        max_dist: i32,
+    ) -> Option<i32> {
+        self.npcs
+            .iter()
+            .filter(|n| n.is_alive() && n.name.eq_ignore_ascii_case(npc_name))
+            .filter_map(|n| {
+                let d = (n.x - x).abs() + (n.y - y).abs();
+                if d <= max_dist
+                    && self.map.has_los(x, y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                {
+                    Some(d)
+                } else {
+                    None
+                }
+            })
+            .min()
+    }
+
     pub fn find_nearby_quest_npc(&self, x: i32, y: i32, npc_name: &str, max_dist: i32) -> bool {
-        self.npcs.iter().any(|n| {
-            n.is_alive()
-                && n.name.eq_ignore_ascii_case(npc_name)
-                && (n.x - x).abs() + (n.y - y).abs() <= max_dist
-        })
+        self.nearby_quest_npc_dist(x, y, npc_name, max_dist).is_some()
     }
 
     pub fn find_free_bag_slot(ch: &CharacterRecord) -> Option<usize> {
@@ -799,8 +908,12 @@ impl World {
             }
         }
 
-        // Live World Rates speed bonus + Athlete profession speed + Thief profession stealth bonus.
+        // Base V_SPEED derives unconditionally from AGI/STR plus V_SPEEDSKILL (V_SPEED has cost 0
+        // so base_values[V_SPEED] is always 0), plus World Rates & Athlete profession bonuses.
+        let speed_base = ((eff[V_AGI] as i32 * 2 + eff[V_STR] as i32) / 5) as i16;
         eff[V_SPEED] = eff[V_SPEED]
+            .saturating_add(speed_base)
+            .saturating_add(eff[V_SPEEDSKILL])
             .saturating_add(rates.player_speed_bonus as i16)
             .saturating_add(ch.prof[P_ATHLETE] as i16 * 3);
         if ch.prof[P_THIEF] > 0 {
@@ -814,8 +927,7 @@ impl World {
         ch.hp = ch.hp.clamp(0, ch.max_hp);
         ch.endurance = ch.endurance.clamp(0, ch.max_endurance);
         ch.mana = ch.mana.clamp(0, ch.max_mana);
-        ch.lifeshield =
-            ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(ch.lifeshield).max(0));
+        ch.lifeshield = ch.lifeshield.clamp(0, (eff[V_MAGICSHIELD] as i32 * 2).max(0));
         ch.level = exp2level(ch.exp);
     }
 
@@ -1063,6 +1175,7 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         rest_x: SPAWN_X,
         rest_y: SPAWN_Y,
         auto_loot: false,
+        is_female: false,
     }
 }
 
@@ -1100,11 +1213,18 @@ pub fn open_merchant_store(
             .inventory
             .get(slot)
             .and_then(|o| o.as_ref())
-            .filter(|i| (i.flags & IF_QUEST) == 0 && i.value > 0)
+            .filter(|i| (i.flags & (IF_QUEST | astonia_proto::IF_NODROP)) == 0 && i.value > 0)
             .map(|i| World::shop_sell_price(i, barter, trader))
             .unwrap_or(0);
         enc.push_itemprice(slot as u8, p);
     }
+    let cp = ch
+        .citem
+        .as_ref()
+        .filter(|i| (i.flags & (IF_QUEST | astonia_proto::IF_NODROP)) == 0 && i.value > 0)
+        .map(|i| World::shop_sell_price(i, barter, trader))
+        .unwrap_or(0);
+    enc.push_cprice(cp);
 }
 
 #[cfg(test)]

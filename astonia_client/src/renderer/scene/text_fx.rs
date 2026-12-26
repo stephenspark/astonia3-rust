@@ -22,11 +22,7 @@ impl WgpuRenderer {
         let base_y = scry + y_offset as f32 + self.cam_sub_y;
         let lx = piv_x + (base_x - piv_x) * z;
         let ly = piv_y + (base_y - piv_y) * z;
-        if lx < -80.0
-            || lx > self.log_w as f32 + 80.0
-            || ly < -40.0
-            || ly > self.log_h as f32 + 40.0
-        {
+        if lx < 4.0 || lx > self.log_w as f32 - 4.0 || ly < 4.0 || ly > self.log_h as f32 - 4.0 {
             return;
         }
         plate.lx = lx;
@@ -36,14 +32,14 @@ impl WgpuRenderer {
 
     pub(in crate::renderer) unsafe fn ensure_fonts(&mut self) {
         if !self.ttf_fonts_ready {
-            // High-DPI semantic TrueType atlases:
-            //   0 = Body (sans regular), 1 = Label/Bold (sans bold),
-            //   2 = Title (Georgia serif bold), 3 = Micro/Keycap (sans bold small)
+            // High-DPI dark-fantasy medieval serif TrueType atlases (Palatino Linotype -> Book Antiqua -> Constantia -> Georgia):
+            //   0 = Body (chiseled serif regular), 1 = Label/Nameplate (serif bold),
+            //   2 = Display Title (large serif bold), 3 = Micro/Keycap/Crest (compact serif bold)
             let specs: [(&str, i32, bool, f32); 4] = [
-                ("Segoe UI", 34, false, 11.0),
-                ("Segoe UI", 32, true, 10.2),
-                ("Georgia", 42, true, 13.8),
-                ("Segoe UI", 26, true, 8.8),
+                ("Palatino", 34, false, 11.2),
+                ("Palatino", 34, true, 10.6),
+                ("Palatino", 42, true, 14.0),
+                ("Palatino", 28, true, 9.0),
             ];
             for (i, (face, px, bold, lh)) in specs.into_iter().enumerate() {
                 let data = font::rasterize_ttf_atlas_face(face, px, bold, lh);
@@ -309,13 +305,75 @@ impl WgpuRenderer {
         font::char_dim(font_idx, c as u8)
     }
 
-    pub fn spawn_popup(&mut self, text: &str, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
-        if text.is_empty() {
+    pub fn push_speech_bubble(&mut self, speaker: &str, text: &str) {
+        let sp = speaker.trim();
+        let tx = text.trim();
+        if sp.is_empty() || tx.is_empty() {
             return;
         }
         let now = crate::util::ticks_ms();
+        let dur_ms = (3800 + tx.len() as u32 * 45).clamp(4200, 7200);
+        if let Some(existing) =
+            self.speech_bubbles.iter_mut().find(|b| b.speaker.eq_ignore_ascii_case(sp))
+        {
+            existing.text = tx.to_string();
+            existing.start_ms = now;
+            existing.dur_ms = dur_ms;
+            return;
+        }
+        if self.speech_bubbles.len() >= 16 {
+            self.speech_bubbles.remove(0);
+        }
+        self.speech_bubbles.push(SpeechBubble {
+            speaker: sp.to_string(),
+            text: tx.to_string(),
+            start_ms: now,
+            dur_ms,
+        });
+    }
+
+    pub fn spawn_popup(&mut self, text: &str, r: u8, g: u8, _b: u8, scrx: i32, scry: i32) {
+        if text.is_empty() {
+            return;
+        }
+        if self.popups.is_empty() {
+            self.popups.resize_with(24, Popup::default);
+        }
+        let now = crate::util::ticks_ms();
+        let kind = if text.ends_with(" HP") && text.starts_with('-') {
+            PopupKind::Damage
+        } else if text.ends_with(" HP") && text.starts_with('+') {
+            PopupKind::Heal
+        } else if text.starts_with('+')
+            && (text.ends_with('G') || text.ends_with('g') || text.ends_with('s'))
+        {
+            PopupKind::Gold
+        } else if text.ends_with(" XP") && text.starts_with('+') {
+            PopupKind::Exp
+        } else {
+            PopupKind::Banner
+        };
+        // Remap legacy neon RGBs into cohesive dark-fantasy jewel & parchment tones
+        let (pr, pg, pb, dur_ms) = match kind {
+            PopupKind::Damage => (244u8, 76u8, 66u8, 1250u32),
+            PopupKind::Heal => (108u8, 224u8, 138u8, 1250u32),
+            PopupKind::Gold => (248u8, 208u8, 92u8, 1350u32),
+            PopupKind::Exp => (206u8, 224u8, 246u8, 1350u32),
+            PopupKind::Banner => {
+                // Keep warm gold / parchment / ember distinction for banner popups
+                if r > 200 && g < 140 {
+                    (244, 118, 98, 1800)
+                } else if r > 200 && g > 180 {
+                    (252, 220, 118, 1950)
+                } else {
+                    (236, 222, 186, 1700)
+                }
+            }
+        };
+
         let mut slot = 0usize;
         let mut oldest = u32::MAX;
+        let mut base_y = scry as f32;
         for (i, p) in self.popups.iter().enumerate() {
             if !p.active {
                 slot = i;
@@ -326,16 +384,33 @@ impl WgpuRenderer {
                 slot = i;
             }
         }
+        // Iteratively de-stack simultaneous combat/loot popups so -HP, +XP, and +G never collide
+        if kind != PopupKind::Banner {
+            for _ in 0..6 {
+                let hit = self.popups.iter().any(|p| {
+                    p.active
+                        && p.kind != PopupKind::Banner
+                        && now.wrapping_sub(p.start_ms) < 650
+                        && (p.x - scrx as f32).abs() < 56.0
+                        && (p.y - base_y).abs() < 18.0
+                });
+                if !hit {
+                    break;
+                }
+                base_y -= 18.0;
+            }
+        }
         let p = &mut self.popups[slot];
         p.active = true;
+        p.kind = kind;
         p.text = text.to_string();
-        p.r = r;
-        p.g = g;
-        p.b = b;
-        p.x = scrx as f32 + ((slot % 5) as f32 * 6.0 - 12.0);
-        p.y = scry as f32;
+        p.r = pr;
+        p.g = pg;
+        p.b = pb;
+        p.x = scrx as f32;
+        p.y = base_y;
         p.start_ms = now;
-        p.dur_ms = 1400;
+        p.dur_ms = dur_ms;
     }
 
     pub fn update_fps(&mut self) {

@@ -166,46 +166,80 @@ impl WorldMap {
         (self.get(x, y).flags & MF_MOVEBLOCK) != 0
     }
 
-    /// Integer Bresenham line-of-sight check between `(x0, y0)` and `(x1, y1)`.
-    /// Endpoint tiles are excluded from blocking so walls/doors remain visible.
+    /// Exact integer grid-DDA line-of-sight check between `(x0, y0)` and `(x1, y1)`.
+    /// Endpoint tiles are excluded from blocking so walls/doors remain visible, and every
+    /// intermediate tile crossed by the center-to-center ray (plus sealed diagonal wall seams)
+    /// is checked so rays cannot leak around wall corners or through diagonal walls.
     pub fn has_los<F>(&self, x0: i32, y0: i32, x1: i32, y1: i32, mut extra_blocker: F) -> bool
     where
         F: FnMut(i32, i32) -> bool,
     {
+        let mut blocks = |bx: i32, by: i32| -> bool {
+            let flags = self.get(bx, by).flags;
+            (flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 || extra_blocker(bx, by)
+        };
+
+        let dx = (x1 - x0).abs() as i64;
+        let dy = (y1 - y0).abs() as i64;
+        if dx == 0 && dy == 0 {
+            return true;
+        }
+        let sx = (x1 - x0).signum();
+        let sy = (y1 - y0).signum();
+
+        if dx == 0 {
+            let mut y = y0 + sy;
+            while y != y1 {
+                if blocks(x0, y) {
+                    return false;
+                }
+                y += sy;
+            }
+            return true;
+        }
+        if dy == 0 {
+            let mut x = x0 + sx;
+            while x != x1 {
+                if blocks(x, y0) {
+                    return false;
+                }
+                x += sx;
+            }
+            return true;
+        }
+
         let mut x = x0;
         let mut y = y0;
-        let dx = (x1 - x0).abs();
-        let dy = -(y1 - y0).abs();
-        let sx = if x0 < x1 { 1 } else { -1 };
-        let sy = if y0 < y1 { 1 } else { -1 };
-        let mut err = dx + dy;
+        let mut t_max_x = dy;
+        let mut t_max_y = dx;
+        let t_delta_x = 2 * dy;
+        let t_delta_y = 2 * dx;
 
-        loop {
+        while (x, y) != (x1, y1) {
+            if t_max_x < t_max_y {
+                x += sx;
+                t_max_x += t_delta_x;
+            } else if t_max_y < t_max_x {
+                y += sy;
+                t_max_y += t_delta_y;
+            } else {
+                // Exact grid-corner traversal: block if both bordering orthogonal tiles are walls.
+                if blocks(x + sx, y) && blocks(x, y + sy) {
+                    return false;
+                }
+                x += sx;
+                y += sy;
+                t_max_x += t_delta_x;
+                t_max_y += t_delta_y;
+            }
             if (x, y) == (x1, y1) {
                 return true;
             }
-            if (x, y) != (x0, y0) {
-                let flags = self.get(x, y).flags;
-                if (flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 || extra_blocker(x, y) {
-                    return false;
-                }
-            }
-            let e2 = err * 2;
-            if e2 >= dy {
-                if x == x1 {
-                    return true;
-                }
-                err += dy;
-                x += sx;
-            }
-            if e2 <= dx {
-                if y == y1 {
-                    return true;
-                }
-                err += dx;
-                y += sy;
+            if blocks(x, y) {
+                return false;
             }
         }
+        true
     }
 
     /// Walk a Bresenham ray from `(x0, y0)` toward `(x1, y1)`, returning the last open tile
@@ -431,6 +465,29 @@ mod tests {
         // Dynamic closed-door blocker blocks LOS too.
         assert!(!m.has_los(2, 5, 10, 5, |x, y| x == 5 && y == 5));
         assert!(m.has_los(2, 5, 5, 5, |x, y| x == 5 && y == 5));
+    }
+
+    #[test]
+    fn los_blocks_wall_corners_and_diagonal_seams() {
+        let mut m = WorldMap::empty(16, 16);
+        // 1. Sealed diagonal wall seam: (5,4) and (4,5) are walls -> (4,4) cannot see (5,5).
+        m.tiles[5 + 4 * 16].flags |= MF_SIGHTBLOCK;
+        m.tiles[4 + 5 * 16].flags |= MF_SIGHTBLOCK;
+        assert!(!m.has_los(4, 4, 5, 5, |_, _| false));
+        assert!(!m.has_los(5, 5, 4, 4, |_, _| false));
+
+        // 2. Open corner peek: only (5,4) is wall -> (4,4) can see (5,5).
+        m.tiles[4 + 5 * 16].flags &= !MF_SIGHTBLOCK;
+        assert!(m.has_los(4, 4, 5, 5, |_, _| false));
+        assert!(m.has_los(5, 5, 4, 4, |_, _| false));
+
+        // 3. Shallow ray across a doorway wall: wall at (10,10), open doorway at (10,11).
+        // Center-to-center ray from (9,10) to (11,11) enters (10,10) and must be blocked!
+        m.tiles[10 + 10 * 16].flags |= MF_SIGHTBLOCK;
+        assert!(!m.has_los(9, 10, 11, 11, |_, _| false));
+        assert!(!m.has_los(11, 11, 9, 10, |_, _| false));
+        // Straight through the open doorway (9,11) -> (11,11) remains clear.
+        assert!(m.has_los(9, 11, 11, 11, |_, _| false));
     }
 
     #[test]

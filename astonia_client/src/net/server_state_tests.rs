@@ -130,3 +130,54 @@ fn dispatch_rejects_truncated_and_oob_packets_without_ub() {
     // Reset kicked_out side effect for sibling tests on this thread
     NET.with_borrow_mut(|n| n.kicked_out = 0);
 }
+
+#[test]
+fn sv_exit_records_disconnect_reason_and_esc_closes_f12() {
+    let msg = b"Wrong username or password.";
+    let mut pkt = Vec::with_capacity(2 + msg.len());
+    pkt.push(19); // SV_EXIT
+    pkt.push(msg.len() as u8);
+    pkt.extend_from_slice(msg);
+    assert_eq!(sv_exit(&pkt), Some(pkt.len()));
+    let (kicked, reason) = NET.with_borrow(|n| {
+        let end = n.disconnect_reason.iter().position(|&b| b == 0).unwrap_or(200);
+        (n.kicked_out, String::from_utf8_lossy(&n.disconnect_reason[..end]).into_owned())
+    });
+    assert_eq!(kicked, 1);
+    assert_eq!(reason, "Wrong username or password.");
+    NET.with_borrow_mut(|n| {
+        n.kicked_out = 0;
+        n.disconnect_reason.fill(0);
+    });
+
+    // Default RenderConfig enables Action Keys, and Esc closes F12 overlay first.
+    assert_eq!(crate::RenderConfig::new().action_keys, 1);
+    crate::with_render_cfg(|c| c.show_overlay = 1);
+    assert!(crate::gui::state::gui_keyproc(0x1B));
+    assert_eq!(crate::render_cfg().show_overlay, 0);
+}
+
+#[test]
+fn parse_speech_line_extracts_companion_and_npc_quotes() {
+    assert_eq!(
+        parse_speech_line("Seyan'Du Companion says: \"Steel and spell, bound to your side.\""),
+        Some(("Seyan'Du Companion", "Steel and spell, bound to your side."))
+    );
+    assert_eq!(
+        parse_speech_line("James says: \"Welcome to the Rust realm, traveler!\""),
+        Some(("James", "Welcome to the Rust realm, traveler!"))
+    );
+    assert_eq!(parse_speech_line("[System] says: \"ignored\""), None);
+    assert_eq!(parse_speech_line("Summoned Seyan'Du Companion."), None);
+}
+
+#[test]
+fn thread_local_net_and_world_structs_stay_compact_for_linux_tls() {
+    use crate::net::{NetConn, TickSync, WorldState};
+    assert!(std::mem::size_of::<NetConn>() < 4096, "NetConn buffers must stay heap-allocated");
+    assert!(std::mem::size_of::<TickSync>() < 4096, "TickSync queue must stay heap-allocated");
+    assert!(
+        std::mem::size_of::<WorldState>() < 16_384,
+        "WorldState map/player arrays must stay heap-allocated"
+    );
+}

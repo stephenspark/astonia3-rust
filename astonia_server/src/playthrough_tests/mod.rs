@@ -55,14 +55,21 @@ pub(super) struct Agent {
     blockers: Vec<String>,
 }
 
+pub(super) fn random_test_password() -> String {
+    let mut raw = [0u8; 6];
+    getrandom::fill(&mut raw).expect("OS CSPRNG unavailable");
+    raw.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub(super) fn new_lv1_char(
     store: &SqliteStore,
     name: &str,
     class_id: i32,
     world: &World,
 ) -> CharacterRecord {
-    let id = store.create_character(name, "qatest", "qa@local", class_id, false).unwrap();
-    let (_, mut ch) = store.authenticate(name, "qatest").unwrap().unwrap();
+    let pw = random_test_password();
+    let id = store.create_character(name, &pw, "qa@local", class_id, false).unwrap();
+    let (_, mut ch) = store.authenticate(name, &pw).unwrap().unwrap();
     ch.id = id;
     ch.class_id = class_id;
     ch.level = 1;

@@ -141,3 +141,21 @@ fn password_hashes_use_salted_argon2id_and_upgrade_legacy_hashes() {
     assert_eq!(verify_password("Alice", &pw, &legacy), (true, true));
     assert_eq!(verify_password("Alice", &other_pw, &legacy), (false, false));
 }
+
+#[test]
+fn warrior_starts_with_zero_mana_and_persists_gender() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let pw = random_test_password();
+    store.create_character("Valkyrie", &pw, "v@local", 1, true).unwrap();
+    store.create_character("Paladin", &pw, "p@local", 1, false).unwrap();
+
+    let (_, fch) = store.authenticate("Valkyrie", &pw).unwrap().unwrap();
+    assert_eq!(fch.mana, 0);
+    assert_eq!(fch.max_mana, 0);
+    assert!(fch.is_female);
+
+    let (_, mch) = store.authenticate("Paladin", &pw).unwrap().unwrap();
+    assert_eq!(mch.mana, 0);
+    assert_eq!(mch.max_mana, 0);
+    assert!(!mch.is_female);
+}

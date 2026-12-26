@@ -98,3 +98,17 @@ fn recent_chat_lines_returns_chronological_text_and_colors() {
     assert_eq!(lines[1].0, "Warning: Low HP");
     assert_eq!(lines[1].1, vec![3, 0]);
 }
+
+#[test]
+fn dd_clear_text_preserves_textdisplay_dy_for_autoscroll() {
+    ensure_text_buf();
+    dd_clear_text();
+    let dy = TEXT_STATE.with_borrow(|ts| ts.textdisplay_dy);
+    assert!(dy >= 10, "dd_clear_text must preserve textdisplay_dy >= 10, got {dy}");
+    for i in 1..=32 {
+        dd_add_text_bytes(format!("Chat line {i}").as_bytes());
+    }
+    TEXT_STATE.with_borrow(|ts| {
+        assert!(ts.textdisplayline > 0, "chat window must auto-scroll past line 24");
+    });
+}

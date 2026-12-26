@@ -313,6 +313,11 @@ pub(crate) fn compute_info_card_layout(log_w: f32, log_h: f32, card: &InfoCard) 
 
 impl WgpuRenderer {
     pub fn set_info_card(&mut self, card: InfoCard) {
+        crate::gui::popups::POPUP_STATE.with_borrow_mut(|p| {
+            p.teleporter = 0;
+            p.show_color = 0;
+        });
+        self.zone_map_open = false;
         self.info_card = Some(card);
     }
 

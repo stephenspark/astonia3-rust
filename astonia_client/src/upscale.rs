@@ -10,7 +10,7 @@ use std::thread;
 
 pub const DDFX_LEFTGRID: i32 = 1;
 pub const DDFX_RIGHTGRID: i32 = 2;
-pub const DDFX_MAX_FREEZE: i32 = 32;
+pub const DDFX_MAX_FREEZE: i32 = 8;
 
 /// Must match `struct apix` in dd.c byte-for-byte (6 bytes).
 #[repr(C)]
@@ -276,6 +276,78 @@ fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
     Some((w, h, rgba))
 }
 
+/// Per-sprite lighting and color-balance parameters from `CSystemCache`, used so
+/// custom `gfx_hd/` replacement PNGs inherit tile darkness, 4-corner floor light,
+/// night/underwater/infrared tints, and gamma identically to `.pak` sprites.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct SpriteShade {
+    pub ml: i8,
+    pub ll: i8,
+    pub rl: i8,
+    pub ul: i8,
+    pub dl: i8,
+    pub cr: i8,
+    pub cg: i8,
+    pub cb: i8,
+    pub clight: i8,
+    pub sat: i8,
+    pub gamma: i32,
+}
+
+impl Default for SpriteShade {
+    fn default() -> Self {
+        Self::neutral()
+    }
+}
+
+impl SpriteShade {
+    pub const fn neutral() -> Self {
+        Self {
+            ml: 15,
+            ll: 15,
+            rl: 15,
+            ul: 15,
+            dl: 15,
+            cr: 0,
+            cg: 0,
+            cb: 0,
+            clight: 0,
+            sat: 0,
+            gamma: 8,
+        }
+    }
+
+    #[inline]
+    pub const fn is_neutral(&self) -> bool {
+        self.ml == 15
+            && self.ll == 15
+            && self.rl == 15
+            && self.ul == 15
+            && self.dl == 15
+            && self.cr == 0
+            && self.cg == 0
+            && self.cb == 0
+            && self.clight == 0
+            && self.sat == 0
+            && self.gamma == 8
+    }
+}
+
+const HD_LIGHTMULTI: [i32; 16] = [0, 2, 4, 8, 16, 18, 20, 22, 24, 26, 27, 28, 29, 30, 31, 32];
+
+#[inline]
+fn hd_light_scale(light_idx: i8, gamma: i32) -> f32 {
+    let g = gamma.clamp(4, 16) as f32 / 8.0;
+    let idx = light_idx.clamp(0, 15) as usize;
+    if idx == 0 {
+        // DDFX_BRIGHT: boosted highlight brightness
+        return 1.35 * g;
+    }
+    let lm = HD_LIGHTMULTI[idx] as f32;
+    let le = idx as f32;
+    ((lm + le) / (32.0 + le)) * g
+}
+
 /// Unpack Astonia's 16-bit SYSTEMCACHE + APIX into 32-bit RGBA8888, then apply
 /// custom `gfx_hd/` PNG override if present and enabled.
 #[allow(clippy::too_many_arguments)]
@@ -294,6 +366,7 @@ pub unsafe fn build_sprite_rgba(
     xoff: i32,
     yoff: i32,
     rgbfx_freeze_lut: *const *const u16,
+    shade: SpriteShade,
 ) -> (u32, u32, Vec<u8>) {
     let mut base = vec![0u8; w * h * 4];
     let src = std::slice::from_raw_parts(rgb565, w * h);
@@ -360,6 +433,7 @@ pub unsafe fn build_sprite_rgba(
                     freeze,
                     xoff,
                     yoff,
+                    shade,
                 );
                 return (hw, hh, out);
             }
@@ -370,7 +444,9 @@ pub unsafe fn build_sprite_rgba(
 }
 
 /// Applies custom replacement PNG art from `gfx_hd/` preserving its own crisp
-/// RGBA silhouette and painted colors while respecting invisibility grid and freeze tint.
+/// RGBA silhouette and painted colors while respecting tile lighting, 4-corner
+/// shading, colorbalance tints (underwater/infrared/night), invisibility grid, and freeze.
+#[allow(clippy::too_many_arguments)]
 pub fn apply_replacement_hd_png(
     hd_rgba: &[u8],
     hw: usize,
@@ -379,12 +455,34 @@ pub fn apply_replacement_hd_png(
     freeze: i32,
     xoff: i32,
     yoff: i32,
+    shade: SpriteShade,
 ) -> Vec<u8> {
-    if grid == 0 && freeze <= 0 {
+    if grid == 0 && freeze <= 0 && shade.is_neutral() {
         return hd_rgba.to_vec();
     }
+    let need_cb =
+        shade.cr != 0 || shade.cg != 0 || shade.cb != 0 || shade.clight != 0 || shade.sat != 0;
+    let cr_f = (shade.cr as f32 * 0.75).trunc();
+    let cg_f = ((shade.cg as f32 * 0.75).trunc() * 0.75).trunc();
+    let cb_f = shade.cb as f32;
+    let cl_f = shade.clight as f32;
+    let sat_f = shade.sat as f32;
+
+    let ml_s = hd_light_scale(shade.ml, shade.gamma);
+    let has_corner_grad = shade.ll != shade.ml
+        || shade.rl != shade.ml
+        || shade.ul != shade.ml
+        || shade.dl != shade.ml;
+    let ll_s = hd_light_scale(shade.ll, shade.gamma);
+    let rl_s = hd_light_scale(shade.rl, shade.gamma);
+    let ul_s = hd_light_scale(shade.ul, shade.gamma);
+    let dl_s = hd_light_scale(shade.dl, shade.gamma);
+    let inv_w = 1.0 / (hw.saturating_sub(1).max(1) as f32);
+    let inv_h = 1.0 / (hh.saturating_sub(1).max(1) as f32);
+
     let mut out = hd_rgba.to_vec();
     for y in 0..hh {
+        let vy = y as f32 * inv_h;
         for x in 0..hw {
             let i = (y * hw + x) * 4;
             if out[i + 3] == 0 {
@@ -398,12 +496,74 @@ pub fn apply_replacement_hd_png(
                 out[i + 3] = 0;
                 continue;
             }
+
+            let mut r = out[i] as f32;
+            let mut g = out[i + 1] as f32;
+            let mut b = out[i + 2] as f32;
+
+            if need_cb {
+                if shade.clight != 0 {
+                    r += cl_f;
+                    g += cl_f;
+                    b += cl_f;
+                }
+                if shade.sat != 0 {
+                    let grey = (r + g + b) / 3.0;
+                    r = (r * (20.0 - sat_f) + grey * sat_f) / 20.0;
+                    g = (g * (20.0 - sat_f) + grey * sat_f) / 20.0;
+                    b = (b * (20.0 - sat_f) + grey * sat_f) / 20.0;
+                }
+                r += cr_f - cg_f * 0.5 - cb_f * 0.5;
+                g += cg_f - cr_f * 0.5 - cb_f * 0.5;
+                b += cb_f - cr_f * 0.5 - cg_f * 0.5;
+                r = r.max(0.0);
+                g = g.max(0.0);
+                b = b.max(0.0);
+                if r > 255.0 {
+                    let ex = (r - 255.0) * 0.5;
+                    g += ex;
+                    b += ex;
+                    r = 255.0;
+                }
+                if g > 255.0 {
+                    let ex = (g - 255.0) * 0.5;
+                    r += ex;
+                    b += ex;
+                    g = 255.0;
+                }
+                if b > 255.0 {
+                    let ex = (b - 255.0) * 0.5;
+                    r += ex;
+                    g += ex;
+                    b = 255.0;
+                }
+                r = r.min(255.0);
+                g = g.min(255.0);
+                b = b.min(255.0);
+            }
+
+            let l_scale = if has_corner_grad {
+                let vx = x as f32 * inv_w;
+                let horiz = ll_s * (1.0 - vx) + rl_s * vx;
+                let vert = ul_s * (1.0 - vy) + dl_s * vy;
+                (horiz + vert + ml_s) / 3.0
+            } else {
+                ml_s
+            };
+            r *= l_scale;
+            g *= l_scale;
+            b *= l_scale;
+
             if freeze > 0 {
                 let t = (freeze as f32 / DDFX_MAX_FREEZE as f32).clamp(0.0, 0.75);
-                out[i] = (out[i] as f32 * (1.0 - t * 0.48)).round().clamp(0.0, 255.0) as u8;
-                out[i + 1] = (out[i + 1] as f32 * (1.0 - t * 0.16)).round().clamp(0.0, 255.0) as u8;
-                out[i + 2] = (out[i + 2] as f32 * (1.0 + t * 0.35)).round().clamp(0.0, 255.0) as u8;
+                r *= 1.0 - t * 0.48;
+                g *= 1.0 - t * 0.16;
+                b *= 1.0 + t * 0.35;
             }
+
+            out[i] = r.round().clamp(0.0, 255.0) as u8;
+            out[i + 1] = g.round().clamp(0.0, 255.0) as u8;
+            out[i + 2] = b.round().clamp(0.0, 255.0) as u8;
         }
     }
     out

@@ -73,6 +73,10 @@ pub(crate) enum SocialEvent {
     PartyLeave {
         member_cn: u16,
     },
+    PartyKick {
+        leader_cn: u16,
+        target_name: String,
+    },
     PartySay {
         sender_cn: u16,
         msg: String,
@@ -108,6 +112,14 @@ pub(crate) enum SocialEvent {
         target_cn: u16,
         raw_dmg: i32,
     },
+    ClanKicked {
+        char_id: i64,
+    },
+    ClanJewelUpdated {
+        clan_id: u8,
+        jewels: i16,
+    },
+    RatesChanged,
     BackupNow,
     ShutdownNow,
 }
@@ -303,6 +315,14 @@ impl ClientSession {
             self.container = OpenContainer::None;
             self.enc.push_concnt(0);
             self.enc.push_contype(0);
+            let is_money = self
+                .char_rec
+                .as_ref()
+                .and_then(|c| c.citem.as_ref())
+                .is_some_and(|it| (it.flags & astonia_proto::IF_MONEY) != 0);
+            if !is_money {
+                self.enc.push_cprice(0);
+            }
         }
     }
 
@@ -470,13 +490,22 @@ pub(crate) fn complete_quest_rewards(
             } else if ch.citem.is_none() {
                 ch.citem = Some(inst);
                 got_names.push(nm);
+            } else if let Some(dslot) = ch.depot.iter().position(|s| s.is_none()) {
+                ch.depot[dslot] = Some(inst);
+                got_names.push(format!("{nm} (sent to Depot)"));
+            } else {
+                sess.enc.push_text(&format!(
+                    "\u{00B0}c3Warning: backpack & depot full — could not store {nm}."
+                ));
             }
         }
     }
     let _ = store.save_character(ch);
     sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
-    let mut reward_line =
-        format!("\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{gold_awarded} Gold");
+    let mut reward_line = format!(
+        "\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{}",
+        World::format_currency(gold_awarded)
+    );
     if !got_names.is_empty() {
         reward_line.push_str(&format!(", received {}", got_names.join(", ")));
     }
@@ -499,6 +528,10 @@ pub(crate) fn transition_player_zone(
         sess.enc.push_text(&format!("\u{00B0}c3{e}"));
         return;
     }
+    let old_area = sess.area_id();
+    if let Some(old_world) = zones.zone_mut(old_area) {
+        old_world.clear_player_state(sess.cn);
+    }
     sess.close_container();
     sess.intent = PlayerIntent::Idle;
     sess.clear_cached_path();
@@ -510,12 +543,28 @@ pub(crate) fn transition_player_zone(
         ch.area_id = target_area;
         ch.x = tx.clamp(1, 254);
         ch.y = ty.clamp(1, 254);
-        if let Some(comp) = sess.companion.as_mut() {
-            comp.area_id = ch.area_id;
-            comp.x = ch.x + 1;
-            comp.y = ch.y;
+        if let (Some(comp), Some(dst_world)) = (sess.companion.as_mut(), zones.zone(target_area)) {
+            comp.reposition_for_zone(ch.area_id, ch.x, ch.y, dst_world);
         }
         let _ = store.save_character(ch);
+    }
+    // Re-emit active character buff auras (Bless / Elixir) in the destination zone so HUD pills
+    // and visual effects persist seamlessly across zone transitions.
+    if let Some(dst_world) = zones.zone_mut(target_area) {
+        if let Some((until, bonus)) = sess.bless {
+            dst_world.spawn_char_effect(
+                astonia_proto::CEF_BLESS,
+                &[sess.cn as i32, bonus as i32, until as i32],
+                until,
+            );
+        }
+        if let Some((until, _)) = sess.potion_buff {
+            dst_world.spawn_char_effect(
+                astonia_proto::CEF_POTION,
+                &[sess.cn as i32, until as i32],
+                until,
+            );
+        }
     }
     sess.vp.clear_cells(&mut sess.enc);
     sess.enc.push_mirror(target_area as u32);
@@ -550,6 +599,7 @@ pub(crate) fn respawn_player_at_rest(
         ch.hp = ch.max_hp;
         ch.mana = ch.max_mana;
         ch.endurance = ch.max_endurance;
+        ch.lifeshield = 0;
         let ra = ch.rest_area.max(1);
         let rx = ch.rest_x.clamp(1, 254);
         let ry = ch.rest_y.clamp(1, 254);
@@ -560,8 +610,21 @@ pub(crate) fn respawn_player_at_rest(
     sess.poison = None;
     sess.burn = None;
     sess.frozen_until_tick = 0;
+    sess.bless = None;
+    sess.potion_buff = None;
+    sess.rage = 0;
+    sess.combat_cooldown = 0;
+    sess.duel_opponent = None;
+    let total_buff = sess.bless_bonus();
+    let rates = store.load_rates().unwrap_or_default();
+    if let Some(ch) = sess.char_rec.as_mut() {
+        World::recalc_char_stats(ch, &rates, total_buff);
+        ch.hp = ch.max_hp;
+        ch.mana = ch.max_mana;
+        ch.endurance = ch.max_endurance;
+    }
     if let Some(w) = zones.zone_mut(cur_area) {
-        w.clear_char_debuffs(sess.cn);
+        w.clear_player_state(sess.cn);
     }
     transition_player_zone(
         sess,

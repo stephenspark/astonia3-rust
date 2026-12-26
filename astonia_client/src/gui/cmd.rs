@@ -42,6 +42,7 @@ const GEN_SET_LIGHTEFFECT: i32 = 5;
 const GEN_FORCE_DH: i32 = 6;
 
 #[inline]
+#[allow(dead_code)]
 const fn irgb(r: i32, g: i32, b: i32) -> usize {
     (((r) << 10) | ((g) << 5) | (b)) as usize
 }
@@ -197,7 +198,11 @@ pub fn client_cmd(buf: *mut c_char) -> i32 {
             || starts_with(p, b"/col2")
             || starts_with(p, b"/col3")
         {
+            crate::hd_close_info_card();
+            crate::hd_close_zone_map();
             POPUP_STATE.with_borrow_mut(|pop| {
+                pop.teleporter = 0;
+                pop.show_tutor = 0;
                 pop.show_color = 1;
                 pop.show_cur = 0;
                 let rc = WORLD.with_borrow(|w| w.map[MAPDX * MAPDY / 2].rc);
@@ -240,7 +245,9 @@ pub fn client_cmd(buf: *mut c_char) -> i32 {
             return 1;
         }
         if !strcasestr(buf, player_state().password.as_ptr() as *const c_char).is_null() {
-            crate::log_addline!("\u{00b0}c3Sorry, but you are not allowed to say your password. No matter what you're promised, do not give your password to anyone! The only things which happened to players who did are: Loss of all items, lots of negative experience, bad karma and locked characters. If you really, really think you have to tell your password to someone, then I'm sure you'll find a way around this block.");
+            crate::display::text::dd_add_text_bytes(
+                b"\xb0c3Sorry, but you are not allowed to say your password. No matter what you're promised, do not give your password to anyone! The only things which happened to players who did are: Loss of all items, lots of negative experience, bad karma and locked characters. If you really, really think you have to tell your password to someone, then I'm sure you'll find a way around this block.",
+            );
             return 1;
         }
         0
@@ -455,6 +462,7 @@ pub fn cmd_add_text(mut buf: *mut c_char) {
     }
 }
 
+#[allow(dead_code)]
 pub fn display_cmd() {
     CMD_STATE.with_borrow_mut(|st| {
         let cl = &st.cmdline;
