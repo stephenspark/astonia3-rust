@@ -95,6 +95,7 @@ pub(crate) fn consume_client_commands(
             CL_STOP => {
                 sess.intent = PlayerIntent::Idle;
                 sess.teleporter_open = false;
+                sess.clear_cached_path();
                 sess.close_container();
             }
             CL_TAKE => {
@@ -859,9 +860,8 @@ pub(crate) fn consume_client_commands(
                     sess.enc.push_text("\u{00B0}c3Admin permission required to reopen quests.");
                 } else {
                     let slot = pkt[1] as usize;
-                    let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
                     if let Some(qid) = quests.quest_id_by_slot(slot).map(str::to_string) {
-                        let _ = store.set_quest_state(cid, &qid, QuestState::NotStarted);
+                        sess.set_quest_progress_cached(store, &qid, QuestState::NotStarted, 0);
                         sess.enc.push_text("\u{00B0}c5Quest reopened.");
                     }
                     send_questlog(sess, store, quests);
@@ -1203,9 +1203,11 @@ pub(crate) fn step_player_intent(
                 }
                 PlayerIntent::GiveNpc(cn) => {
                     if let (Some(npc), Some(item)) = (world.npc_by_cn(cn), ch.citem.clone()) {
-                        let cid = ch.id;
                         if let Some(o) = quests.handle_item_turnin(&npc.name, &item, rates, |qid| {
-                            store.get_quest_state(cid, qid).unwrap_or(QuestState::NotStarted)
+                            sess.quest_progress
+                                .get(qid)
+                                .map(|(st, _)| *st)
+                                .unwrap_or(QuestState::NotStarted)
                         }) {
                             ch.citem = None;
                             pending_turnin = Some(o);
@@ -1230,7 +1232,7 @@ pub(crate) fn step_player_intent(
                 PlayerIntent::Idle => {}
             }
         } else {
-            let next_step = world.map.find_next_step((ch.x, ch.y), goal, stop_dist, 400, |x, y| {
+            let extra_blocked = |x: i32, y: i32| {
                 if let Some(wi) = world.items.get(&(x, y)) {
                     if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0 && !wi.is_door_open {
                         return true;
@@ -1242,7 +1244,27 @@ pub(crate) fn step_player_intent(
                     }
                 }
                 false
-            });
+            };
+            let goal_key = (goal.0, goal.1, stop_dist);
+            let mut next_step = None;
+            if sess.cached_path_goal == Some(goal_key) {
+                if let Some(&(cx, cy)) = sess.cached_path.front() {
+                    let adj = (cx - ch.x).abs().max((cy - ch.y).abs()) == 1;
+                    if adj && !world.map.is_blocked(cx, cy) && !extra_blocked(cx, cy) {
+                        next_step = sess.cached_path.pop_front();
+                    }
+                }
+            }
+            if next_step.is_none() {
+                sess.cached_path.clear();
+                sess.cached_path_goal = Some(goal_key);
+                if let Some(mut path) =
+                    world.map.find_path((ch.x, ch.y), goal, stop_dist, 400, extra_blocked)
+                {
+                    next_step = path.pop_front();
+                    sess.cached_path = path;
+                }
+            }
             if let Some((nx, ny)) = next_step {
                 let dx = nx - ch.x;
                 let dy = ny - ch.y;
@@ -1264,6 +1286,7 @@ pub(crate) fn step_player_intent(
                 sess.duration = dur as u8;
                 sess.step = 0;
             } else {
+                sess.clear_cached_path();
                 sess.intent = PlayerIntent::Idle;
             }
         }

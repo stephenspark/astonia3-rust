@@ -568,12 +568,21 @@ impl WgpuRenderer {
         for slot in &mut self.sprites {
             slot.atlas = None;
             slot.tex = None;
+            slot.sprite_id = -1;
             slot.built_hd = -1;
             slot.is_hd_square = false;
         }
     }
 
     pub fn clear_frame(&mut self) {
+        let ready = self.png_cache.poll_decoded();
+        if !ready.is_empty() {
+            for slot in &mut self.sprites {
+                if slot.sprite_id >= 0 && ready.contains(&slot.sprite_id) {
+                    slot.built_hd = -1;
+                }
+            }
+        }
         self.verts.clear();
         self.batches.clear();
         self.water_verts.clear();

@@ -650,11 +650,12 @@ pub fn dl_play() {
         DL_STATS.set(stats);
 
         let mut num_buf = [0u8; 32];
+        // Update ambient audio mood once per frame instead of locking the audio mutex per display-list item.
+        sound_mood();
         for d in 0..dlused {
             if APP.with_borrow(|app| app.quit != 0) {
                 break;
             }
-            sound_mood();
 
             let item = dl_base.add(*sort_ptr.add(d as usize));
             if (*item).call == 0 {
@@ -809,42 +810,28 @@ pub fn make_quick(game: i32) {
         );
 
         let t = crate::util::ticks_ms();
-        let mut cnt = 0i32;
+        // Direct O(1) `(mapx, mapy) -> qi` lookup replaces the legacy O(N^2) linear neighbor scan.
+        let mut pos_to_qi = vec![i; MAP_CELLS];
+        for (qi, item) in qslice[..i].iter().enumerate() {
+            let cell = (item.mapx as usize) + (item.mapy as usize) * MAPDX;
+            if cell < MAP_CELLS {
+                pos_to_qi[cell] = qi;
+            }
+        }
+        let cnt = (i * 9) as i32;
+        let max_coord = dist * 2;
         for qi in 0..i {
             let cur_x = qslice[qi].mapx;
             let cur_y = qslice[qi].mapy;
             for y in -1i32..=1 {
                 for x in -1i32..=1 {
-                    let found: usize = if x == 1 || (x == 0 && y == 1) {
-                        let mut ii = qi + 1;
-                        while ii < i {
-                            if cur_x + x == qslice[ii].mapx && cur_y + y == qslice[ii].mapy {
-                                break;
-                            }
-                            cnt += 1;
-                            ii += 1;
-                        }
-                        ii
-                    } else if x == -1 || (x == 0 && y == -1) {
-                        let mut ii = qi as isize - 1;
-                        while ii >= 0 {
-                            if cur_x + x == qslice[ii as usize].mapx
-                                && cur_y + y == qslice[ii as usize].mapy
-                            {
-                                break;
-                            }
-                            cnt += 1;
-                            ii -= 1;
-                        }
-                        if ii == -1 {
-                            i
-                        } else {
-                            ii as usize
-                        }
+                    let nx = cur_x + x;
+                    let ny = cur_y + y;
+                    let found = if (0..=max_coord).contains(&nx) && (0..=max_coord).contains(&ny) {
+                        pos_to_qi[(nx as usize) + (ny as usize) * MAPDX]
                     } else {
-                        qi
+                        i
                     };
-
                     let slot = ((x + 1) + (y + 1) * 3) as usize;
                     if found == i {
                         qslice[qi].mn[slot] = 0;

@@ -139,3 +139,83 @@ fn flush_tick_emits_empty_heartbeat_and_single_frame() {
     client.read_exact(&mut body).unwrap();
     assert_eq!(body[0], SV_SETORIGIN);
 }
+
+#[test]
+fn viewport_fast_path_skips_unchanged_static_scan_and_tracks_char_moves() {
+    use crate::map::WorldMap;
+    use crate::templates::TemplateCatalog;
+
+    let world = World::from_map_and_templates(WorldMap::empty(32, 32), TemplateCatalog::default());
+    let mut vp = ClientViewport::new();
+    let mut enc = FrameEncoder::new();
+
+    let c1 = VisibleChar {
+        cn: 100,
+        x: 10,
+        y: 10,
+        sprite: 86,
+        action: 0,
+        duration: 1,
+        step: 0,
+        dir: 2,
+        hp_pct: 100,
+        mana_pct: 100,
+        shield_pct: 0,
+        level: 1,
+        name: "Hero".into(),
+        clan: 0,
+        pk_status: 0,
+    };
+
+    // Initial full sync emits tiles and character.
+    vp.sync_viewport(
+        &mut enc,
+        &world,
+        ViewportParams {
+            ox: 10,
+            oy: 10,
+            radius: 4,
+            player_light: 0,
+            outdoor_dim: 0,
+            no_fog_of_war: true,
+            chars: std::slice::from_ref(&c1),
+        },
+    );
+    assert!(!enc.pending_bytes().is_empty());
+
+    // Steady tick with identical state uses fast path and emits 0 bytes.
+    let mut enc2 = FrameEncoder::new();
+    vp.sync_viewport(
+        &mut enc2,
+        &world,
+        ViewportParams {
+            ox: 10,
+            oy: 10,
+            radius: 4,
+            player_light: 0,
+            outdoor_dim: 0,
+            no_fog_of_war: true,
+            chars: std::slice::from_ref(&c1),
+        },
+    );
+    assert!(enc2.pending_bytes().is_empty());
+
+    // Moving a character on the fast path still emits clear + new tile updates.
+    let mut c2 = c1.clone();
+    c2.x = 11;
+    let mut enc3 = FrameEncoder::new();
+    vp.sync_viewport(
+        &mut enc3,
+        &world,
+        ViewportParams {
+            ox: 10,
+            oy: 10,
+            radius: 4,
+            player_light: 0,
+            outdoor_dim: 0,
+            no_fog_of_war: true,
+            chars: std::slice::from_ref(&c2),
+        },
+    );
+    assert!(!enc3.pending_bytes().is_empty());
+}

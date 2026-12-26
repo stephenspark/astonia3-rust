@@ -412,6 +412,35 @@ impl Store for SqliteStore {
         self.set_quest_progress(char_id, quest_id, state, 0)
     }
 
+    fn load_all_quest_progress(
+        &self,
+        char_id: i64,
+    ) -> Result<HashMap<String, (QuestState, u32)>, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT quest_id, state, progress FROM quest_progress WHERE char_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![char_id], |r| {
+                let qid: String = r.get(0)?;
+                let st: String = r.get(1)?;
+                let prog: i64 = r.get(2)?;
+                let parsed = match st.as_str() {
+                    "active" => QuestState::Active,
+                    "completed" => QuestState::Completed,
+                    _ => QuestState::NotStarted,
+                };
+                Ok((qid, parsed, prog.max(0) as u32))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let (qid, st, prog) = row.map_err(|e| e.to_string())?;
+            out.insert(qid, (st, prog));
+        }
+        Ok(out)
+    }
+
     fn get_quest_progress(
         &self,
         char_id: i64,

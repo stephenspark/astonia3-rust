@@ -2,10 +2,26 @@
 //! and viewport scroll helpers (`sv_scroll_*`).
 //! Direct ABI-compatible port of the map section in `Astonia_3_Client/moac/client.c`.
 
+use std::cell::Cell;
+
 pub const DIST: usize = 60;
 pub const MAPDX: usize = DIST * 2 + 1; // 121
 pub const MAPDY: usize = DIST * 2 + 1; // 121
 pub const MAP_CELLS: usize = MAPDX * MAPDY; // 14641
+
+thread_local! {
+    static MAP_GEN: Cell<u64> = const { Cell::new(1) };
+}
+
+#[inline]
+pub fn map_generation() -> u64 {
+    MAP_GEN.get()
+}
+
+#[inline]
+pub fn bump_map_generation() {
+    MAP_GEN.set(MAP_GEN.get().wrapping_add(1));
+}
 
 const SV_MAPTHIS: u8 = 0;
 const SV_MAPNEXT: u8 = 16;
@@ -138,6 +154,7 @@ pub fn sv_map01(buf: &[u8], last: &mut i32, cmap: &mut [CMap]) -> Option<usize> 
     }
 
     *last = c as i32;
+    bump_map_generation();
     Some(p)
 }
 
@@ -178,6 +195,7 @@ pub fn sv_map10(buf: &[u8], last: &mut i32, cmap: &mut [CMap]) -> Option<usize> 
     }
 
     *last = c as i32;
+    bump_map_generation();
     Some(p)
 }
 
@@ -228,6 +246,7 @@ pub fn sv_map11(buf: &[u8], last: &mut i32, cmap: &mut [CMap]) -> Option<usize> 
     }
 
     *last = c as i32;
+    bump_map_generation();
     Some(p)
 }
 
@@ -235,6 +254,7 @@ pub fn sv_map11(buf: &[u8], last: &mut i32, cmap: &mut [CMap]) -> Option<usize> 
 fn scroll_shift(cmap: &mut [CMap], dst_off: usize, src_off: usize, count: usize) {
     if cmap.len() >= src_off + count && cmap.len() >= dst_off + count {
         cmap.copy_within(src_off..src_off + count, dst_off);
+        bump_map_generation();
     }
 }
 
@@ -271,6 +291,7 @@ pub fn sv_scroll_rightdown(cmap: &mut [CMap]) {
 }
 
 pub fn auto_tick(cmap: &mut [CMap]) {
+    let mut any_changed = false;
     for cell in cmap.iter_mut().take(MAP_CELLS) {
         if cell.csprite == 0 {
             continue;
@@ -279,5 +300,9 @@ pub fn auto_tick(cmap: &mut [CMap]) {
         if cell.step >= cell.duration {
             cell.step = 0;
         }
+        any_changed = true;
+    }
+    if any_changed {
+        bump_map_generation();
     }
 }

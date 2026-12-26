@@ -250,6 +250,8 @@ pub struct World {
     pub templates: TemplateCatalog,
     pub npcs: Vec<WorldNpc>,
     pub items: HashMap<(i32, i32), WorldItem>,
+    pub items_gen: u64,
+    pub light_sources: Vec<(i32, i32, i32)>,
     pub npc_pos: HashMap<(i32, i32), usize>,
     pub chest_cooldowns: HashMap<(i64, u8), u32>,
     pub pent_floors: HashMap<u8, PentFloorState>,
@@ -268,6 +270,8 @@ impl World {
             templates,
             npcs: Vec::new(),
             items: HashMap::new(),
+            items_gen: 1,
+            light_sources: Vec::new(),
             npc_pos: HashMap::new(),
             chest_cooldowns: HashMap::new(),
             pent_floors: HashMap::new(),
@@ -320,7 +324,31 @@ impl World {
             world.spawn_npc_from_template(&tpl, 122, 183);
         }
 
+        world.rebuild_light_sources();
         world
+    }
+
+    /// Increment `items_gen` and refresh the compact list of light-emitting world items
+    /// so per-tick viewport sync never has to scan all zone items.
+    pub fn mark_items_dirty(&mut self) {
+        self.items_gen = self.items_gen.wrapping_add(1);
+        self.rebuild_light_sources();
+    }
+
+    pub fn rebuild_light_sources(&mut self) {
+        self.light_sources.clear();
+        for (&(ix, iy), wi) in &self.items {
+            let power: i32 = wi
+                .item
+                .mods
+                .iter()
+                .filter(|(idx, val)| *idx as usize == astonia_proto::V_LIGHT && *val > 0)
+                .map(|(_, val)| *val as i32)
+                .sum();
+            if power > 0 {
+                self.light_sources.push((ix, iy, power));
+            }
+        }
     }
 
     pub fn next_rand(&mut self) -> u32 {

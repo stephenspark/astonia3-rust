@@ -11,9 +11,11 @@ pub mod server_state;
 use crate::app::APP;
 use crate::gui::state::with_gui_panel;
 use std::cell::RefCell;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use astonia_proto::crypto::EncryptedChannel;
@@ -410,6 +412,7 @@ pub fn with_vitals<R>(f: impl FnOnce(&mut PlayerVitals) -> R) -> R {
 
 struct NetState {
     stream: Option<TcpStream>,
+    connect_rx: Option<Receiver<io::Result<TcpStream>>>,
     channel: Option<EncryptedChannel>,
     enc_outbuf: Vec<u8>,
     decompress: Option<Decompress>,
@@ -418,6 +421,7 @@ struct NetState {
 
 static NET_LOCK: Mutex<NetState> = Mutex::new(NetState {
     stream: None,
+    connect_rx: None,
     channel: None,
     enc_outbuf: Vec::new(),
     decompress: None,
@@ -612,6 +616,7 @@ pub fn bzero_client(part: i32) {
 pub fn close_client() -> i32 {
     if let Ok(mut st) = NET_LOCK.lock() {
         st.stream = None;
+        st.connect_rx = None;
         st.channel = None;
         st.enc_outbuf.clear();
         st.decompress = None;
@@ -659,6 +664,7 @@ pub fn poll_network() -> i32 {
 
         if let Ok(mut st) = NET_LOCK.lock() {
             st.stream = None;
+            st.connect_rx = None;
             st.channel = None;
             st.enc_outbuf.clear();
             st.decompress = None;
@@ -701,8 +707,50 @@ pub fn poll_network() -> i32 {
             SocketAddr::V4(SocketAddrV4::new(ip, port))
         };
 
-        match TcpStream::connect_timeout(&connect_addr, Duration::from_millis(750)) {
-            Ok(stream) => {
+        // Spawn background TCP connect so the winit UI/render thread never blocks on network I/O.
+        let (tx, rx) = mpsc::channel();
+        if thread::Builder::new()
+            .name("tcp-connect".into())
+            .spawn(move || {
+                let res = TcpStream::connect_timeout(&connect_addr, Duration::from_millis(750));
+                let _ = tx.send(res);
+            })
+            .is_ok()
+        {
+            if let Ok(mut st) = NET_LOCK.lock() {
+                st.connect_rx = Some(rx);
+            }
+            NET.with_borrow_mut(|n| n.sockstate = 1);
+            return 0;
+        }
+        NET.with_borrow_mut(|n| {
+            n.sockstate = 0;
+            n.socktime = crate::util::ticks_ms().wrapping_add(5000);
+        });
+        return -1;
+    }
+
+    // State 1: poll non-blocking background TCP connect completion
+    if NET.with_borrow(|n| n.sockstate) == 1 {
+        let poll = {
+            let mut st = NET_LOCK.lock().unwrap();
+            match st.connect_rx.as_ref().map(|rx| rx.try_recv()) {
+                Some(Ok(res)) => {
+                    st.connect_rx = None;
+                    Some(res)
+                }
+                Some(Err(TryRecvError::Empty)) => return 0,
+                Some(Err(TryRecvError::Disconnected)) | None => {
+                    st.connect_rx = None;
+                    Some(Err(io::Error::new(
+                        ErrorKind::BrokenPipe,
+                        "connect worker exited unexpectedly",
+                    )))
+                }
+            }
+        };
+        match poll {
+            Some(Ok(stream)) => {
                 let _ = stream.set_nodelay(true);
                 let _ = stream.set_nonblocking(true);
                 if let Ok(mut st) = NET_LOCK.lock() {
@@ -713,7 +761,7 @@ pub fn poll_network() -> i32 {
                     n.sockstate = 2;
                 });
             }
-            Err(e) => {
+            Some(Err(e)) => {
                 let msg = format!("connect failed ({e})\0");
                 crate::log::note_str(&msg);
                 NET.with_borrow_mut(|n| {
@@ -722,6 +770,7 @@ pub fn poll_network() -> i32 {
                 });
                 return -1;
             }
+            None => return 0,
         }
     }
 

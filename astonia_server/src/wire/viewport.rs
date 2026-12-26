@@ -42,12 +42,27 @@ pub struct VisibleChar {
     pub pk_status: u8,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+struct StaticViewportKey {
+    ox: i32,
+    oy: i32,
+    radius: i32,
+    player_light: i32,
+    outdoor_dim: i32,
+    no_fog_of_war: bool,
+    items_gen: u64,
+    items_len: usize,
+}
+
 /// Tracks what each connected client currently sees so we only send deltas.
 pub struct ClientViewport {
     pub origin_x: i32,
     pub origin_y: i32,
     pub initialized: bool,
     pub(super) cells: Vec<ViewportCell>,
+    last_static_key: Option<StaticViewportKey>,
+    active_char_cells: Vec<usize>,
+    active_ef_cells: Vec<usize>,
     known_names: HashSet<u16>,
     sent_val: [[i16; V_MAX]; 2],
     sent_items: [(u32, u32); INVENTORYSIZE],
@@ -83,6 +98,9 @@ impl ClientViewport {
             origin_y: 0,
             initialized: false,
             cells: vec![ViewportCell::default(); MAP_CELLS],
+            last_static_key: None,
+            active_char_cells: Vec::new(),
+            active_ef_cells: Vec::new(),
             known_names: HashSet::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
             sent_items: [(u32::MAX, u32::MAX); INVENTORYSIZE],
@@ -124,6 +142,9 @@ impl ClientViewport {
         }
         self.cells.fill(empty);
         self.initialized = false;
+        self.last_static_key = None;
+        self.active_char_cells.clear();
+        self.active_ef_cells.clear();
         if self.sent_ueffect != 0 {
             self.sent_ueffect = 0;
             enc.push_ueffect(0);
@@ -159,6 +180,9 @@ impl ClientViewport {
         if shift == 0 {
             return;
         }
+        self.last_static_key = None;
+        self.active_char_cells.clear();
+        self.active_ef_cells.clear();
         let n = MAP_CELLS;
         if shift > 0 {
             let s = shift as usize;
@@ -218,29 +242,126 @@ impl ClientViewport {
                 char_grid.insert(cx + cy * MAPDX, vc);
             }
         }
-        let mut tile_ef_grid: std::collections::HashMap<(i32, i32), u32> =
+        let mut tile_ef_grid: std::collections::HashMap<usize, u32> =
             std::collections::HashMap::new();
         for ef in &world.effects {
-            if let Some(pos) = ef.tile {
-                tile_ef_grid.entry(pos).or_insert(ef.nr as u32);
-            }
-        }
-        // Gather nearby light-emitting world items (torches, lamps, arcane pads) for O(1)-ish dynamic glow.
-        let mut local_lights: Vec<(i32, i32, i32)> = Vec::new();
-        for (&(ix, iy), wi) in &world.items {
-            if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
-                let power: i32 = wi
-                    .item
-                    .mods
-                    .iter()
-                    .filter(|(idx, val)| *idx as usize == V_LIGHT && *val > 0)
-                    .map(|(_, val)| *val as i32)
-                    .sum();
-                if power > 0 {
-                    local_lights.push((ix, iy, power));
+            if let Some((ex, ey)) = ef.tile {
+                let dx = ex - ox;
+                let dy = ey - oy;
+                if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
+                    let cx = (DIST as i32 + dx) as usize;
+                    let cy = (DIST as i32 + dy) as usize;
+                    tile_ef_grid.entry(cx + cy * MAPDX).or_insert(ef.nr as u32);
                 }
             }
         }
+
+        let static_key = StaticViewportKey {
+            ox,
+            oy,
+            radius: r,
+            player_light,
+            outdoor_dim,
+            no_fog_of_war,
+            items_gen: world.items_gen,
+            items_len: world.items.len(),
+        };
+
+        // Fast path: when viewport origin, lighting, fog mode, and world items are unchanged,
+        // skip scanning all ~7,900 static tiles and diff ONLY active character & tile-effect cells.
+        if self.last_static_key == Some(static_key) {
+            let mut next_ef_cells = Vec::with_capacity(tile_ef_grid.len());
+            for &cell_idx in &self.active_ef_cells {
+                let ef0 = tile_ef_grid.get(&cell_idx).copied().unwrap_or(0);
+                if ef0 != self.cells[cell_idx].ef0 {
+                    enc.push_tile_ef0(cell_idx, ef0);
+                    self.cells[cell_idx].ef0 = ef0;
+                }
+            }
+            for (&cell_idx, &ef0) in &tile_ef_grid {
+                if (self.cells[cell_idx].flags & CMF_VISIBLE) != 0 {
+                    if ef0 != self.cells[cell_idx].ef0 {
+                        enc.push_tile_ef0(cell_idx, ef0);
+                        self.cells[cell_idx].ef0 = ef0;
+                    }
+                    next_ef_cells.push(cell_idx);
+                }
+            }
+            self.active_ef_cells = next_ef_cells;
+
+            let mut next_char_cells = Vec::with_capacity(char_grid.len());
+            for &cell_idx in &self.active_char_cells {
+                if !char_grid.contains_key(&cell_idx) && self.cells[cell_idx].cn != 0 {
+                    enc.push_tile_char_clear(cell_idx);
+                    let c = &mut self.cells[cell_idx];
+                    c.cn = 0;
+                    c.csprite = 0;
+                    c.action = 0;
+                    c.duration = 0;
+                    c.step = 0;
+                    c.dir = 0;
+                    c.health = 0;
+                }
+            }
+            for (&cell_idx, &vc) in &char_grid {
+                if (self.cells[cell_idx].flags & CMF_VISIBLE) == 0 {
+                    continue;
+                }
+                let prev = self.cells[cell_idx];
+                if !self.known_names.contains(&vc.cn) {
+                    enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
+                    self.known_names.insert(vc.cn);
+                }
+                let c_changed = prev.cn != vc.cn
+                    || prev.csprite != vc.sprite
+                    || prev.action != vc.action
+                    || prev.duration != vc.duration
+                    || prev.dir != vc.dir
+                    || prev.health != vc.hp_pct
+                    || prev.mana != vc.mana_pct
+                    || prev.shield != vc.shield_pct
+                    || (vc.step == 0 && prev.step != 0);
+                if c_changed {
+                    enc.push_tile_char(
+                        cell_idx,
+                        vc.sprite,
+                        vc.cn,
+                        vc.action,
+                        vc.duration,
+                        vc.step,
+                        vc.dir,
+                        vc.hp_pct,
+                        vc.mana_pct,
+                        vc.shield_pct,
+                    );
+                    let c = &mut self.cells[cell_idx];
+                    c.cn = vc.cn;
+                    c.csprite = vc.sprite;
+                    c.action = vc.action;
+                    c.duration = vc.duration;
+                    c.step = vc.step;
+                    c.dir = vc.dir;
+                    c.health = vc.hp_pct;
+                    c.mana = vc.mana_pct;
+                    c.shield = vc.shield_pct;
+                } else if vc.duration > 1 {
+                    self.cells[cell_idx].step = vc.step;
+                }
+                next_char_cells.push(cell_idx);
+            }
+            self.active_char_cells = next_char_cells;
+            return;
+        }
+
+        // Gather nearby light-emitting world items from the pre-indexed compact `light_sources` list.
+        let mut local_lights: Vec<(i32, i32, i32)> = Vec::new();
+        for &(ix, iy, power) in &world.light_sources {
+            if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
+                local_lights.push((ix, iy, power));
+            }
+        }
+        self.active_ef_cells.clear();
+        self.active_char_cells.clear();
 
         for dy in -r..=r {
             for dx in -r..=r {
@@ -329,7 +450,7 @@ impl ClientViewport {
                     if (t.flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 {
                         fl |= CMF_LIGHT;
                     }
-                    let ef = tile_ef_grid.get(&(mx, my)).copied().unwrap_or(0);
+                    let ef = tile_ef_grid.get(&cell_idx).copied().unwrap_or(0);
                     (ispr, fl, ef)
                 };
 
@@ -354,9 +475,13 @@ impl ClientViewport {
                     enc.push_tile_ef0(cell_idx, ef0);
                     self.cells[cell_idx].ef0 = ef0;
                 }
+                if ef0 != 0 {
+                    self.active_ef_cells.push(cell_idx);
+                }
 
                 let vc_opt = if visible { char_grid.get(&cell_idx) } else { None };
                 if let Some(vc) = vc_opt {
+                    self.active_char_cells.push(cell_idx);
                     if !self.known_names.contains(&vc.cn) {
                         enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                         self.known_names.insert(vc.cn);
@@ -410,6 +535,7 @@ impl ClientViewport {
                 }
             }
         }
+        self.last_static_key = Some(static_key);
     }
 
     pub fn sync_stats_and_items(&mut self, enc: &mut FrameEncoder, ch: &CharacterRecord) {

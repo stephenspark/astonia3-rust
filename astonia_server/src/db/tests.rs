@@ -78,6 +78,8 @@ fn sqlite_auth_create_delete_and_rates() {
         store.get_quest_progress(reloaded.id, "bear_hunt").unwrap(),
         (QuestState::Active, 3)
     );
+    let all_quests = store.load_all_quest_progress(reloaded.id).unwrap();
+    assert_eq!(all_quests.get("bear_hunt"), Some(&(QuestState::Active, 3)));
 
     let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);

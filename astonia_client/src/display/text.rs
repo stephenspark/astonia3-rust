@@ -53,6 +53,8 @@ struct TextState {
     pub textdisplay_dy: i32,
     pub textnextline: i32,
     pub textdisplayline: i32,
+    pub chat_gen: u64,
+    last_synced_gen: u64,
     pub palette: [u16; 256],
     bless_init: bool,
     bless_sin: [i32; 36],
@@ -70,6 +72,8 @@ impl TextState {
             textdisplay_dy: 10,
             textnextline: 0,
             textdisplayline: 0,
+            chat_gen: 1,
+            last_synced_gen: 0,
             palette: [0u16; 256],
             bless_init: false,
             bless_sin: [0; 36],
@@ -589,6 +593,7 @@ pub fn dd_set_textfont(nr: i32) {
         ts.text_vec.fill(CLetter { c: 0, color: 0, link: 0 });
         ts.textnextline = 0;
         ts.textdisplayline = 0;
+        ts.chat_gen = ts.chat_gen.wrapping_add(1);
     });
 }
 
@@ -641,6 +646,16 @@ pub fn dd_display_text() {
 }
 
 pub fn dd_sync_modern_chat() {
+    let should_sync = TEXT_STATE.with_borrow_mut(|ts| {
+        if ts.text_vec.is_empty() || ts.chat_gen == ts.last_synced_gen {
+            return false;
+        }
+        ts.last_synced_gen = ts.chat_gen;
+        true
+    });
+    if !should_sync {
+        return;
+    }
     hd_hud_chat_clear();
     TEXT_STATE.with_borrow(|ts| {
         if ts.text_vec.is_empty() {
@@ -811,6 +826,7 @@ pub fn dd_add_text_bytes(bytes: &[u8]) {
             if ts.textnextline == ts.textdisplayline {
                 ts.textdisplayline = (ts.textdisplayline + 1) % (MAXTEXTLINES as i32);
             }
+            ts.chat_gen = ts.chat_gen.wrapping_add(1);
         });
     }
 }
@@ -948,6 +964,7 @@ pub fn dd_text_lineup() {
         let tmp = (ts.textdisplayline + (MAXTEXTLINES as i32) - 1) % (MAXTEXTLINES as i32);
         if tmp != ts.textnextline {
             ts.textdisplayline = tmp;
+            ts.chat_gen = ts.chat_gen.wrapping_add(1);
         }
     });
 }
@@ -955,12 +972,16 @@ pub fn dd_text_lineup() {
 pub fn dd_text_pageup() {
     TEXT_STATE.with_borrow_mut(|ts| {
         let disp_lines = TEXTDISPLAY_SY / ts.textdisplay_dy.max(1);
+        let before = ts.textdisplayline;
         for _ in 0..disp_lines {
             let tmp = (ts.textdisplayline + (MAXTEXTLINES as i32) - 1) % (MAXTEXTLINES as i32);
             if tmp == ts.textnextline {
                 break;
             }
             ts.textdisplayline = tmp;
+        }
+        if ts.textdisplayline != before {
+            ts.chat_gen = ts.chat_gen.wrapping_add(1);
         }
     });
 }
@@ -972,6 +993,7 @@ pub fn dd_text_linedown() {
         if tmp != (ts.textnextline + (MAXTEXTLINES as i32) - disp_lines + 1) % (MAXTEXTLINES as i32)
         {
             ts.textdisplayline = tmp;
+            ts.chat_gen = ts.chat_gen.wrapping_add(1);
         }
     });
 }
@@ -979,6 +1001,7 @@ pub fn dd_text_linedown() {
 pub fn dd_text_pagedown() {
     TEXT_STATE.with_borrow_mut(|ts| {
         let disp_lines = TEXTDISPLAY_SY / ts.textdisplay_dy.max(1);
+        let before = ts.textdisplayline;
         for _ in 0..disp_lines {
             let tmp = (ts.textdisplayline + 1) % (MAXTEXTLINES as i32);
             if tmp
@@ -988,6 +1011,9 @@ pub fn dd_text_pagedown() {
                 break;
             }
             ts.textdisplayline = tmp;
+        }
+        if ts.textdisplayline != before {
+            ts.chat_gen = ts.chat_gen.wrapping_add(1);
         }
     });
 }
