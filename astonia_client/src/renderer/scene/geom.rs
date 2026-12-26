@@ -227,6 +227,7 @@ impl WgpuRenderer {
                 self.sprites[sidx].atlas = None;
                 self.sprites[sidx].tex = Some(tex);
             }
+            self.sprites[sidx].sprite_id = sprite_id;
             self.sprites[sidx].built_hd = hd_mode;
             self.sprites[sidx].is_hd_square = hd_mode != 0 && tw == th && tw >= 64;
         }

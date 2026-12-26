@@ -4,7 +4,7 @@
 mod social;
 mod store;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -162,13 +162,20 @@ pub trait Store {
     fn save_rates(&self, rates: &WorldRates) -> Result<(), String>;
     fn load_flags(&self, char_id: i64) -> Result<HashSet<String>, String>;
     fn add_flag(&self, char_id: i64, flag: &str) -> Result<(), String>;
+    #[allow(dead_code)]
     fn get_quest_state(&self, char_id: i64, quest_id: &str) -> Result<QuestState, String>;
+    #[allow(dead_code)]
     fn set_quest_state(
         &self,
         char_id: i64,
         quest_id: &str,
         state: QuestState,
     ) -> Result<(), String>;
+    fn load_all_quest_progress(
+        &self,
+        char_id: i64,
+    ) -> Result<HashMap<String, (QuestState, u32)>, String>;
+    #[allow(dead_code)]
     fn get_quest_progress(&self, char_id: i64, quest_id: &str)
         -> Result<(QuestState, u32), String>;
     fn set_quest_progress(
@@ -265,6 +272,8 @@ impl SqliteStore {
             .execute_batch(
                 "
                 PRAGMA journal_mode = WAL;
+                PRAGMA synchronous = NORMAL;
+                PRAGMA busy_timeout = 5000;
                 PRAGMA foreign_keys = ON;
 
                 CREATE TABLE IF NOT EXISTS accounts (
@@ -366,6 +375,12 @@ impl SqliteStore {
                     id, exp_multiplier, gold_multiplier, military_multiplier,
                     player_speed_bonus, skill_max, auto_vip
                 ) VALUES (1, 1, 1, 1, 0, 500, 1);
+
+                CREATE INDEX IF NOT EXISTS idx_characters_account_id ON characters(account_id);
+                CREATE INDEX IF NOT EXISTS idx_clan_members_clan_id ON clan_members(clan_id);
+                CREATE INDEX IF NOT EXISTS idx_mail_to_name ON mail(to_name, id DESC);
+                CREATE INDEX IF NOT EXISTS idx_notes_char_id ON notes(char_id);
+                CREATE INDEX IF NOT EXISTS idx_quest_progress_char ON quest_progress(char_id);
                 ",
             )
             .map_err(|e| format!("sqlite schema init failed: {e}"))?;

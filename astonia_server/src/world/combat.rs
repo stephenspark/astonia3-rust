@@ -228,6 +228,7 @@ impl World {
                     respawn_at_tick: None,
                 },
             );
+            self.mark_items_dirty();
         }
         (msgs, name, tpl_key)
     }
@@ -878,10 +879,14 @@ impl World {
         }
 
         // Decay dropped player items
+        let before = self.items.len();
         self.items.retain(|_, wi| match wi.decay_at_tick {
             Some(at) => tick < at,
             None => true,
         });
+        if self.items.len() != before {
+            self.mark_items_dirty();
+        }
 
         attacks
     }

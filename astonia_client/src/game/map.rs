@@ -5,10 +5,11 @@ use crate::app::APP;
 use crate::display::text::dd_drawtext;
 use crate::game::display_list::{make_quick, quick_grid_raw};
 use crate::gui::state::{gui_cfg, gui_colors};
-use crate::net::WORLD;
+use crate::net::{player_state, WORLD};
+use std::cell::Cell;
 use std::ffi::c_char;
 
-use crate::net::server_map::CMap;
+use crate::net::server_map::{map_generation, CMap};
 use crate::sprite::{is_cut_sprite, is_door_sprite, trans_asprite, trans_csprite};
 
 const DIST: usize = crate::net::server_map::DIST;
@@ -342,11 +343,25 @@ pub fn set_map_straight(cmap: *mut CMap) {
     }
 }
 
+thread_local! {
+    static LAST_MAP_VALS_KEY: Cell<(usize, u64, i32, bool, i32, i32, i32)> =
+        const { Cell::new((0, 0, i32::MIN, false, -1, i32::MIN, i32::MIN)) };
+}
+
 pub fn set_map_values(
     cmap: *mut CMap,
     players: &[crate::net::server_effects::CPlayer],
     attick: i32,
 ) {
+    let red_light = APP.with_borrow(|app| app.reduce_light != 0);
+    let allcut = gui_cfg().allcut;
+    let ps = player_state();
+    let key = (cmap as usize, map_generation(), attick, red_light, allcut, ps.originx, ps.originy);
+    if LAST_MAP_VALS_KEY.get() == key {
+        return;
+    }
+    LAST_MAP_VALS_KEY.set(key);
+
     set_map_lights(cmap);
     set_map_sprites(cmap, players, attick);
     set_map_cut(cmap);

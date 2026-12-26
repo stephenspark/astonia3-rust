@@ -1000,11 +1000,9 @@ pub(crate) fn handle_command(
                 }
             }
             "quests" => {
-                let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
                 sess.enc.push_text("\u{00B0}c5Active / Available Quests:");
                 for q in &quests.quests {
-                    let (st, prog) =
-                        store.get_quest_progress(cid, &q.id).unwrap_or((QuestState::NotStarted, 0));
+                    let (st, prog) = sess.quest_progress_of(&q.id);
                     let tag = match st {
                         QuestState::NotStarted => "New".to_string(),
                         QuestState::Active if q.target_kills > 0 => {
@@ -1058,14 +1056,13 @@ pub(crate) fn handle_command(
     let (speaker, outcome) = {
         let ch = sess.char_rec.as_ref()?;
         let out = if let Some(w) = zones.zone(ch.area_id) {
-            let cid = ch.id;
             quests.handle_speech(
                 trimmed,
                 ch.level,
                 &sess.flags,
                 rates,
                 |npc_name| w.find_nearby_quest_npc(ch.x, ch.y, npc_name, 10),
-                |qid| store.get_quest_progress(cid, qid).unwrap_or((QuestState::NotStarted, 0)),
+                |qid| sess.quest_progress_of(qid),
             )
         } else {
             None
@@ -1077,9 +1074,8 @@ pub(crate) fn handle_command(
             QuestOutcome::Started { quest_id, npc, text, start_items } => {
                 let area_id = sess.area_id();
                 let mut got_names = Vec::new();
+                sess.set_quest_progress_cached(store, &quest_id, QuestState::Active, 0);
                 if let Some(ch) = sess.char_rec.as_mut() {
-                    let cid = ch.id;
-                    let _ = store.set_quest_progress(cid, &quest_id, QuestState::Active, 0);
                     if !start_items.is_empty() {
                         if let Some(world) = zones.zone(area_id) {
                             for key in &start_items {

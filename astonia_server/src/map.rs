@@ -1,7 +1,7 @@
 //! Astonia 3 zone map loader (`zone.toml` + zlib-compressed `tiles.bin.z`) and bounded 8-directional A* pathfinding.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -261,17 +261,17 @@ impl WorldMap {
         }
     }
 
-    /// Bounded 8-directional A* returning the immediate next tile `(nx, ny)` toward `goal`.
+    /// Bounded 8-directional A* returning the full step sequence `(nx, ny)` from `start` toward `goal`.
     /// Stops once Chebyshev distance to `goal` is `<= stop_dist` (use `0` to reach the tile
     /// itself, `1` to walk adjacent to an NPC, chest, or door).
-    pub fn find_next_step(
+    pub fn find_path(
         &self,
         start: (i32, i32),
         goal: (i32, i32),
         stop_dist: i32,
         max_expansions: usize,
         extra_blocked: impl Fn(i32, i32) -> bool,
-    ) -> Option<(i32, i32)> {
+    ) -> Option<VecDeque<(i32, i32)>> {
         let (sx, sy) = start;
         let (gx, gy) = goal;
         let dist0 = (gx - sx).abs().max((gy - sy).abs());
@@ -344,13 +344,29 @@ impl WorldMap {
         }
 
         let mut step = found?;
+        let mut path = VecDeque::new();
         while let Some(&prev) = came_from.get(&step) {
+            path.push_front(step);
             if prev == start {
-                return Some(step);
+                return Some(path);
             }
             step = prev;
         }
         None
+    }
+
+    /// Bounded 8-directional A* returning the immediate next tile `(nx, ny)` toward `goal`.
+    #[cfg(test)]
+    pub fn find_next_step(
+        &self,
+        start: (i32, i32),
+        goal: (i32, i32),
+        stop_dist: i32,
+        max_expansions: usize,
+        extra_blocked: impl Fn(i32, i32) -> bool,
+    ) -> Option<(i32, i32)> {
+        self.find_path(start, goal, stop_dist, max_expansions, extra_blocked)
+            .and_then(|mut p| p.pop_front())
     }
 }
 
@@ -376,6 +392,13 @@ mod tests {
         m.tiles[5 + 7 * 16].flags |= MF_MOVEBLOCK;
         m.tiles[4 + 3 * 16].flags |= MF_MOVEBLOCK;
         m.tiles[4 + 7 * 16].flags |= MF_MOVEBLOCK;
+
+        let path = m.find_path((5, 5), (8, 5), 0, 500, |_, _| false).unwrap();
+        assert_eq!(path.back(), Some(&(8, 5)));
+        assert!(path.len() >= 7);
+        for &(x, y) in &path {
+            assert!(!m.is_blocked(x, y));
+        }
 
         let mut cur = (5, 5);
         let goal = (8, 5);

@@ -1,8 +1,10 @@
 //! Multi-zone world manager and Astonia 3 Teleport Network registry.
 //! Lazily loads any zone under `data/zones/<area_id>/` in-process.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
 
 use crate::map::WorldMap;
 use crate::templates::TemplateCatalog;
@@ -73,6 +75,9 @@ pub struct ZoneManager {
     primary_map: PathBuf,
     generic_templates: TemplateCatalog,
     zones: HashMap<u16, World>,
+    loading: HashSet<u16>,
+    preload_tx: Sender<(u16, World)>,
+    preload_rx: Receiver<(u16, World)>,
 }
 
 impl ZoneManager {
@@ -84,40 +89,98 @@ impl ZoneManager {
                 eprintln!("warning: generic template load error: {e}");
             }
         }
-        let mut mgr = Self { zones_root, primary_map, generic_templates, zones: HashMap::new() };
+        let (preload_tx, preload_rx) = mpsc::channel();
+        let mut mgr = Self {
+            zones_root,
+            primary_map,
+            generic_templates,
+            zones: HashMap::new(),
+            loading: HashSet::new(),
+            preload_tx,
+            preload_rx,
+        };
         let _ = mgr.ensure_zone(1);
         mgr
     }
 
-    pub fn ensure_zone(&mut self, area_id: u16) -> Result<&mut World, String> {
-        if !self.zones.contains_key(&area_id) {
-            let map_path = if area_id == 1 && self.primary_map.is_file() {
-                self.primary_map.clone()
-            } else {
-                find_zone_map(&self.zones_root, area_id).ok_or_else(|| {
-                    format!("Zone {area_id} map not found under {}", self.zones_root.display())
-                })?
-            };
-            let zone_dir = map_path
-                .parent()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| self.zones_root.join(area_id.to_string()));
-            let mut templates = self.generic_templates.clone();
-            if zone_dir.is_dir() {
-                if let Err(e) = templates.load_dir(&zone_dir) {
-                    eprintln!("warning: zone {area_id} template load error: {e}");
-                }
+    fn load_world_from_disk(
+        zones_root: &Path,
+        primary_map: &Path,
+        generic_templates: &TemplateCatalog,
+        area_id: u16,
+    ) -> Result<World, String> {
+        let map_path = if area_id == 1 && primary_map.is_file() {
+            primary_map.to_path_buf()
+        } else {
+            find_zone_map(zones_root, area_id).ok_or_else(|| {
+                format!("Zone {area_id} map not found under {}", zones_root.display())
+            })?
+        };
+        let zone_dir = map_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| zones_root.join(area_id.to_string()));
+        let mut templates = generic_templates.clone();
+        if zone_dir.is_dir() {
+            if let Err(e) = templates.load_dir(&zone_dir) {
+                eprintln!("warning: zone {area_id} template load error: {e}");
             }
-            let map = WorldMap::load_zone_file(&map_path).unwrap_or_else(|e| {
-                eprintln!("warning: {e} (falling back to empty map)");
-                WorldMap::empty(256, 256)
-            });
-            let world = World::from_map_and_templates(map, templates);
+        }
+        let map = WorldMap::load_zone_file(&map_path).unwrap_or_else(|e| {
+            eprintln!("warning: {e} (falling back to empty map)");
+            WorldMap::empty(256, 256)
+        });
+        Ok(World::from_map_and_templates(map, templates))
+    }
+
+    /// Spawn a background worker thread to load and parse a zone off the 60 Hz main tick loop.
+    pub fn preload_zone_async(&mut self, area_id: u16) {
+        if self.zones.contains_key(&area_id) || !self.loading.insert(area_id) {
+            return;
+        }
+        let zones_root = self.zones_root.clone();
+        let primary_map = self.primary_map.clone();
+        let generic = self.generic_templates.clone();
+        let tx = self.preload_tx.clone();
+        let _ = thread::Builder::new().name(format!("zone-load-{area_id}")).spawn(move || {
+            if let Ok(world) =
+                Self::load_world_from_disk(&zones_root, &primary_map, &generic, area_id)
+            {
+                let _ = tx.send((area_id, world));
+            }
+        });
+    }
+
+    /// Non-blockingly integrate any zones finished by background loader threads.
+    pub fn poll_preloaded(&mut self) {
+        while let Ok((area_id, world)) = self.preload_rx.try_recv() {
+            self.loading.remove(&area_id);
+            if let std::collections::hash_map::Entry::Vacant(e) = self.zones.entry(area_id) {
+                println!(
+                    "Preloaded zone {area_id}: {} NPCs, {} items",
+                    world.npcs.len(),
+                    world.items.len()
+                );
+                e.insert(world);
+            }
+        }
+    }
+
+    pub fn ensure_zone(&mut self, area_id: u16) -> Result<&mut World, String> {
+        self.poll_preloaded();
+        if !self.zones.contains_key(&area_id) {
+            let world = Self::load_world_from_disk(
+                &self.zones_root,
+                &self.primary_map,
+                &self.generic_templates,
+                area_id,
+            )?;
             println!(
                 "Loaded zone {area_id}: {} NPCs, {} items",
                 world.npcs.len(),
                 world.items.len()
             );
+            self.loading.remove(&area_id);
             self.zones.insert(area_id, world);
         }
         Ok(self.zones.get_mut(&area_id).unwrap())

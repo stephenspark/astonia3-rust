@@ -17,13 +17,14 @@ mod wire;
 mod world;
 mod zones;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
+use std::sync::mpsc::{self, Sender};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use astonia_proto::crypto::{HandshakeState, HANDSHAKE_LEN};
@@ -193,6 +194,66 @@ fn install_shutdown_handler() {
 #[cfg(not(any(windows, unix)))]
 fn install_shutdown_handler() {}
 
+enum DbJob {
+    SaveChar(Box<db::CharacterRecord>),
+    Backup(PathBuf),
+    Shutdown,
+}
+
+/// Offloads periodic SQLite autosaves and `VACUUM INTO` rolling backups onto a dedicated
+/// WAL-mode worker thread so disk I/O never stalls the 60 Hz game tick loop.
+struct DbWorker {
+    tx: Sender<DbJob>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl DbWorker {
+    fn spawn(db_path: PathBuf) -> Self {
+        let (tx, rx) = mpsc::channel::<DbJob>();
+        let handle = thread::Builder::new()
+            .name("sqlite-persist".into())
+            .spawn(move || {
+                let Ok(worker_store) = SqliteStore::open(&db_path) else {
+                    eprintln!("[db-worker] failed to open {}", db_path.display());
+                    return;
+                };
+                while let Ok(job) = rx.recv() {
+                    match job {
+                        DbJob::SaveChar(ch) => {
+                            if let Err(e) = worker_store.save_character(&ch) {
+                                eprintln!("[db-worker] autosave error for {}: {e}", ch.name);
+                            }
+                        }
+                        DbJob::Backup(path) => match run_rolling_backup(&worker_store, &path) {
+                            Ok(bak) => {
+                                println!("[backup] async snapshot saved to {}", bak.display())
+                            }
+                            Err(e) => eprintln!("[backup] async snapshot error: {e}"),
+                        },
+                        DbJob::Shutdown => break,
+                    }
+                }
+            })
+            .ok();
+        Self { tx, handle }
+    }
+
+    fn save_char_async(&self, ch: &db::CharacterRecord) {
+        let _ = self.tx.send(DbJob::SaveChar(Box::new(ch.clone())));
+    }
+
+    fn backup_async(&self, db_path: &Path) {
+        let _ = self.tx.send(DbJob::Backup(db_path.to_path_buf()));
+    }
+
+    fn shutdown(mut self) {
+        let _ = self.tx.send(DbJob::Shutdown);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
 fn run_rolling_backup(store: &SqliteStore, db_path: &Path) -> Result<PathBuf, String> {
     let bak = db_path.with_extension("bak.db");
     if bak.exists() {
@@ -241,6 +302,9 @@ fn main() {
 
     let zones_root = cfg.resolve_zones_root();
     let mut zones = ZoneManager::new(zones_root, cfg.map_path.clone());
+    // Pre-warm Aston (Zone 3) asynchronously off the main tick thread.
+    zones.preload_zone_async(3);
+    let db_worker = DbWorker::spawn(cfg.db_path.clone());
     println!(
         "Loaded {} TOML quest(s). Rates: EXP={}x Gold={}x Mil={}x Speed=+{} SkillMax={} AutoVIP={} NoFog={}",
         quests.quests.len(),
@@ -284,6 +348,7 @@ fn main() {
 
     loop {
         tick = tick.wrapping_add(1);
+        zones.poll_preloaded();
 
         while let Ok((stream, addr)) = listener.accept() {
             let ip = addr.ip();
@@ -507,6 +572,8 @@ fn main() {
                         active_char_ids.insert(ch.id);
                         active_account_ids.insert(acc.id);
                         sess.flags = store.load_flags(ch.id).unwrap_or_default();
+                        sess.quest_progress =
+                            store.load_all_quest_progress(ch.id).unwrap_or_default();
                         ch.clan_id = store.get_char_clan_id(ch.id).unwrap_or(0);
                         sess.clan_bonus = if ch.clan_id > 0 {
                             store
@@ -611,7 +678,7 @@ fn main() {
 
             if tick.wrapping_sub(sess.last_save_tick) >= TICKS * 30 {
                 if let Some(ch) = sess.char_rec.as_ref() {
-                    let _ = store.save_character(ch);
+                    db_worker.save_char_async(ch);
                 }
                 sess.last_save_tick = tick;
             }
@@ -1206,10 +1273,8 @@ fn main() {
                     }
                 }
                 SocialEvent::BackupNow => {
-                    match run_rolling_backup(&store, &cfg.db_path) {
-                        Ok(bak) => println!("[backup] saved SQLite snapshot to {}", bak.display()),
-                        Err(e) => eprintln!("[backup] error: {e}"),
-                    }
+                    db_worker.backup_async(&cfg.db_path);
+                    println!("[backup] queued async SQLite snapshot");
                     last_backup = Instant::now();
                 }
                 SocialEvent::ShutdownNow => {
@@ -1230,7 +1295,8 @@ fn main() {
             }
         }
 
-        // Tick every loaded zone's NPCs and visual effects (real V_STEALTH vs V_PERCEPT detection)
+        // Tick only occupied zones unconditionally; idle zones skip NPC/AI/trap work
+        // (and only expire doors/items at a low 10s cadence).
         let loaded_ids = zones.loaded_zone_ids();
         let mut players_by_zone: HashMap<u16, Vec<(u16, i32, i32)>> = HashMap::new();
         let mut players_stealth_by_zone: HashMap<u16, Vec<(u16, i32, i32, i32)>> = HashMap::new();
@@ -1248,8 +1314,18 @@ fn main() {
                     .push((s.cn, c.x, c.y, stealth));
             }
         }
+        let occupied_zones: HashSet<u16> = players_by_zone.keys().copied().collect();
         let mut pending_respawns: Vec<(u16, u32)> = Vec::new();
         for zid in &loaded_ids {
+            if !occupied_zones.contains(zid) {
+                if tick.is_multiple_of(TICKS * 10) {
+                    if let Some(world) = zones.zone_mut(*zid) {
+                        world.tick_effects(tick);
+                        world.tick_world_items(tick);
+                    }
+                }
+                continue;
+            }
             if let Some(world) = zones.zone_mut(*zid) {
                 world.tick_effects(tick);
                 world.tick_world_items(tick);
@@ -1540,7 +1616,7 @@ fn main() {
                 }
             }
         }
-        for zid in &loaded_ids {
+        for zid in &occupied_zones {
             if let Some(world) = zones.zone(*zid) {
                 let list = vis_by_zone.entry(*zid).or_default();
                 for npc in &world.npcs {
@@ -1638,23 +1714,18 @@ fn main() {
         if cfg.backup_interval_mins > 0
             && last_backup.elapsed() >= Duration::from_secs(cfg.backup_interval_mins * 60)
         {
-            match run_rolling_backup(&store, &cfg.db_path) {
-                Ok(bak) => println!("[backup] periodic snapshot saved to {}", bak.display()),
-                Err(e) => eprintln!("[backup] periodic snapshot error: {e}"),
-            }
+            db_worker.backup_async(&cfg.db_path);
             last_backup = Instant::now();
         }
 
         if shutdown_requested {
             for s in &sessions {
                 if let Some(ch) = s.char_rec.as_ref() {
-                    let _ = store.save_character(ch);
+                    db_worker.save_char_async(ch);
                 }
             }
-            match run_rolling_backup(&store, &cfg.db_path) {
-                Ok(bak) => println!("[backup] shutdown snapshot saved to {}", bak.display()),
-                Err(e) => eprintln!("[backup] shutdown snapshot error: {e}"),
-            }
+            db_worker.backup_async(&cfg.db_path);
+            db_worker.shutdown();
             println!("Graceful shutdown complete. Saved {} session(s).", sessions.len());
             break;
         }

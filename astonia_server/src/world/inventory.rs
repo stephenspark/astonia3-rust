@@ -961,17 +961,20 @@ impl World {
         if (wi.item.flags & IF_MONEY) != 0 {
             let val = wi.item.value;
             let removed = self.items.remove(&(x, y)).unwrap();
+            self.mark_items_dirty();
             ch.gold = ch.gold.saturating_add(val);
             return Ok(format!("\u{00B0}c2Picked up {} gold.", removed.item.value));
         }
         if ch.citem.is_none() {
             let removed = self.items.remove(&(x, y)).unwrap();
+            self.mark_items_dirty();
             let name = removed.item.name.clone();
             ch.citem = Some(removed.item);
             return Ok(format!("Picked up {name}."));
         }
         if let Some(slot) = Self::find_free_bag_slot(ch) {
             let removed = self.items.remove(&(x, y)).unwrap();
+            self.mark_items_dirty();
             let name = removed.item.name.clone();
             ch.inventory[slot] = Some(removed.item);
             return Ok(format!("Picked up {name}."));
@@ -1009,6 +1012,7 @@ impl World {
                 respawn_at_tick: None,
             },
         );
+        self.mark_items_dirty();
         Ok(format!("Dropped {name}."))
     }
 
@@ -2545,6 +2549,7 @@ impl World {
             .map(|(&pos, _)| pos)
             .collect();
         let mut msgs = Vec::new();
+        let mut changed = false;
         for pos in coords {
             let Some(wi) = self.items.remove(&pos) else { continue };
             let it = wi.item;
@@ -2552,14 +2557,19 @@ impl World {
                 let amt = it.value.max(1);
                 ch.gold = ch.gold.saturating_add(amt);
                 msgs.push(format!("\u{00B0}c2[Auto-Loot] Picked up {amt} silver."));
+                changed = true;
             } else if let Some(slot) = Self::find_free_bag_slot(ch) {
                 let iname = it.name.clone();
                 ch.inventory[slot] = Some(it);
                 msgs.push(format!("\u{00B0}c2[Auto-Loot] Picked up {iname}."));
+                changed = true;
             } else {
                 // Bag full — leave item on the ground.
                 self.items.insert(pos, WorldItem { item: it, ..wi });
             }
+        }
+        if changed {
+            self.mark_items_dirty();
         }
         msgs
     }

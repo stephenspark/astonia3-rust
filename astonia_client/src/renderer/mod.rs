@@ -191,13 +191,14 @@ struct GpuTex {
 struct SpriteSlot {
     atlas: Option<AtlasRegion>,
     tex: Option<GpuTex>,
+    sprite_id: i32,
     built_hd: i32,
     is_hd_square: bool,
 }
 
 impl Default for SpriteSlot {
     fn default() -> Self {
-        Self { atlas: None, tex: None, built_hd: -1, is_hd_square: false }
+        Self { atlas: None, tex: None, sprite_id: -1, built_hd: -1, is_hd_square: false }
     }
 }
 

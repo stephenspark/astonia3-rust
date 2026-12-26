@@ -1,6 +1,6 @@
 //! Connected client session state, quest rewards, military ranks, and zone transitions.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, Write};
 use std::net::{IpAddr, TcpStream};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -149,6 +149,9 @@ pub(crate) struct ClientSession {
     pub(crate) companion_cn: u16,
     pub(crate) companion: Option<CompanionState>,
     pub(crate) flags: HashSet<String>,
+    pub(crate) quest_progress: HashMap<String, (QuestState, u32)>,
+    pub(crate) cached_path: VecDeque<(i32, i32)>,
+    pub(crate) cached_path_goal: Option<(i32, i32, i32)>,
     pub(crate) intent: PlayerIntent,
     pub(crate) action: u8,
     pub(crate) duration: u8,
@@ -208,6 +211,9 @@ impl ClientSession {
             companion_cn,
             companion: None,
             flags: HashSet::new(),
+            quest_progress: HashMap::new(),
+            cached_path: VecDeque::new(),
+            cached_path_goal: None,
             intent: PlayerIntent::Idle,
             action: AC_IDLE,
             duration: 1,
@@ -303,6 +309,34 @@ impl ClientSession {
     pub(crate) fn area_id(&self) -> u16 {
         self.char_rec.as_ref().map(|c| c.area_id).unwrap_or(1)
     }
+
+    #[inline]
+    pub(crate) fn quest_progress_of(&self, qid: &str) -> (QuestState, u32) {
+        self.quest_progress.get(qid).copied().unwrap_or((QuestState::NotStarted, 0))
+    }
+
+    #[inline]
+    pub(crate) fn quest_state_of(&self, qid: &str) -> QuestState {
+        self.quest_progress_of(qid).0
+    }
+
+    pub(crate) fn set_quest_progress_cached(
+        &mut self,
+        store: &SqliteStore,
+        qid: &str,
+        state: QuestState,
+        progress: u32,
+    ) {
+        self.quest_progress.insert(qid.to_string(), (state, progress));
+        if let Some(cid) = self.char_rec.as_ref().map(|c| c.id) {
+            let _ = store.set_quest_progress(cid, qid, state, progress);
+        }
+    }
+
+    pub(crate) fn clear_cached_path(&mut self) {
+        self.cached_path.clear();
+        self.cached_path_goal = None;
+    }
 }
 
 pub(crate) fn parse_login_name_pw(buf: &[u8]) -> (String, String) {
@@ -322,15 +356,13 @@ pub(crate) fn push_rates_summary(enc: &mut FrameEncoder, rates: &WorldRates) {
     ));
 }
 
-pub(crate) fn send_questlog(sess: &mut ClientSession, store: &SqliteStore, quests: &QuestCatalog) {
-    let (cid, shrine_used, continuity) = sess
+pub(crate) fn send_questlog(sess: &mut ClientSession, _store: &SqliteStore, quests: &QuestCatalog) {
+    let (shrine_used, continuity) = sess
         .char_rec
         .as_ref()
-        .map(|c| (c.id, c.shrine_used, c.shrine_continuity))
-        .unwrap_or((0, [0u32; 8], 100));
-    let bytes = quests.build_questlog_bytes(|qid| {
-        store.get_quest_state(cid, qid).unwrap_or(QuestState::NotStarted)
-    });
+        .map(|c| (c.shrine_used, c.shrine_continuity))
+        .unwrap_or(([0u32; 8], 100));
+    let bytes = quests.build_questlog_bytes(|qid| sess.quest_state_of(qid));
     sess.enc.push_questlog(&bytes, &shrine_used, continuity);
 }
 
@@ -344,7 +376,6 @@ pub(crate) fn record_npc_kills(
     if kills.is_empty() {
         return;
     }
-    let cid = sess.char_rec.as_ref().map(|c| c.id).unwrap_or(0);
     // Award scaled Military EXP per kill (`military_multiplier` + `Mercenary` bonus).
     if let Some(ch) = sess.char_rec.as_mut() {
         let base_mil = (kills.len() as u32) * 5;
@@ -359,11 +390,9 @@ pub(crate) fn record_npc_kills(
         }
     }
     for (kname, ktpl) in kills {
-        let updates = quests.on_npc_killed(kname, ktpl, |qid| {
-            store.get_quest_progress(cid, qid).unwrap_or((QuestState::NotStarted, 0))
-        });
+        let updates = quests.on_npc_killed(kname, ktpl, |qid| sess.quest_progress_of(qid));
         for (qid, title, cur, target, giver) in updates {
-            let _ = store.set_quest_progress(cid, &qid, QuestState::Active, cur);
+            sess.set_quest_progress_cached(store, &qid, QuestState::Active, cur);
             if cur >= target {
                 sess.enc.push_text(&format!(
                     "\u{00B0}c2Quest Ready [{title}]: {cur}/{target}! Return to {giver} and say 'report'."
@@ -420,9 +449,9 @@ pub(crate) fn complete_quest_rewards(
     let QuestReward { quest_id, npc, text, exp_awarded, gold_awarded, grants_flags, reward_items } =
         reward;
     let attr_bonus = sess.bless_bonus();
+    sess.set_quest_progress_cached(store, &quest_id, QuestState::Completed, 0);
     let Some(ch) = sess.char_rec.as_mut() else { return };
     let cid = ch.id;
-    let _ = store.set_quest_state(cid, &quest_id, QuestState::Completed);
     for f in grants_flags {
         sess.flags.insert(f.clone());
         let _ = store.add_flag(cid, &f);
@@ -472,6 +501,7 @@ pub(crate) fn transition_player_zone(
     }
     sess.close_container();
     sess.intent = PlayerIntent::Idle;
+    sess.clear_cached_path();
     sess.walk_to = None;
     sess.action = AC_IDLE;
     sess.duration = 1;

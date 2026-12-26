@@ -40,6 +40,7 @@ impl World {
         wi.item.sprite = wi.closed_sprite.saturating_add(1);
         wi.item.flags &= !(IF_MOVEBLOCK | IF_SIGHTBLOCK);
         wi.auto_close_at_tick = Some(tick + 20 * TICKS);
+        self.mark_items_dirty();
         true
     }
 
@@ -166,6 +167,7 @@ impl World {
             if let Some(wi) = self.items.get_mut(&(x, y)) {
                 wi.item.sprite = wi.closed_sprite.saturating_add(1);
                 wi.respawn_at_tick = Some(tick + TICKS);
+                self.mark_items_dirty();
             }
             return Some(StepActionOutcome::Damage {
                 dmg,
@@ -284,6 +286,7 @@ impl World {
 
     /// Auto-close expired doors and regrow harvested herbs/berries/mushrooms.
     pub fn tick_world_items(&mut self, tick: u32) {
+        let mut changed = false;
         for wi in self.items.values_mut() {
             if let Some(close_at) = wi.auto_close_at_tick {
                 if tick >= close_at && wi.is_door_open {
@@ -291,14 +294,19 @@ impl World {
                     wi.item.sprite = wi.closed_sprite;
                     wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
                     wi.auto_close_at_tick = None;
+                    changed = true;
                 }
             }
             if let Some(respawn_at) = wi.respawn_at_tick {
                 if tick >= respawn_at {
                     wi.item.sprite = wi.closed_sprite;
                     wi.respawn_at_tick = None;
+                    changed = true;
                 }
             }
+        }
+        if changed {
+            self.mark_items_dirty();
         }
     }
 

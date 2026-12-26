@@ -1,6 +1,8 @@
 //! Server-side AI Companion party system (`Knight Companion` & `Mage Companion`).
 //! Matches `SV_COMPANION` (20 bytes) and client `CompanionSnapshot::parse_packet`.
 
+use std::collections::VecDeque;
+
 use astonia_proto::{
     dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
     AC_WALK, AC_WARCRY, CEF_EXPLODE, CEF_FREEZE, CEF_HEAL, CEF_WARCRY, COMPANION_PKT_LEN,
@@ -35,6 +37,8 @@ pub struct CompanionState {
     pub action_end_tick: u32,
     pub cooldown_until_tick: u32,
     pub rally_until_tick: Option<u32>,
+    cached_path: VecDeque<(i32, i32)>,
+    cached_goal: Option<(i32, i32)>,
 }
 
 impl CompanionState {
@@ -74,6 +78,35 @@ impl CompanionState {
             action_end_tick: 0,
             cooldown_until_tick: 0,
             rally_until_tick: None,
+            cached_path: VecDeque::new(),
+            cached_goal: None,
+        }
+    }
+
+    /// Pop the next cached A* step toward `goal`, recomputing only when the goal moves or the path blocks.
+    fn next_step_cached(&mut self, world: &World, goal: (i32, i32)) -> Option<(i32, i32)> {
+        if self.cached_goal == Some(goal) {
+            if let Some(&(nx, ny)) = self.cached_path.front() {
+                if (nx - self.x).abs().max((ny - self.y).abs()) <= 1
+                    && !world.map.is_blocked(nx, ny)
+                    && !world.npc_pos.contains_key(&(nx, ny))
+                {
+                    return self.cached_path.pop_front();
+                }
+            }
+        }
+        self.cached_path.clear();
+        self.cached_goal = Some(goal);
+        if let Some(mut path) = world
+            .map
+            .find_path((self.x, self.y), goal, 1, 120, |x, y| world.npc_pos.contains_key(&(x, y)))
+        {
+            let first = path.pop_front();
+            self.cached_path = path;
+            first
+        } else {
+            self.cached_goal = None;
+            None
         }
     }
 
@@ -375,11 +408,7 @@ impl CompanionState {
                     return msgs;
                 }
 
-                if let Some((nx, ny)) =
-                    world.map.find_next_step((self.x, self.y), (tx, ty), 1, 120, |x, y| {
-                        world.npc_pos.contains_key(&(x, y))
-                    })
-                {
+                if let Some((nx, ny)) = self.next_step_cached(world, (tx, ty)) {
                     self.dir = dir_from_delta(nx - self.x, ny - self.y);
                     self.walk_dest = Some((nx, ny));
                     let d = ticks_from_legacy(6);
@@ -395,11 +424,7 @@ impl CompanionState {
 
         // Follow owner if further than 2 tiles
         if dist_owner > 2 {
-            if let Some((nx, ny)) =
-                world.map.find_next_step((self.x, self.y), (owner.x, owner.y), 1, 120, |x, y| {
-                    world.npc_pos.contains_key(&(x, y))
-                })
-            {
+            if let Some((nx, ny)) = self.next_step_cached(world, (owner.x, owner.y)) {
                 self.dir = dir_from_delta(nx - self.x, ny - self.y);
                 self.walk_dest = Some((nx, ny));
                 let d = ticks_from_legacy(6);
