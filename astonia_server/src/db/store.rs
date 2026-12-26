@@ -462,12 +462,12 @@ impl Store for SqliteStore {
         Ok(())
     }
 
-    fn seed_defaults(&self) -> Result<(), String> {
-        // Dedicated QA accounts matching AGENTS.md (non-admin by default;
-        // only seeded when `--seed-qa` is explicitly passed on the CLI).
+    fn seed_qa_accounts(&self, qa_password: &str, qa_mage_password: &str) -> Result<(), String> {
+        // Dedicated QA accounts (non-admin by default; only seeded when `--seed-qa` is passed
+        // with passwords supplied via environment variables or CSPRNG).
         self.seed_account(SeedAccount {
             name: "QATest",
-            password: "qatest",
+            password: qa_password,
             email: "qa@local",
             class_id: 1,
             level: 10,
@@ -479,7 +479,7 @@ impl Store for SqliteStore {
         })?;
         self.seed_account(SeedAccount {
             name: "QAMage",
-            password: "qamage",
+            password: qa_mage_password,
             email: "qamage@local",
             class_id: 2,
             level: 23,

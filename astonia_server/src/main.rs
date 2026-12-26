@@ -220,8 +220,21 @@ fn main() {
     }
 
     if cfg.seed_qa {
-        store.seed_defaults().expect("failed to seed QA accounts");
-        println!("  qa     : seeded QATest/QAMage (non-admin; use --grant-admin if needed)");
+        let gen_pw = || -> String {
+            let mut b = [0u8; 6];
+            getrandom::fill(&mut b).expect("OS CSPRNG unavailable");
+            b.iter().map(|v| format!("{v:02x}")).collect()
+        };
+        let qa_pw =
+            env::var("ASTONIA_QA_PASSWORD").ok().filter(|s| !s.is_empty()).unwrap_or_else(gen_pw);
+        let mage_pw = env::var("ASTONIA_QA_MAGE_PASSWORD")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(gen_pw);
+        store.seed_qa_accounts(&qa_pw, &mage_pw).expect("failed to seed QA accounts");
+        println!(
+            "  qa     : seeded QATest/QAMage (non-admin; set ASTONIA_QA_PASSWORD / ASTONIA_QA_MAGE_PASSWORD or use --grant-admin)"
+        );
     }
     let mut rates = store.load_rates().expect("failed to load world rates");
     let mut quests = QuestCatalog::load_dir(&cfg.quest_dir).expect("failed to load TOML quests");

@@ -178,7 +178,7 @@ pub trait Store {
         state: QuestState,
         progress: u32,
     ) -> Result<(), String>;
-    fn seed_defaults(&self) -> Result<(), String>;
+    fn seed_qa_accounts(&self, qa_password: &str, qa_mage_password: &str) -> Result<(), String>;
 }
 
 pub struct SqliteStore {

@@ -73,13 +73,21 @@ impl HandshakeState {
             (self.public.as_bytes(), &peer_pub)
         };
 
-        let c2s = derive_key(b"astonia3-aead-v1-c2s", shared.as_bytes(), c_pub, s_pub);
-        let s2c = derive_key(b"astonia3-aead-v1-s2c", shared.as_bytes(), c_pub, s_pub);
-        let (tx_key, rx_key) = if is_server { (s2c, c2s) } else { (c2s, s2c) };
+        let c2s_key = derive_key(b"astonia3-aead-v1-c2s", shared.as_bytes(), c_pub, s_pub);
+        let s2c_key = derive_key(b"astonia3-aead-v1-s2c", shared.as_bytes(), c_pub, s_pub);
+        let c2s_iv = derive_iv(b"astonia3-aead-v1-iv-c2s", shared.as_bytes(), c_pub, s_pub);
+        let s2c_iv = derive_iv(b"astonia3-aead-v1-iv-s2c", shared.as_bytes(), c_pub, s_pub);
+        let (tx_key, rx_key, tx_iv, rx_iv) = if is_server {
+            (s2c_key, c2s_key, s2c_iv, c2s_iv)
+        } else {
+            (c2s_key, s2c_key, c2s_iv, s2c_iv)
+        };
 
         Ok(EncryptedChannel {
-            tx: ChaCha20Poly1305::new(Key::from_slice(&tx_key)),
-            rx: ChaCha20Poly1305::new(Key::from_slice(&rx_key)),
+            tx: ChaCha20Poly1305::new(&tx_key),
+            rx: ChaCha20Poly1305::new(&rx_key),
+            tx_iv,
+            rx_iv,
             tx_nonce: 0,
             rx_nonce: 0,
             rx_raw: Vec::new(),
@@ -87,29 +95,40 @@ impl HandshakeState {
     }
 }
 
-fn derive_key(label: &[u8], shared: &[u8; 32], c_pub: &[u8; 32], s_pub: &[u8; 32]) -> [u8; 32] {
+fn derive_key(label: &[u8], shared: &[u8; 32], c_pub: &[u8; 32], s_pub: &[u8; 32]) -> Key {
     let mut h = Sha256::new();
     h.update(label);
     h.update(shared);
     h.update(c_pub);
     h.update(s_pub);
-    let digest = h.finalize();
-    let mut out = [0u8; 32];
-    out.copy_from_slice(&digest);
-    out
+    let digest: [u8; 32] = h.finalize().into();
+    Key::from(digest)
 }
 
+fn derive_iv(label: &[u8], shared: &[u8; 32], c_pub: &[u8; 32], s_pub: &[u8; 32]) -> [u8; 12] {
+    let mut h = Sha256::new();
+    h.update(label);
+    h.update(shared);
+    h.update(c_pub);
+    h.update(s_pub);
+    let digest: [u8; 32] = h.finalize().into();
+    std::array::from_fn(|i| digest[i])
+}
+
+/// TLS 1.3-style per-record nonce (`iv XOR counter_le`) derived from session key material.
 #[inline]
-fn make_nonce(counter: u64) -> Nonce {
-    let mut n = [0u8; 12];
-    n[4..12].copy_from_slice(&counter.to_le_bytes());
-    *Nonce::from_slice(&n)
+fn make_nonce(iv: &[u8; 12], counter: u64) -> Nonce {
+    let c = counter.to_le_bytes();
+    let bytes: [u8; 12] = std::array::from_fn(|i| if i < 4 { iv[i] } else { iv[i] ^ c[i - 4] });
+    Nonce::from(bytes)
 }
 
 /// Directional ChaCha20-Poly1305 framed stream with monotonic nonces and bounded RX reassembly.
 pub struct EncryptedChannel {
     tx: ChaCha20Poly1305,
     rx: ChaCha20Poly1305,
+    tx_iv: [u8; 12],
+    rx_iv: [u8; 12],
     tx_nonce: u64,
     rx_nonce: u64,
     rx_raw: Vec<u8>,
@@ -124,7 +143,7 @@ impl EncryptedChannel {
         if self.tx_nonce == u64::MAX {
             return Err("tx nonce exhausted");
         }
-        let nonce = make_nonce(self.tx_nonce);
+        let nonce = make_nonce(&self.tx_iv, self.tx_nonce);
         let ct = self.tx.encrypt(&nonce, plaintext).map_err(|_| "AEAD encryption failed")?;
         self.tx_nonce += 1;
 
@@ -160,7 +179,7 @@ impl EncryptedChannel {
         if self.rx_nonce == u64::MAX {
             return Err("rx nonce exhausted");
         }
-        let nonce = make_nonce(self.rx_nonce);
+        let nonce = make_nonce(&self.rx_iv, self.rx_nonce);
         let pt = self
             .rx
             .decrypt(&nonce, &self.rx_raw[4..4 + frame_len])
@@ -207,7 +226,7 @@ impl EncryptedChannel {
         if self.rx_nonce == u64::MAX {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "rx nonce exhausted"));
         }
-        let nonce = make_nonce(self.rx_nonce);
+        let nonce = make_nonce(&self.rx_iv, self.rx_nonce);
         let pt = self.rx.decrypt(&nonce, ct.as_slice()).map_err(|_| {
             io::Error::new(io::ErrorKind::InvalidData, "AEAD authentication failed")
         })?;

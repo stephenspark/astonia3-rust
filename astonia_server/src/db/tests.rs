@@ -1,14 +1,23 @@
 use super::*;
 
+fn random_test_password() -> String {
+    let mut raw = [0u8; 6];
+    getrandom::fill(&mut raw).expect("OS CSPRNG unavailable");
+    raw.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[test]
 fn sqlite_auth_create_delete_and_rates() {
     let store = SqliteStore::open_in_memory().unwrap();
-    store.seed_defaults().unwrap();
+    let qa_pw = random_test_password();
+    let mage_pw = random_test_password();
+    let wrong_pw = random_test_password();
+    store.seed_qa_accounts(&qa_pw, &mage_pw).unwrap();
 
-    let (acc, ch) = store.authenticate("QAMage", "qamage").unwrap().unwrap();
+    let (acc, ch) = store.authenticate("QAMage", &mage_pw).unwrap().unwrap();
     assert!(!acc.is_admin, "seeded QA accounts must not be admin by default");
     assert_eq!(ch.level, 23);
-    assert!(store.authenticate("QAMage", "wrong").unwrap().is_none());
+    assert!(store.authenticate("QAMage", &wrong_pw).unwrap().is_none());
 
     let rates = store.load_rates().unwrap();
     assert_eq!(rates, WorldRates::default());
@@ -22,9 +31,10 @@ fn sqlite_auth_create_delete_and_rates() {
     store.save_rates(&updated).unwrap();
     assert_eq!(store.load_rates().unwrap(), updated);
 
-    let cid = store.create_character("HeroOne", "secret1", "h@local", 1, false).unwrap();
+    let hero_pw = random_test_password();
+    let cid = store.create_character("HeroOne", &hero_pw, "h@local", 1, false).unwrap();
     assert!(cid > 0);
-    let (_, mut hero) = store.authenticate("heroone", "secret1").unwrap().unwrap();
+    let (_, mut hero) = store.authenticate("heroone", &hero_pw).unwrap().unwrap();
     hero.base_values[astonia_proto::V_ATTACK] = 17;
     hero.inventory[astonia_proto::WN_RHAND] = Some(ItemInstance {
         template_key: "sword1q1".into(),
@@ -52,7 +62,7 @@ fn sqlite_auth_create_delete_and_rates() {
         ..ItemInstance::default()
     });
     store.save_character(&hero).unwrap();
-    let (_, reloaded) = store.authenticate("HeroOne", "secret1").unwrap().unwrap();
+    let (_, reloaded) = store.authenticate("HeroOne", &hero_pw).unwrap().unwrap();
     assert_eq!(reloaded.base_values[astonia_proto::V_ATTACK], 17);
     assert_eq!(reloaded.area_id, 3);
     assert_eq!(reloaded.bank_gold, 1234);
@@ -82,7 +92,8 @@ fn sqlite_auth_create_delete_and_rates() {
     assert_eq!(cinfo.members.len(), 1);
 
     // Uninvited outsiders cannot join; invited rank-0 members cannot withdraw or forge jewels.
-    let outsider = store.create_character("Outsider", "secret2", "o@local", 1, false).unwrap();
+    let outsider_pw = random_test_password();
+    let outsider = store.create_character("Outsider", &outsider_pw, "o@local", 1, false).unwrap();
     assert!(store.join_clan(outsider, "IronGuard").is_err());
     assert!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).is_err());
     store.invite_to_clan(reloaded.id, clan_id as i64, "Outsider").unwrap();
@@ -108,21 +119,23 @@ fn sqlite_auth_create_delete_and_rates() {
     assert_eq!(reloaded.depot[0].as_ref().map(|i| i.sprite), Some(10292));
     assert_eq!(reloaded.inventory[astonia_proto::WN_RHAND].as_ref().map(|i| i.sprite), Some(10200));
     assert!(reloaded.has_saved_inventory);
-    assert!(store.delete_character("HeroOne", "secret1").unwrap());
-    assert!(store.authenticate("HeroOne", "secret1").unwrap().is_none());
+    assert!(store.delete_character("HeroOne", &hero_pw).unwrap());
+    assert!(store.authenticate("HeroOne", &hero_pw).unwrap().is_none());
 }
 
 #[test]
 fn password_hashes_use_salted_argon2id_and_upgrade_legacy_hashes() {
-    let h1 = hash_password("hunter2").unwrap();
-    let h2 = hash_password("hunter2").unwrap();
+    let pw = random_test_password();
+    let other_pw = random_test_password();
+    let h1 = hash_password(&pw).unwrap();
+    let h2 = hash_password(&pw).unwrap();
     assert!(h1.starts_with("$argon2id$"));
     assert_ne!(h1, h2, "each hash must have a unique random salt");
-    assert_eq!(verify_password("Alice", "hunter2", &h1), (true, false));
-    assert_eq!(verify_password("Alice", "wrong", &h1), (false, false));
+    assert_eq!(verify_password("Alice", &pw, &h1), (true, false));
+    assert_eq!(verify_password("Alice", &other_pw, &h1), (false, false));
 
     // Legacy hash verifies in constant time and signals transparent rehash.
-    let legacy = legacy_hash_password("Alice", "hunter2");
-    assert_eq!(verify_password("Alice", "hunter2", &legacy), (true, true));
-    assert_eq!(verify_password("Alice", "wrong", &legacy), (false, false));
+    let legacy = legacy_hash_password("Alice", &pw);
+    assert_eq!(verify_password("Alice", &pw, &legacy), (true, true));
+    assert_eq!(verify_password("Alice", &other_pw, &legacy), (false, false));
 }
