@@ -482,11 +482,14 @@ unsafe fn load_image_png_fallback(
     let Ok(file) = File::open(filename) else {
         return -1;
     };
-    let decoder = png::Decoder::new(file);
+    let decoder = png::Decoder::new(std::io::BufReader::new(file));
     let Ok(mut reader) = decoder.read_info() else {
         return -1;
     };
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let Some(buf_size) = reader.output_buffer_size() else {
+        return -1;
+    };
+    let mut buf = vec![0u8; buf_size];
     let Ok(info) = reader.next_frame(&mut buf) else {
         return -1;
     };

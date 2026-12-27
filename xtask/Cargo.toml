@@ -5,8 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-flate2 = "1.0"
-png = "0.17"
+flate2 = "1.2"
+png = "0.18"
 serde_json = "1"
 
 [lints]

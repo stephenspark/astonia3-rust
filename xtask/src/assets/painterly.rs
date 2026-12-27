@@ -10,7 +10,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::f32::consts::PI;
 use std::fs::{self, File};
-use std::io::{BufWriter, Read};
+use std::io::{BufReader, BufWriter, Read};
 use std::path::{Path, PathBuf};
 
 use flate2::read::ZlibDecoder;
@@ -117,11 +117,14 @@ pub fn hd_sprite_path(root: &Path, spr_id: u32) -> PathBuf {
 
 pub fn load_png_rgba(path: &Path) -> Result<ImageF32, String> {
     let file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
-    let mut decoder = png::Decoder::new(file);
+    let mut decoder = png::Decoder::new(BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader =
         decoder.read_info().map_err(|e| format!("png info {}: {e}", path.display()))?;
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let buf_size = reader
+        .output_buffer_size()
+        .ok_or_else(|| format!("png buffer size overflow {}", path.display()))?;
+    let mut buf = vec![0u8; buf_size];
     let info =
         reader.next_frame(&mut buf).map_err(|e| format!("png frame {}: {e}", path.display()))?;
     let w = info.width as usize;
@@ -174,7 +177,7 @@ pub fn encode_png_rgba(img: &ImageF32) -> Result<Vec<u8>, String> {
         let mut enc = png::Encoder::new(&mut out, img.width as u32, img.height as u32);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
-        enc.set_compression(png::Compression::Best);
+        enc.set_compression(png::Compression::High);
         let mut writer = enc.write_header().map_err(|e| format!("png header: {e}"))?;
         writer.write_image_data(&raw).map_err(|e| format!("png data: {e}"))?;
     }

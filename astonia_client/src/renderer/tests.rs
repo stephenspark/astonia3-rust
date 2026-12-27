@@ -23,33 +23,32 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
     assert_eq!(std::mem::size_of::<GpuParticle>() % 16, 0);
     assert_eq!(std::mem::size_of::<ParticleSimUniforms>() % 16, 0);
 
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::PRIMARY,
-        ..Default::default()
-    });
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::PRIMARY;
+    let instance = wgpu::Instance::new(desc);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,
         force_fallback_adapter: false,
+        apply_limit_buckets: false,
     }))
-    .or_else(|| {
+    .or_else(|_| {
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
             compatible_surface: None,
             force_fallback_adapter: true,
+            apply_limit_buckets: false,
         }))
     })
     .expect("No GPU or fallback adapter available for validation");
 
-    let (device, _queue) = pollster::block_on(adapter.request_device(
-        &wgpu::DeviceDescriptor {
-            label: Some("test_device"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
-            memory_hints: wgpu::MemoryHints::Performance,
-        },
-        None,
-    ))
+    let (device, _queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        label: Some("test_device"),
+        required_features: wgpu::Features::empty(),
+        required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
+        memory_hints: wgpu::MemoryHints::Performance,
+        ..Default::default()
+    }))
     .expect("request_device failed");
 
     let init::BindGroupLayouts {
@@ -64,7 +63,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         mesh3d_bgl,
     } = init::create_bind_group_layouts(&device);
 
-    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let error_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let pipes = WgpuRenderer::build_pipelines(
         &device,
         include_str!("../shaders.wgsl"),
@@ -105,6 +104,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let rt_grid_view = rt_grid_tex.create_view(&wgpu::TextureViewDescriptor::default());
     let make_rt = |lbl: &str| {
@@ -117,6 +117,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             format: wgpu::TextureFormat::Rgba16Float,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let v = t.create_view(&wgpu::TextureViewDescriptor::default());
         (t, v)
@@ -229,6 +230,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         format: wgpu::TextureFormat::Bgra8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let swap_view = swap_tex.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -246,6 +248,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("rt_gi"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &rva,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -255,6 +258,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.rt_gi);
         rp.set_bind_group(0, &bg_rt_gi, &[]);
@@ -265,6 +269,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("world"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.hdr_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -274,6 +279,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.alpha);
         rp.set_vertex_buffer(0, vbuf.slice(..));
@@ -302,12 +308,14 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("world_fx"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.hdr_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.water_reflect);
         rp.set_vertex_buffer(0, vbuf.slice(..));
@@ -343,6 +351,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("world_post"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.hdr_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -352,6 +361,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.world_post);
         rp.set_bind_group(0, &targets.bg_world_post_a, &[]);
@@ -362,6 +372,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("frosted"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.frosted_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -371,6 +382,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.kawase_down);
         rp.set_bind_group(0, &targets.bg_frost, &[]);
@@ -381,6 +393,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("bloom_extract"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.bloom_view[0],
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -390,6 +403,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.bloom_extract);
         rp.set_bind_group(0, &targets.bg_extract, &[]);
@@ -400,6 +414,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("down"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.bloom_view[lvl + 1],
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -409,6 +424,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.kawase_down);
         rp.set_bind_group(0, &targets.bg_down[lvl], &[]);
@@ -419,12 +435,14 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("up"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.bloom_view[2 - step],
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.kawase_up);
         rp.set_bind_group(0, &targets.bg_up[step], &[]);
@@ -435,12 +453,14 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("hud"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.hdr_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.alpha);
         rp.set_vertex_buffer(0, vbuf.slice(..));
@@ -453,6 +473,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             label: Some("comp"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &swap_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -462,15 +483,16 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         rp.set_pipeline(&pipes.composite);
         rp.set_bind_group(0, &targets.bg_composite, &[]);
         rp.draw(0..3, 0..1);
     }
     _queue.submit(std::iter::once(encoder.finish()));
-    device.poll(wgpu::Maintain::Wait);
+    let _ = device.poll(wgpu::PollType::wait_indefinitely());
 
-    if let Some(err) = pollster::block_on(device.pop_error_scope()) {
+    if let Some(err) = pollster::block_on(error_scope.pop()) {
         panic!("wgpu WGSL/pipeline validation failed: {err}");
     }
 }

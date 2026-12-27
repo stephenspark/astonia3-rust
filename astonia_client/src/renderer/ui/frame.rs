@@ -393,13 +393,19 @@ impl WgpuRenderer {
         }
 
         let frame = match self.surface.get_current_texture() {
-            Ok(f) => f,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+            wgpu::CurrentSurfaceTexture::Success(f) => f,
+            wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
+                self.surface.configure(&self.device, &self.config);
+                f
+            }
+            wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                 self.surface.configure(&self.device, &self.config);
                 self.clear_frame();
                 return;
             }
-            Err(_) => {
+            wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Occluded
+            | wgpu::CurrentSurfaceTexture::Validation => {
                 self.clear_frame();
                 return;
             }
@@ -480,6 +486,7 @@ impl WgpuRenderer {
                 label: Some("rt_gi_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: dst_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -489,6 +496,7 @@ impl WgpuRenderer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             rp.set_pipeline(&self.pipes.rt_gi);
             rp.set_bind_group(0, src_bg, &[]);
@@ -572,6 +580,7 @@ impl WgpuRenderer {
                 label: Some("scene_hdr_world"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &self.targets.hdr_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -588,6 +597,7 @@ impl WgpuRenderer {
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             if world_end > 0 {
@@ -697,6 +707,7 @@ impl WgpuRenderer {
                     label: Some("world_fx_pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.hdr_view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Load,
@@ -706,6 +717,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
 
                 // 2a. Real-Time Planar Water Reflections
@@ -763,6 +775,7 @@ impl WgpuRenderer {
                     label: Some("world_post_pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.hdr_view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -772,6 +785,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.world_post);
                 rp.set_bind_group(0, bg_wp_cur, &[]);
@@ -786,6 +800,7 @@ impl WgpuRenderer {
                     label: Some("frosted_ui_blur"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.frosted_view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -795,6 +810,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.kawase_down);
                 rp.set_bind_group(0, &self.targets.bg_frost, &[]);
@@ -809,6 +825,7 @@ impl WgpuRenderer {
                     label: Some("bloom_extract"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.bloom_view[0],
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -818,6 +835,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.bloom_extract);
                 rp.set_bind_group(0, &self.targets.bg_extract, &[]);
@@ -829,6 +847,7 @@ impl WgpuRenderer {
                     label: Some("bloom_kawase_down"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.bloom_view[lvl + 1],
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -838,6 +857,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.kawase_down);
                 rp.set_bind_group(0, &self.targets.bg_down[lvl], &[]);
@@ -850,6 +870,7 @@ impl WgpuRenderer {
                     label: Some("bloom_kawase_up"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.bloom_view[dst_mip],
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Load,
@@ -859,6 +880,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.kawase_up);
                 rp.set_bind_group(0, &self.targets.bg_up[step], &[]);
@@ -872,12 +894,14 @@ impl WgpuRenderer {
                 label: Some("hud_and_overlay"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &self.targets.hdr_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             rp.set_vertex_buffer(0, self.vbuf.slice(..));
             let mut cur_blend: Option<BlendKind> = None;
@@ -912,6 +936,7 @@ impl WgpuRenderer {
                 label: Some("final_composite"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &swap_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -921,6 +946,7 @@ impl WgpuRenderer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             rp.set_pipeline(&self.pipes.composite);
             rp.set_bind_group(0, &self.targets.bg_composite, &[]);
@@ -928,7 +954,7 @@ impl WgpuRenderer {
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
-        frame.present();
+        self.queue.present(frame);
 
         if let Some(shot_path) = self.pending_shot.take() {
             let w = self.config.width.max(1);
@@ -943,6 +969,7 @@ impl WgpuRenderer {
                 format: fmt,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let shot_view = shot_tex.create_view(&wgpu::TextureViewDescriptor::default());
             let is_f16 = fmt == wgpu::TextureFormat::Rgba16Float;
@@ -965,6 +992,7 @@ impl WgpuRenderer {
                     label: Some("autotest_shot_composite"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &shot_view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -974,6 +1002,7 @@ impl WgpuRenderer {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rp.set_pipeline(&self.pipes.composite);
                 rp.set_bind_group(0, &self.targets.bg_composite, &[]);
@@ -1002,9 +1031,10 @@ impl WgpuRenderer {
             slice.map_async(wgpu::MapMode::Read, move |res| {
                 let _ = tx.send(res);
             });
-            self.device.poll(wgpu::Maintain::Wait);
-            if matches!(rx.recv(), Ok(Ok(()))) {
-                let data = slice.get_mapped_range();
+            let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+            if matches!(rx.recv(), Ok(Ok(())))
+                && let Ok(data) = slice.get_mapped_range()
+            {
                 let is_bgra = matches!(
                     fmt,
                     wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb

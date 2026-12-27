@@ -390,10 +390,9 @@ impl WgpuRenderer {
         height: u32,
         max_sc: usize,
     ) -> Result<Self, String> {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
-            ..Default::default()
-        });
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::PRIMARY;
+        let instance = wgpu::Instance::new(desc);
         let surface =
             instance.create_surface(window).map_err(|e| format!("create_surface: {e}"))?;
         Self::new_from_surface(instance, surface, width, height, max_sc)
@@ -412,8 +411,9 @@ impl WgpuRenderer {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
+            apply_limit_buckets: false,
         }))
-        .ok_or("No DX12/Vulkan GPU adapter found")?;
+        .map_err(|e| format!("No DX12/Vulkan GPU adapter found: {e}"))?;
 
         let info = adapter.get_info();
         let backend_name = match info.backend {
@@ -423,15 +423,13 @@ impl WgpuRenderer {
         };
         let adapter_name = info.name.clone();
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("astonia_wgpu_device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("astonia_wgpu_device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
+            memory_hints: wgpu::MemoryHints::Performance,
+            ..Default::default()
+        }))
         .map_err(|e| format!("request_device: {e}"))?;
 
         let caps = surface.get_capabilities(&adapter);
@@ -460,6 +458,7 @@ impl WgpuRenderer {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: swap_format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             width: cw,
             height: ch,
             present_mode,
@@ -475,7 +474,7 @@ impl WgpuRenderer {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -485,7 +484,7 @@ impl WgpuRenderer {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Nearest,
             min_filter: wgpu::FilterMode::Nearest,
-            mipmap_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
             ..Default::default()
         });
 
@@ -532,6 +531,7 @@ impl WgpuRenderer {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let rt_grid_view = rt_grid_tex.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -546,6 +546,7 @@ impl WgpuRenderer {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
             (tex, view)
@@ -982,8 +983,8 @@ impl WgpuRenderer {
 
         let cs_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("part_cs_layout"),
-            bind_group_layouts: &[part_cs_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(part_cs_bgl)],
+            immediate_size: 0,
         });
         let cs_particles = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("cs_particles"),
@@ -996,8 +997,8 @@ impl WgpuRenderer {
 
         let part_draw_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("part_draw_layout"),
-            bind_group_layouts: &[part_draw_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(part_draw_bgl)],
+            immediate_size: 0,
         });
         let gpu_particles = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("gpu_particles_draw"),
@@ -1031,14 +1032,14 @@ impl WgpuRenderer {
             },
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
         let quad_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("quad_layout"),
-            bind_group_layouts: &[tex_bgl, scene_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(tex_bgl), Some(scene_bgl)],
+            immediate_size: 0,
         });
 
         let make_quad_pipe =
@@ -1046,8 +1047,8 @@ impl WgpuRenderer {
                 let depth_stencil = if with_depth {
                     Some(wgpu::DepthStencilState {
                         format: wgpu::TextureFormat::Depth32Float,
-                        depth_write_enabled: false,
-                        depth_compare: wgpu::CompareFunction::Always,
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::Always),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     })
@@ -1060,7 +1061,7 @@ impl WgpuRenderer {
                     vertex: wgpu::VertexState {
                         module: &shader,
                         entry_point: Some("vs_quad"),
-                        buffers: &[QuadVertex::layout()],
+                        buffers: &[Some(QuadVertex::layout())],
                         compilation_options: Default::default(),
                     },
                     fragment: Some(wgpu::FragmentState {
@@ -1079,7 +1080,7 @@ impl WgpuRenderer {
                     },
                     depth_stencil,
                     multisample: wgpu::MultisampleState::default(),
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 })
             };
@@ -1107,8 +1108,8 @@ impl WgpuRenderer {
 
         let mesh3d_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh3d_layout"),
-            bind_group_layouts: &[tex_bgl, scene_bgl, mesh3d_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(tex_bgl), Some(scene_bgl), Some(mesh3d_bgl)],
+            immediate_size: 0,
         });
         let mesh3d = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("mesh3d_skinned_pbr"),
@@ -1116,7 +1117,7 @@ impl WgpuRenderer {
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vs_mesh3d"),
-                buffers: &[crate::model3d::Mesh3DVertex::layout()],
+                buffers: &[Some(crate::model3d::Mesh3DVertex::layout())],
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -1136,13 +1137,13 @@ impl WgpuRenderer {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::LessEqual,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
         let water_reflect = make_quad_pipe(
@@ -1154,8 +1155,8 @@ impl WgpuRenderer {
 
         let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("post_layout"),
-            bind_group_layouts: &[post_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(post_bgl)],
+            immediate_size: 0,
         });
 
         let make_fs_pipe = |label: &str,
@@ -1185,22 +1186,22 @@ impl WgpuRenderer {
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         };
 
         let rt_gi_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("rt_gi_layout"),
-            bind_group_layouts: &[rt_gi_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(rt_gi_bgl)],
+            immediate_size: 0,
         });
         let rt_gi = make_fs_pipe("rt_gi_pass", &rt_gi_layout, "fs_rt_gi", hdr_format, None);
 
         let fog_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fog_layout"),
-            bind_group_layouts: &[scene_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(scene_bgl)],
+            immediate_size: 0,
         });
         let volumetric_fog = make_fs_pipe(
             "volumetric_fog",
@@ -1212,8 +1213,8 @@ impl WgpuRenderer {
 
         let world_post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("world_post_layout"),
-            bind_group_layouts: &[world_post_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(world_post_bgl)],
+            immediate_size: 0,
         });
         let world_post =
             make_fs_pipe("world_post", &world_post_layout, "fs_world_post", hdr_format, None);
@@ -1239,8 +1240,8 @@ impl WgpuRenderer {
 
         let comp_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("comp_layout"),
-            bind_group_layouts: &[comp_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(comp_bgl)],
+            immediate_size: 0,
         });
         let composite = make_fs_pipe("composite", &comp_layout, "fs_composite", swap_format, None);
 
@@ -1296,7 +1297,7 @@ impl WgpuRenderer {
             return false;
         };
 
-        self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let error_scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let new_pipes = Self::build_pipelines(
             &self.device,
             &src,
@@ -1311,7 +1312,7 @@ impl WgpuRenderer {
             &self.mesh3d_bgl,
             self.config.format,
         );
-        let err = pollster::block_on(self.device.pop_error_scope());
+        let err = pollster::block_on(error_scope.pop());
         if let Some(e) = err {
             eprintln!("WGSL hot-reload error in {path}: {e}");
             self.spawn_popup(
@@ -1395,6 +1396,7 @@ impl WgpuRenderer {
                     | wgpu::TextureUsages::TEXTURE_BINDING
                     | extra_usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
             (tex, view)
@@ -1410,6 +1412,7 @@ impl WgpuRenderer {
             format: wgpu::TextureFormat::Depth32Float,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let hdr_depth_view = hdr_depth_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let (world_snap_tex, world_snap_view) =
@@ -1576,6 +1579,7 @@ impl WgpuRenderer {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         queue.write_texture(
