@@ -754,11 +754,54 @@ pub fn fit_rgba_to_pak_sprite(
     Ok(canvas)
 }
 
+/// Measure the mean RGB of the `top`, `left`, and `right` prism faces of a `.pak` wall sprite.
+fn measure_pak_wall_faces(pak: &PakSprite) -> ([f32; 3], [f32; 3], [f32; 3]) {
+    let wf = pak.width as f32;
+    let cx = wf * 0.5;
+    let ry = wf * 0.25;
+    let mut sum = [[0.0_f32; 3]; 3];
+    let mut cnt = [0.0_f32; 3];
+    for y in 0..pak.height {
+        for x in 0..pak.width {
+            let p = pak.rgba.get(x, y);
+            if p[3] < 0.5 {
+                continue;
+            }
+            let dx = (x as f32 + 0.5 - cx).abs();
+            let y_ridge = 2.0 * ry - (dx / cx) * ry;
+            let face = if (y as f32 + 0.5) < y_ridge {
+                0
+            } else if (x as f32 + 0.5) < cx {
+                1
+            } else {
+                2
+            };
+            for k in 0..3 {
+                sum[face][k] += p[k];
+            }
+            cnt[face] += 1.0;
+        }
+    }
+    let avg = |i: usize, fallback: [f32; 3]| -> [f32; 3] {
+        if cnt[i] > 4.0 {
+            [sum[i][0] / cnt[i], sum[i][1] / cnt[i], sum[i][2] / cnt[i]]
+        } else {
+            fallback
+        }
+    };
+    let top = avg(0, [0.65, 0.58, 0.48]);
+    let left = avg(1, [top[0] * 0.62, top[1] * 0.62, top[2] * 0.62]);
+    let right = avg(2, [left[0] * 0.65, left[1] * 0.65, left[2] * 0.65]);
+    (top, left, right)
+}
+
 /// Project a flat seamless orthographic masonry texture onto exact 2:1 isometric wall prism
 /// sprites (full-height `40x81`/`40x80` walls and `40x32`/`40x31` cutaway stubs).
 ///
 /// Every face follows the exact `ry / rx = 0.5` (`26.565 deg`) Astonia tile slope so adjacent
-/// blocks form razor-straight continuous walls with zero sawtooth edges and zero lighting stripes.
+/// blocks form razor-straight continuous walls, while automatically matching the `.pak` wall
+/// family's 3-plane sculptural lighting (`top` sunlit cap, warm lit `left` face, cool shaded
+/// `right` face) so walls respond richly to Astonia's torchlight and ambient lightmap.
 pub fn slice_wall_prism(
     root: &Path,
     src_path: &Path,
@@ -771,8 +814,86 @@ pub fn slice_wall_prism(
     let tw = tex.width as f32;
     let th = tex.height as f32;
 
-    for (idx, &spr_id) in sprite_ids.iter().enumerate() {
-        let pak = read_pak_sprite(root, spr_id)?;
+    // Measure flat source texture mean RGB so we can accurately target each face's lighting.
+    let mut tex_mean = [0.0_f32; 3];
+    let tex_n = (tex.width * tex.height).max(1) as f32;
+    for p in &tex.data {
+        tex_mean[0] += p[0];
+        tex_mean[1] += p[1];
+        tex_mean[2] += p[2];
+    }
+    for c in &mut tex_mean {
+        *c = (*c / tex_n).max(0.08);
+    }
+
+    // Load all .pak sprites in this family and compute a unified family lighting profile
+    // (preferring full-height wall sprites when present so cutaway stubs match their wall seamlessly).
+    let mut paks = Vec::with_capacity(sprite_ids.len());
+    for &spr_id in sprite_ids {
+        paks.push((spr_id, read_pak_sprite(root, spr_id)?));
+    }
+    let has_tall = paks.iter().any(|(_, p)| p.height >= 50);
+    let mut fam_top = [0.0_f32; 3];
+    let mut fam_left = [0.0_f32; 3];
+    let mut fam_right = [0.0_f32; 3];
+    let mut fam_n = 0.0_f32;
+    for (_, pak) in &paks {
+        if has_tall && pak.height < 50 {
+            continue;
+        }
+        let (t, l, r) = measure_pak_wall_faces(pak);
+        for k in 0..3 {
+            fam_top[k] += t[k];
+            fam_left[k] += l[k];
+            fam_right[k] += r[k];
+        }
+        fam_n += 1.0;
+    }
+    let fam_n = fam_n.max(1.0);
+    for k in 0..3 {
+        fam_top[k] /= fam_n;
+        fam_left[k] /= fam_n;
+        fam_right[k] /= fam_n;
+    }
+
+    // Enforce clean sculptural 3-plane separation (avoid flat walls even if a stub had low contrast)
+    // and compute per-channel scale factors preserving 35% of the painterly texture's own hue.
+    let face_gain = |target: [f32; 3], floor_lum: f32| -> [f32; 3] {
+        let t_lum = (0.299 * target[0] + 0.587 * target[1] + 0.114 * target[2]).max(floor_lum);
+        let s_lum = (0.299 * tex_mean[0] + 0.587 * tex_mean[1] + 0.114 * tex_mean[2]).max(0.08);
+        let lum_scale = (t_lum / s_lum).clamp(0.45, 2.45);
+        let mut g = [0.0_f32; 3];
+        for k in 0..3 {
+            let exact = (target[k] / tex_mean[k]).clamp(0.35, 2.65);
+            // Blend 65% target biome hue + 35% natural painted texture hue
+            g[k] = (0.65 * exact + 0.35 * lum_scale) * tint[k];
+        }
+        g
+    };
+
+    // Lift side walls slightly above raw .pak average (~1.12x) so mortar detail stays rich under
+    // Astonia's night/interior lightmap while preserving strong top > left > right 3D contrast.
+    let top_target = [
+        (fam_top[0] * 1.04).clamp(0.28, 0.92),
+        (fam_top[1] * 1.04).clamp(0.28, 0.92),
+        (fam_top[2] * 1.04).clamp(0.28, 0.92),
+    ];
+    let left_target = [
+        (fam_left[0] * 1.15).clamp(0.20, 0.80),
+        (fam_left[1] * 1.14).clamp(0.20, 0.80),
+        (fam_left[2] * 1.11).clamp(0.20, 0.80),
+    ];
+    let right_target = [
+        (fam_right[0] * 1.05).clamp(0.13, 0.62),
+        (fam_right[1] * 1.06).clamp(0.13, 0.62),
+        (fam_right[2] * 1.09).clamp(0.13, 0.62),
+    ];
+
+    let gain_top = face_gain(top_target, 0.28);
+    let gain_left = face_gain(left_target, 0.20);
+    let gain_right = face_gain(right_target, 0.13);
+
+    for (idx, (spr_id, pak)) in paks.iter().enumerate() {
         let scale = (4.0_f32).min(512.0 / (pak.width.max(pak.height) as f32));
         let out_w = ((pak.width as f32 * scale).round() as usize).max(16);
         let out_h = ((pak.height as f32 * scale).round() as usize).max(16);
@@ -813,54 +934,57 @@ pub fn slice_wall_prism(
                             continue;
                         }
 
-                        let (rgb, shade) = if y < y_ridge {
-                            // Top 2:1 diamond cap
+                        let (rgb, gain, mod_shade) = if y < y_ridge {
+                            // Top 2:1 diamond cap (brightest sunlit plane)
                             let a = (x - cx) / rx;
                             let b = (y - ry) / ry;
                             let u = (top_u_off + (0.5 * (a + b) + 0.5) * u_tiles).rem_euclid(1.0);
                             let v = (top_v_off + (0.5 * (b - a) + 0.5) * u_tiles).rem_euclid(1.0);
                             let s = tex.sample_bilinear(u * tw, v * th, true);
-                            // Subtle crisp highlight near the front-top ridge
+                            // Crisp stone lip highlight along front-top ridge
                             let ridge_dist = (y_ridge - y).max(0.0);
-                            let bevel = if ridge_dist < 2.5 { 1.08 } else { 1.04 };
-                            ([s[0], s[1], s[2]], bevel)
+                            let bevel = if ridge_dist < 2.5 { 1.12 } else { 1.0 };
+                            ([s[0], s[1], s[2]], gain_top, bevel)
                         } else if x < cx {
-                            // Left vertical face (sheared at exact +0.5 slope)
+                            // Left vertical face (warm lit face, sheared at exact +0.5 slope)
                             let u_loc = x / rx;
                             let v_loc = (y - y_ridge) / wall_h;
                             let u = (u_off + u_loc * u_tiles).rem_euclid(1.0);
                             let v = (v_loc * v_tiles).rem_euclid(1.0);
                             let s = tex.sample_bilinear(u * tw, v * th, true);
-                            let top_ao = if (y - y_ridge) < 3.0 { 0.92 } else { 1.0 };
-                            let bot_ao = 0.85 + 0.15 * ((1.0 - v_loc) / 0.15).clamp(0.0, 1.0);
-                            ([s[0], s[1], s[2]], 0.98 * top_ao * bot_ao)
+                            let lip_ao = if (y - y_ridge) < 3.0 { 0.90 } else { 1.0 };
+                            let corner_hi = if (cx - x) < 2.2 { 1.07 } else { 1.0 };
+                            let v_grad = 1.05 - 0.10 * v_loc;
+                            let bot_ao = 0.84 + 0.16 * ((1.0 - v_loc) / 0.12).clamp(0.0, 1.0);
+                            ([s[0], s[1], s[2]], gain_left, lip_ao * corner_hi * v_grad * bot_ao)
                         } else {
-                            // Right vertical face (sheared at exact -0.5 slope)
+                            // Right vertical face (cool shaded face, sheared at exact -0.5 slope)
                             let u_loc = (x - cx) / rx;
                             let v_loc = (y - y_ridge) / wall_h;
                             let u = (u_off + u_loc * u_tiles).rem_euclid(1.0);
                             let v = (v_loc * v_tiles).rem_euclid(1.0);
                             let s = tex.sample_bilinear(u * tw, v * th, true);
-                            let top_ao = if (y - y_ridge) < 3.0 { 0.92 } else { 1.0 };
-                            let bot_ao = 0.85 + 0.15 * ((1.0 - v_loc) / 0.15).clamp(0.0, 1.0);
-                            ([s[0], s[1], s[2]], 0.85 * top_ao * bot_ao)
+                            let lip_ao = if (y - y_ridge) < 3.0 { 0.88 } else { 1.0 };
+                            let corner_ao = if (x - cx) < 2.2 { 0.93 } else { 1.0 };
+                            let v_grad = 1.05 - 0.10 * v_loc;
+                            let bot_ao = 0.84 + 0.16 * ((1.0 - v_loc) / 0.12).clamp(0.0, 1.0);
+                            ([s[0], s[1], s[2]], gain_right, lip_ao * corner_ao * v_grad * bot_ao)
                         };
 
-                        acc[0] += (rgb[0] * tint[0] * shade).clamp(0.0, 1.0);
-                        acc[1] += (rgb[1] * tint[1] * shade).clamp(0.0, 1.0);
-                        acc[2] += (rgb[2] * tint[2] * shade).clamp(0.0, 1.0);
+                        acc[0] += (rgb[0] * gain[0] * mod_shade).clamp(0.0, 1.0);
+                        acc[1] += (rgb[1] * gain[1] * mod_shade).clamp(0.0, 1.0);
+                        acc[2] += (rgb[2] * gain[2] * mod_shade).clamp(0.0, 1.0);
                         acc[3] += 1.0;
                     }
                 }
                 if acc[3] > 0.0 {
                     let a = acc[3] * inv_samples;
-                    // Unpremultiply so anti-aliased edges keep pure stone color (no dark fringe)
                     let inv_a = 1.0 / acc[3];
                     canvas.set(px, py, [acc[0] * inv_a, acc[1] * inv_a, acc[2] * inv_a, a]);
                 }
             }
         }
-        save_png_rgba(&hd_sprite_path(root, spr_id), &canvas)?;
+        save_png_rgba(&hd_sprite_path(root, *spr_id), &canvas)?;
     }
     Ok(sprite_ids.len())
 }
