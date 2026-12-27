@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 flate2 = "1.0"
-png = "0.17"
+png = "0.18"
 serde_json = "1"
 
 [lints]

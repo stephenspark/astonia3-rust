@@ -19,7 +19,7 @@ wgpu = "24.0"
 pollster = "0.4"
 bytemuck = { version = "1.21", features = ["derive"] }
 flate2 = "1.0"
-png = "0.17"
+png = "0.18"
 cpal = "0.15"
 hound = "3.5"
 fontdue = "0.9"
