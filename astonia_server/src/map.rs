@@ -22,6 +22,67 @@ pub struct MapTile {
     pub flags: u32,
 }
 
+/// Compact boolean field-of-view grid centered at `(0, 0)` spanning `[-radius, +radius]`.
+#[derive(Clone, Debug)]
+pub struct FovGrid {
+    radius: i32,
+    side: usize,
+    bits: Vec<bool>,
+}
+
+impl FovGrid {
+    fn new(radius: i32) -> Self {
+        let r = radius.max(0);
+        let side = (r as usize) * 2 + 1;
+        Self { radius: r, side, bits: vec![false; side * side] }
+    }
+
+    #[inline]
+    fn set(&mut self, dx: i32, dy: i32) {
+        if dx.abs() <= self.radius && dy.abs() <= self.radius {
+            let x = (dx + self.radius) as usize;
+            let y = (dy + self.radius) as usize;
+            self.bits[x + y * self.side] = true;
+        }
+    }
+
+    #[inline]
+    pub fn is_visible(&self, dx: i32, dy: i32) -> bool {
+        if dx.abs() <= self.radius && dy.abs() <= self.radius {
+            let x = (dx + self.radius) as usize;
+            let y = (dy + self.radius) as usize;
+            self.bits[x + y * self.side]
+        } else {
+            false
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct FovSlope {
+    num: i64,
+    den: i64, // always > 0
+}
+
+impl FovSlope {
+    #[inline]
+    fn tile_left(depth: i32, col: i32) -> Self {
+        Self { num: 2 * col as i64 - 1, den: 2 * depth as i64 }
+    }
+
+    #[inline]
+    fn round_ties_up(self, depth: i32) -> i32 {
+        let d = depth as i64;
+        (2 * d * self.num + self.den).div_euclid(2 * self.den) as i32
+    }
+
+    #[inline]
+    fn round_ties_down(self, depth: i32) -> i32 {
+        let d = depth as i64;
+        -(-(2 * d * self.num - self.den)).div_euclid(2 * self.den) as i32
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct MapCharSpawn {
     pub x: i32,
@@ -240,6 +301,112 @@ impl WorldMap {
             }
         }
         true
+    }
+
+    /// Computes a symmetric 4-quadrant shadowcasting field-of-view grid centered at `(ox, oy)`
+    /// out to Chebyshev `radius`.
+    ///
+    /// Unlike single-ray center-to-center DDA (which clips grazing wall faces along corridors
+    /// and causes walls right beside the player to flicker or vanish at oblique angles),
+    /// symmetric shadowcasting guarantees:
+    /// - Continuous, gap-free visibility of every wall face bordering visible open tiles
+    /// - Symmetry between open floor tiles (`A sees B <=> B sees A`)
+    /// - Sealed diagonal wall seams never leak vision into rooms behind them
+    /// - `O(visible_tiles)` work per step instead of `O(r^3)` per-tile raycasting
+    pub fn compute_fov<F>(&self, ox: i32, oy: i32, radius: i32, mut extra_blocker: F) -> FovGrid
+    where
+        F: FnMut(i32, i32) -> bool,
+    {
+        let r = radius.max(0);
+        let mut grid = FovGrid::new(r);
+        grid.set(0, 0);
+        if r == 0 {
+            return grid;
+        }
+
+        let mut is_opaque = |bx: i32, by: i32| -> bool {
+            let flags = self.get(bx, by).flags;
+            (flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 || extra_blocker(bx, by)
+        };
+
+        // Pre-check cardinal neighbors once so depth=1 diagonal seam checks are O(1).
+        let n_wall = is_opaque(ox, oy - 1);
+        let s_wall = is_opaque(ox, oy + 1);
+        let e_wall = is_opaque(ox + 1, oy);
+        let w_wall = is_opaque(ox - 1, oy);
+
+        let mut stack: Vec<(i32, FovSlope, FovSlope)> = Vec::with_capacity(32);
+        for quad in 0u8..4 {
+            stack.clear();
+            stack.push((1, FovSlope { num: -1, den: 1 }, FovSlope { num: 1, den: 1 }));
+
+            while let Some((depth, mut start_slope, end_slope)) = stack.pop() {
+                if depth > r {
+                    continue;
+                }
+                let min_col = start_slope.round_ties_up(depth);
+                let max_col = end_slope.round_ties_down(depth);
+                if min_col > max_col {
+                    continue;
+                }
+
+                let mut prev_was_wall: Option<bool> = None;
+                for col in min_col..=max_col {
+                    let (dx, dy) = match quad {
+                        0 => (col, -depth), // North
+                        1 => (col, depth),  // South
+                        2 => (depth, col),  // East
+                        _ => (-depth, col), // West
+                    };
+                    if dx.abs() > r || dy.abs() > r {
+                        continue;
+                    }
+                    let wx = ox + dx;
+                    let wy = oy + dy;
+                    let mut is_wall = is_opaque(wx, wy);
+
+                    // Prevent open tiles from leaking across a sealed depth=1 diagonal corner seam
+                    // (e.g. north wall + east wall sealing off NE floor), while keeping corner wall
+                    // pillars themselves visible.
+                    let sealed_diag = depth == 1
+                        && col.abs() == 1
+                        && !is_wall
+                        && match (dx, dy) {
+                            (1, -1) => n_wall && e_wall,
+                            (-1, -1) => n_wall && w_wall,
+                            (1, 1) => s_wall && e_wall,
+                            (-1, 1) => s_wall && w_wall,
+                            _ => false,
+                        };
+                    if sealed_diag {
+                        is_wall = true;
+                    } else {
+                        let symmetric = (col as i64) * start_slope.den
+                            >= (depth as i64) * start_slope.num
+                            && (col as i64) * end_slope.den <= (depth as i64) * end_slope.num;
+                        if is_wall || symmetric {
+                            grid.set(dx, dy);
+                        }
+                    }
+
+                    if let Some(prev_wall) = prev_was_wall {
+                        if prev_wall && !is_wall {
+                            start_slope = FovSlope::tile_left(depth, col);
+                        } else if !prev_wall && is_wall {
+                            let next_end = FovSlope::tile_left(depth, col);
+                            stack.push((depth + 1, start_slope, next_end));
+                        }
+                    }
+                    prev_was_wall = Some(is_wall);
+                }
+
+                if prev_was_wall == Some(false) {
+                    stack.push((depth + 1, start_slope, end_slope));
+                }
+            }
+        }
+
+        grid
     }
 
     /// Walk a Bresenham ray from `(x0, y0)` toward `(x1, y1)`, returning the last open tile
@@ -497,5 +664,113 @@ mod tests {
         m.tiles[6 + 2 * 16].flags |= MF_SIGHTBLOCK | MF_MOVEBLOCK;
         assert_eq!(m.trace_ray_until_blocked(2, 2, 10, 2, |_, _| false), (5, 2, true));
         assert_eq!(m.trace_ray_until_blocked(2, 5, 10, 5, |x, y| x == 4 && y == 5), (3, 5, true));
+    }
+
+    #[test]
+    fn fov_keeps_corridor_walls_continuously_visible_at_distance_1_and_2() {
+        let mut m = WorldMap::empty(32, 32);
+        // Horizontal wall along y = 10 from x = 4..=26
+        for x in 4..=26 {
+            m.tiles[x + 10 * 32].flags |= MF_SIGHTBLOCK;
+        }
+
+        // Standing right next to the wall (y = 11) and 2 tiles away (y = 12):
+        // every wall tile in range must be visible (no grazing/checkerboard dropouts),
+        // and no tile behind the wall (y = 9) may leak through.
+        for &py in &[11i32, 12i32] {
+            let fov = m.compute_fov(15, py, 10, |_, _| false);
+            for x in 6..=24 {
+                assert!(
+                    fov.is_visible(x - 15, 10 - py),
+                    "wall ({x}, 10) must be visible from (15, {py})"
+                );
+                assert!(
+                    !fov.is_visible(x - 15, 9 - py),
+                    "tile ({x}, 9) behind wall must stay hidden from (15, {py})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fov_handles_room_corners_closed_doors_and_sealed_diagonals() {
+        let mut m = WorldMap::empty(24, 24);
+        // Enclosed room x in 8..=16, y in 8..=16 with corner pillars and a closed door at (12, 8).
+        for i in 8..=16 {
+            m.tiles[i + 8 * 24].flags |= MF_SIGHTBLOCK;
+            m.tiles[i + 16 * 24].flags |= MF_SIGHTBLOCK;
+            m.tiles[8 + i * 24].flags |= MF_SIGHTBLOCK;
+            m.tiles[16 + i * 24].flags |= MF_SIGHTBLOCK;
+        }
+        // Clear tile flag at doorway (12, 8) and simulate closed door via extra_blocker.
+        m.tiles[12 + 8 * 24].flags &= !MF_SIGHTBLOCK;
+
+        // Player outside the room right in front of the closed door at (12, 7):
+        let fov_closed = m.compute_fov(12, 7, 10, |x, y| x == 12 && y == 8);
+        assert!(fov_closed.is_visible(0, 1), "closed door itself must be visible");
+        for x in 8..=16 {
+            assert!(
+                fov_closed.is_visible(x - 12, 8 - 7),
+                "front wall ({x}, 8) must stay continuously visible when standing beside door"
+            );
+        }
+        // Interior behind closed door must stay hidden.
+        assert!(!fov_closed.is_visible(0, 2));
+        assert!(!fov_closed.is_visible(1, 2));
+        assert!(!fov_closed.is_visible(-1, 2));
+
+        // Opening the door reveals the room interior straight through the doorway.
+        let fov_open = m.compute_fov(12, 7, 10, |_, _| false);
+        assert!(fov_open.is_visible(0, 2));
+        assert!(fov_open.is_visible(0, 4));
+
+        // Standing in the inner corner (9, 9): corner pillar (8, 8) is visible,
+        // while outside floor (7, 7) behind the sealed diagonal seam is hidden.
+        let fov_in = m.compute_fov(9, 9, 8, |x, y| x == 12 && y == 8);
+        assert!(fov_in.is_visible(-1, -1), "inner corner wall (8, 8) must be visible");
+        assert!(!fov_in.is_visible(-2, -2), "outside tile (7, 7) must not leak through corner");
+
+        // Explicit sealed diagonal floor test: walls at (5, 4) and (4, 5), open floor at (5, 5).
+        let mut diag = WorldMap::empty(12, 12);
+        diag.tiles[5 + 4 * 12].flags |= MF_SIGHTBLOCK;
+        diag.tiles[4 + 5 * 12].flags |= MF_SIGHTBLOCK;
+        let fov_diag = diag.compute_fov(4, 4, 4, |_, _| false);
+        assert!(fov_diag.is_visible(1, 0));
+        assert!(fov_diag.is_visible(0, 1));
+        assert!(!fov_diag.is_visible(1, 1), "sealed diagonal seam must block floor (5, 5)");
+    }
+
+    #[test]
+    fn fov_is_symmetric_for_open_floor_tiles() {
+        let mut m = WorldMap::empty(16, 16);
+        for &(wx, wy) in &[(6, 5), (6, 6), (6, 7), (9, 8), (10, 8)] {
+            m.tiles[wx + wy * 16].flags |= MF_SIGHTBLOCK;
+        }
+        let mut grids = Vec::with_capacity(16 * 16);
+        for y in 0..16 {
+            for x in 0..16 {
+                grids.push(m.compute_fov(x, y, 12, |_, _| false));
+            }
+        }
+        for y0 in 2..14 {
+            for x0 in 2..14 {
+                if (m.get(x0, y0).flags & MF_SIGHTBLOCK) != 0 {
+                    continue;
+                }
+                for y1 in 2..14 {
+                    for x1 in 2..14 {
+                        if (m.get(x1, y1).flags & MF_SIGHTBLOCK) != 0 {
+                            continue;
+                        }
+                        let a_sees_b = grids[(x0 + y0 * 16) as usize].is_visible(x1 - x0, y1 - y0);
+                        let b_sees_a = grids[(x1 + y1 * 16) as usize].is_visible(x0 - x1, y0 - y1);
+                        assert_eq!(
+                            a_sees_b, b_sees_a,
+                            "asymmetric FOV between ({x0},{y0}) and ({x1},{y1})"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

@@ -9,7 +9,7 @@ pub(super) struct ViewportCell {
     fsprite: u16,
     fsprite2: u16,
     isprite: u32,
-    flags: u32,
+    pub(super) flags: u32,
     pub(super) cn: u16,
     csprite: u32,
     action: u8,
@@ -409,6 +409,12 @@ impl ClientViewport {
             }
         }
 
+        let fov = if no_fog_of_war {
+            None
+        } else {
+            Some(world.map.compute_fov(ox, oy, r, |tx, ty| world.tile_blocks_sight(tx, ty)))
+        };
+
         for dy in -r..=r {
             for dx in -r..=r {
                 if dx.abs() + dy.abs() > DIST as i32 {
@@ -422,9 +428,10 @@ impl ClientViewport {
                 let prev = self.cells[cell_idx];
 
                 let t = world.map.get(mx, my);
-                let visible = no_fog_of_war
-                    || (dx.abs() <= 1 && dy.abs() <= 1)
-                    || world.map.has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
+                let visible = match &fov {
+                    None => true,
+                    Some(grid) => grid.is_visible(dx, dy),
+                };
 
                 let (isprite, flags, ef0) = if !visible {
                     (0u32, 0u32, 0u32)

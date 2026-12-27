@@ -221,3 +221,47 @@ fn viewport_fast_path_skips_unchanged_static_scan_and_tracks_char_moves() {
     );
     assert!(!enc3.pending_bytes().is_empty());
 }
+
+#[test]
+fn viewport_fog_of_war_shows_full_wall_face_and_hides_behind_wall() {
+    use crate::map::WorldMap;
+    use crate::templates::TemplateCatalog;
+
+    let mut map = WorldMap::empty(24, 24);
+    for x in 4..=18 {
+        map.tiles[x + 10 * 24].flags |= astonia_proto::MF_SIGHTBLOCK;
+    }
+    let world = World::from_map_and_templates(map, TemplateCatalog::default());
+
+    let mut vp = ClientViewport::new();
+    let mut enc = FrameEncoder::new();
+    vp.sync_viewport(
+        &mut enc,
+        &world,
+        ViewportParams {
+            ox: 11,
+            oy: 11,
+            radius: 6,
+            player_light: 0,
+            outdoor_dim: 0,
+            no_fog_of_war: false,
+            chars: &[],
+        },
+    );
+
+    // Every wall tile directly across from the player (y=10, x=6..=16) must be CMF_VISIBLE,
+    // while tiles behind the wall (y=9, x=6..=16) must remain hidden.
+    for dx in -5i32..=5 {
+        let wall_cell = (DIST as i32 + dx) as usize + (DIST as i32 - 1) as usize * MAPDX;
+        assert!(
+            (vp.cells[wall_cell].flags & CMF_VISIBLE) != 0,
+            "wall at dx={dx}, dy=-1 should be visible in fog of war"
+        );
+        let behind_cell = (DIST as i32 + dx) as usize + (DIST as i32 - 2) as usize * MAPDX;
+        assert_eq!(
+            vp.cells[behind_cell].flags & CMF_VISIBLE,
+            0,
+            "tile at dx={dx}, dy=-2 behind wall should stay hidden in fog of war"
+        );
+    }
+}
