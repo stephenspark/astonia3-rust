@@ -66,6 +66,18 @@ fn has_tool(name: &str, arg: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn missing_tool_error(name: &str, install_cmd: &str) -> String {
+    format!("error: `{name}` not found — install via `{install_cmd}`.")
+}
+
+fn require_tool(name: &str, arg: &str, install_cmd: &str) -> bool {
+    if has_tool(name, arg) {
+        return true;
+    }
+    eprintln!("{}", missing_tool_error(name, install_cmd));
+    false
+}
+
 fn cmd_check(_root: &Path) -> bool {
     println!("Checking workspace...");
     run_cargo(&["check".into(), "--workspace".into(), "--all-targets".into()])
@@ -82,20 +94,16 @@ fn cmd_fmt(root: &Path, extra: &[String]) -> bool {
     if !run_cargo(&args) {
         return false;
     }
-    if has_tool("taplo", "--version") {
-        let mut cmd = Command::new("taplo");
-        cmd.current_dir(root).arg("fmt");
-        if check_only {
-            cmd.arg("--check");
-        }
-        println!("{} TOML files with taplo...", if check_only { "Checking" } else { "Formatting" });
-        if !cmd.status().map(|s| s.success()).unwrap_or(false) {
-            return false;
-        }
-    } else {
-        println!("note: `taplo` not found on PATH — skipping TOML formatting (install via `cargo install taplo-cli --locked`)");
+    if !require_tool("taplo", "--version", "cargo install taplo-cli --locked") {
+        return false;
     }
-    true
+    let mut cmd = Command::new("taplo");
+    cmd.current_dir(root).arg("fmt");
+    if check_only {
+        cmd.arg("--check");
+    }
+    println!("{} TOML files with taplo...", if check_only { "Checking" } else { "Formatting" });
+    cmd.status().map(|s| s.success()).unwrap_or(false)
 }
 
 fn cmd_lint(root: &Path) -> bool {
@@ -110,28 +118,20 @@ fn cmd_lint(root: &Path) -> bool {
     ]) {
         return false;
     }
-    if has_tool("taplo", "--version") {
-        println!("Validating TOML files with taplo...");
-        if !Command::new("taplo")
-            .current_dir(root)
-            .arg("check")
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-        {
-            return false;
-        }
-    } else {
-        println!("note: `taplo` not found on PATH — skipping TOML validation (install via `cargo install taplo-cli --locked`)");
+    if !require_tool("taplo", "--version", "cargo install taplo-cli --locked") {
+        return false;
     }
-    true
+    println!("Validating TOML files with taplo...");
+    Command::new("taplo")
+        .current_dir(root)
+        .arg("check")
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn cmd_deny(root: &Path) -> bool {
-    if !has_tool("cargo-deny", "--version") {
-        eprintln!(
-            "error: `cargo-deny` not found — install via `cargo install cargo-deny --locked`."
-        );
+    if !require_tool("cargo-deny", "--version", "cargo install cargo-deny --locked") {
         return false;
     }
     let deny_cfg = root.join("deny.toml").display().to_string();
@@ -148,6 +148,7 @@ fn cmd_deny(root: &Path) -> bool {
 fn cmd_verify(root: &Path, extra: &[String]) -> bool {
     cmd_fmt(root, &["--check".to_string()])
         && cmd_lint(root)
+        && cmd_deny(root)
         && cmd_test_server(root)
         && cmd_test(root, extra)
 }
@@ -296,7 +297,9 @@ fn print_help() {
     println!("  deny                       Run cargo-deny audit across all 4 crates");
     println!("  test [--release] [filter]  Run client unit tests (dev profile)");
     println!("  test-server                Run astonia_proto and astonia_server unit tests");
-    println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
+    println!(
+        "  verify [--release]         Run fmt --check, lint, deny, server tests, and client tests"
+    );
     println!("  play [args...]             Launch Astonia3");
     println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
     println!("  export-chars [--only ids]  Export all 77 real-time 3D character GLBs (pure Rust)");
@@ -346,5 +349,33 @@ fn main() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn require_tool_returns_false_for_missing_binary() {
+        assert!(!require_tool(
+            "__astonia3_nonexistent_tool__",
+            "--version",
+            "cargo install taplo-cli --locked",
+        ));
+    }
+
+    #[test]
+    fn require_tool_returns_true_for_available_binary() {
+        assert!(require_tool("cargo", "--version", "https://rustup.rs"));
+    }
+
+    #[test]
+    fn missing_tool_error_includes_tool_and_install_command() {
+        let msg = missing_tool_error("taplo", "cargo install taplo-cli --locked");
+        assert_eq!(
+            msg,
+            "error: `taplo` not found — install via `cargo install taplo-cli --locked`."
+        );
     }
 }

@@ -30,13 +30,14 @@ cargo xtask test-server                # Runs `astonia_proto` + `astonia_server`
 cargo xtask fmt [--check]            # Formats (or checks) all 4 Rust crates + TOML files via taplo
 cargo xtask lint                     # Runs clippy --all-targets -D warnings across all 4 crates + taplo check
 cargo xtask deny                     # Runs cargo-deny audit across all 4 crates
-cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `test-server` + `test`
+cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `deny` + `test-server` + `test`
 cargo xtask play [-server h:p]         # Launches Astonia3(.exe) (default 127.0.0.1:5556)
 cargo xtask qa [opts] [png]            # Silent headless QA (--mage, --server h:p, --wait ms, --script s)
 cargo xtask server-rs [--dev] [args]   # Builds & runs pure-Rust SQLite server (no Docker; e.g. --port 5557)
 cargo xtask server                     # Builds and starts pure-Rust server via Docker Compose
 ```
 
+- `fmt`, `lint`, `deny`, and `verify` require `taplo-cli` (`cargo install taplo-cli --locked`) and `cargo-deny` (`cargo install cargo-deny --locked`) on `PATH`.
 - **Close `Astonia3.exe` before running `cargo xtask build`**, or the final copy will fail with a file-in-use error.
 - Client unit tests run in parallel by default (module state lives in `thread_local!` `Cell`/`RefCell` wrappers rather than `static mut`).
 - On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
