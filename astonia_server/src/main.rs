@@ -19,7 +19,7 @@ mod zones;
 
 use std::collections::{HashMap, HashSet};
 use std::env;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -210,6 +210,11 @@ struct DbWorker {
 impl DbWorker {
     fn spawn(db_path: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel::<DbJob>();
+        let saver_tx = tx.clone();
+        db::register_async_char_saver(move |ch| {
+            let epoch = db::next_char_save_epoch(ch.id);
+            let _ = saver_tx.send(DbJob::SaveChar { ch: Box::new(ch.clone()), epoch });
+        });
         let handle = thread::Builder::new()
             .name("sqlite-persist".into())
             .spawn(move || {
@@ -250,6 +255,173 @@ impl DbWorker {
     fn shutdown(mut self) {
         let _ = self.tx.send(DbJob::Shutdown);
         if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+struct LoadedLogin {
+    acc: db::AccountRecord,
+    ch: db::CharacterRecord,
+    flags: HashSet<String>,
+    quest_progress: HashMap<String, (db::QuestState, u32)>,
+    clan_bonus: i16,
+}
+
+enum AuthJob {
+    CreateChar {
+        session_cn: u16,
+        name: String,
+        pw: String,
+        email: String,
+        class_id: i32,
+        female: bool,
+    },
+    DeleteChar {
+        session_cn: u16,
+        peer_ip: std::net::IpAddr,
+        name: String,
+        pw: String,
+    },
+    Login {
+        session_cn: u16,
+        peer_ip: std::net::IpAddr,
+        name: String,
+        pw: String,
+    },
+    Shutdown,
+}
+
+enum AuthResult {
+    CreateChar {
+        session_cn: u16,
+        name: String,
+        res: Result<i64, String>,
+    },
+    DeleteChar {
+        session_cn: u16,
+        peer_ip: std::net::IpAddr,
+        name: String,
+        res: Result<bool, String>,
+    },
+    Login {
+        session_cn: u16,
+        peer_ip: std::net::IpAddr,
+        name: String,
+        res: Result<Option<Box<LoadedLogin>>, String>,
+    },
+}
+
+/// Offloads Argon2id password hashing/verification and login DB lookups onto dedicated worker
+/// threads so logins, failures, character creation, and deletion never stall the 60 Hz tick loop.
+struct AuthWorker {
+    tx: Sender<AuthJob>,
+    rx: mpsc::Receiver<AuthResult>,
+    handles: Vec<JoinHandle<()>>,
+}
+
+impl AuthWorker {
+    fn spawn(db_path: PathBuf) -> Self {
+        let (job_tx, job_rx) = mpsc::channel::<AuthJob>();
+        let (res_tx, res_rx) = mpsc::channel::<AuthResult>();
+        let shared_rx = std::sync::Arc::new(std::sync::Mutex::new(job_rx));
+        let mut handles = Vec::new();
+        for worker_idx in 0..2 {
+            let rx = std::sync::Arc::clone(&shared_rx);
+            let tx = res_tx.clone();
+            let path = db_path.clone();
+            if let Ok(h) =
+                thread::Builder::new().name(format!("auth-worker-{worker_idx}")).spawn(move || {
+                    let Ok(worker_store) = SqliteStore::open(&path) else {
+                        eprintln!("[auth-worker] failed to open {}", path.display());
+                        return;
+                    };
+                    loop {
+                        let job = {
+                            let Ok(guard) = rx.lock() else { break };
+                            guard.recv()
+                        };
+                        let Ok(job) = job else { break };
+                        match job {
+                            AuthJob::Shutdown => break,
+                            AuthJob::CreateChar {
+                                session_cn,
+                                name,
+                                pw,
+                                email,
+                                class_id,
+                                female,
+                            } => {
+                                let res = worker_store
+                                    .create_character(&name, &pw, &email, class_id, female);
+                                let _ = tx.send(AuthResult::CreateChar { session_cn, name, res });
+                            }
+                            AuthJob::DeleteChar { session_cn, peer_ip, name, pw } => {
+                                let res = worker_store.delete_character(&name, &pw);
+                                let _ = tx.send(AuthResult::DeleteChar {
+                                    session_cn,
+                                    peer_ip,
+                                    name,
+                                    res,
+                                });
+                            }
+                            AuthJob::Login { session_cn, peer_ip, name, pw } => {
+                                let res = match worker_store.authenticate(&name, &pw) {
+                                    Ok(Some((acc, mut ch))) => {
+                                        let flags =
+                                            worker_store.load_flags(ch.id).unwrap_or_default();
+                                        let quest_progress = worker_store
+                                            .load_all_quest_progress(ch.id)
+                                            .unwrap_or_default();
+                                        ch.clan_id =
+                                            worker_store.get_char_clan_id(ch.id).unwrap_or(0);
+                                        let clan_bonus = if ch.clan_id > 0 {
+                                            worker_store
+                                                .get_clan_info(ch.clan_id as i64)
+                                                .ok()
+                                                .flatten()
+                                                .map(|i| i.jewels as i16)
+                                                .unwrap_or(0)
+                                        } else {
+                                            0
+                                        };
+                                        Ok(Some(Box::new(LoadedLogin {
+                                            acc,
+                                            ch,
+                                            flags,
+                                            quest_progress,
+                                            clan_bonus,
+                                        })))
+                                    }
+                                    Ok(None) => Ok(None),
+                                    Err(e) => Err(e),
+                                };
+                                let _ =
+                                    tx.send(AuthResult::Login { session_cn, peer_ip, name, res });
+                            }
+                        }
+                    }
+                })
+            {
+                handles.push(h);
+            }
+        }
+        Self { tx: job_tx, rx: res_rx, handles }
+    }
+
+    fn submit(&self, job: AuthJob) {
+        let _ = self.tx.send(job);
+    }
+
+    fn try_recv(&self) -> Option<AuthResult> {
+        self.rx.try_recv().ok()
+    }
+
+    fn shutdown(mut self) {
+        for _ in 0..self.handles.len() {
+            let _ = self.tx.send(AuthJob::Shutdown);
+        }
+        for h in self.handles.drain(..) {
             let _ = h.join();
         }
     }
@@ -303,9 +475,10 @@ fn main() {
 
     let zones_root = cfg.resolve_zones_root();
     let mut zones = ZoneManager::new(zones_root, cfg.map_path.clone());
-    // Pre-warm Aston (Zone 3) asynchronously off the main tick thread.
-    zones.preload_zone_async(3);
+    // Pre-warm Aston (Zone 3) and all remaining zones asynchronously off the main tick thread.
+    zones.preload_all_remaining_async();
     let db_worker = DbWorker::spawn(cfg.db_path.clone());
+    let auth_worker = AuthWorker::spawn(cfg.db_path.clone());
     println!(
         "Loaded {} TOML quest(s). Rates: EXP={}x Gold={}x Mil={}x Speed=+{} SkillMax={} AutoVIP={} NoFog={}",
         quests.quests.len(),
@@ -455,7 +628,7 @@ fn main() {
                         continue;
                     };
                     let server_hello = hs.encode_hello();
-                    if sess.stream.write_all(&server_hello).is_err() {
+                    if sess.queue_raw_bytes(&server_hello).is_err() {
                         dead.push(idx);
                         continue;
                     }
@@ -521,6 +694,9 @@ fn main() {
             }
 
             if !sess.logged_in {
+                if sess.auth_pending || sess.pending_close {
+                    continue;
+                }
                 if sess.inbuf.len() >= 3 && sess.inbuf[0..2] == ACCT_REQ_MAGIC {
                     let op = sess.inbuf[2];
                     let need = if op == ACCT_OP_CREATE { CREATE_PKT_LEN } else { DELETE_PKT_LEN };
@@ -530,7 +706,7 @@ fn main() {
                     let pkt: Vec<u8> = sess.inbuf.drain(..need).collect();
                     if !acct_limiter.check_and_record(sess.peer_ip, now_instant) {
                         sess.send_acct_reply(false, "Too many account requests. Try again later.");
-                        dead.push(idx);
+                        sess.pending_close = true;
                         continue;
                     }
                     if op == ACCT_OP_CREATE {
@@ -539,23 +715,28 @@ fn main() {
                         let email = read_cstr(&pkt[60..140]);
                         let female = (pkt[3] & CREATE_FLAG_FEMALE) != 0;
                         let class_id = if (pkt[3] & CREATE_FLAG_MAGE) != 0 { 2 } else { 1 };
-                        match store.create_character(&name, &pw, &email, class_id, female) {
-                            Ok(_) => sess.send_acct_reply(true, &format!("Created {name}!")),
-                            Err(e) => sess.send_acct_reply(false, &e),
-                        }
+                        sess.auth_pending = true;
+                        auth_worker.submit(AuthJob::CreateChar {
+                            session_cn: sess.cn,
+                            name,
+                            pw,
+                            email,
+                            class_id,
+                            female,
+                        });
                     } else if op == ACCT_OP_DELETE {
                         let (name, pw) =
                             parse_login_name_pw(&pkt[4..4 + MAX_USERNAME + MAX_PASSWORD]);
-                        match store.delete_character(&name, &pw) {
-                            Ok(true) => sess.send_acct_reply(true, &format!("Deleted {name}.")),
-                            Ok(false) => {
-                                auth_fail_limiter.check_and_record(sess.peer_ip, now_instant);
-                                sess.send_acct_reply(false, "Invalid name or password.");
-                            }
-                            Err(e) => sess.send_acct_reply(false, &e),
-                        }
+                        sess.auth_pending = true;
+                        auth_worker.submit(AuthJob::DeleteChar {
+                            session_cn: sess.cn,
+                            peer_ip: sess.peer_ip,
+                            name,
+                            pw,
+                        });
+                    } else {
+                        sess.pending_close = true;
                     }
-                    dead.push(idx);
                     continue;
                 }
 
@@ -565,110 +746,18 @@ fn main() {
                 if auth_fail_limiter.is_limited(sess.peer_ip, now_instant) {
                     sess.enc.push_exit("Too many failed login attempts. Try again shortly.");
                     let _ = sess.flush_encrypted(false);
-                    dead.push(idx);
+                    sess.pending_close = true;
                     continue;
                 }
                 let pkt: Vec<u8> = sess.inbuf.drain(..LOGIN_PKT_LEN).collect();
                 let (name, pw) = parse_login_name_pw(&pkt);
-                match store.authenticate(&name, &pw) {
-                    Ok(Some((acc, mut ch))) => {
-                        if active_char_ids.contains(&ch.id) || active_account_ids.contains(&acc.id)
-                        {
-                            sess.enc.push_exit("This account or character is already logged in.");
-                            let _ = sess.flush_encrypted(false);
-                            dead.push(idx);
-                            continue;
-                        }
-                        active_char_ids.insert(ch.id);
-                        active_account_ids.insert(acc.id);
-                        sess.flags = store.load_flags(ch.id).unwrap_or_default();
-                        sess.quest_progress =
-                            store.load_all_quest_progress(ch.id).unwrap_or_default();
-                        ch.clan_id = store.get_char_clan_id(ch.id).unwrap_or(0);
-                        sess.clan_bonus = if ch.clan_id > 0 {
-                            store
-                                .get_clan_info(ch.clan_id as i64)
-                                .ok()
-                                .flatten()
-                                .map(|i| i.jewels as i16)
-                                .unwrap_or(0)
-                        } else {
-                            0
-                        };
-                        if zones.ensure_zone(ch.area_id).is_err() {
-                            ch.area_id = 1;
-                            ch.x = SPAWN_X;
-                            ch.y = SPAWN_Y;
-                        }
-                        if let Some(world) = zones.zone(ch.area_id) {
-                            world.ensure_starter_gear(&mut ch);
-                        }
-                        World::recalc_char_stats(&mut ch, &rates, sess.bless_bonus());
-                        if ch.hp <= 0 || ch.hp > ch.max_hp {
-                            ch.hp = ch.max_hp;
-                        }
-                        // Avoid spawning directly on top of another online player in the same zone.
-                        let occ = active_positions.entry(ch.area_id).or_default();
-                        if occ.contains(&(ch.x, ch.y))
-                            && let Some(world) = zones.zone(ch.area_id)
-                        {
-                            let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
-                            ch.x = fx;
-                            ch.y = fy;
-                        }
-                        occ.push((ch.x, ch.y));
-                        sess.auto_loot = ch.auto_loot;
-                        if ch.companion_kind > 0 {
-                            let mut comp = crate::companion::CompanionState::summon_in_world(
-                                &ch,
-                                sess.companion_cn,
-                                ch.companion_kind,
-                                zones.zone(ch.area_id),
-                            );
-                            comp.stance = ch.companion_stance;
-                            sess.companion = Some(comp);
-                        }
-                        // Send `SV_LOGINDONE` before initial state so client `bzero_client(1)` does not wipe it.
-                        sess.enc.push_tick(tick);
-                        sess.enc.push_logindone();
-                        sess.enc.push_mirror(ch.area_id as u32);
-                        sess.enc.push_text(if ch.is_admin { "#A1" } else { "#A0" });
-                        sess.enc.push_text(if ch.auto_loot { "#L1" } else { "#L0" });
-                        sess.enc.push_tickrate(cfg.tick_hz.clamp(12, 120) as u8);
-                        sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
-                        sess.vp.sync_stats_and_items(&mut sess.enc, &ch);
-                        sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
-                        sess.enc.push_act(0, 0, 0);
-                        sess.enc.push_text(&format!(
-                            "\u{00B0}c5Welcome to Astonia 3 Rust Server (SQLite), {}!",
-                            ch.name
-                        ));
-                        sess.enc.push_text("Say 'hello' near James for a quest. Try /help, /teleport, /depot, /bank, or /companion.");
-                        push_rates_summary(&mut sess.enc, &rates);
-                        println!(
-                            "[auth] {} logged in (zone {} at {}, {})",
-                            ch.name, ch.area_id, ch.x, ch.y
-                        );
-                        sess.char_rec = Some(ch);
-                        sess.logged_in = true;
-                        sess.last_cmd_tick = tick;
-                        sess.last_regen_tick = tick;
-                        sess.last_save_tick = tick;
-                    }
-                    Ok(None) => {
-                        println!("[auth] failed login for '{name}'");
-                        auth_fail_limiter.check_and_record(sess.peer_ip, now_instant);
-                        sess.enc.push_exit("Invalid username or password.");
-                        let _ = sess.flush_encrypted(false);
-                        dead.push(idx);
-                        continue;
-                    }
-                    Err(e) => {
-                        eprintln!("auth error for {name}: {e}");
-                        dead.push(idx);
-                        continue;
-                    }
-                }
+                sess.auth_pending = true;
+                auth_worker.submit(AuthJob::Login {
+                    session_cn: sess.cn,
+                    peer_ip: sess.peer_ip,
+                    name,
+                    pw,
+                });
             } else {
                 consume_client_commands(
                     sess,
@@ -701,11 +790,12 @@ fn main() {
                 if !comp_kills.is_empty() {
                     record_npc_kills(sess, &store, &quests, &rates, &comp_kills);
                     emit_party_kill_share(sess, &comp_kills, &rates, &mut social);
-                    if sess.auto_loot
+                    if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF
                         && let (Some(ch), Some(world)) =
                             (sess.char_rec.as_mut(), zones.zone_mut(area_id))
                     {
-                        for m in world.auto_loot_nearby(ch, 8) {
+                        let mode = sess.auto_loot;
+                        for m in world.auto_loot_nearby_with_filter(ch, 8, mode) {
                             sess.enc.push_text(&m);
                         }
                     }
@@ -804,13 +894,13 @@ fn main() {
                                 .map(|i| i.sprite)
                                 .unwrap_or(0);
                         }
-                        Some((c.name.clone(), c.level, c.sprite, worn))
+                        Some((c.name.clone(), c.level, c.sprite, t.c1, t.c2, t.c3, worn))
                     });
-                    if let (Some((name, lvl, spr, worn)), Some(viewer)) =
+                    if let (Some((name, lvl, spr, c1, c2, c3, worn)), Some(viewer)) =
                         (info, sessions.iter_mut().find(|s| s.cn == viewer_cn))
                     {
                         viewer.enc.push_text(&format!("\u{00B0}c5{name} (Lv.{lvl})"));
-                        viewer.enc.push_lookinv(spr, &worn);
+                        viewer.enc.push_lookinv(spr, c1, c2, c3, &worn);
                     }
                 }
                 SocialEvent::GivePlayer { from_cn, target_cn } => {
@@ -860,10 +950,10 @@ fn main() {
                             };
                             if gave {
                                 if let Some(fc) = sessions[fi].char_rec.as_ref() {
-                                    let _ = store.save_character(fc);
+                                    db::save_character_async_or_sync(&store, fc);
                                 }
                                 if let Some(tc) = sessions[ti].char_rec.as_ref() {
-                                    let _ = store.save_character(tc);
+                                    db::save_character_async_or_sync(&store, tc);
                                 }
                                 let fname = sessions[fi]
                                     .char_rec
@@ -1237,11 +1327,11 @@ fn main() {
                             let tname = sessions[ti].char_rec.as_ref().unwrap().name.clone();
                             if let Some(fc) = sessions[fi].char_rec.as_mut() {
                                 fc.gold -= amount;
-                                let _ = store.save_character(fc);
+                                db::save_character_async_or_sync(&store, fc);
                             }
                             if let Some(tc) = sessions[ti].char_rec.as_mut() {
                                 tc.gold = tc.gold.saturating_add(amount);
-                                let _ = store.save_character(tc);
+                                db::save_character_async_or_sync(&store, tc);
                             }
                             sessions[fi]
                                 .enc
@@ -1518,11 +1608,12 @@ fn main() {
         let mut pending_respawns: Vec<(u16, u32)> = Vec::new();
         for zid in &loaded_ids {
             if !occupied_zones.contains(zid) {
-                if tick.is_multiple_of(TICKS * 10)
+                if (tick as u64 + *zid as u64 * 17).is_multiple_of((TICKS * 10) as u64)
                     && let Some(world) = zones.zone_mut(*zid)
                 {
                     world.tick_effects(tick);
                     world.tick_world_items(tick);
+                    world.decay_expired_items(tick);
                 }
                 continue;
             }
@@ -1764,8 +1855,9 @@ fn main() {
                         sess.enc.push_sound(sid, -220, 0);
                     }
                     if !fkills.is_empty() {
-                        if sess.auto_loot {
-                            for m in world.auto_loot_nearby(ch, 8) {
+                        if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF {
+                            let mode = sess.auto_loot;
+                            for m in world.auto_loot_nearby_with_filter(ch, 8, mode) {
                                 sess.enc.push_text(&m);
                             }
                         }
@@ -1932,6 +2024,9 @@ fn main() {
                     shield_pct,
                     level: c.level.clamp(1, 255) as u8,
                     name: c.name.clone(),
+                    c1: s.c1,
+                    c2: s.c2,
+                    c3: s.c3,
                     clan: c.clan_id,
                     pk_status: if s.duel_opponent.is_some() { 0 } else { 6 },
                     rhand_equip,
@@ -1964,6 +2059,9 @@ fn main() {
                     shield_pct: comp.shield_pct(),
                     level: comp.level.clamp(1, 255) as u8,
                     name: comp.display_name().to_string(),
+                    c1: 0,
+                    c2: 0,
+                    c3: 0,
                     clan: 0,
                     pk_status: 6,
                     rhand_equip,
@@ -1992,6 +2090,9 @@ fn main() {
                         shield_pct: 0,
                         level: npc.level.clamp(1, 255) as u8,
                         name: npc.name.clone(),
+                        c1: 0,
+                        c2: 0,
+                        c3: 0,
                         clan: 0,
                         pk_status: npc.pk_status(),
                         rhand_equip: astonia_proto::EQUIP_NONE,
@@ -2057,8 +2158,138 @@ fn main() {
                 }
             }
             let flush_res = sess.flush_encrypted(sess.logged_in);
-            if flush_res.is_err() {
+            if flush_res.is_err() || (sess.pending_close && !sess.has_outbound_pending()) {
                 dead.push(idx);
+            }
+        }
+
+        // Drain completed async Argon2id auth/account jobs off the tick thread.
+        while let Some(auth_res) = auth_worker.try_recv() {
+            match auth_res {
+                AuthResult::CreateChar { session_cn, name, res } => {
+                    if let Some(sess) = sessions.iter_mut().find(|s| s.cn == session_cn) {
+                        sess.auth_pending = false;
+                        match res {
+                            Ok(_) => sess.send_acct_reply(true, &format!("Created {name}!")),
+                            Err(e) => sess.send_acct_reply(false, &e),
+                        }
+                        sess.pending_close = true;
+                    }
+                }
+                AuthResult::DeleteChar { session_cn, peer_ip, name, res } => {
+                    if let Some(sess) = sessions.iter_mut().find(|s| s.cn == session_cn) {
+                        sess.auth_pending = false;
+                        match res {
+                            Ok(true) => sess.send_acct_reply(true, &format!("Deleted {name}.")),
+                            Ok(false) => {
+                                auth_fail_limiter.check_and_record(peer_ip, now_instant);
+                                sess.send_acct_reply(false, "Invalid name or password.");
+                            }
+                            Err(e) => sess.send_acct_reply(false, &e),
+                        }
+                        sess.pending_close = true;
+                    }
+                }
+                AuthResult::Login { session_cn, peer_ip, name, res } => {
+                    if let Some(sess_idx) = sessions.iter().position(|s| s.cn == session_cn) {
+                        sessions[sess_idx].auth_pending = false;
+                        match res {
+                            Ok(Some(loaded)) => {
+                                let LoadedLogin { acc, mut ch, flags, quest_progress, clan_bonus } =
+                                    *loaded;
+                                if active_char_ids.contains(&ch.id)
+                                    || active_account_ids.contains(&acc.id)
+                                {
+                                    sessions[sess_idx].enc.push_exit(
+                                        "This account or character is already logged in.",
+                                    );
+                                    let _ = sessions[sess_idx].flush_encrypted(false);
+                                    sessions[sess_idx].pending_close = true;
+                                    continue;
+                                }
+                                active_char_ids.insert(ch.id);
+                                active_account_ids.insert(acc.id);
+                                if zones.ensure_zone(ch.area_id).is_err() {
+                                    ch.area_id = 1;
+                                    ch.x = SPAWN_X;
+                                    ch.y = SPAWN_Y;
+                                }
+                                if let Some(world) = zones.zone(ch.area_id) {
+                                    world.ensure_starter_gear(&mut ch);
+                                }
+                                let sess = &mut sessions[sess_idx];
+                                sess.flags = flags;
+                                sess.quest_progress = quest_progress;
+                                sess.clan_bonus = clan_bonus;
+                                World::recalc_char_stats(&mut ch, &rates, sess.bless_bonus());
+                                if ch.hp <= 0 || ch.hp > ch.max_hp {
+                                    ch.hp = ch.max_hp;
+                                }
+                                let occ = active_positions.entry(ch.area_id).or_default();
+                                if occ.contains(&(ch.x, ch.y))
+                                    && let Some(world) = zones.zone(ch.area_id)
+                                {
+                                    let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
+                                    ch.x = fx;
+                                    ch.y = fy;
+                                }
+                                occ.push((ch.x, ch.y));
+                                sess.auto_loot = ch.auto_loot;
+                                sess.c1 = ch.c1;
+                                sess.c2 = ch.c2;
+                                sess.c3 = ch.c3;
+                                if ch.companion_kind > 0 {
+                                    let mut comp =
+                                        crate::companion::CompanionState::summon_in_world(
+                                            &ch,
+                                            sess.companion_cn,
+                                            ch.companion_kind,
+                                            zones.zone(ch.area_id),
+                                        );
+                                    comp.stance = ch.companion_stance;
+                                    sess.companion = Some(comp);
+                                }
+                                sess.enc.push_tick(tick);
+                                sess.enc.push_logindone();
+                                sess.enc.push_mirror(ch.area_id as u32);
+                                sess.enc.push_text(if ch.is_admin { "#A1" } else { "#A0" });
+                                sess.enc.push_text(&format!("#L{}", ch.auto_loot));
+                                sess.enc.push_tickrate(cfg.tick_hz.clamp(12, 120) as u8);
+                                sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
+                                sess.vp.sync_stats_and_items(&mut sess.enc, &ch);
+                                sess.enc.push_modes(ch.speed_mode, ch.fight_mode);
+                                sess.enc.push_act(0, 0, 0);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c5Welcome to Astonia 3 Rust Server (SQLite), {}!",
+                                    ch.name
+                                ));
+                                sess.enc.push_text("Say 'hello' near James for a quest. Try /help, /teleport, /depot, /bank, or /companion.");
+                                push_rates_summary(&mut sess.enc, &rates);
+                                println!(
+                                    "[auth] {} logged in (zone {} at {}, {})",
+                                    ch.name, ch.area_id, ch.x, ch.y
+                                );
+                                sess.char_rec = Some(ch);
+                                sess.logged_in = true;
+                                sess.last_cmd_tick = tick;
+                                sess.last_regen_tick = tick;
+                                sess.last_save_tick = tick;
+                                let _ = sess.flush_encrypted(false);
+                            }
+                            Ok(None) => {
+                                println!("[auth] failed login for '{name}'");
+                                auth_fail_limiter.check_and_record(peer_ip, now_instant);
+                                sessions[sess_idx].enc.push_exit("Invalid username or password.");
+                                let _ = sessions[sess_idx].flush_encrypted(false);
+                                sessions[sess_idx].pending_close = true;
+                            }
+                            Err(e) => {
+                                eprintln!("auth error for {name}: {e}");
+                                dead.push(sess_idx);
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -2068,7 +2299,7 @@ fn main() {
             let dead_cn = sessions[idx].cn;
             let dead_area = sessions[idx].area_id();
             if let Some(ch) = sessions[idx].char_rec.as_ref() {
-                let _ = store.save_character(ch);
+                db_worker.save_char_async(ch);
             }
             if let Some(world) = zones.zone_mut(dead_area) {
                 world.clear_player_state(dead_cn);
@@ -2107,6 +2338,7 @@ fn main() {
                 }
             }
             db_worker.backup_async(&cfg.db_path);
+            auth_worker.shutdown();
             db_worker.shutdown();
             println!("Graceful shutdown complete. Saved {} session(s).", sessions.len());
             break;

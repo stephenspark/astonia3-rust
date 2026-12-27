@@ -2763,15 +2763,45 @@ impl World {
     }
 
     /// Auto-collect recently dropped (`decay_at_tick.is_some()`) ground loot within `radius` tiles
-    /// directly into the player's purse (`IF_MONEY`) or free backpack slots.
+    /// directly into the player's purse (`IF_MONEY`) or free backpack slots (all items).
+    #[allow(dead_code)]
     pub fn auto_loot_nearby(&mut self, ch: &mut CharacterRecord, radius: i32) -> Vec<String> {
+        self.auto_loot_nearby_with_filter(ch, radius, astonia_proto::AUTO_LOOT_ALL)
+    }
+
+    /// Auto-collect dropped ground loot within `radius` tiles according to `filter_mode`:
+    /// - `AUTO_LOOT_OFF (0)`: disabled
+    /// - `AUTO_LOOT_ALL (1)`: collect all dropped takeable items
+    /// - `AUTO_LOOT_VALUABLES (2)`: collect currency, quests, potions/orbs/keys, and rare/enhanced gear (skip common trash)
+    /// - `AUTO_LOOT_RARE (3)`: collect currency, quests, and rare/enhanced gear only
+    pub fn auto_loot_nearby_with_filter(
+        &mut self,
+        ch: &mut CharacterRecord,
+        radius: i32,
+        filter_mode: u8,
+    ) -> Vec<String> {
+        if filter_mode == astonia_proto::AUTO_LOOT_OFF {
+            return Vec::new();
+        }
         let coords: Vec<(i32, i32)> = self
             .items
             .iter()
             .filter(|&(&(ix, iy), wi)| {
-                wi.decay_at_tick.is_some()
-                    && (wi.item.flags & IF_TAKE) != 0
-                    && (ix - ch.x).abs().max((iy - ch.y).abs()) <= radius
+                if wi.decay_at_tick.is_none()
+                    || (wi.item.flags & IF_TAKE) == 0
+                    || (ix - ch.x).abs().max((iy - ch.y).abs()) > radius
+                {
+                    return false;
+                }
+                match filter_mode {
+                    astonia_proto::AUTO_LOOT_ALL => true,
+                    astonia_proto::AUTO_LOOT_VALUABLES => crate::items::is_valuable_item(&wi.item),
+                    astonia_proto::AUTO_LOOT_RARE => {
+                        (wi.item.flags & (IF_MONEY | IF_QUEST)) != 0
+                            || crate::items::is_rare_or_enhanced_item(&wi.item)
+                    }
+                    _ => false,
+                }
             })
             .map(|(&pos, _)| pos)
             .collect();
@@ -2802,72 +2832,36 @@ impl World {
     }
 
     /// Sell all common, unenchanted, non-quest items in backpack slots `BAG_START + 4..INVENTORYSIZE`
-    /// (sparing F1-F4 quickslots, potions, orbs, keys, scrolls, and Fine/Enchanted/Runed/Mythic gear).
-    /// Returns `(count_sold, total_gold)`.
-    pub fn sell_junk_items(ch: &mut CharacterRecord) -> (usize, u32) {
+    /// (sparing F1-F4 quickslots, potions, orbs, keys, scrolls, and Fine/Enchanted/Runed/Mythic/modded gear).
+    /// Returns `(count_sold, total_gold, sold_items_with_prices)` so callers can populate merchant buyback.
+    pub fn sell_junk_items_recording(
+        ch: &mut CharacterRecord,
+    ) -> (usize, u32, Vec<(ItemInstance, u32)>) {
         let barter = ch.eff_values[V_BARTER];
         let trader_prof = ch.prof[P_TRADER];
         let mut count = 0usize;
         let mut total = 0u32;
+        let mut sold = Vec::new();
         for slot_ref in &mut ch.inventory[(BAG_START + 4)..INVENTORYSIZE] {
-            let is_junk = slot_ref.as_ref().is_some_and(|it| {
-                if it.value == 0
-                    || (it.flags & (IF_QUEST | IF_BEYONDMAXMOD | IF_NODEPOT | IF_MONEY)) != 0
-                {
-                    return false;
-                }
-                if matches!(
-                    it.driver,
-                    1 | 12
-                        | 13
-                        | 14
-                        | 16
-                        | 29
-                        | 32
-                        | 52
-                        | 55
-                        | 59
-                        | 61
-                        | 64
-                        | 77
-                        | 83
-                        | 85
-                        | 88
-                        | 89
-                        | 93
-                        | 94
-                        | 95
-                        | 118
-                        | 126
-                        | 128
-                        | 130
-                        | 132
-                        | 133
-                        | 136
-                        | 146
-                        | 192
-                        | 193
-                        | 197
-                ) {
-                    return false;
-                }
-                if it.name.starts_with("Fine ")
-                    || it.name.starts_with("Enchanted ")
-                    || it.name.starts_with("Runed ")
-                    || it.name.starts_with("Mythic ")
-                    || it.description.contains("(Gilded)")
-                    || it.description.contains("(Silvered)")
-                {
-                    return false;
-                }
-                true
-            });
+            let is_junk = slot_ref
+                .as_ref()
+                .is_some_and(|it| it.value > 0 && !crate::items::is_valuable_item(it));
             if is_junk && let Some(it) = slot_ref.take() {
-                total = total.saturating_add(Self::shop_sell_price(&it, barter, trader_prof));
+                let price = Self::shop_sell_price(&it, barter, trader_prof);
+                total = total.saturating_add(price);
+                sold.push((it, price));
                 count += 1;
             }
         }
         ch.gold = ch.gold.saturating_add(total);
+        (count, total, sold)
+    }
+
+    /// Sell all common junk items in backpack slots `BAG_START + 4..INVENTORYSIZE`.
+    /// Returns `(count_sold, total_gold)`.
+    #[allow(dead_code)]
+    pub fn sell_junk_items(ch: &mut CharacterRecord) -> (usize, u32) {
+        let (count, total, _) = Self::sell_junk_items_recording(ch);
         (count, total)
     }
 }

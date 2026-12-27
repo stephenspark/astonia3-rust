@@ -129,7 +129,48 @@ impl ZoneManager {
         Ok(World::from_map_and_templates(map, templates))
     }
 
-    /// Spawn a background worker thread to load and parse a zone off the 60 Hz main tick loop.
+    /// Spawn a single sequential background worker that preloads Zone 3 (Aston) first and then
+    /// every other available zone on disk so players almost never block the 60 Hz tick thread
+    /// when transitioning into a new zone.
+    pub fn preload_all_remaining_async(&mut self) {
+        let mut to_load = Vec::new();
+        if !self.zones.contains_key(&3) && self.loading.insert(3) {
+            to_load.push(3u16);
+        }
+        if let Ok(entries) = std::fs::read_dir(&self.zones_root) {
+            let mut ids: Vec<u16> = entries
+                .flatten()
+                .filter_map(|e| e.file_name().to_str()?.parse::<u16>().ok())
+                .filter(|&id| id != 1 && id != 3 && find_zone_map(&self.zones_root, id).is_some())
+                .collect();
+            ids.sort_unstable();
+            for id in ids {
+                if !self.zones.contains_key(&id) && self.loading.insert(id) {
+                    to_load.push(id);
+                }
+            }
+        }
+        if to_load.is_empty() {
+            return;
+        }
+        let zones_root = self.zones_root.clone();
+        let primary_map = self.primary_map.clone();
+        let generic = self.generic_templates.clone();
+        let tx = self.preload_tx.clone();
+        let _ = thread::Builder::new().name("zone-preloader".into()).spawn(move || {
+            for area_id in to_load {
+                if let Ok(world) =
+                    Self::load_world_from_disk(&zones_root, &primary_map, &generic, area_id)
+                    && tx.send((area_id, world)).is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
+
+    /// Spawn a background worker thread to load and parse a single zone off the 60 Hz main tick loop.
+    #[allow(dead_code)]
     pub fn preload_zone_async(&mut self, area_id: u16) {
         if self.zones.contains_key(&area_id) || !self.loading.insert(area_id) {
             return;

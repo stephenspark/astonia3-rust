@@ -38,6 +38,9 @@ pub struct VisibleChar {
     pub shield_pct: u8,
     pub level: u8,
     pub name: String,
+    pub c1: u16,
+    pub c2: u16,
+    pub c3: u16,
     pub clan: u8,
     pub pk_status: u8,
     pub rhand_equip: u8,
@@ -56,6 +59,8 @@ struct StaticViewportKey {
     items_len: usize,
 }
 
+type KnownCharName = (u8, String, u16, u16, u16, u8, u8);
+
 /// Tracks what each connected client currently sees so we only send deltas.
 pub struct ClientViewport {
     pub origin_x: i32,
@@ -63,9 +68,15 @@ pub struct ClientViewport {
     pub initialized: bool,
     pub(super) cells: Vec<ViewportCell>,
     last_static_key: Option<StaticViewportKey>,
+    last_populated_radius: i32,
     active_char_cells: Vec<usize>,
     active_ef_cells: Vec<usize>,
-    known_names: HashMap<u16, (u8, String, u8, u8)>,
+    next_char_cells_scratch: Vec<usize>,
+    next_ef_cells_scratch: Vec<usize>,
+    char_grid_scratch: HashMap<usize, usize>,
+    tile_ef_grid_scratch: HashMap<usize, u32>,
+    local_lights_scratch: Vec<(i32, i32, i32)>,
+    known_names: HashMap<u16, KnownCharName>,
     known_equip: HashMap<u16, (u8, u8)>,
     sent_val: [[i16; V_MAX]; 2],
     sent_items: [(u32, u32); INVENTORYSIZE],
@@ -102,8 +113,14 @@ impl ClientViewport {
             initialized: false,
             cells: vec![ViewportCell::default(); MAP_CELLS],
             last_static_key: None,
-            active_char_cells: Vec::new(),
-            active_ef_cells: Vec::new(),
+            last_populated_radius: 0,
+            active_char_cells: Vec::with_capacity(64),
+            active_ef_cells: Vec::with_capacity(32),
+            next_char_cells_scratch: Vec::with_capacity(64),
+            next_ef_cells_scratch: Vec::with_capacity(32),
+            char_grid_scratch: HashMap::with_capacity(64),
+            tile_ef_grid_scratch: HashMap::with_capacity(32),
+            local_lights_scratch: Vec::with_capacity(64),
             known_names: HashMap::new(),
             known_equip: HashMap::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
@@ -147,6 +164,7 @@ impl ClientViewport {
         self.cells.fill(empty);
         self.initialized = false;
         self.last_static_key = None;
+        self.last_populated_radius = 0;
         self.active_char_cells.clear();
         self.active_ef_cells.clear();
         self.known_names.clear();
@@ -187,6 +205,7 @@ impl ClientViewport {
             return;
         }
         self.last_static_key = None;
+        self.last_populated_radius = (self.last_populated_radius + 1).min(DIST as i32);
         self.active_char_cells.clear();
         self.active_ef_cells.clear();
         let n = MAP_CELLS;
@@ -237,19 +256,17 @@ impl ClientViewport {
         let ViewportParams { ox, oy, radius, player_light, outdoor_dim, no_fog_of_war, chars } =
             view;
         let r = radius.min(DIST as i32);
-        let mut char_grid: std::collections::HashMap<usize, &VisibleChar> =
-            std::collections::HashMap::with_capacity(chars.len());
-        for vc in chars {
+        self.char_grid_scratch.clear();
+        for (vc_idx, vc) in chars.iter().enumerate() {
             let dx = vc.x - ox;
             let dy = vc.y - oy;
             if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
                 let cx = (DIST as i32 + dx) as usize;
                 let cy = (DIST as i32 + dy) as usize;
-                char_grid.insert(cx + cy * MAPDX, vc);
+                self.char_grid_scratch.insert(cx + cy * MAPDX, vc_idx);
             }
         }
-        let mut tile_ef_grid: std::collections::HashMap<usize, u32> =
-            std::collections::HashMap::new();
+        self.tile_ef_grid_scratch.clear();
         for ef in &world.effects {
             if let Some((ex, ey)) = ef.tile {
                 let dx = ex - ox;
@@ -257,7 +274,7 @@ impl ClientViewport {
                 if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
                     let cx = (DIST as i32 + dx) as usize;
                     let cy = (DIST as i32 + dy) as usize;
-                    tile_ef_grid.entry(cx + cy * MAPDX).or_insert(ef.nr as u32);
+                    self.tile_ef_grid_scratch.entry(cx + cy * MAPDX).or_insert(ef.nr as u32);
                 }
             }
         }
@@ -274,30 +291,30 @@ impl ClientViewport {
         };
 
         // Fast path: when viewport origin, lighting, fog mode, and world items are unchanged,
-        // skip scanning all ~7,900 static tiles and diff ONLY active character & tile-effect cells.
+        // skip scanning all ~6,297 static tiles and diff ONLY active character & tile-effect cells.
         if self.last_static_key == Some(static_key) {
-            let mut next_ef_cells = Vec::with_capacity(tile_ef_grid.len());
+            self.next_ef_cells_scratch.clear();
             for &cell_idx in &self.active_ef_cells {
-                let ef0 = tile_ef_grid.get(&cell_idx).copied().unwrap_or(0);
+                let ef0 = self.tile_ef_grid_scratch.get(&cell_idx).copied().unwrap_or(0);
                 if ef0 != self.cells[cell_idx].ef0 {
                     enc.push_tile_ef0(cell_idx, ef0);
                     self.cells[cell_idx].ef0 = ef0;
                 }
             }
-            for (&cell_idx, &ef0) in &tile_ef_grid {
+            for (&cell_idx, &ef0) in &self.tile_ef_grid_scratch {
                 if (self.cells[cell_idx].flags & CMF_VISIBLE) != 0 {
                     if ef0 != self.cells[cell_idx].ef0 {
                         enc.push_tile_ef0(cell_idx, ef0);
                         self.cells[cell_idx].ef0 = ef0;
                     }
-                    next_ef_cells.push(cell_idx);
+                    self.next_ef_cells_scratch.push(cell_idx);
                 }
             }
-            self.active_ef_cells = next_ef_cells;
+            std::mem::swap(&mut self.active_ef_cells, &mut self.next_ef_cells_scratch);
 
-            let mut next_char_cells = Vec::with_capacity(char_grid.len());
+            self.next_char_cells_scratch.clear();
             for &cell_idx in &self.active_char_cells {
-                if !char_grid.contains_key(&cell_idx) && self.cells[cell_idx].cn != 0 {
+                if !self.char_grid_scratch.contains_key(&cell_idx) && self.cells[cell_idx].cn != 0 {
                     enc.push_tile_char_clear(cell_idx);
                     let c = &mut self.cells[cell_idx];
                     c.cn = 0;
@@ -309,15 +326,37 @@ impl ClientViewport {
                     c.health = 0;
                 }
             }
-            for (&cell_idx, &vc) in &char_grid {
+            for (&cell_idx, &vc_idx) in &self.char_grid_scratch {
+                let vc = &chars[vc_idx];
                 if (self.cells[cell_idx].flags & CMF_VISIBLE) == 0 {
                     continue;
                 }
                 let prev = self.cells[cell_idx];
-                let name_key = (vc.level, vc.name.clone(), vc.clan, vc.pk_status);
-                if self.known_names.get(&vc.cn) != Some(&name_key) {
-                    enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
-                    self.known_names.insert(vc.cn, name_key);
+                let name_matches =
+                    self.known_names.get(&vc.cn).is_some_and(|(lvl, nm, c1, c2, c3, clan, pk)| {
+                        *lvl == vc.level
+                            && nm == &vc.name
+                            && *c1 == vc.c1
+                            && *c2 == vc.c2
+                            && *c3 == vc.c3
+                            && *clan == vc.clan
+                            && *pk == vc.pk_status
+                    });
+                if !name_matches {
+                    enc.push_name(
+                        vc.cn,
+                        vc.level,
+                        &vc.name,
+                        vc.c1,
+                        vc.c2,
+                        vc.c3,
+                        vc.clan,
+                        vc.pk_status,
+                    );
+                    self.known_names.insert(
+                        vc.cn,
+                        (vc.level, vc.name.clone(), vc.c1, vc.c2, vc.c3, vc.clan, vc.pk_status),
+                    );
                 }
                 let eq_key = (vc.rhand_equip, vc.lhand_equip);
                 if self.known_equip.get(&vc.cn) != Some(&eq_key) {
@@ -361,53 +400,57 @@ impl ClientViewport {
                 } else if vc.duration > 1 {
                     self.cells[cell_idx].step = vc.step;
                 }
-                next_char_cells.push(cell_idx);
+                self.next_char_cells_scratch.push(cell_idx);
             }
-            self.active_char_cells = next_char_cells;
+            std::mem::swap(&mut self.active_char_cells, &mut self.next_char_cells_scratch);
             return;
         }
 
         // Gather nearby light-emitting world items from the pre-indexed compact `light_sources` list.
-        let mut local_lights: Vec<(i32, i32, i32)> = Vec::new();
+        self.local_lights_scratch.clear();
         for &(ix, iy, power) in &world.light_sources {
             if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
-                local_lights.push((ix, iy, power));
+                self.local_lights_scratch.push((ix, iy, power));
             }
         }
         self.active_ef_cells.clear();
         self.active_char_cells.clear();
 
-        // Clear any stale tiles/chars that scrolled beyond `[-r, r]` into the outer ring
-        // (`r+1..=DIST`) so wide zoom never displays frozen ghost NPCs or wrapped tiles.
+        // Clear only the thin border band of cells that could have scrolled beyond `[-r, r]`
+        // (up to `last_populated_radius`) rather than rescanning all 14,641 cells every step.
         let empty = ViewportCell::default();
-        for cy in 0..MAPDX {
-            let dy = cy as i32 - DIST as i32;
-            for cx in 0..MAPDX {
-                let dx = cx as i32 - DIST as i32;
-                if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
-                    continue;
+        let clear_r = self.last_populated_radius.max(r).min(DIST as i32);
+        if clear_r > r {
+            for dy in -clear_r..=clear_r {
+                let cy = (DIST as i32 + dy) as usize;
+                for dx in -clear_r..=clear_r {
+                    if dx.abs() <= r && dy.abs() <= r && dx.abs() + dy.abs() <= DIST as i32 {
+                        continue;
+                    }
+                    let cx = (DIST as i32 + dx) as usize;
+                    let cell_idx = cx + cy * MAPDX;
+                    let prev = self.cells[cell_idx];
+                    if prev == empty {
+                        continue;
+                    }
+                    let dg = (prev.gsprite != 0 || prev.gsprite2 != 0).then_some((0, 0));
+                    let df = (prev.fsprite != 0 || prev.fsprite2 != 0).then_some((0, 0));
+                    let di = (prev.isprite != 0).then_some(0);
+                    let dfl = (prev.flags != 0).then_some(0);
+                    if dg.is_some() || df.is_some() || di.is_some() || dfl.is_some() {
+                        enc.push_tile_diff(cell_idx, dg, df, di, dfl);
+                    }
+                    if prev.ef0 != 0 {
+                        enc.push_tile_ef0(cell_idx, 0);
+                    }
+                    if prev.cn != 0 || prev.csprite != 0 {
+                        enc.push_tile_char_clear(cell_idx);
+                    }
+                    self.cells[cell_idx] = empty;
                 }
-                let cell_idx = cx + cy * MAPDX;
-                let prev = self.cells[cell_idx];
-                if prev == empty {
-                    continue;
-                }
-                let dg = (prev.gsprite != 0 || prev.gsprite2 != 0).then_some((0, 0));
-                let df = (prev.fsprite != 0 || prev.fsprite2 != 0).then_some((0, 0));
-                let di = (prev.isprite != 0).then_some(0);
-                let dfl = (prev.flags != 0).then_some(0);
-                if dg.is_some() || df.is_some() || di.is_some() || dfl.is_some() {
-                    enc.push_tile_diff(cell_idx, dg, df, di, dfl);
-                }
-                if prev.ef0 != 0 {
-                    enc.push_tile_ef0(cell_idx, 0);
-                }
-                if prev.cn != 0 || prev.csprite != 0 {
-                    enc.push_tile_char_clear(cell_idx);
-                }
-                self.cells[cell_idx] = empty;
             }
         }
+        self.last_populated_radius = r;
 
         let fov = if no_fog_of_war {
             None
@@ -473,9 +516,9 @@ impl ClientViewport {
                         1 + dim + (dist - light_radius) / 2
                     };
                     // Carve warm pools around nearby torches/lamps/glowing items.
-                    if light > 1 && !local_lights.is_empty() {
+                    if light > 1 && !self.local_lights_scratch.is_empty() {
                         let mut best_boost = 0i32;
-                        for &(lx, ly, power) in &local_lights {
+                        for &(lx, ly, power) in &self.local_lights_scratch {
                             let ld = (mx - lx).abs().max((my - ly).abs());
                             let lrad = (2 + power / 60).clamp(2, 5);
                             if ld <= lrad {
@@ -503,7 +546,7 @@ impl ClientViewport {
                     if (t.flags & (MF_SIGHTBLOCK | MF_TSIGHTBLOCK)) != 0 {
                         fl |= CMF_LIGHT;
                     }
-                    let ef = tile_ef_grid.get(&cell_idx).copied().unwrap_or(0);
+                    let ef = self.tile_ef_grid_scratch.get(&cell_idx).copied().unwrap_or(0);
                     (ispr, fl, ef)
                 };
 
@@ -532,13 +575,39 @@ impl ClientViewport {
                     self.active_ef_cells.push(cell_idx);
                 }
 
-                let vc_opt = if visible { char_grid.get(&cell_idx) } else { None };
+                let vc_opt = if visible {
+                    self.char_grid_scratch.get(&cell_idx).map(|&vc_idx| &chars[vc_idx])
+                } else {
+                    None
+                };
                 if let Some(vc) = vc_opt {
                     self.active_char_cells.push(cell_idx);
-                    let name_key = (vc.level, vc.name.clone(), vc.clan, vc.pk_status);
-                    if self.known_names.get(&vc.cn) != Some(&name_key) {
-                        enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
-                        self.known_names.insert(vc.cn, name_key);
+                    let name_matches = self.known_names.get(&vc.cn).is_some_and(
+                        |(lvl, nm, c1, c2, c3, clan, pk)| {
+                            *lvl == vc.level
+                                && nm == &vc.name
+                                && *c1 == vc.c1
+                                && *c2 == vc.c2
+                                && *c3 == vc.c3
+                                && *clan == vc.clan
+                                && *pk == vc.pk_status
+                        },
+                    );
+                    if !name_matches {
+                        enc.push_name(
+                            vc.cn,
+                            vc.level,
+                            &vc.name,
+                            vc.c1,
+                            vc.c2,
+                            vc.c3,
+                            vc.clan,
+                            vc.pk_status,
+                        );
+                        self.known_names.insert(
+                            vc.cn,
+                            (vc.level, vc.name.clone(), vc.c1, vc.c2, vc.c3, vc.clan, vc.pk_status),
+                        );
                     }
                     let eq_key = (vc.rhand_equip, vc.lhand_equip);
                     if self.known_equip.get(&vc.cn) != Some(&eq_key) {

@@ -85,7 +85,7 @@ fn phase3_packet_lengths_match_client() {
     assert_eq!(enc.pending_bytes().len(), 21);
 
     let mut enc = FrameEncoder::new();
-    enc.push_lookinv(76, &[0u32; 12]);
+    enc.push_lookinv(76, 0, 0, 0, &[0u32; 12]);
     assert_eq!(enc.pending_bytes().len(), 65);
 
     let mut enc = FrameEncoder::new();
@@ -163,6 +163,9 @@ fn viewport_fast_path_skips_unchanged_static_scan_and_tracks_char_moves() {
         shield_pct: 0,
         level: 1,
         name: "Hero".into(),
+        c1: 0,
+        c2: 0,
+        c3: 0,
         clan: 0,
         pk_status: 0,
         rhand_equip: astonia_proto::EQUIP_SWORD,

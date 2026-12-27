@@ -3343,3 +3343,118 @@ fn coin_chest_credits_gold_directly_instead_of_bag_item() {
     assert_eq!(ch.gold, 260);
     assert!(ch.inventory[BAG_START..].iter().all(|o| o.is_none()));
 }
+
+#[test]
+fn spatial_npc_radius_deduplicates_walking_npc_occupying_two_tiles() {
+    let mut tpl = TemplateCatalog::default();
+    tpl.chars.insert(
+        "goblin".into(),
+        CharTemplate {
+            key: "goblin".into(),
+            name: "Goblin".into(),
+            sprite: 20,
+            flags: astonia_proto::CF_ALIVE,
+            ..CharTemplate::default()
+        },
+    );
+    let mut world = World::from_map_and_templates(WorldMap::empty(24, 24), tpl);
+    let cn = world.spawn_npc("goblin", 10, 10).unwrap();
+    let idx = world.npc_idx_by_cn(cn).unwrap();
+    // Simulate mid-walk dual-tile reservation in npc_pos (origin + destination).
+    world.npc_pos.insert((11, 10), idx);
+    let found = world.collect_npcs_in_radius(10, 10, 4);
+    assert_eq!(found, vec![idx], "walking NPC must be visited exactly once");
+}
+
+#[test]
+fn auto_loot_filter_modes_and_enhanced_sell_junk_protection_work() {
+    use astonia_proto::{
+        AUTO_LOOT_ALL, AUTO_LOOT_OFF, AUTO_LOOT_RARE, AUTO_LOOT_VALUABLES, IF_WNRHAND,
+    };
+
+    let mut world =
+        World::from_map_and_templates(WorldMap::empty(16, 16), TemplateCatalog::default());
+    let mk_wi = |item: ItemInstance| WorldItem {
+        closed_sprite: item.sprite,
+        item,
+        is_door_open: false,
+        decay_at_tick: Some(9999),
+        chest_nr: None,
+        auto_close_at_tick: None,
+        respawn_at_tick: None,
+    };
+
+    let junk = ItemInstance {
+        name: "Rusty Dagger".into(),
+        sprite: 100,
+        flags: IF_TAKE | IF_WNRHAND,
+        value: 20,
+        ..ItemInstance::default()
+    };
+    let potion = ItemInstance {
+        name: "Healing Potion".into(),
+        sprite: 101,
+        flags: IF_TAKE | IF_USE,
+        driver: 12,
+        value: 50,
+        ..ItemInstance::default()
+    };
+    let enhanced = ItemInstance {
+        name: "Fine Sword".into(),
+        sprite: 102,
+        flags: IF_TAKE | IF_WNRHAND,
+        value: 150,
+        mods: [(V_WEAPON as i16, 10), (V_SWORD as i16, 2), (0, 0), (0, 0), (0, 0)],
+        ..ItemInstance::default()
+    };
+
+    world.items.insert((6, 5), mk_wi(junk.clone()));
+    world.items.insert((5, 6), mk_wi(potion.clone()));
+    world.items.insert((4, 5), mk_wi(enhanced.clone()));
+    world.mark_items_dirty();
+
+    let mut ch = make_test_char(1, 5);
+    ch.x = 5;
+    ch.y = 5;
+    ch.inventory.fill(None);
+    // Reserve the 4 F1-F4 quickslots so auto-looted items land in regular bag slots (`BAG_START + 4..`).
+    for slot in ch.inventory.iter_mut().skip(BAG_START).take(4) {
+        *slot = Some(potion.clone());
+    }
+
+    // Off picks up nothing
+    assert!(world.auto_loot_nearby_with_filter(&mut ch, 2, AUTO_LOOT_OFF).is_empty());
+    assert_eq!(world.items.len(), 3);
+
+    // Rare+ picks up ONLY enhanced gear, leaving potion and common junk
+    let rare_msgs = world.auto_loot_nearby_with_filter(&mut ch, 2, AUTO_LOOT_RARE);
+    assert_eq!(rare_msgs.len(), 1);
+    assert!(!world.items.contains_key(&(4, 5)));
+    assert!(world.items.contains_key(&(5, 6)));
+    assert!(world.items.contains_key(&(6, 5)));
+
+    // Valuables picks up the potion, still leaving common junk
+    let val_msgs = world.auto_loot_nearby_with_filter(&mut ch, 2, AUTO_LOOT_VALUABLES);
+    assert_eq!(val_msgs.len(), 1);
+    assert!(!world.items.contains_key(&(5, 6)));
+    assert!(world.items.contains_key(&(6, 5)));
+
+    // All picks up remaining common junk
+    let all_msgs = world.auto_loot_nearby_with_filter(&mut ch, 2, AUTO_LOOT_ALL);
+    assert_eq!(all_msgs.len(), 1);
+    assert!(world.items.is_empty());
+
+    // sell_junk_items_recording sells ONLY the common Rusty Dagger, protecting potion & enhanced sword,
+    // and returns the sold item for merchant buyback!
+    let (sold_cnt, _earned, sold_list) = World::sell_junk_items_recording(&mut ch);
+    assert_eq!(sold_cnt, 1);
+    assert_eq!(sold_list.len(), 1);
+    assert_eq!(sold_list[0].0.name, "Rusty Dagger");
+    // Enhanced sword & potion remain in backpack
+    let remaining: Vec<&str> = ch.inventory[BAG_START..]
+        .iter()
+        .filter_map(|o| o.as_ref().map(|i| i.name.as_str()))
+        .collect();
+    assert!(remaining.contains(&"Fine Sword"));
+    assert!(remaining.contains(&"Healing Potion"));
+}

@@ -62,7 +62,10 @@ fn default_shrine_continuity() -> u8 {
     100
 }
 
+type AsyncCharSaver = Box<dyn Fn(&CharacterRecord) + Send + Sync>;
+
 static CHAR_SAVE_EPOCHS: OnceLock<Mutex<HashMap<i64, u64>>> = OnceLock::new();
+static ASYNC_CHAR_SAVER: OnceLock<AsyncCharSaver> = OnceLock::new();
 
 pub(crate) fn save_epoch_table() -> &'static Mutex<HashMap<i64, u64>> {
     CHAR_SAVE_EPOCHS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -74,6 +77,22 @@ pub fn next_char_save_epoch(char_id: i64) -> u64 {
     let entry = guard.entry(char_id).or_insert(0);
     *entry = entry.wrapping_add(1);
     *entry
+}
+
+/// Register the server's background `DbWorker` callback so all runtime character saves execute
+/// asynchronously off the 60 Hz tick thread.
+pub fn register_async_char_saver<F: Fn(&CharacterRecord) + Send + Sync + 'static>(f: F) {
+    let _ = ASYNC_CHAR_SAVER.set(Box::new(f));
+}
+
+/// Queue an async character save when the server's `DbWorker` is registered, or fall back to
+/// synchronous `store.save_character(ch)` in unit tests.
+pub fn save_character_async_or_sync(store: &SqliteStore, ch: &CharacterRecord) {
+    if let Some(saver) = ASYNC_CHAR_SAVER.get() {
+        saver(ch);
+    } else {
+        let _ = store.save_character(ch);
+    }
 }
 
 #[allow(dead_code)]
@@ -148,8 +167,11 @@ pub struct CharacterRecord {
     pub rest_area: u16,
     pub rest_x: i32,
     pub rest_y: i32,
-    pub auto_loot: bool,
+    pub auto_loot: u8,
     pub is_female: bool,
+    pub c1: u16,
+    pub c2: u16,
+    pub c3: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -420,6 +442,9 @@ impl SqliteStore {
             "ALTER TABLE characters ADD COLUMN rest_y INTEGER NOT NULL DEFAULT 178",
             "ALTER TABLE characters ADD COLUMN auto_loot INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE characters ADD COLUMN is_female INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN c1 INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN c2 INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE characters ADD COLUMN c3 INTEGER NOT NULL DEFAULT 0",
         ] {
             let _ = self.conn.execute(ddl, []);
         }

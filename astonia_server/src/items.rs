@@ -1,12 +1,13 @@
 //! Runtime item instances, equipment validation, starter gear, and tooltip formatting.
 
 use astonia_proto::{
-    IF_BEYONDMAXMOD, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED, INVENTORYSIZE, MAXMOD, SKILL_TABLE,
-    V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION,
-    V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT,
-    V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE,
-    V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY,
-    V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND, WN_RHAND, worn_slot_flag,
+    IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_MONEY, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED,
+    INVENTORYSIZE, MAXMOD, SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS,
+    V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND,
+    V_HEAL, V_HP, V_IMMUNITY, V_INT, V_LIGHT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY,
+    V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND,
+    V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON, V_WIS, WN_ARMS, WN_BELT, WN_BODY, WN_CLOAK,
+    WN_FEET, WN_HEAD, WN_LEGS, WN_LHAND, WN_LRING, WN_NECK, WN_RHAND, WN_RRING, worn_slot_flag,
 };
 use serde::{Deserialize, Serialize};
 
@@ -193,6 +194,108 @@ pub fn can_equip(
     Ok(())
 }
 
+/// Human-readable equipment slot label emitted in `format_item_look` so both players and the
+/// client's side-by-side comparison tooltip know which worn slot an item occupies (even in shops/depots).
+pub fn item_wear_slot_label(flags: u64) -> Option<&'static str> {
+    if (flags & IF_WNTWOHANDED) != 0 {
+        return Some("Two-Handed Weapon");
+    }
+    const SLOTS: &[(usize, &str)] = &[
+        (WN_RHAND, "Weapon"),
+        (WN_LHAND, "Off-Hand / Shield"),
+        (WN_HEAD, "Helmet"),
+        (WN_NECK, "Necklace"),
+        (WN_BODY, "Armor"),
+        (WN_CLOAK, "Cloak"),
+        (WN_ARMS, "Gloves"),
+        (WN_BELT, "Belt"),
+        (WN_LEGS, "Leggings"),
+        (WN_FEET, "Boots"),
+        (WN_RRING, "Ring"),
+        (WN_LRING, "Ring"),
+    ];
+    for &(slot, label) in SLOTS {
+        if (flags & worn_slot_flag(slot)) != 0 {
+            return Some(label);
+        }
+    }
+    None
+}
+
+/// True for utility / consumable / quest / progression drivers that must never be bulk-sold as trash.
+pub fn is_protected_driver(driver: u16) -> bool {
+    matches!(
+        driver,
+        1 | 12
+            | 13
+            | 14
+            | 16
+            | 29
+            | 32
+            | 52
+            | 55
+            | 59
+            | 61
+            | 64
+            | 77
+            | 83
+            | 85
+            | 88
+            | 89
+            | 93
+            | 94
+            | 95
+            | 118
+            | 126
+            | 128
+            | 130
+            | 132
+            | 133
+            | 136
+            | 146
+            | 192
+            | 193
+            | 197
+    )
+}
+
+/// True for rare, enchanted, orb-enhanced, gilded/silvered, or multi-modded equipment.
+pub fn is_rare_or_enhanced_item(it: &ItemInstance) -> bool {
+    if (it.flags & (IF_BEYONDMAXMOD | IF_BEYONDBOUNDS)) != 0 {
+        return true;
+    }
+    if it.name.starts_with("Fine ")
+        || it.name.starts_with("Enchanted ")
+        || it.name.starts_with("Runed ")
+        || it.name.starts_with("Mythic ")
+        || it.description.contains("(Gilded)")
+        || it.description.contains("(Silvered)")
+    {
+        return true;
+    }
+    // Any item with bonus stat modifiers beyond plain single-stat Armor/Weapon/Light is enhanced/magic.
+    let mut pos_mods = 0usize;
+    for &(mi, mv) in &it.mods {
+        if mi >= 0 && mv > 0 {
+            let s = mi as usize;
+            if s != V_ARMOR && s != V_WEAPON && s != V_LIGHT {
+                return true;
+            }
+            pos_mods += 1;
+        }
+    }
+    pos_mods >= 2
+}
+
+/// True if an item is valuable (quest, currency, potion/orb/key/scroll, or rare/enhanced gear)
+/// and therefore protected from `/selljunk` and included in `Valuables` auto-loot mode.
+pub fn is_valuable_item(it: &ItemInstance) -> bool {
+    if (it.flags & (IF_QUEST | IF_BEYONDMAXMOD | IF_BEYONDBOUNDS | IF_NODEPOT | IF_MONEY)) != 0 {
+        return true;
+    }
+    is_protected_driver(it.driver) || is_rare_or_enhanced_item(it)
+}
+
 /// Format an item look response matching `Astonia_3_Server/tool.c:look_item` so
 /// the client's silent FIFO hover tooltip parser (`gui/tooltip.rs`) parses it cleanly.
 pub fn format_item_look(
@@ -205,6 +308,9 @@ pub fn format_item_look(
     }
     let mut lines = Vec::new();
     lines.push(format!("\u{00B0}c5{}:", item.name));
+    if let Some(slot_label) = item_wear_slot_label(item.flags) {
+        lines.push(format!("Slot: {slot_label}"));
+    }
     if !item.description.is_empty() {
         lines.push(item.description.clone());
     }
@@ -317,13 +423,14 @@ mod tests {
             name: "Iron Armor".into(),
             description: "Sturdy chain mail.".into(),
             sprite: 10040,
-            flags: IF_TAKE | IF_QUEST,
+            flags: IF_TAKE | IF_QUEST | astonia_proto::IF_WNBODY,
             mods: [(V_ARMOR as i16, 80), (-(V_ARMORSKILL as i16), 5), (0, 0), (0, 0), (0, 0)],
             ..ItemInstance::default()
         };
         let base = default_class_skills(1, 1);
         let lines = format_item_look(&item, &base, false);
         assert_eq!(lines[0], "\u{00B0}c5Iron Armor:");
+        assert!(lines.iter().any(|l| l == "Slot: Armor"));
         assert!(lines.iter().any(|l| l == "Armor +4.00"));
         assert!(lines.iter().any(|l| l == "Armor Skill 5 (you have 1)"));
         assert!(lines.iter().any(|l| l.contains("quest item")));

@@ -69,6 +69,7 @@ pub struct FrameEncoder {
     zlib: Compress,
     pending: Vec<u8>,
     frame_splits: Vec<usize>,
+    zlib_scratch: Vec<u8>,
 }
 
 impl FrameEncoder {
@@ -76,7 +77,8 @@ impl FrameEncoder {
         Self {
             zlib: Compress::new(Compression::fast(), true),
             pending: Vec::with_capacity(16_384),
-            frame_splits: Vec::new(),
+            frame_splits: Vec::with_capacity(8),
+            zlib_scratch: Vec::with_capacity(16_384),
         }
     }
 
@@ -381,13 +383,13 @@ impl FrameEncoder {
     }
 
     /// Push 65-byte `SV_LOOKINV` player inspect packet (`1 + 16 + 12*4`).
-    pub fn push_lookinv(&mut self, sprite: u32, worn: &[u32; 12]) {
+    pub fn push_lookinv(&mut self, sprite: u32, c1: u16, c2: u16, c3: u16, worn: &[u32; 12]) {
         self.mark_cmd_boundary();
         self.pending.push(SV_LOOKINV);
         self.pending.extend_from_slice(&sprite.to_le_bytes());
-        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c1
-        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c2
-        self.pending.extend_from_slice(&0u32.to_le_bytes()); // c3
+        self.pending.extend_from_slice(&(c1 as u32).to_le_bytes());
+        self.pending.extend_from_slice(&(c2 as u32).to_le_bytes());
+        self.pending.extend_from_slice(&(c3 as u32).to_le_bytes());
         for spr in worn {
             self.pending.extend_from_slice(&spr.to_le_bytes());
         }
@@ -513,41 +515,48 @@ impl FrameEncoder {
         self.pending.push(shield);
     }
 
-    /// Encode one exact server tick frame. When quiet, emits the 1-byte empty-tick
-    /// heartbeat `[0x40]` matching `Astonia_3_Server/io.c:417` so the client's
-    /// `SYNC.queue` never starves.
-    pub fn encode_tick_bytes(&mut self) -> io::Result<Vec<u8>> {
+    /// Encode one exact server tick frame into `wire_out`, reusing all internal scratch buffers.
+    /// When quiet, emits the 1-byte empty-tick heartbeat `[0x40]` matching `Astonia_3_Server/io.c:417`
+    /// so the client's `SYNC.queue` never starves.
+    pub fn encode_tick_into(&mut self, wire_out: &mut Vec<u8>) -> io::Result<()> {
+        wire_out.clear();
         if self.pending.is_empty() {
-            return Ok(vec![0x40]);
+            wire_out.push(0x40);
+            return Ok(());
         }
-        self.encode_pending_bytes()
+        self.encode_pending_into(wire_out)
     }
 
-    /// Encode buffered commands strictly on command boundaries so client `prefetch` never splits a packet.
-    pub fn encode_pending_bytes(&mut self) -> io::Result<Vec<u8>> {
+    /// Encode buffered commands into `wire_out` strictly on command boundaries so client `prefetch`
+    /// never splits a packet, preserving buffer capacity across ticks.
+    pub fn encode_pending_into(&mut self, wire_out: &mut Vec<u8>) -> io::Result<()> {
+        wire_out.clear();
         if self.pending.is_empty() {
-            return Ok(Vec::new());
+            return Ok(());
         }
-        let data = std::mem::take(&mut self.pending);
-        let mut splits = std::mem::take(&mut self.frame_splits);
-        splits.push(data.len());
-        let mut wire_out = Vec::with_capacity(data.len() + 32);
+        let total_len = self.pending.len();
+        self.frame_splits.push(total_len);
+        wire_out.reserve(total_len + 32);
         let mut start = 0usize;
-        for end in splits {
+        for i in 0..self.frame_splits.len() {
+            let end = self.frame_splits[i];
             if end <= start {
                 continue;
             }
-            let chunk = &data[start..end];
+            let chunk = &self.pending[start..end];
             start = end;
             if chunk.len() <= 63 {
                 wire_out.push(0x40 | (chunk.len() as u8));
                 wire_out.extend_from_slice(chunk);
             } else {
-                let mut out = vec![0u8; chunk.len() + 256];
+                let needed = chunk.len() + 256;
+                if self.zlib_scratch.len() < needed {
+                    self.zlib_scratch.resize(needed, 0);
+                }
                 let before_out = self.zlib.total_out();
                 let status = self
                     .zlib
-                    .compress(chunk, &mut out, FlushCompress::Sync)
+                    .compress(chunk, &mut self.zlib_scratch[..needed], FlushCompress::Sync)
                     .map_err(io::Error::other)?;
                 let produced = (self.zlib.total_out() - before_out) as usize;
                 if matches!(status, Status::Ok | Status::BufError | Status::StreamEnd)
@@ -556,7 +565,7 @@ impl FrameEncoder {
                 {
                     let hdr = (0x8000u16 | produced as u16).to_be_bytes();
                     wire_out.extend_from_slice(&hdr);
-                    wire_out.extend_from_slice(&out[..produced]);
+                    wire_out.extend_from_slice(&self.zlib_scratch[..produced]);
                 } else {
                     let hdr = (chunk.len() as u16 & 0x3FFF).to_be_bytes();
                     wire_out.extend_from_slice(&hdr);
@@ -564,6 +573,24 @@ impl FrameEncoder {
                 }
             }
         }
+        self.pending.clear();
+        self.frame_splits.clear();
+        Ok(())
+    }
+
+    /// Encode one exact server tick frame (allocating helper kept for tests).
+    #[allow(dead_code)]
+    pub fn encode_tick_bytes(&mut self) -> io::Result<Vec<u8>> {
+        let mut wire_out = Vec::new();
+        self.encode_tick_into(&mut wire_out)?;
+        Ok(wire_out)
+    }
+
+    /// Encode buffered commands (allocating helper kept for tests).
+    #[allow(dead_code)]
+    pub fn encode_pending_bytes(&mut self) -> io::Result<Vec<u8>> {
+        let mut wire_out = Vec::new();
+        self.encode_pending_into(&mut wire_out)?;
         Ok(wire_out)
     }
 

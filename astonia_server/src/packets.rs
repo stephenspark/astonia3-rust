@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::commands::handle_command;
-use crate::db::{QuestState, SqliteStore, Store};
+use crate::db::{QuestState, SqliteStore};
 use crate::items::format_item_look;
 use crate::quests::{QuestCatalog, QuestOutcome};
 use crate::security::MAX_CMDS_PER_TICK;
@@ -403,7 +403,7 @@ pub(crate) fn consume_client_commands(
                                 sess.enc.push_text(&format!("\u{00B0}c3{e}"));
                             }
                             open_depot_window(&mut sess.enc, ch);
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                         }
                     }
                     OpenContainer::Merchant(mcn) => {
@@ -435,11 +435,12 @@ pub(crate) fn consume_client_commands(
                                             ch.eff_values[astonia_proto::V_BARTER],
                                             ch.prof[P_TRADER],
                                         );
+                                        let sold_name = item.name.clone();
                                         ch.gold = ch.gold.saturating_add(price);
+                                        sess.record_buyback(item, price);
                                         sess.enc.push_cprice(0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {}.",
-                                            item.name,
+                                            "\u{00B0}c2Sold {sold_name} for {}. (Use /buyback to undo.)",
                                             World::format_currency(price)
                                         ));
                                     }
@@ -514,7 +515,7 @@ pub(crate) fn consume_client_commands(
                                 Ok(m) => {
                                     sess.enc.push_text(&m);
                                     open_depot_window(&mut sess.enc, ch);
-                                    let _ = store.save_character(ch);
+                                    crate::db::save_character_async_or_sync(store, ch);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -555,12 +556,13 @@ pub(crate) fn consume_client_commands(
                                             ch.eff_values[astonia_proto::V_BARTER],
                                             ch.prof[P_TRADER],
                                         );
+                                        let sold_name = item.name.clone();
                                         ch.inventory[slot] = None;
                                         ch.gold = ch.gold.saturating_add(price);
+                                        sess.record_buyback(item, price);
                                         sess.enc.push_itemprice(slot as u8, 0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {}.",
-                                            item.name,
+                                            "\u{00B0}c2Sold {sold_name} for {}. (Use /buyback to undo.)",
                                             World::format_currency(price)
                                         ));
                                     }
@@ -829,12 +831,13 @@ pub(crate) fn consume_client_commands(
                 };
                 record_npc_kills(sess, store, quests, rates, &spell_kills);
                 emit_party_kill_share(sess, &spell_kills, rates, social);
-                if sess.auto_loot
+                if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF
                     && !spell_kills.is_empty()
                     && let (Some(ch), Some(world)) =
                         (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
                 {
-                    for m in world.auto_loot_nearby(ch, 8) {
+                    let mode = sess.auto_loot;
+                    for m in world.auto_loot_nearby_with_filter(ch, 8, mode) {
                         sess.enc.push_text(&m);
                     }
                 }
@@ -1045,7 +1048,7 @@ pub(crate) fn step_player_intent(
                             ch.rest_area = ch.area_id;
                             ch.rest_x = ch.x;
                             ch.rest_y = ch.y;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc
                                 .push_text("\u{00B0}c5Checkpoint bound to this blue rest square.");
                         }
@@ -1242,7 +1245,7 @@ pub(crate) fn step_player_intent(
                             ch.endurance = ch.max_endurance;
                             sess.enc.push_sound(SFX_BUFF, -150, 0);
                             sess.enc.push_text(&msg);
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             pending_shrine_refresh = true;
                         }
                         WorldUseOutcome::PentagramUpdated { msgs, floor_id, solved } => {
@@ -1255,7 +1258,7 @@ pub(crate) fn step_player_intent(
                                 sess.enc.push_text(&line);
                             }
                             if solved {
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                             }
                         }
                     }
@@ -1439,11 +1442,12 @@ pub(crate) fn step_player_intent(
     }
     record_npc_kills(sess, store, quests, rates, &pending_kills);
     emit_party_kill_share(sess, &pending_kills, rates, social);
-    if sess.auto_loot
+    if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF
         && !pending_kills.is_empty()
         && let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
     {
-        for m in world.auto_loot_nearby(ch, 3) {
+        let mode = sess.auto_loot;
+        for m in world.auto_loot_nearby_with_filter(ch, 3, mode) {
             sess.enc.push_text(&m);
         }
     }

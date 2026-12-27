@@ -147,20 +147,18 @@ impl World {
                     tick + ticks_from_legacy(10),
                 );
                 let dmg = 6 + ch.eff_values[V_FIREBALL] as i32;
-                let targets: Vec<usize> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, n)| {
-                        n.is_alive()
-                            && !n.is_friendly()
-                            && (n.x - ix).abs().max((n.y - iy).abs()) <= 2
-                            && self
-                                .map
-                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
-                    })
-                    .map(|(i, _)| i)
-                    .collect();
+                let mut targets = Vec::new();
+                self.for_each_npc_in_radius(ix, iy, 2, |i| {
+                    let n = &self.npcs[i];
+                    if n.is_alive()
+                        && !n.is_friendly()
+                        && self
+                            .map
+                            .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    {
+                        targets.push(i);
+                    }
+                });
                 let burn_dmg = (2 + ch.eff_values[V_FIREBALL] as i32 / 4).max(2);
                 let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
@@ -243,20 +241,18 @@ impl World {
                         msgs.push("You hurl a crackling Lightning Ball!".into());
                     }
                 } else {
-                    let targets: Vec<(usize, u16, i32, i32)> = self
-                        .npcs
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, n)| {
-                            n.is_alive()
-                                && !n.is_friendly()
-                                && (n.x - ix).abs().max((n.y - iy).abs()) <= 3
-                                && self.map.has_los(ix, iy, n.x, n.y, |bx, by| {
-                                    self.tile_blocks_sight(bx, by)
-                                })
-                        })
-                        .map(|(i, n)| (i, n.cn, n.x, n.y))
-                        .collect();
+                    let mut targets = Vec::new();
+                    self.for_each_npc_in_radius(ix, iy, 3, |i| {
+                        let n = &self.npcs[i];
+                        if n.is_alive()
+                            && !n.is_friendly()
+                            && self
+                                .map
+                                .has_los(ix, iy, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                        {
+                            targets.push((i, n.cn, n.x, n.y));
+                        }
+                    });
                     for (idx, ncn, nx, ny) in targets {
                         let (dmsgs, k) = self.damage_npc_magic_by(
                             idx,
@@ -312,20 +308,18 @@ impl World {
                     next_tick: tick + ticks_from_legacy(10),
                     expires_at_tick: flash_until,
                 });
-                let targets: Vec<(usize, u16, i32, i32)> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, n)| {
-                        n.is_alive()
-                            && !n.is_friendly()
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
-                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
-                                self.tile_blocks_sight(bx, by)
-                            })
-                    })
-                    .map(|(i, n)| (i, n.cn, n.x, n.y))
-                    .collect();
+                let mut targets = Vec::new();
+                self.for_each_npc_in_radius(ch.x, ch.y, 3, |i| {
+                    let n = &self.npcs[i];
+                    if n.is_alive()
+                        && !n.is_friendly()
+                        && self
+                            .map
+                            .has_los(ch.x, ch.y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    {
+                        targets.push((i, n.cn, n.x, n.y));
+                    }
+                });
                 for (idx, ncn, nx, ny) in targets {
                     let (dmsgs, k) = self.damage_npc_magic_by(
                         idx,
@@ -367,12 +361,13 @@ impl World {
                 let freeze_secs = (6 + ch.eff_values[V_DURATION].max(0) as u32 / 4).min(14);
                 let mut frozen_cns: Vec<(usize, u16, u32)> = Vec::new();
                 let mut resisted = 0usize;
-                for idx in 0..self.npcs.len() {
+                let nearby = self.collect_npcs_in_radius(ch.x, ch.y, 3);
+                for idx in nearby {
                     let (alive, friendly, nx, ny, imm, ncn) = {
                         let npc = &self.npcs[idx];
                         (npc.is_alive(), npc.is_friendly(), npc.x, npc.y, npc.immunity, npc.cn)
                     };
-                    if alive && !friendly && (nx - ch.x).abs().max((ny - ch.y).abs()) <= 3 {
+                    if alive && !friendly {
                         let los = self
                             .map
                             .has_los(ch.x, ch.y, nx, ny, |bx, by| self.tile_blocks_sight(bx, by));
@@ -426,12 +421,13 @@ impl World {
                 );
                 let mut stunned_cns: Vec<(u16, u32)> = Vec::new();
                 let mut resisted = 0usize;
-                for idx in 0..self.npcs.len() {
+                let nearby = self.collect_npcs_in_radius(ch.x, ch.y, 2);
+                for idx in nearby {
                     let (alive, friendly, nx, ny, imm, ncn) = {
                         let npc = &self.npcs[idx];
                         (npc.is_alive(), npc.is_friendly(), npc.x, npc.y, npc.immunity, npc.cn)
                     };
-                    if alive && !friendly && (nx - ch.x).abs().max((ny - ch.y).abs()) <= 2 {
+                    if alive && !friendly {
                         let los = self
                             .map
                             .has_los(ch.x, ch.y, nx, ny, |bx, by| self.tile_blocks_sight(bx, by));
@@ -487,20 +483,18 @@ impl World {
                     next_tick: tick + TICKS,
                     expires_at_tick: tick + 3 * TICKS,
                 });
-                let targets: Vec<(usize, u16)> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, n)| {
-                        n.is_alive()
-                            && !n.is_friendly()
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 4
-                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
-                                self.tile_blocks_sight(bx, by)
-                            })
-                    })
-                    .map(|(i, n)| (i, n.cn))
-                    .collect();
+                let mut targets = Vec::new();
+                self.for_each_npc_in_radius(ch.x, ch.y, 4, |i| {
+                    let n = &self.npcs[i];
+                    if n.is_alive()
+                        && !n.is_friendly()
+                        && self
+                            .map
+                            .has_los(ch.x, ch.y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    {
+                        targets.push((i, n.cn));
+                    }
+                });
                 let mut gained = 0i32;
                 for (idx, ncn) in targets {
                     self.spawn_char_effect(
@@ -547,20 +541,18 @@ impl World {
                     tick + ticks_from_legacy(14),
                 );
                 let dmg = 5 + ch.eff_values[V_FIREBALL] as i32;
-                let targets: Vec<usize> = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, n)| {
-                        n.is_alive()
-                            && !n.is_friendly()
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 2
-                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
-                                self.tile_blocks_sight(bx, by)
-                            })
-                    })
-                    .map(|(i, _)| i)
-                    .collect();
+                let mut targets = Vec::new();
+                self.for_each_npc_in_radius(ch.x, ch.y, 2, |i| {
+                    let n = &self.npcs[i];
+                    if n.is_alive()
+                        && !n.is_friendly()
+                        && self
+                            .map
+                            .has_los(ch.x, ch.y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    {
+                        targets.push(i);
+                    }
+                });
                 let burn_dmg = (2 + ch.eff_values[V_FIREBALL] as i32 / 4).max(2);
                 let burn_dur = (4 + ch.eff_values[V_DURATION].max(0) as u32 / 6).min(8) * TICKS;
                 for idx in targets {
@@ -618,21 +610,21 @@ impl World {
                 if let SpellFieldKind::MovingBall { end_x, end_y, power, .. } =
                     self.spell_fields[i].kind
                 {
-                    let targets: Vec<(usize, u16, i32, i32)> = self
-                        .npcs
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, n)| {
-                            n.is_alive()
-                                && !n.is_friendly()
-                                && (n.x - end_x).abs().max((n.y - end_y).abs()) <= 3
-                                && self.map.has_los(end_x, end_y, n.x, n.y, |tx, ty| {
-                                    self.tile_blocks_sight(tx, ty)
-                                })
-                        })
-                        .take(2)
-                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
-                        .collect();
+                    let mut targets = Vec::with_capacity(2);
+                    self.for_each_npc_in_radius(end_x, end_y, 3, |idx| {
+                        if targets.len() >= 2 {
+                            return;
+                        }
+                        let n = &self.npcs[idx];
+                        if n.is_alive()
+                            && !n.is_friendly()
+                            && self.map.has_los(end_x, end_y, n.x, n.y, |tx, ty| {
+                                self.tile_blocks_sight(tx, ty)
+                            })
+                        {
+                            targets.push((idx, n.cn, n.x, n.y));
+                        }
+                    });
                     if !targets.is_empty() {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
@@ -679,21 +671,21 @@ impl World {
                         i += 1;
                         continue;
                     }
-                    let targets: Vec<(usize, u16, i32, i32)> = self
-                        .npcs
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, n)| {
-                            n.is_alive()
-                                && !n.is_friendly()
-                                && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
-                                && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
-                                    self.tile_blocks_sight(bx, by)
-                                })
-                        })
-                        .take(2)
-                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
-                        .collect();
+                    let mut targets = Vec::with_capacity(2);
+                    self.for_each_npc_in_radius(ch.x, ch.y, 3, |idx| {
+                        if targets.len() >= 2 {
+                            return;
+                        }
+                        let n = &self.npcs[idx];
+                        if n.is_alive()
+                            && !n.is_friendly()
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |bx, by| {
+                                self.tile_blocks_sight(bx, by)
+                            })
+                        {
+                            targets.push((idx, n.cn, n.x, n.y));
+                        }
+                    });
                     if !targets.is_empty() {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
@@ -736,21 +728,21 @@ impl World {
                         .clamp(0.0, 1.0);
                     let bx = start_x + ((end_x - start_x) as f32 * frac).round() as i32;
                     let by = start_y + ((end_y - start_y) as f32 * frac).round() as i32;
-                    let targets: Vec<(usize, u16, i32, i32)> = self
-                        .npcs
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, n)| {
-                            n.is_alive()
-                                && !n.is_friendly()
-                                && (n.x - bx).abs().max((n.y - by).abs()) <= 3
-                                && self.map.has_los(bx, by, n.x, n.y, |tx, ty| {
-                                    self.tile_blocks_sight(tx, ty)
-                                })
-                        })
-                        .take(2)
-                        .map(|(idx, n)| (idx, n.cn, n.x, n.y))
-                        .collect();
+                    let mut targets = Vec::with_capacity(2);
+                    self.for_each_npc_in_radius(bx, by, 3, |idx| {
+                        if targets.len() >= 2 {
+                            return;
+                        }
+                        let n = &self.npcs[idx];
+                        if n.is_alive()
+                            && !n.is_friendly()
+                            && self
+                                .map
+                                .has_los(bx, by, n.x, n.y, |tx, ty| self.tile_blocks_sight(tx, ty))
+                        {
+                            targets.push((idx, n.cn, n.x, n.y));
+                        }
+                    });
                     if !targets.is_empty() {
                         sfx = Some(crate::wire::SFX_LIGHTNING);
                     }
@@ -791,20 +783,18 @@ impl World {
                         &[CEF_PULSE, tick as i32],
                         tick + ticks_from_legacy(16),
                     );
-                    let targets: Vec<(usize, u16)> = self
-                        .npcs
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, n)| {
-                            n.is_alive()
-                                && !n.is_friendly()
-                                && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 4
-                                && self.map.has_los(ch.x, ch.y, n.x, n.y, |tx, ty| {
-                                    self.tile_blocks_sight(tx, ty)
-                                })
-                        })
-                        .map(|(idx, n)| (idx, n.cn))
-                        .collect();
+                    let mut targets = Vec::new();
+                    self.for_each_npc_in_radius(ch.x, ch.y, 4, |idx| {
+                        let n = &self.npcs[idx];
+                        if n.is_alive()
+                            && !n.is_friendly()
+                            && self.map.has_los(ch.x, ch.y, n.x, n.y, |tx, ty| {
+                                self.tile_blocks_sight(tx, ty)
+                            })
+                        {
+                            targets.push((idx, n.cn));
+                        }
+                    });
                     let mut gained = 0i32;
                     for (idx, ncn) in targets {
                         self.spawn_char_effect(

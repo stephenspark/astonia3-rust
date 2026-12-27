@@ -3,7 +3,7 @@
 
 use std::io::{self, Read, Write};
 
-use chacha20poly1305::aead::{Aead, KeyInit};
+use chacha20poly1305::aead::{Aead, AeadInOut, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -135,8 +135,13 @@ pub struct EncryptedChannel {
 }
 
 impl EncryptedChannel {
-    /// Encrypt `plaintext` into a length-prefixed AEAD frame (`[u32_le len][ciphertext+tag]`).
-    pub fn encrypt_frame(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, &'static str> {
+    /// Encrypt `plaintext` in-place into `out` as a length-prefixed AEAD frame
+    /// (`[u32_le len][ciphertext+tag]`), reusing `out`'s allocation with zero extra copies.
+    pub fn encrypt_frame_into(
+        &mut self,
+        plaintext: &[u8],
+        out: &mut Vec<u8>,
+    ) -> Result<(), &'static str> {
         if plaintext.len() + AEAD_TAG_LEN > MAX_CIPHER_FRAME {
             return Err("plaintext exceeds max encrypted frame size");
         }
@@ -144,12 +149,24 @@ impl EncryptedChannel {
             return Err("tx nonce exhausted");
         }
         let nonce = make_nonce(&self.tx_iv, self.tx_nonce);
-        let ct = self.tx.encrypt(&nonce, plaintext).map_err(|_| "AEAD encryption failed")?;
+        let ct_len = plaintext.len() + AEAD_TAG_LEN;
+        out.clear();
+        out.reserve(4 + ct_len);
+        out.extend_from_slice(&(ct_len as u32).to_le_bytes());
+        out.extend_from_slice(plaintext);
+        let tag = self
+            .tx
+            .encrypt_inout_detached(&nonce, b"", (&mut out[4..]).into())
+            .map_err(|_| "AEAD encryption failed")?;
+        out.extend_from_slice(&tag);
         self.tx_nonce += 1;
+        Ok(())
+    }
 
-        let mut frame = Vec::with_capacity(4 + ct.len());
-        frame.extend_from_slice(&(ct.len() as u32).to_le_bytes());
-        frame.extend_from_slice(&ct);
+    /// Encrypt `plaintext` into a length-prefixed AEAD frame (`[u32_le len][ciphertext+tag]`).
+    pub fn encrypt_frame(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, &'static str> {
+        let mut frame = Vec::with_capacity(4 + plaintext.len() + AEAD_TAG_LEN);
+        self.encrypt_frame_into(plaintext, &mut frame)?;
         Ok(frame)
     }
 
@@ -291,5 +308,26 @@ mod tests {
         let c_hs = HandshakeState::generate().unwrap();
         assert!(c_hs.finish([0u8; 32], false).is_err());
         assert!(HandshakeState::parse_hello(&[0u8; HANDSHAKE_LEN]).is_err());
+    }
+
+    #[test]
+    fn encrypt_frame_into_reuses_buffer_and_roundtrips() {
+        let c_hs = HandshakeState::generate().unwrap();
+        let s_hs = HandshakeState::generate().unwrap();
+        let c_pub = HandshakeState::parse_hello(&c_hs.encode_hello()).unwrap();
+        let s_pub = HandshakeState::parse_hello(&s_hs.encode_hello()).unwrap();
+
+        let mut client = c_hs.finish(s_pub, false).unwrap();
+        let mut server = s_hs.finish(c_pub, true).unwrap();
+
+        let mut scratch = Vec::with_capacity(256);
+        let orig_cap = scratch.capacity();
+        for i in 0u8..8 {
+            let msg = [i; 32];
+            client.encrypt_frame_into(&msg, &mut scratch).unwrap();
+            assert_eq!(scratch.capacity(), orig_cap);
+            server.push_ciphertext(&scratch).unwrap();
+            assert_eq!(server.next_plaintext().unwrap().as_deref(), Some(msg.as_slice()));
+        }
     }
 }
