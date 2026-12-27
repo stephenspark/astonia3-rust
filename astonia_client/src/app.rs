@@ -450,6 +450,9 @@ impl ApplicationHandler for ClientApp {
                     enable_sound,
                 );
                 if let Some(shot_path) = self.login_shot.take() {
+                    if let Ok(mode) = std::env::var("MOAC_LOGIN_SHOT_MODE") {
+                        crate::hd_login_set_shot_mode(mode.trim());
+                    }
                     crate::hd_login_render_frame();
                     crate::hd_request_screenshot(&shot_path);
                     crate::hd_login_render_frame();

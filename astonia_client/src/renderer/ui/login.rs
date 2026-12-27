@@ -67,7 +67,9 @@ impl WgpuRenderer {
         load_ui_png!(ui_drawer_panel, "../../../../assets/ui/ui_drawer_panel.png");
         load_ui_png!(ui_globe_frame, "../../../../assets/ui/ui_globe_frame.png");
         load_ui_png!(ui_class_warrior, "../../../../assets/ui/ui_class_warrior.png");
+        load_ui_png!(ui_class_warrior_female, "../../../../assets/ui/ui_class_warrior_female.png");
         load_ui_png!(ui_class_mage, "../../../../assets/ui/ui_class_mage.png");
+        load_ui_png!(ui_class_mage_female, "../../../../assets/ui/ui_class_mage_female.png");
         load_ui_png!(ui_class_seyan, "../../../../assets/ui/ui_class_seyan.png");
         load_ui_png!(ui_warning_crest, "../../../../assets/ui/ui_warning_crest.png");
         load_ui_png!(ui_card_bezel, "../../../../assets/ui/ui_card_bezel.png");
@@ -848,21 +850,20 @@ impl WgpuRenderer {
             "Choose Class",
         );
 
+        let is_female = state.create_gender == CharGender::Female;
+        let (war_tex, war_ok) = if is_female && self.ui_class_warrior_female.is_some() {
+            (TexKey::UiClassWarriorFemale, true)
+        } else {
+            (TexKey::UiClassWarrior, self.ui_class_warrior.is_some())
+        };
+        let (mage_tex, mage_ok) = if is_female && self.ui_class_mage_female.is_some() {
+            (TexKey::UiClassMageFemale, true)
+        } else {
+            (TexKey::UiClassMage, self.ui_class_mage.is_some())
+        };
         let classes: [(Rect, &str, CharClass, TexKey, bool); 2] = [
-            (
-                lay.card_warrior,
-                "Warrior",
-                CharClass::Warrior,
-                TexKey::UiClassWarrior,
-                self.ui_class_warrior.is_some(),
-            ),
-            (
-                lay.card_mage,
-                "Mage",
-                CharClass::Mage,
-                TexKey::UiClassMage,
-                self.ui_class_mage.is_some(),
-            ),
+            (lay.card_warrior, "Warrior", CharClass::Warrior, war_tex, war_ok),
+            (lay.card_mage, "Mage", CharClass::Mage, mage_tex, mage_ok),
         ];
 
         for (r, label, kind, tex_key, has_tex) in classes {

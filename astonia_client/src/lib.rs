@@ -1331,6 +1331,25 @@ pub fn hd_login_sync_display(windowed: i32, widescreen: i32) {
     }
 }
 
+pub fn hd_login_set_shot_mode(mode: &str) {
+    if let Ok(mut st) = login_cell().lock() {
+        match mode {
+            "create" | "create-male" => {
+                st.mode = login::LoginMode::CreateCharacter;
+                st.create_gender = login::CharGender::Male;
+            }
+            "create-female" => {
+                st.mode = login::LoginMode::CreateCharacter;
+                st.create_gender = login::CharGender::Female;
+            }
+            "delete" => {
+                st.mode = login::LoginMode::DeleteCharacter;
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     let (log_w, log_h) = if let Ok(guard) = ren_cell().lock() {
         if let Some(r) = guard.as_ref() {

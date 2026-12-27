@@ -915,3 +915,20 @@ fn ttf_atlas_measures_cap_height_metrics_for_optical_centering() {
         );
     }
 }
+
+#[test]
+fn embedded_female_class_portraits_decode_as_384x512_rgba() {
+    let portraits: &[(&str, &[u8])] = &[
+        (
+            "ui_class_warrior_female",
+            include_bytes!("../../../assets/ui/ui_class_warrior_female.png"),
+        ),
+        ("ui_class_mage_female", include_bytes!("../../../assets/ui/ui_class_mage_female.png")),
+    ];
+    for (name, bytes) in portraits {
+        let (w, h, rgba) = WgpuRenderer::decode_embedded_png(bytes)
+            .unwrap_or_else(|| panic!("failed to decode {name}.png"));
+        assert_eq!((w, h), (384, 512), "{name}.png should match 384x512 class card dimensions");
+        assert_eq!(rgba.len(), (w * h * 4) as usize);
+    }
+}
