@@ -516,14 +516,13 @@ impl CharSheetCache {
         if let Some(entry) = self.uploaded.get(&key) {
             return *entry;
         }
-        if !self.pending.contains(&key) {
-            if let Some(tx) = self.req_tx.as_ref() {
+        if !self.pending.contains(&key)
+            && let Some(tx) = self.req_tx.as_ref() {
                 let path = format!("assets/gfx_hd/chars/{archetype}/{file}");
                 if tx.send((key.clone(), path)).is_ok() {
                     self.pending.insert(key);
                 }
             }
-        }
         None
     }
 }

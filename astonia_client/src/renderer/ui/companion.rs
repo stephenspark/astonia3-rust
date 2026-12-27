@@ -256,11 +256,10 @@ impl WgpuRenderer {
         if Self::point_in_rect(lx, ly, r.frame) {
             return true;
         }
-        if let Some(pop) = r.popover {
-            if Self::point_in_rect(lx, ly, pop) {
+        if let Some(pop) = r.popover
+            && Self::point_in_rect(lx, ly, pop) {
                 return true;
             }
-        }
         false
     }
 

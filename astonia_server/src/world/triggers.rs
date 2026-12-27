@@ -301,8 +301,8 @@ impl World {
         let mut closed_doors = Vec::new();
         let npc_pos = &self.npc_pos;
         for (&(ix, iy), wi) in &mut self.items {
-            if let Some(close_at) = wi.auto_close_at_tick {
-                if tick >= close_at && wi.is_door_open {
+            if let Some(close_at) = wi.auto_close_at_tick
+                && tick >= close_at && wi.is_door_open {
                     let occupied = players.iter().any(|&(_, px, py)| px == ix && py == iy)
                         || npc_pos.contains_key(&(ix, iy));
                     if occupied {
@@ -316,14 +316,12 @@ impl World {
                         changed = true;
                     }
                 }
-            }
-            if let Some(respawn_at) = wi.respawn_at_tick {
-                if tick >= respawn_at {
+            if let Some(respawn_at) = wi.respawn_at_tick
+                && tick >= respawn_at {
                     wi.item.sprite = wi.closed_sprite;
                     wi.respawn_at_tick = None;
                     changed = true;
                 }
-            }
         }
         if changed {
             self.mark_items_dirty();

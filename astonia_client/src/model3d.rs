@@ -287,13 +287,12 @@ pub fn load_glb_bytes(archetype: i32, bytes: &[u8]) -> Result<Model3DAsset, Stri
         if let gltf::image::Source::View { view, .. } = img.source() {
             let start = view.offset();
             let end = start + view.length();
-            if end <= blob.len() {
-                if let Some(decoded) = decode_png_bytes(&blob[start..end]) {
+            if end <= blob.len()
+                && let Some(decoded) = decode_png_bytes(&blob[start..end]) {
                     let idx = textures.len();
                     textures.push(decoded);
                     image_to_tex.insert(img.index(), idx);
                 }
-            }
         }
     }
 
@@ -584,11 +583,10 @@ fn build_topo_order(nodes: &[SkeletonNode]) -> Vec<usize> {
             return;
         }
         visited[i] = true;
-        if let Some(p) = nodes[i].parent {
-            if p < nodes.len() {
+        if let Some(p) = nodes[i].parent
+            && p < nodes.len() {
                 visit(p, nodes, visited, order);
             }
-        }
         order.push(i);
     }
     for i in 0..nodes.len() {
@@ -840,9 +838,9 @@ impl Model3DAsset {
                     }
                 }
             }
-            if let Some((clip_b, time_b, prev_weight)) = blend_prev {
-                if prev_weight > 0.001 {
-                    if let Some(cb) = self.clips.get(clip_b) {
+            if let Some((clip_b, time_b, prev_weight)) = blend_prev
+                && prev_weight > 0.001
+                    && let Some(cb) = self.clips.get(clip_b) {
                         let mut prev_locals = [NodeTrs::default(); MAX_JOINTS_PER_CHAR];
                         for (i, node) in self.nodes.iter().enumerate() {
                             prev_locals[i] = node.rest;
@@ -868,8 +866,6 @@ impl Model3DAsset {
                             locals[i].s = lerp3(locals[i].s, prev_locals[i].s, w);
                         }
                     }
-                }
-            }
             let mut globals = [MAT4_IDENTITY; MAX_JOINTS_PER_CHAR];
             for &ni in &self.topo_order {
                 let local = trs_to_mat4(locals[ni]);
@@ -1105,11 +1101,10 @@ impl Model3DAsyncLoader {
             return;
         }
         self.ensure_worker();
-        if let Some(tx) = self.req_tx.as_ref() {
-            if tx.send((nr, path)).is_ok() {
+        if let Some(tx) = self.req_tx.as_ref()
+            && tx.send((nr, path)).is_ok() {
                 self.pending.insert(nr);
             }
-        }
     }
 
     pub fn drain_ready<F>(&mut self, mut on_ready: F)

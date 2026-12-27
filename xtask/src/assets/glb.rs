@@ -444,8 +444,8 @@ pub fn write_glb(
         if mat.alpha < 0.999 {
             m_obj["alphaMode"] = json!("BLEND");
         }
-        if let Some(ec) = mat.emission_color {
-            if mat.emission_strength > 0.0 {
+        if let Some(ec) = mat.emission_color
+            && mat.emission_strength > 0.0 {
                 m_obj["emissiveFactor"] = json!(ec);
                 if (mat.emission_strength - 1.0).abs() > 1e-3 {
                     used_emissive_strength = true;
@@ -456,7 +456,6 @@ pub fn write_glb(
                     });
                 }
             }
-        }
         gltf_materials.push(m_obj);
     }
 

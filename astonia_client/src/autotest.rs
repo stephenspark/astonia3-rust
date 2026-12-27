@@ -772,14 +772,13 @@ pub(crate) fn build_state_json() -> String {
 }
 
 fn poll_control_channel(st: &mut AutoTestState) {
-    if let Some(ref listener) = st.listener {
-        if let Ok((stream, _addr)) = listener.accept() {
+    if let Some(ref listener) = st.listener
+        && let Ok((stream, _addr)) = listener.accept() {
             let _ = stream.set_nonblocking(true);
             let _ = stream.set_nodelay(true);
             st.client = Some(stream);
             st.rx_buf.clear();
         }
-    }
 
     let mut lines = Vec::new();
     let mut disconnected = false;

@@ -104,11 +104,10 @@ impl World {
         if self.map.is_blocked(tx, ty) {
             return false;
         }
-        if let Some(wi) = self.items.get(&(tx, ty)) {
-            if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+        if let Some(wi) = self.items.get(&(tx, ty))
+            && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
                 return false;
             }
-        }
         !self.npc_pos.contains_key(&(tx, ty)) && !player_positions.contains(&(tx, ty))
     }
 

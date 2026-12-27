@@ -420,14 +420,12 @@ impl QuestCatalog {
         // 3. Unstarted quest gated by level/flag, or completed farewell.
         if let Some(locked) =
             npc_quests.iter().find(|q| progress_lookup(&q.id).0 == QuestState::NotStarted)
-        {
-            if player_level < locked.requires_level {
+            && player_level < locked.requires_level {
                 return Some(format!(
                     "Return when you reach level {} if you seek further work ({}).",
                     locked.requires_level, locked.title
                 ));
             }
-        }
         if let Some(done) = npc_quests.iter().rev().find(|q| !q.already_done_text.is_empty()) {
             return Some(done.already_done_text.clone());
         }

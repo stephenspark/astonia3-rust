@@ -403,8 +403,8 @@ impl World {
     ) -> i32 {
         // Deduplicate persistent char-attached buffs/debuffs by `(ef_type, target_cn)` so
         // repeated hits or recasts never exhaust the zone's `MAXEF` (64) active-effect cap.
-        if let Some(&target_cn) = payload.first() {
-            if matches!(
+        if let Some(&target_cn) = payload.first()
+            && matches!(
                 ef_type,
                 CEF_BLESS
                     | astonia_proto::CEF_POTION
@@ -417,7 +417,6 @@ impl World {
                     !(e.tile.is_none() && e.words[1] == ef_type && e.words[2] == target_cn)
                 });
             }
-        }
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
@@ -478,11 +477,10 @@ impl World {
         tick: u32,
     ) {
         let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
-        if let Some(prev_dest) = self.npcs[idx].walk_dest.take() {
-            if prev_dest != (nx, ny) {
+        if let Some(prev_dest) = self.npcs[idx].walk_dest.take()
+            && prev_dest != (nx, ny) {
                 self.npc_pos.remove(&prev_dest);
             }
-        }
         self.npcs[idx].dir = dir_from_delta(tx - nx, ty - ny);
         self.npcs[idx].action = AC_WALK;
         self.npcs[idx].duration = dur_ticks.clamp(1, 255) as u8;
@@ -497,11 +495,10 @@ impl World {
 
     /// Release any reserved walk destination tile if an NPC dies or aborts mid-step.
     pub(crate) fn clear_npc_walk_dest(&mut self, idx: usize) {
-        if let Some(dest) = self.npcs[idx].walk_dest.take() {
-            if dest != (self.npcs[idx].x, self.npcs[idx].y) {
+        if let Some(dest) = self.npcs[idx].walk_dest.take()
+            && dest != (self.npcs[idx].x, self.npcs[idx].y) {
                 self.npc_pos.remove(&dest);
             }
-        }
     }
 
     /// Clear active char-attached debuff effects (`CEF_BURN`, `CEF_CURSE`, `CEF_FREEZE`) on `cn`.
@@ -799,11 +796,10 @@ impl World {
         if self.map.is_blocked(x, y) {
             return true;
         }
-        if let Some(wi) = self.items.get(&(x, y)) {
-            if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+        if let Some(wi) = self.items.get(&(x, y))
+            && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
                 return true;
             }
-        }
         if let Some(&idx) = self.npc_pos.get(&(x, y)) {
             let npc = &self.npcs[idx];
             if npc.is_alive() && ignore_cn != Some(npc.cn) {
@@ -842,11 +838,10 @@ impl World {
             if occupied.contains(&(x, y)) {
                 return false;
             }
-            if let Some(wi) = self.items.get(&(x, y)) {
-                if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+            if let Some(wi) = self.items.get(&(x, y))
+                && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
                     return false;
                 }
-            }
             true
         };
         let cx = tx.clamp(1, 254);

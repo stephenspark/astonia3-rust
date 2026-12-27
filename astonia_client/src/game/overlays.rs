@@ -418,8 +418,8 @@ pub fn display_game_act() {
         _ => (-1, None),
     };
 
-    if acttyp != -1 {
-        if let Some(s) = actstr {
+    if acttyp != -1
+        && let Some(s) = actstr {
             let mn = mapmn(
                 ps.actx - ps.originx + (MAPDX as i32) / 2,
                 ps.acty - ps.originy + (MAPDY as i32) / 2,
@@ -453,7 +453,6 @@ pub fn display_game_act() {
                 );
             }
         }
-    }
 }
 
 pub fn display_game() {

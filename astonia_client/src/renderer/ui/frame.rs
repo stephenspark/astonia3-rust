@@ -25,12 +25,11 @@ impl WgpuRenderer {
         self.render_popups_and_overlay();
         // Promote held cursor item batches strictly to the very top of the UI pass so
         // shift-clicked items never tuck behind HUD drawers, globes, or modals.
-        if let Some((s, e)) = self.citem_batch_range.take() {
-            if s >= self.world_batch_end && s < e && e <= self.batches.len() {
+        if let Some((s, e)) = self.citem_batch_range.take()
+            && s >= self.world_batch_end && s < e && e <= self.batches.len() {
                 let tail: Vec<DrawBatch> = self.batches.drain(s..e).collect();
                 self.batches.extend(tail);
             }
-        }
         self.submit_frame();
     }
 
@@ -1036,11 +1035,10 @@ impl WgpuRenderer {
                 }
                 drop(data);
                 staging.unmap();
-                if let Some(parent) = std::path::Path::new(&shot_path).parent() {
-                    if !parent.as_os_str().is_empty() {
+                if let Some(parent) = std::path::Path::new(&shot_path).parent()
+                    && !parent.as_os_str().is_empty() {
                         let _ = std::fs::create_dir_all(parent);
                     }
-                }
                 if let Ok(file) = std::fs::File::create(&shot_path) {
                     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
                     encoder.set_color(png::ColorType::Rgba);

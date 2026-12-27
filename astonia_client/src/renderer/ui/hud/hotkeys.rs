@@ -5,11 +5,10 @@ use super::*;
 impl WgpuRenderer {
     pub fn set_spell_bar(&mut self, slots: Vec<SpellBarSlot>) {
         self.spell_bar = slots;
-        if let Some(op) = self.armed_spell {
-            if !self.spell_bar.iter().any(|s| s.opcode == op && s.can_afford) {
+        if let Some(op) = self.armed_spell
+            && !self.spell_bar.iter().any(|s| s.opcode == op && s.can_afford) {
                 self.armed_spell = None;
             }
-        }
     }
 
     pub fn poll_spell_cast(&mut self) -> Option<(u8, bool)> {
@@ -934,8 +933,8 @@ impl WgpuRenderer {
             }
             let bucket = (sid / 1000) * 1000;
             let path = format!("assets/gfx_hd/{bucket:08}/{sid:08}.png");
-            if let Ok(bytes) = std::fs::read(&path) {
-                if let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes) {
+            if let Ok(bytes) = std::fs::read(&path)
+                && let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes) {
                     let tex = Self::upload_rgba_tex(
                         &self.device,
                         &self.queue,
@@ -948,7 +947,6 @@ impl WgpuRenderer {
                     );
                     self.fkey_tex[i].1 = Some(tex);
                 }
-            }
         }
     }
 }

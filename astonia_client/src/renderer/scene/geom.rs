@@ -134,8 +134,8 @@ impl WgpuRenderer {
             QuadVertex { pos: [x0, y1], uv: [u0, v1], color, params },
         ]);
 
-        if let Some(last) = self.batches.last_mut() {
-            if last.tex_key == tex_key
+        if let Some(last) = self.batches.last_mut()
+            && last.tex_key == tex_key
                 && last.blend == blend
                 && last.scissor == scissor
                 && last.start_vert + last.vert_count == start
@@ -143,7 +143,6 @@ impl WgpuRenderer {
                 last.vert_count += 6;
                 return;
             }
-        }
         self.batches.push(DrawBatch { tex_key, blend, scissor, start_vert: start, vert_count: 6 });
     }
 
@@ -912,8 +911,8 @@ impl WgpuRenderer {
             QuadVertex { pos: p3, uv: [1.0, 0.0], color: col, params },
         ]);
 
-        if let Some(last) = self.batches.last_mut() {
-            if last.tex_key == TexKey::White
+        if let Some(last) = self.batches.last_mut()
+            && last.tex_key == TexKey::White
                 && last.blend == BlendKind::Alpha
                 && last.scissor == sc
                 && last.start_vert + last.vert_count == start
@@ -921,7 +920,6 @@ impl WgpuRenderer {
                 last.vert_count += 6;
                 return;
             }
-        }
         self.batches.push(DrawBatch {
             tex_key: TexKey::White,
             blend: BlendKind::Alpha,

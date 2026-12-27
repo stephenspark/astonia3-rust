@@ -609,13 +609,12 @@ fn main() {
                         }
                         // Avoid spawning directly on top of another online player in the same zone.
                         let occ = active_positions.entry(ch.area_id).or_default();
-                        if occ.contains(&(ch.x, ch.y)) {
-                            if let Some(world) = zones.zone(ch.area_id) {
+                        if occ.contains(&(ch.x, ch.y))
+                            && let Some(world) = zones.zone(ch.area_id) {
                                 let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
                                 ch.x = fx;
                                 ch.y = fy;
                             }
-                        }
                         occ.push((ch.x, ch.y));
                         sess.auto_loot = ch.auto_loot;
                         if ch.companion_kind > 0 {
@@ -701,15 +700,14 @@ fn main() {
                 if !comp_kills.is_empty() {
                     record_npc_kills(sess, &store, &quests, &rates, &comp_kills);
                     emit_party_kill_share(sess, &comp_kills, &rates, &mut social);
-                    if sess.auto_loot {
-                        if let (Some(ch), Some(world)) =
+                    if sess.auto_loot
+                        && let (Some(ch), Some(world)) =
                             (sess.char_rec.as_mut(), zones.zone_mut(area_id))
                         {
                             for m in world.auto_loot_nearby(ch, 8) {
                                 sess.enc.push_text(&m);
                             }
                         }
-                    }
                 }
             }
 
@@ -731,13 +729,12 @@ fn main() {
                 }
                 if let Some(ch) = sess.char_rec.as_mut() {
                     let occ = seen_by_zone.entry(ch.area_id).or_default();
-                    if occ.contains(&(ch.x, ch.y)) {
-                        if let Some(world) = zones.zone(ch.area_id) {
+                    if occ.contains(&(ch.x, ch.y))
+                        && let Some(world) = zones.zone(ch.area_id) {
                             let (nx, ny) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
                             ch.x = nx;
                             ch.y = ny;
                         }
-                    }
                     occ.push((ch.x, ch.y));
                 }
             }
@@ -817,8 +814,8 @@ fn main() {
                 SocialEvent::GivePlayer { from_cn, target_cn } => {
                     let from_idx = sessions.iter().position(|s| s.cn == from_cn);
                     let to_idx = sessions.iter().position(|s| s.cn == target_cn);
-                    if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
-                        if fi != ti {
+                    if let (Some(fi), Some(ti)) = (from_idx, to_idx)
+                        && fi != ti {
                             let in_range = match (
                                 sessions[fi].char_rec.as_ref(),
                                 sessions[ti].char_rec.as_ref(),
@@ -887,7 +884,6 @@ fn main() {
                                 }
                             }
                         }
-                    }
                 }
                 SocialEvent::HealPlayer { caster_cn, target_cn, heal_power } => {
                     let ci = sessions.iter().position(|s| s.cn == caster_cn);
@@ -1363,8 +1359,8 @@ fn main() {
                 SocialEvent::DuelStrike { attacker_cn, target_cn, raw_dmg } => {
                     let ai = sessions.iter().position(|s| s.cn == attacker_cn);
                     let ti = sessions.iter().position(|s| s.cn == target_cn);
-                    if let (Some(ai), Some(ti)) = (ai, ti) {
-                        if sessions[ai].duel_opponent == Some(target_cn)
+                    if let (Some(ai), Some(ti)) = (ai, ti)
+                        && sessions[ai].duel_opponent == Some(target_cn)
                             && sessions[ti].duel_opponent == Some(attacker_cn)
                         {
                             let in_melee_range = match (
@@ -1438,7 +1434,6 @@ fn main() {
                                 ));
                             }
                         }
-                    }
                 }
                 SocialEvent::ClanKicked { char_id } => {
                     for sess in sessions.iter_mut() {
@@ -1521,12 +1516,11 @@ fn main() {
         let mut pending_respawns: Vec<(u16, u32)> = Vec::new();
         for zid in &loaded_ids {
             if !occupied_zones.contains(zid) {
-                if tick.is_multiple_of(TICKS * 10) {
-                    if let Some(world) = zones.zone_mut(*zid) {
+                if tick.is_multiple_of(TICKS * 10)
+                    && let Some(world) = zones.zone_mut(*zid) {
                         world.tick_effects(tick);
                         world.tick_world_items(tick);
                     }
-                }
                 continue;
             }
             if let Some(world) = zones.zone_mut(*zid) {
@@ -1534,19 +1528,18 @@ fn main() {
                 let plist = players_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let mut door_occ: Vec<(u16, i32, i32)> = plist.to_vec();
                 for s in &sessions {
-                    if let Some(comp) = s.companion.as_ref() {
-                        if comp.is_alive() && comp.area_id == *zid {
+                    if let Some(comp) = s.companion.as_ref()
+                        && comp.is_alive() && comp.area_id == *zid {
                             door_occ.push((comp.cn, comp.x, comp.y));
                         }
-                    }
                 }
                 let closed_doors = world.tick_world_items_with_occupied(tick, &door_occ);
                 let plist_stealth =
                     players_stealth_by_zone.get(zid).map(Vec::as_slice).unwrap_or(&[]);
                 let mut npc_targets: Vec<(u16, i32, i32, i32)> = plist_stealth.to_vec();
                 for s in &sessions {
-                    if let Some(comp) = s.companion.as_ref() {
-                        if comp.is_alive()
+                    if let Some(comp) = s.companion.as_ref()
+                        && comp.is_alive()
                             && comp.area_id == *zid
                             && comp.stance != astonia_proto::COMP_STANCE_PASSIVE
                             && matches!(
@@ -1556,43 +1549,37 @@ fn main() {
                         {
                             npc_targets.push((comp.cn, comp.x, comp.y, 0));
                         }
-                    }
                 }
                 let npc_attacks = world.tick_npcs_with_stealth(tick, &npc_targets);
                 let aggro_sfx = world.take_aggro_sounds();
                 let npc_speech = world.tick_npc_ambient(tick, plist, &quests);
                 for (dx, dy) in closed_doors {
                     for sess in sessions.iter_mut() {
-                        if let Some(ch) = sess.char_rec.as_ref() {
-                            if ch.area_id == *zid {
-                                if let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, dx, dy) {
+                        if let Some(ch) = sess.char_rec.as_ref()
+                            && ch.area_id == *zid
+                                && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, dx, dy) {
                                     sess.enc.push_sound(crate::wire::SFX_DOOR_CLOSE, vol, pan);
                                 }
-                            }
-                        }
                     }
                 }
                 for (ax, ay) in aggro_sfx {
                     for sess in sessions.iter_mut() {
-                        if let Some(ch) = sess.char_rec.as_ref() {
-                            if ch.area_id == *zid {
-                                if let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, ax, ay) {
+                        if let Some(ch) = sess.char_rec.as_ref()
+                            && ch.area_id == *zid
+                                && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, ax, ay) {
                                     sess.enc.push_sound(SFX_AGGRO, (vol - 180).max(-3200), pan);
                                 }
-                            }
-                        }
                     }
                 }
                 for sp in npc_speech {
                     let line = format!("\u{00B0}c5{} says: \u{00B0}c0\"{}\"", sp.npc_name, sp.text);
                     for sess in sessions.iter_mut() {
-                        if let Some(ch) = sess.char_rec.as_ref() {
-                            if ch.area_id == *zid
+                        if let Some(ch) = sess.char_rec.as_ref()
+                            && ch.area_id == *zid
                                 && (ch.x - sp.x).abs().max((ch.y - sp.y).abs()) <= 10
                             {
                                 sess.enc.push_text(&line);
                             }
-                        }
                     }
                 }
                 for ev in npc_attacks {
@@ -1601,8 +1588,8 @@ fn main() {
                             s.companion
                                 .as_ref()
                                 .is_some_and(|c| c.cn == ev.player_cn && c.is_alive())
-                        }) {
-                            if let Some(comp) = sess.companion.as_mut() {
+                        })
+                            && let Some(comp) = sess.companion.as_mut() {
                                 let mut rem = (ev.dmg * 3 / 4).max(1);
                                 if comp.shield > 0 {
                                     let absorbed = rem.min(comp.shield);
@@ -1621,11 +1608,10 @@ fn main() {
                                     ));
                                 }
                             }
-                        }
                         continue;
                     }
-                    if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn) {
-                        if let Some(ch) = sess.char_rec.as_mut() {
+                    if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn)
+                        && let Some(ch) = sess.char_rec.as_mut() {
                             // Classic auto-retaliate in melee: when idle and attacked at melee
                             // range (even on a parry), automatically strike back without
                             // overriding active movement or explicit target selection.
@@ -1702,7 +1688,6 @@ fn main() {
                                 pending_respawns.push((sess.cn, death_sid));
                             }
                         }
-                    }
                 }
                 // Tick player Poison & Burn DoTs.
                 for sess in sessions.iter_mut() {
@@ -1861,8 +1846,8 @@ fn main() {
                     }
                     let trap_hits = world.tick_balltraps(tick, plist);
                     for (player_cn, dmg) in trap_hits {
-                        if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn) {
-                            if let Some(ch) = sess.char_rec.as_mut() {
+                        if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn)
+                            && let Some(ch) = sess.char_rec.as_mut() {
                                 if ch.hp <= 0 {
                                     continue;
                                 }
@@ -1890,7 +1875,6 @@ fn main() {
                                     pending_respawns.push((sess.cn, death_sid));
                                 }
                             }
-                        }
                     }
                 }
             }
@@ -1901,11 +1885,10 @@ fn main() {
                 continue;
             }
             let opp_cn = sessions.iter().find(|s| s.cn == pcn).and_then(|s| s.duel_opponent);
-            if let Some(ocn) = opp_cn {
-                if let Some(o) = sessions.iter_mut().find(|s| s.cn == ocn) {
+            if let Some(ocn) = opp_cn
+                && let Some(o) = sessions.iter_mut().find(|s| s.cn == ocn) {
                     o.duel_opponent = None;
                 }
-            }
             if let Some(sess) = sessions.iter_mut().find(|s| s.cn == pcn) {
                 respawn_player_at_rest(sess, &mut zones, &store, death_sid);
             }
@@ -1949,8 +1932,8 @@ fn main() {
                     lhand_equip,
                 });
             }
-            if let Some(comp) = s.companion.as_ref() {
-                if comp.is_alive() {
+            if let Some(comp) = s.companion.as_ref()
+                && comp.is_alive() {
                     let (rhand_equip, lhand_equip) = match comp.kind {
                         astonia_proto::COMP_TYPE_MAGE => {
                             (astonia_proto::EQUIP_STAFF, astonia_proto::EQUIP_ORB)
@@ -1980,7 +1963,6 @@ fn main() {
                         lhand_equip,
                     });
                 }
-            }
         }
         for zid in &occupied_zones {
             if let Some(world) = zones.zone(*zid) {

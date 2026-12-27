@@ -809,8 +809,8 @@ impl WgpuRenderer {
 
             // Optional 11x11 painted spell emblem inline for magic/shout skills
             let mut label_x = text_x;
-            if let Some(icon_idx) = skill_spell_icon_idx(row.skill_id) {
-                if self.spell_icons.get(icon_idx).and_then(|o| o.as_ref()).is_some() {
+            if let Some(icon_idx) = skill_spell_icon_idx(row.skill_id)
+                && self.spell_icons.get(icon_idx).and_then(|o| o.as_ref()).is_some() {
                     let isz = 11.0f32;
                     let iy = cy + 0.5;
                     self.draw_ui_box(
@@ -836,7 +836,6 @@ impl WgpuRenderer {
                     );
                     label_x += isz + 4.0;
                 }
-            }
 
             // Medieval serif skill label
             let name_col = if row.is_selected || hov {
