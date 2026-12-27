@@ -15,12 +15,12 @@ path = "src/main.rs"
 
 [dependencies]
 astonia_proto = { path = "../astonia_proto" }
-wgpu = "24.0"
-pollster = "0.4"
-bytemuck = { version = "1.21", features = ["derive"] }
-flate2 = "1.0"
-png = "0.17"
-cpal = "0.15"
+wgpu = "31.0"
+pollster = "1.0"
+bytemuck = { version = "1.25", features = ["derive"] }
+flate2 = "1.2"
+png = "0.18"
+cpal = "0.18"
 hound = "3.5"
 fontdue = "0.9"
 gltf = { version = "1.4", default-features = false, features = [

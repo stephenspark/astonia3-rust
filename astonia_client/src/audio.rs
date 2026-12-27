@@ -1215,7 +1215,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
 
     let sample_format = default_cfg.sample_format();
     let cfg: StreamConfig = default_cfg.into();
-    let mix_freq = cfg.sample_rate.0.max(8000);
+    let mix_freq = cfg.sample_rate.max(8000);
     let channels = cfg.channels.max(1) as usize;
 
     let mut initial_mixer = MixerState::new(mix_freq, channels);
@@ -1228,7 +1228,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
 
     let stream = match sample_format {
         SampleFormat::F32 => device.build_output_stream(
-            &cfg,
+            cfg,
             move |data: &mut [f32], _| {
                 if let Ok(mut m) = mixer_cb.lock() {
                     m.mix_into_f32(data);
@@ -1240,7 +1240,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
             None,
         ),
         SampleFormat::I16 => device.build_output_stream(
-            &cfg,
+            cfg,
             move |data: &mut [i16], _| {
                 let mut tmp = vec![0.0f32; data.len()];
                 if let Ok(mut m) = mixer_cb.lock() {
@@ -1254,7 +1254,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
             None,
         ),
         SampleFormat::U16 => device.build_output_stream(
-            &cfg,
+            cfg,
             move |data: &mut [u16], _| {
                 let mut tmp = vec![0.0f32; data.len()];
                 if let Ok(mut m) = mixer_cb.lock() {
