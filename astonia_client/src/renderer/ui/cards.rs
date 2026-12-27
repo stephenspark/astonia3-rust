@@ -418,7 +418,9 @@ impl WgpuRenderer {
         match &card {
             InfoCard::Bank(b) => {
                 let half = (iw - 8.0) * 0.5;
-                self.draw_ui_box(
+                let lbl_ty = self.text_vcenter_y(3, py + 61.0);
+                let val_ty = self.text_vcenter_y(2, py + 79.0);
+                self.draw_ornate_frame(
                     [ix, py + 48.0, half, 46.0],
                     [0.032, 0.030, 0.028, 0.94],
                     [0.64, 0.52, 0.30, 0.80],
@@ -427,7 +429,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     3,
                     ix + half * 0.5,
-                    py + 55.0,
+                    lbl_ty,
                     lbl_col,
                     sc,
                     "VAULT BALANCE",
@@ -435,14 +437,14 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     2,
                     ix + half * 0.5,
-                    py + 69.0,
+                    val_ty,
                     gold_col,
                     sc,
                     &format_gold_coins(b.bank_gold),
                 );
 
                 let rx = ix + half + 8.0;
-                self.draw_ui_box(
+                self.draw_ornate_frame(
                     [rx, py + 48.0, half, 46.0],
                     [0.032, 0.030, 0.028, 0.94],
                     [0.46, 0.40, 0.32, 0.72],
@@ -451,7 +453,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     3,
                     rx + half * 0.5,
-                    py + 55.0,
+                    lbl_ty,
                     lbl_col,
                     sc,
                     "CARRYING",
@@ -459,7 +461,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     2,
                     rx + half * 0.5,
-                    py + 69.0,
+                    val_ty,
                     val_col,
                     sc,
                     &format_gold_coins(b.carried_gold),

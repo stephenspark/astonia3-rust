@@ -653,12 +653,15 @@ impl WgpuRenderer {
             if lbl.kind == 5 {
                 self.draw_hud_fill(x + 3.0, y + 0.5, w - 6.0, 1.2, accent, sc);
             }
-            self.draw_overlay_text(font_idx, x + 8.0, y + 3.0, name_col, sc, base_name);
+            let lbl_cy = y + h * 0.5 - 0.5;
+            let name_ty = self.text_vcenter_y(font_idx, lbl_cy);
+            self.draw_overlay_text(font_idx, x + 8.0, name_ty, name_col, sc, base_name);
             if let Some(lv) = lv_part {
+                let lv_ty = self.text_vcenter_y(3, lbl_cy);
                 self.draw_overlay_text(
                     3,
                     x + 8.0 + base_w + 5.0,
-                    y + 4.0,
+                    lv_ty,
                     [0.88, 0.74, 0.44, 0.96],
                     sc,
                     lv,

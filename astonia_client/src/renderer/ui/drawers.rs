@@ -1343,12 +1343,13 @@ impl WgpuRenderer {
             ([0.94, 0.80, 0.48, 1.0], "Current Mirror"),
         ];
         let mut sx = lx + 128.0;
+        let leg_ty = self.text_vcenter_y(3, fy + 7.5);
         for (col, label) in items {
             self.draw_hud_fill(sx, fy + 4.0, 7.0, 7.0, col, sc);
-            self.draw_overlay_text(3, sx + 11.0, fy + 3.0, muted, sc, label);
+            self.draw_overlay_text(3, sx + 11.0, leg_ty, muted, sc, label);
             sx += self.measure_ttf_text(3, label) + 32.0;
         }
-        self.draw_overlay_text(3, sx + 6.0, fy + 3.0, [0.58, 0.53, 0.46, 0.92], sc, "Esc to close");
+        self.draw_overlay_text(3, sx + 6.0, leg_ty, [0.58, 0.53, 0.46, 0.92], sc, "Esc to close");
     }
 
     pub unsafe fn draw_modern_teleport_pins(
@@ -1384,25 +1385,26 @@ impl WgpuRenderer {
                     _ => [0.58, 0.54, 0.48, 0.76],
                 };
                 let tx = cx + if p.compact { 6.0 } else { 7.0 };
-                let ty = cy - 4.5;
+                let ty = self.text_vcenter_y(3, cy);
                 self.draw_overlay_text(3, tx, ty, col, sc, &p.label);
             }
         }
         if !hover_label.is_empty() {
-            let tw = self.measure_ttf_text(0, hover_label) + 18.0;
+            let tw = self.measure_ttf_text(0, hover_label) + 20.0;
             let tx = (self.hover_mx - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0));
             let ty = (self.hover_my - 26.0).clamp(8.0, (self.log_h as f32 - 24.0).max(8.0));
-            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 18.0, [0.0, 0.0, 0.0, 0.48], sc);
-            self.draw_ui_box(
-                [tx, ty, tw, 18.0],
-                [0.032, 0.028, 0.030, 0.94],
+            self.draw_hud_fill(tx + 1.0, ty + 2.0, tw, 19.0, [0.0, 0.0, 0.0, 0.48], sc);
+            self.draw_ornate_frame(
+                [tx, ty, tw, 19.0],
+                [0.032, 0.028, 0.030, 0.95],
                 [0.76, 0.61, 0.34, 0.90],
                 sc,
             );
+            let h_ty = self.text_vcenter_y(0, ty + 9.5);
             self.draw_overlay_text_centered(
                 0,
                 tx + tw * 0.5,
-                ty + 4.0,
+                h_ty,
                 [0.97, 0.91, 0.76, 1.0],
                 sc,
                 hover_label,
@@ -1486,10 +1488,10 @@ impl WgpuRenderer {
             _ => ([0.96, 0.91, 0.80, 1.0], [0.64, 0.52, 0.32, 0.92]), // Standard
         };
 
-        // Deep drop shadow + smoked-obsidian body + double antique-bronze border
+        // Deep drop shadow + smoked-obsidian body + 9-sliced `ui_card_bezel.png` filigree frame
         self.draw_hud_fill(tx + 3.0, ty + 4.0, card_w, card_h, [0.0, 0.0, 0.0, 0.62], sc);
-        self.draw_ui_box([tx, ty, card_w, card_h], [0.042, 0.037, 0.036, 0.97], rim_col, sc);
-        self.draw_hud_fill(tx + 1.0, ty, card_w - 2.0, 2.0, rim_col, sc);
+        self.draw_ornate_frame([tx, ty, card_w, card_h], [0.042, 0.037, 0.036, 0.97], rim_col, sc);
+        self.draw_hud_fill(tx + 4.0, ty + 2.0, card_w - 8.0, 1.5, rim_col, sc);
         // Subtle dark inner vignette sheen
         self.draw_hud_fill(
             tx + 2.0,

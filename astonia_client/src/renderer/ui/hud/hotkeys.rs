@@ -876,13 +876,15 @@ impl WgpuRenderer {
         } else {
             self.target_frame.name.clone()
         };
-        self.draw_overlay_text(1, x + 12.0, y + 6.5, name_col, sc, &title);
+        let hdr_cy = y + 12.5;
+        let title_ty = self.text_vcenter_y(1, hdr_cy);
+        self.draw_overlay_text(1, x + 12.0, title_ty, name_col, sc, &title);
 
         if self.target_frame.locked {
             let lx = x + w - 56.0;
             self.draw_ornate_button(
                 lx,
-                y + 4.5,
+                y + 5.0,
                 46.0,
                 15.0,
                 true,
@@ -895,7 +897,8 @@ impl WgpuRenderer {
             // Subtle borderless role tag tucked cleanly inside right edge
             let rw = self.measure_ttf_text(0, role_lbl);
             let role_col = [bdr[0], bdr[1], bdr[2], 0.88];
-            self.draw_overlay_text(0, x + w - rw - 12.0, y + 8.0, role_col, sc, role_lbl);
+            let role_ty = self.text_vcenter_y(0, hdr_cy);
+            self.draw_overlay_text(0, x + w - rw - 12.0, role_ty, role_col, sc, role_lbl);
         }
 
         let pct_str = format!("{}%", (self.target_frame.hp_pct * 100.0).round() as i32);

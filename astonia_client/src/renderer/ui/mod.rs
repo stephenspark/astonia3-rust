@@ -58,45 +58,26 @@ impl WgpuRenderer {
                 self.draw_hud_fill(ix, iy, iw, 20.0, [0.055, 0.048, 0.042, 0.88], sc);
                 self.draw_hud_fill(ix, iy + 20.0, iw, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
                 let title_ty = self.text_vcenter_y(1, iy + 10.0);
-                self.draw_overlay_text_centered(
-                    1,
-                    lx + lw * 0.5,
-                    title_ty,
-                    [0.98, 0.89, 0.64, 1.0],
-                    sc,
-                    title,
-                );
-                if title == "Equipment & Bag" {
-                    let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
-                    self.draw_ornate_button(
-                        sr[0],
-                        sr[1],
-                        sr[2],
-                        sr[3],
-                        false,
-                        [0.64, 0.52, 0.32, 0.84],
-                        None,
-                        "Sort",
-                        sc,
-                    );
-                    self.bag_sort_rect = Some(sr);
-
-                    let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
-                    let on = self.auto_loot_enabled;
-                    self.draw_ornate_button(
-                        lr[0],
-                        lr[1],
-                        lr[2],
-                        lr[3],
-                        on,
-                        [0.78, 0.62, 0.32, 0.88],
-                        None,
-                        if on { "Loot*" } else { "Loot" },
-                        sc,
-                    );
-                    self.bag_loot_rect = Some(lr);
-                } else if title.ends_with("'s Shop") {
+                if title.ends_with("'s Shop") {
                     let jr = [ix + iw - 54.0, iy + 2.0, 50.0, 16.0];
+                    let max_tw = (jr[0] - (ix + 6.0) - 4.0).max(40.0);
+                    let mut disp = title.to_string();
+                    if self.measure_ttf_text(1, &disp) > max_tw {
+                        while disp.len() > 4
+                            && self.measure_ttf_text(1, &format!("{disp}..")) > max_tw
+                        {
+                            disp.pop();
+                        }
+                        disp.push_str("..");
+                    }
+                    self.draw_overlay_text(
+                        1,
+                        ix + 6.0,
+                        title_ty,
+                        [0.98, 0.89, 0.64, 1.0],
+                        sc,
+                        &disp,
+                    );
                     self.draw_ornate_button(
                         jr[0],
                         jr[1],
@@ -109,6 +90,45 @@ impl WgpuRenderer {
                         sc,
                     );
                     self.shop_sell_junk_rect = Some(jr);
+                } else {
+                    self.draw_overlay_text_centered(
+                        1,
+                        lx + lw * 0.5,
+                        title_ty,
+                        [0.98, 0.89, 0.64, 1.0],
+                        sc,
+                        title,
+                    );
+                    if title == "Equipment & Bag" {
+                        let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
+                        self.draw_ornate_button(
+                            sr[0],
+                            sr[1],
+                            sr[2],
+                            sr[3],
+                            false,
+                            [0.64, 0.52, 0.32, 0.84],
+                            None,
+                            "Sort",
+                            sc,
+                        );
+                        self.bag_sort_rect = Some(sr);
+
+                        let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
+                        let on = self.auto_loot_enabled;
+                        self.draw_ornate_button(
+                            lr[0],
+                            lr[1],
+                            lr[2],
+                            lr[3],
+                            on,
+                            [0.78, 0.62, 0.32, 0.88],
+                            None,
+                            if on { "Loot*" } else { "Loot" },
+                            sc,
+                        );
+                        self.bag_loot_rect = Some(lr);
+                    }
                 }
             }
         }
