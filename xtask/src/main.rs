@@ -145,6 +145,22 @@ fn cmd_deny(root: &Path) -> bool {
     ])
 }
 
+fn cmd_install_hooks(root: &Path) -> bool {
+    if !has_tool("lefthook", "version") {
+        eprintln!(
+            "error: `lefthook` not found on PATH — install it first (e.g. `winget install evilmartians.lefthook`, `brew install lefthook`, `go install github.com/evilmartians/lefthook@latest`, or `npm install -g lefthook`)."
+        );
+        return false;
+    }
+    println!("Installing Git hooks with lefthook...");
+    Command::new("lefthook")
+        .current_dir(root)
+        .arg("install")
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
 fn cmd_verify(root: &Path, extra: &[String]) -> bool {
     cmd_fmt(root, &["--check".to_string()])
         && cmd_lint(root)
@@ -295,6 +311,7 @@ fn print_help() {
     println!("  fmt [--check]              Format (or check) Rust crates and TOML files");
     println!("  lint                       Run clippy --all-targets -- -D warnings + taplo check");
     println!("  deny                       Run cargo-deny audit across all 4 crates");
+    println!("  install-hooks              Install local Git hooks via lefthook");
     println!("  test [--release] [filter]  Run client unit tests (dev profile)");
     println!("  test-server                Run astonia_proto and astonia_server unit tests");
     println!(
@@ -325,6 +342,7 @@ fn main() -> ExitCode {
         "fmt" => cmd_fmt(&root, rest),
         "lint" => cmd_lint(&root),
         "deny" => cmd_deny(&root),
+        "install-hooks" | "hooks" => cmd_install_hooks(&root),
         "test" => cmd_test(&root, rest),
         "verify" => cmd_verify(&root, rest),
         "play" => cmd_play(&root, rest),
