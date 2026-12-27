@@ -3286,3 +3286,68 @@ fn decorative_wall_torches_and_braziers_toggle_on_and_off_with_light() {
     assert_eq!(world.items.get(&(12, 10)).unwrap().item.sprite, 20025);
     assert_eq!(world.light_sources.len(), 1);
 }
+
+#[test]
+fn drop_tile_bfs_never_spills_through_walls_and_replaces_corpse_in_tight_corridor() {
+    let mut map = WorldMap::empty(16, 16);
+    // Sealed 1-tile alcove at (5, 5) surrounded by walls on all 4 sides, while (6, 5) is open
+    // on the other side of a solid wall at (6, 5)? Put walls at (4,5),(6,5),(5,4),(5,6), open at (7,5).
+    for (wx, wy) in [(4, 5), (6, 5), (5, 4), (5, 6)] {
+        let idx = wx + wy * map.width;
+        map.tiles[idx].flags |= astonia_proto::MF_MOVEBLOCK | astonia_proto::MF_SIGHTBLOCK;
+    }
+    let mut world = World::from_map_and_templates(map, TemplateCatalog::default());
+    // Place a decaying corpse on (5, 5)
+    world.spawn_corpse(5, 5, "Skeleton", 8, 1, 100);
+    assert_eq!(world.items.get(&(5, 5)).unwrap().item.template_key, "dead_body");
+
+    // Without corpse fallback, no reachable tile exists (must NOT jump wall to (7, 5)!).
+    assert_eq!(world.find_free_drop_tile_for(5, 5, false), None);
+    // With corpse fallback (quest/mob loot), reuses (5, 5) rather than losing the drop or jumping walls.
+    assert_eq!(world.find_free_drop_tile_for(5, 5, true), Some((5, 5)));
+}
+
+#[test]
+fn coin_chest_credits_gold_directly_instead_of_bag_item() {
+    let mut tpl = TemplateCatalog::default();
+    tpl.items.insert(
+        "treasure_9".into(),
+        ItemTemplate {
+            key: "treasure_9".into(),
+            name: "Pile of Coins".into(),
+            sprite: 103,
+            flags: IF_TAKE | IF_MONEY,
+            value: 250,
+            ..ItemTemplate::default()
+        },
+    );
+    let mut world = World::from_map_and_templates(WorldMap::empty(16, 16), tpl);
+    world.items.insert(
+        (6, 5),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "wood_chest9".into(),
+                name: "Chest".into(),
+                sprite: 10000,
+                flags: IF_MOVEBLOCK | IF_USE,
+                driver: 5,
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 10000,
+            decay_at_tick: None,
+            chest_nr: Some(9),
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 5);
+    ch.x = 5;
+    ch.y = 5;
+    ch.gold = 10;
+    let out = world.use_world_item(&mut ch, 6, 5, &rates, 100);
+    assert!(matches!(out, WorldUseOutcome::Messages(m) if m[0].contains("2.50G")));
+    assert_eq!(ch.gold, 260);
+    assert!(ch.inventory[BAG_START..].iter().all(|o| o.is_none()));
+}

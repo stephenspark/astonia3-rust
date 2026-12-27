@@ -596,21 +596,24 @@ impl WgpuRenderer {
                     return None;
                 }
                 let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
-                // Smooth cubic ease-out float arc instead of linear robotic drift
+                // Smooth cubic ease-out float arc with punchy initial hit-pop highlight
                 let ease = 1.0 - (1.0 - t).powi(3);
-                let rise = if p.kind == PopupKind::Banner { 18.0 } else { 32.0 };
+                let rise = if p.kind == PopupKind::Banner { 18.0 } else { 36.0 };
                 let py = p.y - ease * rise;
-                let fade_in = (t / 0.12).clamp(0.0, 1.0);
+                let fade_in = (t / 0.10).clamp(0.0, 1.0);
                 let fade_out =
                     if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
                 let alpha = fade_in * fade_out;
-                Some((
-                    p.kind,
-                    p.text.clone(),
-                    p.x,
-                    py,
-                    [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0, alpha],
-                ))
+                // Brief warm-white flash during the first 150ms of damage/heal hits so impacts pop
+                let flash = if matches!(p.kind, PopupKind::Damage | PopupKind::Heal) && t < 0.14 {
+                    (1.0 - t / 0.14) * 0.42
+                } else {
+                    0.0
+                };
+                let pr = (p.r as f32 / 255.0 + flash).min(1.0);
+                let pg = (p.g as f32 / 255.0 + flash).min(1.0);
+                let pb = (p.b as f32 / 255.0 + flash).min(1.0);
+                Some((p.kind, p.text.clone(), p.x, py, [pr, pg, pb, alpha]))
             })
             .collect();
 

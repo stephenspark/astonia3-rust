@@ -29,9 +29,9 @@ use std::time::{Duration, Instant};
 
 use astonia_proto::crypto::{HandshakeState, HANDSHAKE_LEN};
 use astonia_proto::{
-    read_cstr, ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_PKT_LEN, DEFAULT_PORT,
-    DELETE_PKT_LEN, IF_NODROP, IF_QUEST, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE,
-    PAC_TAKE, PAC_USE, TICKS,
+    read_cstr, ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_FLAG_FEMALE,
+    CREATE_FLAG_MAGE, CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_NODROP, IF_QUEST,
+    MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE, PAC_USE, TICKS,
 };
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
@@ -195,7 +195,7 @@ fn install_shutdown_handler() {
 fn install_shutdown_handler() {}
 
 enum DbJob {
-    SaveChar(Box<db::CharacterRecord>),
+    SaveChar { ch: Box<db::CharacterRecord>, epoch: u64 },
     Backup(PathBuf),
     Shutdown,
 }
@@ -219,8 +219,8 @@ impl DbWorker {
                 };
                 while let Ok(job) = rx.recv() {
                     match job {
-                        DbJob::SaveChar(ch) => {
-                            if let Err(e) = worker_store.save_character(&ch) {
+                        DbJob::SaveChar { ch, epoch } => {
+                            if let Err(e) = worker_store.save_character_if_current(&ch, epoch) {
                                 eprintln!("[db-worker] autosave error for {}: {e}", ch.name);
                             }
                         }
@@ -239,7 +239,8 @@ impl DbWorker {
     }
 
     fn save_char_async(&self, ch: &db::CharacterRecord) {
-        let _ = self.tx.send(DbJob::SaveChar(Box::new(ch.clone())));
+        let epoch = db::next_char_save_epoch(ch.id);
+        let _ = self.tx.send(DbJob::SaveChar { ch: Box::new(ch.clone()), epoch });
     }
 
     fn backup_async(&self, db_path: &Path) {
@@ -533,8 +534,8 @@ fn main() {
                         let (name, pw) =
                             parse_login_name_pw(&pkt[4..4 + MAX_USERNAME + MAX_PASSWORD]);
                         let email = read_cstr(&pkt[60..140]);
-                        let class_id = if (pkt[3] & 1) != 0 { 2 } else { 1 };
-                        let female = (pkt[3] & 2) != 0;
+                        let female = (pkt[3] & CREATE_FLAG_FEMALE) != 0;
+                        let class_id = if (pkt[3] & CREATE_FLAG_MAGE) != 0 { 2 } else { 1 };
                         match store.create_character(&name, &pw, &email, class_id, female) {
                             Ok(_) => sess.send_acct_reply(true, &format!("Created {name}!")),
                             Err(e) => sess.send_acct_reply(false, &e),

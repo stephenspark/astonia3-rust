@@ -197,7 +197,9 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
         );
         // Reskin: The Unwanted Tenants (guild_key1 -> kill Guild Master -> report)
         if let Some(reskin) = find_npc_pos(z1, "Reskin") {
-            if walk_with_portals(&mut agent, z1, reskin, 4, &quests, &rates) {
+            if walk_with_portals(&mut agent, z1, reskin, 1, &quests, &rates)
+                || walk_with_portals(&mut agent, z1, reskin, 2, &quests, &rates)
+            {
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "tenants");
             }
             let _ = hunt_item_from_npc(&mut agent, z1, "guild_key1", 0x0100_0016, &quests, &rates);
@@ -210,7 +212,9 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
                     agent.blockers.push("unwanted_tenants: cannot reach Guild Master".into());
                 }
             }
-            if walk_with_portals(&mut agent, z1, reskin, 4, &quests, &rates) {
+            if walk_with_portals(&mut agent, z1, reskin, 1, &quests, &rates)
+                || walk_with_portals(&mut agent, z1, reskin, 2, &quests, &rates)
+            {
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "report");
             }
         }

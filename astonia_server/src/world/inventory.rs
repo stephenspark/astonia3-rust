@@ -2582,6 +2582,15 @@ impl World {
             let treasure_key = format!("treasure_{nr}");
             if let Some(tpl) = self.templates.items.get(&treasure_key) {
                 let inst = ItemInstance::from_template(tpl);
+                if (inst.flags & IF_MONEY) != 0 {
+                    let payout = inst.value.max(1).saturating_mul(rates.gold_multiplier);
+                    self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
+                    ch.gold = ch.gold.saturating_add(payout);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c2You found {} inside the chest!",
+                        Self::format_currency(payout)
+                    )]);
+                }
                 let name = inst.name.clone();
                 if let Some(slot) = Self::find_free_bag_slot(ch) {
                     self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
@@ -2605,7 +2614,8 @@ impl World {
             let gold = 25u32.saturating_mul(rates.gold_multiplier);
             ch.gold = ch.gold.saturating_add(gold);
             return WorldUseOutcome::Messages(vec![format!(
-                "\u{00B0}c2You found {gold} gold in the chest!"
+                "\u{00B0}c2You found {} in the chest!",
+                Self::format_currency(gold)
             )]);
         }
         // Random loot chests (driver == 34): drdata = [scale_lvl, tier]

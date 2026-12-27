@@ -44,6 +44,7 @@ fn sqlite_auth_create_delete_and_rates() {
         ..ItemInstance::default()
     });
     hero.area_id = 3;
+    hero.sprite = 88;
     hero.bank_gold = 1234;
     hero.companion_kind = 3;
     hero.companion_stance = 1;
@@ -61,8 +62,15 @@ fn sqlite_auth_create_delete_and_rates() {
         flags: astonia_proto::IF_TAKE,
         ..ItemInstance::default()
     });
+    let stale_snapshot = hero.clone();
+    let stale_epoch = next_char_save_epoch(hero.id);
+    hero.gold = 9999;
     store.save_character(&hero).unwrap();
+    // Stale async autosave from an older epoch must be ignored and never roll back gold!
+    assert!(!store.save_character_if_current(&stale_snapshot, stale_epoch).unwrap());
     let (_, reloaded) = store.authenticate("HeroOne", &hero_pw).unwrap().unwrap();
+    assert_eq!(reloaded.sprite, 88);
+    assert_eq!(reloaded.gold, 9999);
     assert_eq!(reloaded.base_values[astonia_proto::V_ATTACK], 17);
     assert_eq!(reloaded.area_id, 3);
     assert_eq!(reloaded.bank_gold, 1234);

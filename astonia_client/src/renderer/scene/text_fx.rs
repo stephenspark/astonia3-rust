@@ -384,20 +384,24 @@ impl WgpuRenderer {
                 slot = i;
             }
         }
-        // Iteratively de-stack simultaneous combat/loot popups so -HP, +XP, and +G never collide
+        // Iteratively de-stack simultaneous combat/loot popups with slight horizontal fan-out
+        // so rapid -HP, +XP, and +G hits never stack into an unreadable column
+        let mut base_x = scrx as f32;
         if kind != PopupKind::Banner {
-            for _ in 0..6 {
+            for step in 0..6i32 {
                 let hit = self.popups.iter().any(|p| {
                     p.active
                         && p.kind != PopupKind::Banner
                         && now.wrapping_sub(p.start_ms) < 650
-                        && (p.x - scrx as f32).abs() < 56.0
+                        && (p.x - base_x).abs() < 48.0
                         && (p.y - base_y).abs() < 18.0
                 });
                 if !hit {
                     break;
                 }
-                base_y -= 18.0;
+                base_y -= 17.0;
+                let dir = if step % 2 == 0 { 1.0 } else { -1.0 };
+                base_x = scrx as f32 + dir * (10.0 + (step / 2) as f32 * 8.0);
             }
         }
         let p = &mut self.popups[slot];
@@ -407,7 +411,7 @@ impl WgpuRenderer {
         p.r = pr;
         p.g = pg;
         p.b = pb;
-        p.x = scrx as f32;
+        p.x = base_x;
         p.y = base_y;
         p.start_ms = now;
         p.dur_ms = dur_ms;

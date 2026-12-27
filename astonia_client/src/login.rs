@@ -306,8 +306,8 @@ pub fn encode_create_packet(
     pkt[0] = ACCT_REQ_MAGIC[0];
     pkt[1] = ACCT_REQ_MAGIC[1];
     pkt[2] = ACCT_OP_CREATE;
-    let gc = (if gender == CharGender::Female { 1u8 } else { 0u8 })
-        | (if class == CharClass::Mage { 2u8 } else { 0u8 });
+    let gc = (if gender == CharGender::Female { astonia_proto::CREATE_FLAG_FEMALE } else { 0 })
+        | (if class == CharClass::Mage { astonia_proto::CREATE_FLAG_MAGE } else { 0 });
     pkt[3] = gc;
 
     let nb = name.as_bytes();

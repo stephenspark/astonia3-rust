@@ -194,6 +194,9 @@ pub(crate) struct ClientSession {
     pub(crate) teleporter_open: bool,
     pub(crate) ignored: HashSet<String>,
     pub(crate) greeted: bool,
+    pub(crate) c1: u16,
+    pub(crate) c2: u16,
+    pub(crate) c3: u16,
 }
 
 impl ClientSession {
@@ -256,6 +259,9 @@ impl ClientSession {
             teleporter_open: false,
             ignored: HashSet::new(),
             greeted: false,
+            c1: 0,
+            c2: 0,
+            c3: 0,
         })
     }
 
@@ -550,18 +556,22 @@ pub(crate) fn transition_player_zone(
     }
     // Re-emit active character buff auras (Bless / Elixir) in the destination zone so HUD pills
     // and visual effects persist seamlessly across zone transitions.
+    // Both `CEF_BLESS` and `CEF_POTION` strictly require 4 payload words (`[cn, start, until, bonus]`)
+    // matching `ceffect_payload_words` on the client.
     if let Some(dst_world) = zones.zone_mut(target_area) {
         if let Some((until, bonus)) = sess.bless {
+            let start = until.saturating_sub(180 * astonia_proto::TICKS);
             dst_world.spawn_char_effect(
                 astonia_proto::CEF_BLESS,
-                &[sess.cn as i32, bonus as i32, until as i32],
+                &[sess.cn as i32, start as i32, until as i32, bonus as i32],
                 until,
             );
         }
-        if let Some((until, _)) = sess.potion_buff {
+        if let Some((until, bonus)) = sess.potion_buff {
+            let start = until.saturating_sub(180 * astonia_proto::TICKS);
             dst_world.spawn_char_effect(
                 astonia_proto::CEF_POTION,
-                &[sess.cn as i32, until as i32],
+                &[sess.cn as i32, start as i32, until as i32, bonus as i32],
                 until,
             );
         }

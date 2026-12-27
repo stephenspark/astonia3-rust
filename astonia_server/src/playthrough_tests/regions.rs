@@ -230,7 +230,9 @@ fn run_region_check(
             blockers.push(format!("[{label}] {}: giver {} missing", q.id, q.npc));
             continue;
         };
-        if !walk_solving_doors(&mut agent, w, gp, 5, quests, rates) {
+        if !walk_solving_doors(&mut agent, w, gp, 2, quests, rates)
+            && !walk_solving_doors(&mut agent, w, gp, 5, quests, rates)
+        {
             let r = reachable_region(w, &agent.ch, (agent.ch.x, agent.ch.y));
             let locks = missing_key_doors(w, &agent.ch, &r);
             blockers.push(format!(

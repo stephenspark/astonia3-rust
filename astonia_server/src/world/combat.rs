@@ -126,14 +126,13 @@ impl World {
         // Preserve active Bless/Elixir/Clan bonuses in `eff_values`; only advance level here.
         ch.level = exp2level(ch.exp);
 
+        let coin_txt = Self::format_currency(gold_gain);
         if is_boss {
             msgs.push(format!(
-                "\u{00B0}c5BOSS DEFEATED! You slew {name}! +{exp_gain} EXP, +{gold_gain} Gold."
+                "\u{00B0}c5BOSS DEFEATED! You slew {name}! +{exp_gain} EXP, +{coin_txt}."
             ));
         } else {
-            msgs.push(format!(
-                "\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{gold_gain} Gold."
-            ));
+            msgs.push(format!("\u{00B0}c2You defeated {name}! +{exp_gain} EXP, +{coin_txt}."));
         }
         if ch.level > old_lvl {
             msgs.push(format!("\u{00B0}c5Congratulations! You reached level {}!", ch.level));
@@ -217,7 +216,7 @@ impl World {
             if is_boss || (lvl >= 10 && (self.next_rand() % 100) < 35) {
                 self.roll_magic_enchantment(&mut inst, lvl, is_boss);
             }
-            let Some(drop_pos) = self.find_free_drop_tile(x, y) else { continue };
+            let Some(drop_pos) = self.find_free_drop_tile_for(x, y, true) else { continue };
             msgs.push(format!("{} dropped {}.", name, inst.name));
             self.items.insert(
                 drop_pos,
@@ -250,7 +249,7 @@ impl World {
         if npc_sprite == 0 {
             return;
         }
-        let Some(pos) = self.find_free_drop_tile(x, y) else {
+        let Some(pos) = self.find_free_drop_tile_for(x, y, false) else {
             return;
         };
         let dir_quadrant = (((npc_dir.saturating_sub(1)) as u32) / 2) % 4;
@@ -278,25 +277,61 @@ impl World {
         self.mark_items_dirty();
     }
 
-    fn find_free_drop_tile(&self, cx: i32, cy: i32) -> Option<(i32, i32)> {
-        for r in 0..=2i32 {
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    if dx.abs().max(dy.abs()) != r {
-                        continue;
-                    }
-                    let tx = cx + dx;
-                    let ty = cy + dy;
-                    if tx < 0 || ty < 0 || tx >= 256 || ty >= 256 {
-                        continue;
-                    }
-                    if !self.map.is_blocked(tx, ty) && !self.items.contains_key(&(tx, ty)) {
-                        return Some((tx, ty));
+    /// Find a free drop tile reachable from `(cx, cy)` via walkable, non-closed-door tiles
+    /// so loot and corpses can never spill through walls or locked doors into unreachable rooms.
+    /// When `allow_corpse_fallback` is true (e.g. quest/mob loot in a tight corridor full of
+    /// corpses), falls back to replacing a decaying `dead_body` tile rather than losing the drop.
+    pub(crate) fn find_free_drop_tile_for(
+        &self,
+        cx: i32,
+        cy: i32,
+        allow_corpse_fallback: bool,
+    ) -> Option<(i32, i32)> {
+        let mut queue = std::collections::VecDeque::new();
+        let mut visited = std::collections::HashSet::new();
+        let mut corpse_fallback: Option<(i32, i32)> = None;
+        queue.push_back((cx, cy, 0i32));
+        visited.insert((cx, cy));
+
+        while let Some((tx, ty, dist)) = queue.pop_front() {
+            if tx < 0 || ty < 0 || tx >= 256 || ty >= 256 {
+                continue;
+            }
+            if !self.map.is_blocked(tx, ty) {
+                match self.items.get(&(tx, ty)) {
+                    None => return Some((tx, ty)),
+                    Some(wi) => {
+                        if allow_corpse_fallback
+                            && corpse_fallback.is_none()
+                            && wi.item.template_key == "dead_body"
+                        {
+                            corpse_fallback = Some((tx, ty));
+                        }
                     }
                 }
             }
+            if dist >= 3 {
+                continue;
+            }
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let nx = tx + dx;
+                let ny = ty + dy;
+                if nx < 0 || ny < 0 || nx >= 256 || ny >= 256 || visited.contains(&(nx, ny)) {
+                    continue;
+                }
+                if self.map.is_blocked(nx, ny) {
+                    continue;
+                }
+                if let Some(wi) = self.items.get(&(nx, ny)) {
+                    if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
+                        continue;
+                    }
+                }
+                visited.insert((nx, ny));
+                queue.push_back((nx, ny, dist + 1));
+            }
         }
-        None
+        corpse_fallback
     }
 
     /// Resolve an incoming NPC attack against player `ch`, rolling `V_PARRY` + `fight_mode`

@@ -11,7 +11,19 @@ fn create_packet_encodes_magic_flags_and_credentials_for_aead_transport() {
     );
     assert_eq!(pkt.len(), CREATE_PKT_LEN);
     assert_eq!(&pkt[0..3], &[0xA3, 0x01, ACCT_OP_CREATE]);
-    assert_eq!(pkt[3], 3); // Female (1) | Mage (2)
+    assert_eq!(pkt[3], astonia_proto::CREATE_FLAG_FEMALE | astonia_proto::CREATE_FLAG_MAGE);
+    assert_eq!(
+        encode_create_packet("A", "pass", "a@b", CharClass::Warrior, CharGender::Male)[3],
+        0
+    );
+    assert_eq!(
+        encode_create_packet("A", "pass", "a@b", CharClass::Warrior, CharGender::Female)[3],
+        astonia_proto::CREATE_FLAG_FEMALE
+    );
+    assert_eq!(
+        encode_create_packet("A", "pass", "a@b", CharClass::Mage, CharGender::Male)[3],
+        astonia_proto::CREATE_FLAG_MAGE
+    );
     assert_eq!(&pkt[4..10], b"Aldric");
     assert_eq!(pkt[10], 0);
     assert_eq!(&pkt[44..50], b"secret");

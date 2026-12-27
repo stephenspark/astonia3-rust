@@ -2,6 +2,108 @@
 
 use super::*;
 
+impl SqliteStore {
+    /// Save `ch` only if no newer synchronous or queued save has superseded `expected_epoch`.
+    /// Prevents background `DbWorker` autosaves queued behind slow backups from overwriting
+    /// newer disconnect, zone-transition, or transaction saves.
+    pub fn save_character_if_current(
+        &self,
+        ch: &CharacterRecord,
+        expected_epoch: u64,
+    ) -> Result<bool, String> {
+        let guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
+        let latest = guard.get(&ch.id).copied().unwrap_or(0);
+        if latest != expected_epoch {
+            return Ok(false);
+        }
+        self.write_character_row(ch)?;
+        Ok(true)
+    }
+
+    fn write_character_row(&self, ch: &CharacterRecord) -> Result<(), String> {
+        let skills_toml =
+            toml::to_string(&StoredSkills { values: ch.base_values.to_vec() }).unwrap_or_default();
+        let entries: Vec<StoredInvEntry> = ch
+            .inventory
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, opt)| {
+                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
+            })
+            .collect();
+        let inv_toml = toml::to_string(&StoredInventory { entries, citem: ch.citem.clone() })
+            .unwrap_or_default();
+        let depot_entries: Vec<StoredInvEntry> = ch
+            .depot
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, opt)| {
+                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
+            })
+            .collect();
+        let depot_toml =
+            toml::to_string(&StoredDepot { entries: depot_entries }).unwrap_or_default();
+        let prof_toml =
+            toml::to_string(&StoredProf { levels: ch.prof.to_vec() }).unwrap_or_default();
+        let shrine_toml = toml::to_string(&StoredShrines {
+            used: ch.shrine_used.to_vec(),
+            continuity: ch.shrine_continuity,
+        })
+        .unwrap_or_default();
+
+        self.conn
+            .execute(
+                "UPDATE characters SET
+                    level = ?1, hp = ?2, max_hp = ?3, mana = ?4, max_mana = ?5,
+                    endurance = ?6, max_endurance = ?7, lifeshield = ?8,
+                    exp = ?9, exp_used = ?10, mil_exp = ?11, gold = ?12,
+                    x = ?13, y = ?14, dir = ?15, updated_at = ?16,
+                    skills_toml = ?17, inventory_toml = ?18,
+                    area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
+                    shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
+                    rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29,
+                    class_id = ?30, sprite = ?31
+                 WHERE id = ?32",
+                params![
+                    ch.level,
+                    ch.hp,
+                    ch.max_hp,
+                    ch.mana,
+                    ch.max_mana,
+                    ch.endurance,
+                    ch.max_endurance,
+                    ch.lifeshield,
+                    ch.exp as i64,
+                    ch.exp_used as i64,
+                    ch.mil_exp as i64,
+                    ch.gold as i64,
+                    ch.x,
+                    ch.y,
+                    ch.dir as i32,
+                    unix_now(),
+                    skills_toml,
+                    inv_toml,
+                    ch.area_id as i64,
+                    ch.bank_gold as i64,
+                    depot_toml,
+                    prof_toml,
+                    shrine_toml,
+                    ch.companion_kind as i64,
+                    ch.companion_stance as i64,
+                    ch.rest_area as i64,
+                    ch.rest_x,
+                    ch.rest_y,
+                    ch.auto_loot as i64,
+                    ch.class_id as i64,
+                    ch.sprite as i64,
+                    ch.id
+                ],
+            )
+            .map_err(|e| format!("save_character failed: {e}"))?;
+        Ok(())
+    }
+}
+
 impl Store for SqliteStore {
     fn authenticate(
         &self,
@@ -248,85 +350,10 @@ impl Store for SqliteStore {
     }
 
     fn save_character(&self, ch: &CharacterRecord) -> Result<(), String> {
-        let skills_toml =
-            toml::to_string(&StoredSkills { values: ch.base_values.to_vec() }).unwrap_or_default();
-        let entries: Vec<StoredInvEntry> = ch
-            .inventory
-            .iter()
-            .enumerate()
-            .filter_map(|(slot, opt)| {
-                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
-            })
-            .collect();
-        let inv_toml = toml::to_string(&StoredInventory { entries, citem: ch.citem.clone() })
-            .unwrap_or_default();
-        let depot_entries: Vec<StoredInvEntry> = ch
-            .depot
-            .iter()
-            .enumerate()
-            .filter_map(|(slot, opt)| {
-                opt.as_ref().map(|item| StoredInvEntry { slot, item: item.clone() })
-            })
-            .collect();
-        let depot_toml =
-            toml::to_string(&StoredDepot { entries: depot_entries }).unwrap_or_default();
-        let prof_toml =
-            toml::to_string(&StoredProf { levels: ch.prof.to_vec() }).unwrap_or_default();
-        let shrine_toml = toml::to_string(&StoredShrines {
-            used: ch.shrine_used.to_vec(),
-            continuity: ch.shrine_continuity,
-        })
-        .unwrap_or_default();
-
-        self.conn
-            .execute(
-                "UPDATE characters SET
-                    level = ?1, hp = ?2, max_hp = ?3, mana = ?4, max_mana = ?5,
-                    endurance = ?6, max_endurance = ?7, lifeshield = ?8,
-                    exp = ?9, exp_used = ?10, mil_exp = ?11, gold = ?12,
-                    x = ?13, y = ?14, dir = ?15, updated_at = ?16,
-                    skills_toml = ?17, inventory_toml = ?18,
-                    area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
-                    shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
-                    rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29,
-                    class_id = ?30
-                 WHERE id = ?31",
-                params![
-                    ch.level,
-                    ch.hp,
-                    ch.max_hp,
-                    ch.mana,
-                    ch.max_mana,
-                    ch.endurance,
-                    ch.max_endurance,
-                    ch.lifeshield,
-                    ch.exp as i64,
-                    ch.exp_used as i64,
-                    ch.mil_exp as i64,
-                    ch.gold as i64,
-                    ch.x,
-                    ch.y,
-                    ch.dir as i32,
-                    unix_now(),
-                    skills_toml,
-                    inv_toml,
-                    ch.area_id as i64,
-                    ch.bank_gold as i64,
-                    depot_toml,
-                    prof_toml,
-                    shrine_toml,
-                    ch.companion_kind as i64,
-                    ch.companion_stance as i64,
-                    ch.rest_area as i64,
-                    ch.rest_x,
-                    ch.rest_y,
-                    ch.auto_loot as i64,
-                    ch.class_id as i64,
-                    ch.id
-                ],
-            )
-            .map_err(|e| format!("save_character failed: {e}"))?;
-        Ok(())
+        let mut guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
+        let entry = guard.entry(ch.id).or_insert(0);
+        *entry = entry.wrapping_add(1);
+        self.write_character_row(ch)
     }
 
     fn load_rates(&self) -> Result<WorldRates, String> {

@@ -191,7 +191,7 @@ pub fn hd_smart_interact() {
                         let d2 = dx * dx + dy * dy;
                         if hd_is_friendly_char(mn as i32) != 0 {
                             if d2 <= 9 {
-                                cmd_text(c"hi".as_ptr());
+                                cmd_text(c"hello".as_ptr());
                             } else {
                                 cmd_move(
                                     player_state().originx - cx + gx,
@@ -285,7 +285,7 @@ pub fn hd_smart_interact() {
                 }
                 3 => {
                     if best_d2 <= 9 {
-                        cmd_text(c"hi".as_ptr());
+                        cmd_text(c"hello".as_ptr());
                     } else {
                         cmd_move(best_wx, best_wy);
                     }
@@ -347,9 +347,10 @@ pub fn display_screen() {
     let vals = WORLD.with_borrow(|w| w.value);
     let mhp = vals[0][V_HP];
     let mmn = vals[0][V_MANA];
+    let mls = vals[0][astonia_proto::V_MAGICSHIELD] * 2;
     let hp_pct = if mhp > 0 { vitals().hp as f32 / mhp as f32 } else { 1.0 };
     let mn_pct = if mmn > 0 { vitals().mana as f32 / mmn as f32 } else { 1.0 };
-    let sh_pct = if mhp > 0 { vitals().lifeshield as f32 / mhp as f32 } else { 0.0 };
+    let sh_pct = if mls > 0 { (vitals().lifeshield as f32 / mls as f32).min(1.0) } else { 0.0 };
     hd_set_player_status(hp_pct, mn_pct, sh_pct, TARGET_LOCK.get().player_frozen);
 }
 

@@ -1,3 +1,5 @@
+mod assets;
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -297,6 +299,11 @@ fn print_help() {
     println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
     println!("  play [args...]             Launch Astonia3");
     println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
+    println!("  export-chars [--only ids]  Export all 77 real-time 3D character GLBs (pure Rust)");
+    println!("  export-items               Export all 11 rigid 3D equipment prop GLBs (pure Rust)");
+    println!(
+        "  slice-art <mode> [args]    Slice 2D painterly HD ground/prop PNG sprites (pure Rust)"
+    );
     println!("  server                     Start pure-Rust Docker server (port 5556)");
     println!("  server-rs [--dev] [args]   Build and run pure-Rust server (SQLite, no Docker)");
 }
@@ -319,6 +326,9 @@ fn main() -> ExitCode {
         "verify" => cmd_verify(&root, rest),
         "play" => cmd_play(&root, rest),
         "qa" => cmd_qa(&root, rest),
+        "export-chars" => assets::cmd_export_chars(&root, rest),
+        "export-items" => assets::cmd_export_items(&root),
+        "slice-art" => assets::cmd_slice_art(&root, rest),
         "server" => cmd_server(&root, rest),
         "server-rs" => cmd_server_rs(&root, rest),
         "test-server" => cmd_test_server(&root),

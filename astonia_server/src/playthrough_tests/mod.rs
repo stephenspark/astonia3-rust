@@ -465,7 +465,9 @@ pub(super) fn do_turnin_quest(
         agent.blockers.push(format!("{quest_id}: giver {giver} missing"));
         return;
     };
-    if !walk_with_portals(agent, world, gp, 4, quests, rates) {
+    if !walk_with_portals(agent, world, gp, 1, quests, rates)
+        && !walk_with_portals(agent, world, gp, 2, quests, rates)
+    {
         agent.blockers.push(format!("{quest_id}: cannot walk to giver {giver}"));
         return;
     }
@@ -500,7 +502,9 @@ pub(super) fn do_turnin_quest(
         agent.blockers.push(format!("{quest_id}: turnin {turnin_npc} missing"));
         return;
     };
-    if !walk_with_portals(agent, world, tp, 4, quests, rates) {
+    if !walk_with_portals(agent, world, tp, 1, quests, rates)
+        && !walk_with_portals(agent, world, tp, 2, quests, rates)
+    {
         agent.blockers.push(format!("{quest_id}: cannot walk to turnin {turnin_npc}"));
         return;
     }
