@@ -19,7 +19,7 @@ use std::time::Instant;
 use glb::write_glb;
 use painterly::{
     extract_white_bg_rgba, fit_rgba_to_pak_sprite, load_embedded_textures, load_png_rgba,
-    read_pak_sprite, save_png_rgba, slice_ground_3x3, split_grid_cells,
+    read_pak_sprite, save_png_rgba, slice_ground_3x3, slice_wall_prism, split_grid_cells,
 };
 use roster::all_character_jobs;
 
@@ -128,6 +128,25 @@ pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
             match slice_ground_3x3(root, Path::new(src), &ids, axis) {
                 Ok(n) => {
                     println!("Sliced {n} HD ground tiles into assets/gfx_hd/");
+                    true
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    false
+                }
+            }
+        }
+        "wall" => {
+            let (Some(src), Some(ids_str)) = (extra.get(1), extra.get(2)) else {
+                eprintln!("error: slice-art wall requires <src.png> <id1,id2,...> [--dark]");
+                return false;
+            };
+            let ids: Vec<u32> = ids_str.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            let tint =
+                if extra.iter().any(|a| a == "--dark") { [0.68, 0.70, 0.74] } else { [1.0; 3] };
+            match slice_wall_prism(root, Path::new(src), &ids, tint) {
+                Ok(n) => {
+                    println!("Projected {n} exact 2:1 isometric HD wall tiles into assets/gfx_hd/");
                     true
                 }
                 Err(e) => {

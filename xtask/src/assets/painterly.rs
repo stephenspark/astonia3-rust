@@ -754,6 +754,148 @@ pub fn fit_rgba_to_pak_sprite(
     Ok(canvas)
 }
 
+/// Project a flat seamless orthographic masonry texture onto exact 2:1 isometric wall prism
+/// sprites (full-height `40x81`/`40x80` walls and `40x32`/`40x31` cutaway stubs).
+///
+/// Every face follows the exact `ry / rx = 0.5` (`26.565 deg`) Astonia tile slope so adjacent
+/// blocks form razor-straight continuous walls with zero sawtooth edges and zero lighting stripes.
+pub fn slice_wall_prism(
+    root: &Path,
+    src_path: &Path,
+    sprite_ids: &[u32],
+    tint: [f32; 3],
+) -> Result<usize, String> {
+    let raw = load_png_rgba(src_path)?;
+    // Apply a gentle toroidal edge crossfade so AI-generated textures wrap with zero 1px seam.
+    let tex = make_toroidal_seamless(&raw, 0.12);
+    let tw = tex.width as f32;
+    let th = tex.height as f32;
+
+    for (idx, &spr_id) in sprite_ids.iter().enumerate() {
+        let pak = read_pak_sprite(root, spr_id)?;
+        let scale = (4.0_f32).min(512.0 / (pak.width.max(pak.height) as f32));
+        let out_w = ((pak.width as f32 * scale).round() as usize).max(16);
+        let out_h = ((pak.height as f32 * scale).round() as usize).max(16);
+        let wf = out_w as f32;
+        let hf = out_h as f32;
+        let cx = wf * 0.5;
+        let rx = wf * 0.5;
+        let ry = wf * 0.25; // exact 2:1 diamond slope (dy/dx = 0.5)
+        let wall_h = (hf - 2.0 * ry).max(1.0);
+        // Keep brick scale consistent across full walls (61px) and cutaway stubs (12px),
+        // with exact 0.5 horizontal tile periods so brick courses flow continuously across blocks.
+        let u_tiles = 0.5_f32;
+        let v_tiles = (wall_h / (rx * 2.0)) * 0.75;
+        let u_off = ((idx % 2) as f32) * 0.5;
+        let top_u_off = ((idx % 2) as f32) * 0.5;
+        let top_v_off = (((idx / 2) % 2) as f32) * 0.5;
+
+        let mut canvas = ImageF32::new(out_w, out_h);
+        const SS: usize = 2;
+        let inv_ss = 1.0 / (SS as f32);
+        let inv_samples = 1.0 / ((SS * SS) as f32);
+
+        for py in 0..out_h {
+            for px in 0..out_w {
+                let mut acc = [0.0_f32; 4];
+                for sy in 0..SS {
+                    for sx in 0..SS {
+                        let x = px as f32 + (sx as f32 + 0.5) * inv_ss;
+                        let y = py as f32 + (sy as f32 + 0.5) * inv_ss;
+                        let dx = (x - cx).abs();
+                        if dx > rx {
+                            continue;
+                        }
+                        let y_back = (dx / rx) * ry;
+                        let y_ridge = 2.0 * ry - (dx / rx) * ry;
+                        let y_bot = y_ridge + wall_h;
+                        if y < y_back || y > y_bot {
+                            continue;
+                        }
+
+                        let (rgb, shade) = if y < y_ridge {
+                            // Top 2:1 diamond cap
+                            let a = (x - cx) / rx;
+                            let b = (y - ry) / ry;
+                            let u = (top_u_off + (0.5 * (a + b) + 0.5) * u_tiles).rem_euclid(1.0);
+                            let v = (top_v_off + (0.5 * (b - a) + 0.5) * u_tiles).rem_euclid(1.0);
+                            let s = tex.sample_bilinear(u * tw, v * th, true);
+                            // Subtle crisp highlight near the front-top ridge
+                            let ridge_dist = (y_ridge - y).max(0.0);
+                            let bevel = if ridge_dist < 2.5 { 1.08 } else { 1.04 };
+                            ([s[0], s[1], s[2]], bevel)
+                        } else if x < cx {
+                            // Left vertical face (sheared at exact +0.5 slope)
+                            let u_loc = x / rx;
+                            let v_loc = (y - y_ridge) / wall_h;
+                            let u = (u_off + u_loc * u_tiles).rem_euclid(1.0);
+                            let v = (v_loc * v_tiles).rem_euclid(1.0);
+                            let s = tex.sample_bilinear(u * tw, v * th, true);
+                            let top_ao = if (y - y_ridge) < 3.0 { 0.92 } else { 1.0 };
+                            let bot_ao = 0.85 + 0.15 * ((1.0 - v_loc) / 0.15).clamp(0.0, 1.0);
+                            ([s[0], s[1], s[2]], 0.98 * top_ao * bot_ao)
+                        } else {
+                            // Right vertical face (sheared at exact -0.5 slope)
+                            let u_loc = (x - cx) / rx;
+                            let v_loc = (y - y_ridge) / wall_h;
+                            let u = (u_off + u_loc * u_tiles).rem_euclid(1.0);
+                            let v = (v_loc * v_tiles).rem_euclid(1.0);
+                            let s = tex.sample_bilinear(u * tw, v * th, true);
+                            let top_ao = if (y - y_ridge) < 3.0 { 0.92 } else { 1.0 };
+                            let bot_ao = 0.85 + 0.15 * ((1.0 - v_loc) / 0.15).clamp(0.0, 1.0);
+                            ([s[0], s[1], s[2]], 0.85 * top_ao * bot_ao)
+                        };
+
+                        acc[0] += (rgb[0] * tint[0] * shade).clamp(0.0, 1.0);
+                        acc[1] += (rgb[1] * tint[1] * shade).clamp(0.0, 1.0);
+                        acc[2] += (rgb[2] * tint[2] * shade).clamp(0.0, 1.0);
+                        acc[3] += 1.0;
+                    }
+                }
+                if acc[3] > 0.0 {
+                    let a = acc[3] * inv_samples;
+                    // Unpremultiply so anti-aliased edges keep pure stone color (no dark fringe)
+                    let inv_a = 1.0 / acc[3];
+                    canvas.set(px, py, [acc[0] * inv_a, acc[1] * inv_a, acc[2] * inv_a, a]);
+                }
+            }
+        }
+        save_png_rgba(&hd_sprite_path(root, spr_id), &canvas)?;
+    }
+    Ok(sprite_ids.len())
+}
+
+/// Crossfade opposite borders of a flat texture over `margin_frac` so toroidal sampling has no seam.
+fn make_toroidal_seamless(src: &ImageF32, margin_frac: f32) -> ImageF32 {
+    let w = src.width;
+    let h = src.height;
+    let mx = ((w as f32 * margin_frac).round() as usize).clamp(4, w / 4);
+    let my = ((h as f32 * margin_frac).round() as usize).clamp(4, h / 4);
+    // Offset by half-tile, then blend across the center seam in X then Y
+    let mut tmp = ImageF32::new(w, h);
+    let hx = w / 2;
+    let hy = h / 2;
+    for y in 0..h {
+        for x in 0..w {
+            let sx = (x + hx) % w;
+            let sy = (y + hy) % h;
+            let p_off = src.get(sx, sy);
+            let p_orig = src.get(x, y);
+            let dx = x.abs_diff(hx);
+            let dy = y.abs_diff(hy);
+            let wx = if dx < mx { 0.5 * (1.0 + (PI * dx as f32 / mx as f32).cos()) } else { 0.0 };
+            let wy = if dy < my { 0.5 * (1.0 + (PI * dy as f32 / my as f32).cos()) } else { 0.0 };
+            let blend = wx.max(wy).clamp(0.0, 1.0);
+            let mut out = [0.0; 4];
+            for k in 0..4 {
+                out[k] = p_off[k] * (1.0 - blend) + p_orig[k] * blend;
+            }
+            tmp.set(x, y, out);
+        }
+    }
+    tmp
+}
+
 /// Split a `rows x cols` PNG sprite sheet cleanly into individual cell images.
 pub fn split_grid_cells(
     src: &ImageF32,
@@ -830,5 +972,14 @@ mod tests {
             read_pak_sprite(root, 50150).expect("50150 must decode from assets/gfx/00050000.pak");
         assert!(spr.width >= 32 && spr.height >= 16);
         assert!(spr.rgba.data.iter().any(|p| p[3] > 0.5));
+    }
+
+    #[test]
+    fn toroidal_seamless_preserves_dimensions_and_opaque_alpha() {
+        let mut src = ImageF32::new(32, 32);
+        src.data.fill([0.5, 0.4, 0.3, 1.0]);
+        let out = make_toroidal_seamless(&src, 0.12);
+        assert_eq!((out.width, out.height), (32, 32));
+        assert!((out.get(16, 16)[3] - 1.0).abs() < 1e-4);
     }
 }
