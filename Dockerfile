@@ -22,8 +22,8 @@ RUN --mount=type=cache,id=astonia-cargo-reg,target=/usr/local/cargo/registry \
 
 FROM debian:trixie-slim
 
-RUN addgroup --system astonia && \
-    adduser --system --ingroup astonia --no-create-home astonia
+RUN groupadd --system astonia && \
+    useradd --system --gid astonia --no-create-home astonia
 
 WORKDIR /app
 COPY --from=builder /out/astonia_server /usr/local/bin/astonia_server
