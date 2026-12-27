@@ -932,3 +932,24 @@ fn embedded_female_class_portraits_decode_as_384x512_rgba() {
         assert_eq!(rgba.len(), (w * h * 4) as usize);
     }
 }
+
+#[test]
+fn entity_hit_flash_triggers_on_hp_drop_decays_and_ignores_corpses() {
+    let mut map = std::collections::HashMap::new();
+    // Initial observation never flashes
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 100, false, 1.0), 0.0);
+    // Steady HP or healing never flashes
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 100, false, 1.1), 0.0);
+    // HP drop triggers full-intensity hit-flash
+    let peak = super::update_entity_hit_flash(&mut map, 42, 78, false, 2.0);
+    assert!((peak - 1.0).abs() < 1e-4, "expected peak 1.0 flash on HP drop, got {peak}");
+    // Mid-window decays quadratically
+    let mid = super::update_entity_hit_flash(&mut map, 42, 78, false, 2.08);
+    assert!(mid > 0.15 && mid < 0.40, "expected ~0.25 quadratic mid-flash, got {mid}");
+    // Past 160ms decays cleanly to 0
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 78, false, 2.20), 0.0);
+    // Healing does not trigger flash
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 95, false, 2.5), 0.0);
+    // Static corpses never flash
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 0, true, 3.0), 0.0);
+}

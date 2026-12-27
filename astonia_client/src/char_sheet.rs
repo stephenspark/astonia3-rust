@@ -77,6 +77,7 @@ pub struct CharHdDraw {
     pub c3: u16,
     pub rhand_equip: u8,
     pub lhand_equip: u8,
+    pub health: u8,
 }
 
 /// Parse a lightweight `manifest.toml` without pulling external TOML/serde crates into `astonia_client`.

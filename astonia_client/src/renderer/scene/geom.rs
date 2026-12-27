@@ -570,6 +570,15 @@ impl WgpuRenderer {
         self.mesh3d_joints.extend_from_slice(&palette);
 
         let tint = crate::char_sheet::compute_char_tint(shade, freeze, grid);
+        let hit_flash = super::update_entity_hit_flash(
+            &mut self.entity_hit_flash,
+            hd_char.entity_id,
+            hd_char.health,
+            is_static_corpse,
+            now_sec,
+        );
+        let flash_boost = hit_flash * 0.36;
+        let flash_em = [hit_flash * 1.25, hit_flash * 0.32, hit_flash * 0.22];
         let dye1 = crate::model3d::decode_irgb_dye(hd_char.c1);
         let dye2 = crate::model3d::decode_irgb_dye(hd_char.c2);
         let dye3 = crate::model3d::decode_irgb_dye(hd_char.c3);
@@ -593,8 +602,18 @@ impl WgpuRenderer {
             self.mesh3d_draws.push(Mesh3DDrawGpu {
                 foot_ppm: [foot_px_x, foot_px_y, px_per_m * sx, px_per_m * sy],
                 yaw_depth_joint: [smooth_yaw, slice_near, slice_far, joint_base as f32],
-                base_tint: [br * tint[0], bg * tint[1], bb * tint[2], m.base_color[3] * tint[3]],
-                emissive_sink: [m.emissive[0], m.emissive[1], m.emissive[2], sink_cut_py],
+                base_tint: [
+                    (br * tint[0] + flash_boost).min(1.5),
+                    (bg * tint[1] + flash_boost * 0.62).min(1.5),
+                    (bb * tint[2] + flash_boost * 0.55).min(1.5),
+                    m.base_color[3] * tint[3],
+                ],
+                emissive_sink: [
+                    m.emissive[0] + flash_em[0],
+                    m.emissive[1] + flash_em[1],
+                    m.emissive[2] + flash_em[2],
+                    sink_cut_py,
+                ],
                 pbr_flags: [m.metallic, m.roughness, hl_kind as f32, uw],
             });
         }

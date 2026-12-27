@@ -96,7 +96,7 @@ pub struct CDl {
 }
 
 const _: () = assert!(std::mem::size_of::<CDdfx>() == 40);
-const _: () = assert!(std::mem::size_of::<CDl>() == 116);
+const _: () = assert!(std::mem::size_of::<CDl>() == 120);
 
 #[derive(Copy, Clone)]
 struct Bubble {

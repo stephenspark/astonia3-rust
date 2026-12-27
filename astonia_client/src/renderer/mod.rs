@@ -151,6 +151,44 @@ struct Mesh3DDrawGpu {
     pbr_flags: [f32; 4],
 }
 
+#[derive(Copy, Clone, Debug)]
+pub(crate) struct HitFlashState {
+    pub last_hp: u8,
+    pub flash_start: f32,
+    pub last_seen: f32,
+}
+
+/// Update per-entity 3D combat hit-flash state and return quadratic flash intensity `0.0..=1.0`.
+pub(crate) fn update_entity_hit_flash(
+    map: &mut std::collections::HashMap<u32, HitFlashState>,
+    entity_id: u32,
+    health: u8,
+    is_corpse: bool,
+    now_sec: f32,
+) -> f32 {
+    const FLASH_DUR_SEC: f32 = 0.16;
+    if is_corpse || entity_id == 0 {
+        return 0.0;
+    }
+    let st = map.entry(entity_id).or_insert(HitFlashState {
+        last_hp: health,
+        flash_start: -10.0,
+        last_seen: now_sec,
+    });
+    if health < st.last_hp && st.last_hp > 0 {
+        st.flash_start = now_sec;
+    }
+    st.last_hp = health;
+    st.last_seen = now_sec;
+    let elapsed = now_sec - st.flash_start;
+    if (0.0..FLASH_DUR_SEC).contains(&elapsed) {
+        let u = 1.0 - elapsed / FLASH_DUR_SEC;
+        u * u
+    } else {
+        0.0
+    }
+}
+
 struct Mesh3DCall {
     model_slot: usize,
     first_draw_idx: u32,
@@ -611,6 +649,7 @@ pub struct WgpuRenderer {
     gpu_models3d: Vec<GpuModel3D>,
     model3d_loader: crate::model3d::Model3DAsyncLoader,
     entity_anim: crate::model3d::EntityAnimTracker,
+    entity_hit_flash: std::collections::HashMap<u32, HitFlashState>,
     mesh3d_draw_buf: wgpu::Buffer,
     mesh3d_draw_cap: usize,
     mesh3d_joint_buf: wgpu::Buffer,

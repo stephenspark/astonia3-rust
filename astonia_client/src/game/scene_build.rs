@@ -1147,6 +1147,7 @@ pub fn display_game_map() {
                                         c3: c_out.c3 as u16,
                                         rhand_equip: 0,
                                         lhand_equip: 0,
+                                        health: 0,
                                     };
                                     is_3d_corpse = true;
                                 }
@@ -1280,6 +1281,7 @@ pub fn display_game_map() {
                             c3: cell.rc.c3,
                             rhand_equip,
                             lhand_equip,
+                            health: cell.health,
                         };
 
                         if is_self {

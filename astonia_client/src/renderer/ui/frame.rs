@@ -386,6 +386,7 @@ impl WgpuRenderer {
             );
             if self.rt_frame_idx.is_multiple_of(240) {
                 self.entity_anim.prune(time_sec);
+                self.entity_hit_flash.retain(|_, st| time_sec - st.last_seen <= 12.0);
             }
         }
 

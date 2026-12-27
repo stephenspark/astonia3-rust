@@ -750,6 +750,7 @@ impl WgpuRenderer {
             gpu_models3d: Vec::new(),
             model3d_loader: crate::model3d::Model3DAsyncLoader::new(),
             entity_anim: crate::model3d::EntityAnimTracker::default(),
+            entity_hit_flash: std::collections::HashMap::new(),
             mesh3d_draw_buf,
             mesh3d_draw_cap,
             mesh3d_joint_buf,
@@ -1237,6 +1238,7 @@ impl WgpuRenderer {
         self.gpu_models3d.clear();
         self.model3d_loader.reset();
         self.entity_anim.clear();
+        self.entity_hit_flash.clear();
         let candidates = [
             "../../astonia_client/src/shaders.wgsl",
             "astonia_client/src/shaders.wgsl",
