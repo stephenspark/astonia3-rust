@@ -19,7 +19,7 @@ use std::time::Instant;
 use glb::write_glb;
 use painterly::{
     extract_white_bg_rgba, fit_rgba_to_pak_sprite, load_embedded_textures, load_png_rgba,
-    slice_ground_3x3, split_grid_cells,
+    read_pak_sprite, save_png_rgba, slice_ground_3x3, split_grid_cells,
 };
 use roster::all_character_jobs;
 
@@ -192,6 +192,28 @@ pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
                 }
             }
             println!("Installed {} HD sheet sprites", cells.len().min(ids.len()));
+            true
+        }
+        "dump" => {
+            let (Some(ids_str), Some(out_dir)) = (extra.get(1), extra.get(2)) else {
+                eprintln!("error: slice-art dump requires <id1,id2,...> <out_dir>");
+                return false;
+            };
+            let out_path = Path::new(out_dir);
+            let ids: Vec<u32> = ids_str.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            for &spr_id in &ids {
+                match read_pak_sprite(root, spr_id) {
+                    Ok(pak) => {
+                        let dst = out_path.join(format!("{spr_id}.png"));
+                        if let Err(e) = save_png_rgba(&dst, &pak.rgba) {
+                            eprintln!("error saving {spr_id}: {e}");
+                            return false;
+                        }
+                        println!("dumped {spr_id} ({}x{})", pak.width, pak.height);
+                    }
+                    Err(e) => eprintln!("skip {spr_id}: {e}"),
+                }
+            }
             true
         }
         other => {
