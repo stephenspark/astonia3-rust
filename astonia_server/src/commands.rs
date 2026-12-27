@@ -9,12 +9,11 @@ use crate::items::ItemInstance;
 use crate::quests::{QuestCatalog, QuestOutcome};
 use crate::security::{CLAN_CREATE_COOLDOWN, MAIL_SEND_COOLDOWN};
 use crate::session::*;
-use crate::world::{open_depot_window, PlayerIntent, World};
-use crate::zones::{teleport_unlock_mask, ZoneManager, TELEPORT_NODES};
+use crate::world::{PlayerIntent, World, open_depot_window};
+use crate::zones::{TELEPORT_NODES, ZoneManager, teleport_unlock_mask};
 use astonia_proto::{
-    find_prof_by_name, WorldRates, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE,
-    COMP_STANCE_PASSIVE, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, PROF_TABLE,
-    P_MERCENARY,
+    COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE, COMP_TYPE_MAGE,
+    COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, P_MERCENARY, PROF_TABLE, WorldRates, find_prof_by_name,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -165,13 +164,12 @@ pub(crate) fn handle_command(
                 match sub.as_str() {
                     "create" if parts.len() >= 3 => {
                         let nm = parts[2..].join(" ");
-                        if let Some(last) = sess.last_clan_create_at {
-                            if last.elapsed() < CLAN_CREATE_COOLDOWN {
-                                sess.enc.push_text(
-                                    "\u{00B0}c3Please wait before creating another clan.",
-                                );
-                                return None;
-                            }
+                        if let Some(last) = sess.last_clan_create_at
+                            && last.elapsed() < CLAN_CREATE_COOLDOWN
+                        {
+                            sess.enc
+                                .push_text("\u{00B0}c3Please wait before creating another clan.");
+                            return None;
                         }
                         if let Some(ch) = sess.char_rec.as_mut() {
                             match store.create_clan(ch.id, &nm) {
@@ -416,13 +414,13 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
                 match sub.as_str() {
                     "send" if parts.len() >= 4 => {
-                        if let Some(last) = sess.last_mail_at {
-                            if last.elapsed() < MAIL_SEND_COOLDOWN {
-                                sess.enc.push_text(
-                                    "\u{00B0}c3Please wait a few seconds before sending more mail.",
-                                );
-                                return None;
-                            }
+                        if let Some(last) = sess.last_mail_at
+                            && last.elapsed() < MAIL_SEND_COOLDOWN
+                        {
+                            sess.enc.push_text(
+                                "\u{00B0}c3Please wait a few seconds before sending more mail.",
+                            );
+                            return None;
                         }
                         let to = parts[2];
                         let body = parts[3..].join(" ");
@@ -960,18 +958,18 @@ pub(crate) fn handle_command(
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
                 } else if let (Ok(tx), Ok(ty)) = (parts[1].parse::<i32>(), parts[2].parse::<i32>())
+                    && (1..255).contains(&tx)
+                    && (1..255).contains(&ty)
                 {
-                    if (1..255).contains(&tx) && (1..255).contains(&ty) {
-                        transition_player_zone(
-                            sess,
-                            zones,
-                            store,
-                            cur_area,
-                            tx,
-                            ty,
-                            Some(&format!("\u{00B0}c5Teleported to ({tx}, {ty}).")),
-                        );
-                    }
+                    transition_player_zone(
+                        sess,
+                        zones,
+                        store,
+                        cur_area,
+                        tx,
+                        ty,
+                        Some(&format!("\u{00B0}c5Teleported to ({tx}, {ty}).")),
+                    );
                 }
             }
             "heal" => {
@@ -1180,48 +1178,45 @@ pub(crate) fn handle_command(
                 let area_id = sess.area_id();
                 let mut got_names = Vec::new();
                 sess.set_quest_progress_cached(store, &quest_id, QuestState::Active, 0);
-                if let Some(ch) = sess.char_rec.as_mut() {
-                    if !start_items.is_empty() {
-                        if let Some(world) = zones.zone(area_id) {
-                            for key in &start_items {
-                                let already_has = ch
-                                    .inventory
-                                    .iter()
-                                    .flatten()
-                                    .any(|it| it.template_key.eq_ignore_ascii_case(key))
-                                    || ch
-                                        .citem
-                                        .as_ref()
-                                        .map(|it| it.template_key.eq_ignore_ascii_case(key))
-                                        .unwrap_or(false);
-                                if already_has {
-                                    continue;
-                                }
-                                if let Some(tpl) = world.templates.items.get(key) {
-                                    let inst = ItemInstance::from_template(tpl);
-                                    let nm = inst.name.clone();
-                                    if let Some(slot) = World::find_free_bag_slot(ch) {
-                                        ch.inventory[slot] = Some(inst);
-                                        got_names.push(nm);
-                                    } else if ch.citem.is_none() {
-                                        ch.citem = Some(inst);
-                                        got_names.push(nm);
-                                    } else if let Some(dslot) =
-                                        ch.depot.iter().position(|s| s.is_none())
-                                    {
-                                        ch.depot[dslot] = Some(inst);
-                                        got_names.push(format!("{nm} (sent to Depot)"));
-                                    } else {
-                                        sess.enc.push_text(&format!(
+                if let Some(ch) = sess.char_rec.as_mut()
+                    && !start_items.is_empty()
+                    && let Some(world) = zones.zone(area_id)
+                {
+                    for key in &start_items {
+                        let already_has = ch
+                            .inventory
+                            .iter()
+                            .flatten()
+                            .any(|it| it.template_key.eq_ignore_ascii_case(key))
+                            || ch
+                                .citem
+                                .as_ref()
+                                .map(|it| it.template_key.eq_ignore_ascii_case(key))
+                                .unwrap_or(false);
+                        if already_has {
+                            continue;
+                        }
+                        if let Some(tpl) = world.templates.items.get(key) {
+                            let inst = ItemInstance::from_template(tpl);
+                            let nm = inst.name.clone();
+                            if let Some(slot) = World::find_free_bag_slot(ch) {
+                                ch.inventory[slot] = Some(inst);
+                                got_names.push(nm);
+                            } else if ch.citem.is_none() {
+                                ch.citem = Some(inst);
+                                got_names.push(nm);
+                            } else if let Some(dslot) = ch.depot.iter().position(|s| s.is_none()) {
+                                ch.depot[dslot] = Some(inst);
+                                got_names.push(format!("{nm} (sent to Depot)"));
+                            } else {
+                                sess.enc.push_text(&format!(
                                             "\u{00B0}c3Warning: backpack & depot full — could not store {nm}."
                                         ));
-                                    }
-                                }
-                            }
-                            if !got_names.is_empty() {
-                                let _ = store.save_character(ch);
                             }
                         }
+                    }
+                    if !got_names.is_empty() {
+                        let _ = store.save_character(ch);
                     }
                 }
                 sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));

@@ -134,15 +134,14 @@ impl WgpuRenderer {
             QuadVertex { pos: [x0, y1], uv: [u0, v1], color, params },
         ]);
 
-        if let Some(last) = self.batches.last_mut() {
-            if last.tex_key == tex_key
-                && last.blend == blend
-                && last.scissor == scissor
-                && last.start_vert + last.vert_count == start
-            {
-                last.vert_count += 6;
-                return;
-            }
+        if let Some(last) = self.batches.last_mut()
+            && last.tex_key == tex_key
+            && last.blend == blend
+            && last.scissor == scissor
+            && last.start_vert + last.vert_count == start
+        {
+            last.vert_count += 6;
+            return;
         }
         self.batches.push(DrawBatch { tex_key, blend, scissor, start_vert: start, vert_count: 6 });
     }
@@ -862,92 +861,6 @@ impl WgpuRenderer {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn darken_rect(
-        &mut self,
-        mut sx: i32,
-        mut sy: i32,
-        mut ex: i32,
-        mut ey: i32,
-        x_offset: i32,
-        y_offset: i32,
-        clipsx: i32,
-        clipsy: i32,
-        clipex: i32,
-        clipey: i32,
-    ) {
-        sx = sx.max(clipsx);
-        sy = sy.max(clipsy);
-        ex = ex.min(clipex);
-        ey = ey.min(clipey);
-        if sx >= ex || sy >= ey {
-            return;
-        }
-        let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
-        let px0 = self.map_lx((sx + x_offset) as f32);
-        let py0 = self.map_ly((sy + y_offset) as f32);
-        let px1 = self.map_lx((ex + x_offset) as f32);
-        let py1 = self.map_ly((ey + y_offset) as f32);
-        self.push_quad_px(
-            TexKey::White,
-            BlendKind::Alpha,
-            sc,
-            px0,
-            py0,
-            px1,
-            py1,
-            0.0,
-            0.0,
-            1.0,
-            1.0,
-            [0.0, 0.0, 0.0, 0.5],
-            [0.0, 0.0, 1.0, 0.0],
-        );
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn shaded_rect(
-        &mut self,
-        mut sx: i32,
-        mut sy: i32,
-        mut ex: i32,
-        mut ey: i32,
-        x_offset: i32,
-        y_offset: i32,
-        clipsx: i32,
-        clipsy: i32,
-        clipex: i32,
-        clipey: i32,
-    ) {
-        sx = sx.max(clipsx);
-        sy = sy.max(clipsy);
-        ex = ex.min(clipex);
-        ey = ey.min(clipey);
-        if sx >= ex || sy >= ey {
-            return;
-        }
-        let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
-        let px0 = self.map_lx((sx + x_offset) as f32);
-        let py0 = self.map_ly((sy + y_offset) as f32);
-        let px1 = self.map_lx((ex + x_offset) as f32);
-        let py1 = self.map_ly((ey + y_offset) as f32);
-        self.push_quad_px(
-            TexKey::White,
-            BlendKind::Additive,
-            sc,
-            px0,
-            py0,
-            px1,
-            py1,
-            0.0,
-            0.0,
-            1.0,
-            1.0,
-            [0.5, 0.5, 0.0, 1.0],
-            [0.0, 0.0, 1.0, 0.0],
-        );
-    }
-
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_line(
         &mut self,
         fx: i32,
@@ -998,15 +911,14 @@ impl WgpuRenderer {
             QuadVertex { pos: p3, uv: [1.0, 0.0], color: col, params },
         ]);
 
-        if let Some(last) = self.batches.last_mut() {
-            if last.tex_key == TexKey::White
-                && last.blend == BlendKind::Alpha
-                && last.scissor == sc
-                && last.start_vert + last.vert_count == start
-            {
-                last.vert_count += 6;
-                return;
-            }
+        if let Some(last) = self.batches.last_mut()
+            && last.tex_key == TexKey::White
+            && last.blend == BlendKind::Alpha
+            && last.scissor == sc
+            && last.start_vert + last.vert_count == start
+        {
+            last.vert_count += 6;
+            return;
         }
         self.batches.push(DrawBatch {
             tex_key: TexKey::White,

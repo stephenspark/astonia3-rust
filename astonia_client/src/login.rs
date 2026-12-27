@@ -14,12 +14,9 @@ use std::time::{Duration, Instant};
 const LAUNCHER_INI_PATH: &str = "astonia_launcher.ini";
 const MAX_PROFILES: usize = 5;
 
-pub const ACCT_REQ_MAGIC: [u8; 2] = [0xA3, 0x01];
-pub const ACCT_RESP_MAGIC: [u8; 2] = [0xA3, 0xAC];
-pub const ACCT_OP_CREATE: u8 = 1;
-pub const ACCT_OP_DELETE: u8 = 2;
-pub const CREATE_PKT_LEN: usize = 140;
-pub const DELETE_PKT_LEN: usize = 60;
+pub use astonia_proto::{
+    ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, ACCT_RESP_MAGIC, CREATE_PKT_LEN, DELETE_PKT_LEN,
+};
 
 #[derive(Clone, Debug)]
 pub struct SavedProfile {
@@ -1340,12 +1337,11 @@ impl LoginState {
 
     pub fn split_server(&self) -> (String, i32) {
         let trimmed = self.server.trim();
-        if let Some((host, port_str)) = trimmed.rsplit_once(':') {
-            if let Ok(port) = port_str.parse::<i32>() {
-                if (1..=65535).contains(&port) {
-                    return (host.trim().to_string(), port);
-                }
-            }
+        if let Some((host, port_str)) = trimmed.rsplit_once(':')
+            && let Ok(port) = port_str.parse::<i32>()
+            && (1..=65535).contains(&port)
+        {
+            return (host.trim().to_string(), port);
         }
         let host = if trimmed.is_empty() { "127.0.0.1".to_string() } else { trimmed.to_string() };
         (host, 5556)

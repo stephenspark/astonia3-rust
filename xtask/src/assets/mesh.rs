@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 use super::glb::{ExportPrimitive, ExportVertex, MaterialSpec};
-use super::math::{deg, v3, Mat3, Mat4, Vec3};
+use super::math::{Mat3, Mat4, Vec3, deg, v3};
 
 /// Raw indexed polygon buffer for a single body part (before normal/UV/patina baking).
 pub struct RawMesh {

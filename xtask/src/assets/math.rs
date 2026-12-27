@@ -47,11 +47,7 @@ impl Vec3 {
     #[inline]
     pub fn normalized(self) -> Self {
         let l = self.length();
-        if l > 1e-8 {
-            self / l
-        } else {
-            Self::Z
-        }
+        if l > 1e-8 { self / l } else { Self::Z }
     }
 
     #[inline]

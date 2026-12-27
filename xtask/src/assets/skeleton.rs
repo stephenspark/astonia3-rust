@@ -4,7 +4,7 @@ use std::f32::consts::{PI, TAU};
 
 use super::glb::MaterialSpec;
 use super::humanoid::BuiltCharacter;
-use super::math::{deg, v3, Mat3, Mat4, Vec3};
+use super::math::{Mat3, Mat4, Vec3, deg, v3};
 use super::mesh::{ModelBuilder, RawMesh};
 use super::rig::{PoseState, RigBuilder};
 

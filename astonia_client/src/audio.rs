@@ -570,11 +570,7 @@ impl AmbientScore {
 
     fn set_mood(&mut self, indoor: bool, is_night: bool, area_id: i32) {
         let next = if indoor {
-            if area_id >= 12 {
-                ScoreMood::DeepRealm
-            } else {
-                ScoreMood::Dungeon
-            }
+            if area_id >= 12 { ScoreMood::DeepRealm } else { ScoreMood::Dungeon }
         } else if is_night {
             ScoreMood::NightWilds
         } else if area_id >= 12 {
@@ -1132,34 +1128,31 @@ static SAVED_MUSIC_VOL: AtomicI32 = AtomicI32::new(55);
 static SAVED_REVERB_PCT: AtomicI32 = AtomicI32::new(45);
 
 pub fn get_sfx_vol() -> i32 {
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(m) = eng.mixer.lock() {
-                return m.sfx_vol_pct;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(m) = eng.mixer.lock()
+    {
+        return m.sfx_vol_pct;
     }
     SAVED_SFX_VOL.load(Ordering::Relaxed)
 }
 
 pub fn get_music_vol() -> i32 {
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(m) = eng.mixer.lock() {
-                return m.music_vol_pct;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(m) = eng.mixer.lock()
+    {
+        return m.music_vol_pct;
     }
     SAVED_MUSIC_VOL.load(Ordering::Relaxed)
 }
 
 pub fn get_reverb_pct() -> i32 {
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(m) = eng.mixer.lock() {
-                return m.reverb_pct;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(m) = eng.mixer.lock()
+    {
+        return m.reverb_pct;
     }
     SAVED_REVERB_PCT.load(Ordering::Relaxed)
 }
@@ -1167,49 +1160,45 @@ pub fn get_reverb_pct() -> i32 {
 pub fn set_sfx_vol(pct: i32) {
     let v = pct.clamp(0, 100);
     SAVED_SFX_VOL.store(v, Ordering::Relaxed);
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(mut m) = eng.mixer.lock() {
-                m.sfx_vol_pct = v;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(mut m) = eng.mixer.lock()
+    {
+        m.sfx_vol_pct = v;
     }
 }
 
 pub fn set_music_vol(pct: i32) {
     let v = pct.clamp(0, 100);
     SAVED_MUSIC_VOL.store(v, Ordering::Relaxed);
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(mut m) = eng.mixer.lock() {
-                m.music_vol_pct = v;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(mut m) = eng.mixer.lock()
+    {
+        m.music_vol_pct = v;
     }
 }
 
 pub fn set_reverb_pct(pct: i32) {
     let v = pct.clamp(0, 100);
     SAVED_REVERB_PCT.store(v, Ordering::Relaxed);
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(mut m) = eng.mixer.lock() {
-                m.reverb_pct = v;
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(mut m) = eng.mixer.lock()
+    {
+        m.reverb_pct = v;
     }
 }
 
 pub fn set_env_mood(indoor: bool, is_night: bool) {
-    if let Ok(guard) = audio_cell().lock() {
-        if let Some(eng) = guard.as_ref() {
-            if let Ok(mut m) = eng.mixer.lock() {
-                m.is_indoor = indoor;
-                m.is_night = is_night;
-                let aid = m.ambient_score.area_id;
-                m.ambient_score.set_mood(indoor, is_night, aid);
-            }
-        }
+    if let Ok(guard) = audio_cell().lock()
+        && let Some(eng) = guard.as_ref()
+        && let Ok(mut m) = eng.mixer.lock()
+    {
+        m.is_indoor = indoor;
+        m.is_night = is_night;
+        let aid = m.ambient_score.area_id;
+        m.ambient_score.set_mood(indoor, is_night, aid);
     }
 }
 
@@ -1400,18 +1389,18 @@ pub fn play_ui_click() {
     let jitter = pitch_jitter_factor(14, &mut eng.mood_rng);
     let step = (22050.0 / eng.mix_freq as f64) * jitter;
     let buf = Arc::clone(&eng.ui_click_buf);
-    if let Ok(mut m) = eng.mixer.lock() {
-        if let Some(v) = m.voices.iter_mut().find(|v| !v.active) {
-            v.nr = -1;
-            v.samples = buf;
-            v.pos = 0.0;
-            v.step = step;
-            v.gain_l = 0.32;
-            v.gain_r = 0.32;
-            v.lpf_state = 0.0;
-            v.lpf_alpha = 1.0;
-            v.active = true;
-        }
+    if let Ok(mut m) = eng.mixer.lock()
+        && let Some(v) = m.voices.iter_mut().find(|v| !v.active)
+    {
+        v.nr = -1;
+        v.samples = buf;
+        v.pos = 0.0;
+        v.step = step;
+        v.gain_l = 0.32;
+        v.gain_r = 0.32;
+        v.lpf_state = 0.0;
+        v.lpf_alpha = 1.0;
+        v.active = true;
     };
 }
 

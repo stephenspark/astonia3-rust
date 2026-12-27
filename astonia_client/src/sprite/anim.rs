@@ -1,7 +1,7 @@
 //! Animated/world sprite transformations (`trans_asprite`).
 //! Extracted from `sprite.rs`.
 
-use super::{abs, irgb, trans_charno, CharSpriteOut};
+use super::{CharSpriteOut, abs, irgb, trans_charno};
 
 #[derive(Default)]
 pub struct AspriteOut {

@@ -8,7 +8,7 @@ use std::ffi::{c_char, c_void};
 use std::io::Write;
 use std::ptr;
 
-use crate::display::cache::{dd_init_cache, CACHE};
+use crate::display::cache::{CACHE, dd_init_cache};
 use crate::display::text::{dd_black, dd_init_text, reset_clip_stack};
 use crate::gui::layout::gui_update_top_layout;
 use crate::hd_spawn_popup;
@@ -350,11 +350,7 @@ fn dd_resize_gpu(cw: i32, ch: i32) -> i32 {
     let gpu_rect = WIN.with_borrow_mut(|win| {
         win.win_w = cw;
         win.win_h = ch;
-        if win.gpu_ready {
-            Some(win.dst_rect)
-        } else {
-            None
-        }
+        if win.gpu_ready { Some(win.dst_rect) } else { None }
     });
     if let Some(r) = gpu_rect {
         hd_resize(cw, ch);
@@ -453,11 +449,7 @@ pub fn dd_toggle_widescreen() {
     let gpu_rect = WIN.with_borrow_mut(|win| {
         win.win_w = cw;
         win.win_h = ch;
-        if win.gpu_ready {
-            Some(win.dst_rect)
-        } else {
-            None
-        }
+        if win.gpu_ready { Some(win.dst_rect) } else { None }
     });
     if let Some(r) = gpu_rect {
         hd_resize(cw, ch);

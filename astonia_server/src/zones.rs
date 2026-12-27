@@ -63,11 +63,7 @@ pub fn teleport_unlock_mask() -> [u8; 12] {
 pub fn find_zone_map(zones_root: &Path, area_id: u16) -> Option<PathBuf> {
     let dir = zones_root.join(area_id.to_string());
     let manifest = dir.join("zone.toml");
-    if manifest.is_file() && dir.join("tiles.bin.z").is_file() {
-        Some(manifest)
-    } else {
-        None
-    }
+    if manifest.is_file() && dir.join("tiles.bin.z").is_file() { Some(manifest) } else { None }
 }
 
 pub struct ZoneManager {
@@ -84,10 +80,10 @@ impl ZoneManager {
     pub fn new(zones_root: PathBuf, primary_map: PathBuf) -> Self {
         let generic_dir = zones_root.join("generic");
         let mut generic_templates = TemplateCatalog::default();
-        if generic_dir.is_dir() {
-            if let Err(e) = generic_templates.load_dir(&generic_dir) {
-                eprintln!("warning: generic template load error: {e}");
-            }
+        if generic_dir.is_dir()
+            && let Err(e) = generic_templates.load_dir(&generic_dir)
+        {
+            eprintln!("warning: generic template load error: {e}");
         }
         let (preload_tx, preload_rx) = mpsc::channel();
         let mut mgr = Self {
@@ -121,10 +117,10 @@ impl ZoneManager {
             .map(Path::to_path_buf)
             .unwrap_or_else(|| zones_root.join(area_id.to_string()));
         let mut templates = generic_templates.clone();
-        if zone_dir.is_dir() {
-            if let Err(e) = templates.load_dir(&zone_dir) {
-                eprintln!("warning: zone {area_id} template load error: {e}");
-            }
+        if zone_dir.is_dir()
+            && let Err(e) = templates.load_dir(&zone_dir)
+        {
+            eprintln!("warning: zone {area_id} template load error: {e}");
         }
         let map = WorldMap::load_zone_file(&map_path).unwrap_or_else(|e| {
             eprintln!("warning: {e} (falling back to empty map)");

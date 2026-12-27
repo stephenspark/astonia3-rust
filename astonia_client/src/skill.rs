@@ -3,15 +3,9 @@
 
 use crate::net::WORLD;
 
-pub const V_WIS: i32 = 3;
-pub const V_INT: i32 = 4;
-pub const V_AGI: i32 = 5;
-pub const V_STR: i32 = 6;
-pub const V_ATTACK: usize = 18;
-pub const V_BLESS: usize = 28;
-pub const V_PROFBASE: usize = 43;
-pub const P_MAX: usize = 20;
-pub const V_MAX: usize = V_PROFBASE + P_MAX; // 63
+pub use astonia_proto::{P_MAX, V_AGI, V_ATTACK, V_BLESS, V_INT, V_STR, V_WIS};
+pub const V_PROFBASE: usize = astonia_proto::V_MAX;
+pub const V_MAX: usize = astonia_proto::V_MAX + astonia_proto::P_MAX; // 63
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -53,46 +47,46 @@ pub static skill: [SkillDef; V_MAX] = [
     skill_entry("Agility", -1, -1, -1, 2, 10),   // 5
     skill_entry("Strength", -1, -1, -1, 2, 10),  // 6
     // Values
-    skill_entry("Armor", -1, -1, -1, 0, 0),          // 7
-    skill_entry("Weapon", -1, -1, -1, 0, 0),         // 8
-    skill_entry("Light", -1, -1, -1, 0, 0),          // 9
-    skill_entry("Speed", V_AGI, V_AGI, V_STR, 0, 0), // 10
-    skill_entry("Pulse", V_INT, V_WIS, V_STR, 1, 1), // 11
+    skill_entry("Armor", -1, -1, -1, 0, 0),  // 7
+    skill_entry("Weapon", -1, -1, -1, 0, 0), // 8
+    skill_entry("Light", -1, -1, -1, 0, 0),  // 9
+    skill_entry("Speed", V_AGI as i32, V_AGI as i32, V_STR as i32, 0, 0), // 10
+    skill_entry("Pulse", V_INT as i32, V_WIS as i32, V_STR as i32, 1, 1), // 11
     // Primary Fighting Skills
-    skill_entry("Dagger", V_INT, V_AGI, V_STR, 1, 1), // 12
-    skill_entry("Hand to Hand", V_AGI, V_STR, V_STR, 1, 1), // 13
-    skill_entry("Staff", V_INT, V_AGI, V_STR, 1, 1),  // 14
-    skill_entry("Sword", V_INT, V_AGI, V_STR, 1, 1),  // 15
-    skill_entry("Two-Handed", V_AGI, V_STR, V_STR, 1, 1), // 16
+    skill_entry("Dagger", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1), // 12
+    skill_entry("Hand to Hand", V_AGI as i32, V_STR as i32, V_STR as i32, 1, 1), // 13
+    skill_entry("Staff", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),  // 14
+    skill_entry("Sword", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),  // 15
+    skill_entry("Two-Handed", V_AGI as i32, V_STR as i32, V_STR as i32, 1, 1), // 16
     // Secondary Fighting Skills
-    skill_entry("Armor Skill", V_AGI, V_AGI, V_STR, 1, 1), // 17
-    skill_entry("Attack", V_INT, V_AGI, V_STR, 1, 1),      // 18
-    skill_entry("Parry", V_INT, V_AGI, V_STR, 1, 1),       // 19
-    skill_entry("Warcry", V_INT, V_AGI, V_STR, 1, 1),      // 20
-    skill_entry("Tactics", V_INT, V_AGI, V_STR, 1, 1),     // 21
-    skill_entry("Surround Hit", V_INT, V_AGI, V_STR, 1, 1), // 22
-    skill_entry("Body Control", V_INT, V_AGI, V_STR, 1, 1), // 23
-    skill_entry("Speed Skill", V_INT, V_AGI, V_STR, 1, 1), // 24
+    skill_entry("Armor Skill", V_AGI as i32, V_AGI as i32, V_STR as i32, 1, 1), // 17
+    skill_entry("Attack", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),      // 18
+    skill_entry("Parry", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),       // 19
+    skill_entry("Warcry", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),      // 20
+    skill_entry("Tactics", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1),     // 21
+    skill_entry("Surround Hit", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1), // 22
+    skill_entry("Body Control", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1), // 23
+    skill_entry("Speed Skill", V_INT as i32, V_AGI as i32, V_STR as i32, 1, 1), // 24
     // Misc. Skills
-    skill_entry("Bartering", V_INT, V_INT, V_WIS, 1, 1), // 25
-    skill_entry("Perception", V_INT, V_INT, V_WIS, 1, 1), // 26
-    skill_entry("Stealth", V_INT, V_AGI, V_AGI, 1, 1),   // 27
+    skill_entry("Bartering", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 25
+    skill_entry("Perception", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 26
+    skill_entry("Stealth", V_INT as i32, V_AGI as i32, V_AGI as i32, 1, 1),   // 27
     // Spells
-    skill_entry("Bless", V_INT, V_INT, V_WIS, 1, 1), // 28
-    skill_entry("Heal", V_INT, V_INT, V_WIS, 1, 1),  // 29
-    skill_entry("Freeze", V_INT, V_INT, V_WIS, 1, 1), // 30
-    skill_entry("Magic Shield", V_INT, V_INT, V_WIS, 1, 1), // 31
-    skill_entry("Lightning", V_INT, V_INT, V_WIS, 1, 1), // 32
-    skill_entry("Fire", V_INT, V_INT, V_WIS, 1, 1),  // 33
-    skill_entry("empty", V_INT, V_INT, V_WIS, 1, 1), // 34
-    skill_entry("Regenerate", V_STR, V_STR, V_STR, 1, 1), // 35
-    skill_entry("Meditate", V_WIS, V_WIS, V_WIS, 1, 1), // 36
-    skill_entry("Immunity", V_INT, V_WIS, V_STR, 1, 1), // 37
-    skill_entry("Ancient Knowledge", V_WIS, V_INT, V_STR, 1, 1), // 38
-    skill_entry("Duration", V_WIS, V_INT, V_STR, 1, 1), // 39
-    skill_entry("Rage", V_WIS, V_INT, V_STR, 1, 1),  // 40
-    skill_entry("Resist Cold", -1, -1, -1, 0, 1),    // 41
-    skill_entry("Profession", -1, -1, -1, 3, 1),     // 42
+    skill_entry("Bless", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 28
+    skill_entry("Heal", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1),  // 29
+    skill_entry("Freeze", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 30
+    skill_entry("Magic Shield", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 31
+    skill_entry("Lightning", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 32
+    skill_entry("Fire", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1),  // 33
+    skill_entry("empty", V_INT as i32, V_INT as i32, V_WIS as i32, 1, 1), // 34
+    skill_entry("Regenerate", V_STR as i32, V_STR as i32, V_STR as i32, 1, 1), // 35
+    skill_entry("Meditate", V_WIS as i32, V_WIS as i32, V_WIS as i32, 1, 1), // 36
+    skill_entry("Immunity", V_INT as i32, V_WIS as i32, V_STR as i32, 1, 1), // 37
+    skill_entry("Ancient Knowledge", V_WIS as i32, V_INT as i32, V_STR as i32, 1, 1), // 38
+    skill_entry("Duration", V_WIS as i32, V_INT as i32, V_STR as i32, 1, 1), // 39
+    skill_entry("Rage", V_WIS as i32, V_INT as i32, V_STR as i32, 1, 1),  // 40
+    skill_entry("Resist Cold", -1, -1, -1, 0, 1),                         // 41
+    skill_entry("Profession", -1, -1, -1, 3, 1),                          // 42
     // Professions (0..19)
     skill_entry("Athlete", -1, -1, -1, 0, 1),   // 0
     skill_entry("Alchemist", -1, -1, -1, 0, 1), // 1
@@ -193,11 +187,7 @@ pub fn raise_cost(v: i32, n: i32) -> i32 {
     let nr = n - skill[idx].start + 1 + 5;
     let base = nr.wrapping_mul(nr).wrapping_mul(nr).wrapping_mul(skill[idx].cost);
 
-    if seyan {
-        (base.wrapping_mul(4) / 30).max(1)
-    } else {
-        (base / 10).max(1)
-    }
+    if seyan { (base.wrapping_mul(4) / 30).max(1) } else { (base / 10).max(1) }
 }
 
 #[cfg(test)]

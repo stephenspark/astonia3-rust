@@ -289,15 +289,14 @@ impl WgpuRenderer {
             QuadVertex { pos: p01, uv: [0.0, 1.0], color, params },
         ]);
 
-        if let Some(last) = self.batches.last_mut() {
-            if last.tex_key == TexKey::White
-                && last.blend == BlendKind::Additive
-                && last.scissor == sc
-                && last.start_vert + last.vert_count == start
-            {
-                last.vert_count += 6;
-                return;
-            }
+        if let Some(last) = self.batches.last_mut()
+            && last.tex_key == TexKey::White
+            && last.blend == BlendKind::Additive
+            && last.scissor == sc
+            && last.start_vert + last.vert_count == start
+        {
+            last.vert_count += 6;
+            return;
         }
         self.batches.push(DrawBatch {
             tex_key: TexKey::White,

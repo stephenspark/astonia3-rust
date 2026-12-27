@@ -1,12 +1,12 @@
 //! Runtime item instances, equipment validation, starter gear, and tooltip formatting.
 
 use astonia_proto::{
-    worn_slot_flag, IF_BEYONDMAXMOD, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED, INVENTORYSIZE, MAXMOD,
-    SKILL_TABLE, V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL,
-    V_DAGGER, V_DURATION, V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP,
-    V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE,
-    V_RAGE, V_REGENERATE, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS,
-    V_TWOHAND, V_WARCRY, V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND, WN_RHAND,
+    IF_BEYONDMAXMOD, IF_NOENHANCE, IF_QUEST, IF_WNTWOHANDED, INVENTORYSIZE, MAXMOD, SKILL_TABLE,
+    V_AGI, V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION,
+    V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT,
+    V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE,
+    V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY,
+    V_WIS, WN_ARMS, WN_BODY, WN_HEAD, WN_LEGS, WN_LHAND, WN_RHAND, worn_slot_flag,
 };
 use serde::{Deserialize, Serialize};
 
@@ -161,12 +161,11 @@ pub fn can_equip(
     {
         return Err("Remove your off-hand item before equipping a two-handed weapon.".into());
     }
-    if slot == WN_LHAND {
-        if let Some(rh) = inv.get(WN_RHAND).and_then(|o| o.as_ref()) {
-            if (rh.flags & IF_WNTWOHANDED) != 0 {
-                return Err("You are wielding a two-handed weapon.".into());
-            }
-        }
+    if slot == WN_LHAND
+        && let Some(rh) = inv.get(WN_RHAND).and_then(|o| o.as_ref())
+        && (rh.flags & IF_WNTWOHANDED) != 0
+    {
+        return Err("You are wielding a two-handed weapon.".into());
     }
     if item.min_level > 0 && level < item.min_level as i32 {
         return Err(format!("Requires level {}.", item.min_level));

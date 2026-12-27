@@ -116,11 +116,7 @@ fn log_note(msg: &str) {
 }
 
 fn log_fail(msg: &str) -> i32 {
-    if let Ok(cs) = CString::new(msg) {
-        crate::log_fail!("{}", cs.to_string_lossy())
-    } else {
-        -1
-    }
+    if let Ok(cs) = CString::new(msg) { crate::log_fail!("{}", cs.to_string_lossy()) } else { -1 }
 }
 
 fn pak_filename(sprite: i32) -> String {
@@ -374,34 +370,32 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     }
 
     // Evict LRU open file handle if needed
-    if state.num_open >= MAX_OPEN_PAK {
-        if let Some((kill, _)) = state
+    if state.num_open >= MAX_OPEN_PAK
+        && let Some((kill, _)) = state
             .cache
             .iter()
             .enumerate()
             .filter(|(_, e)| e.file.is_some())
             .min_by_key(|(_, e)| e.use_time)
-        {
-            state.cache[kill].file = None;
-            state.num_open -= 1;
-        }
+    {
+        state.cache[kill].file = None;
+        state.num_open -= 1;
     }
 
     // Evict LRU parsed pack data if needed
-    if state.num_read >= MAX_READ_PAK {
-        if let Some((kill, _)) = state
+    if state.num_read >= MAX_READ_PAK
+        && let Some((kill, _)) = state
             .cache
             .iter()
             .enumerate()
             .filter(|(_, e)| e.file.is_none() && e.savetime != -1)
             .min_by_key(|(_, e)| e.use_time)
-        {
-            let e = &mut state.cache[kill];
-            e.savetime = -1;
-            e.dat.clear();
-            e.pal.clear();
-            state.num_read -= 1;
-        }
+    {
+        let e = &mut state.cache[kill];
+        e.savetime = -1;
+        e.dat.clear();
+        e.pal.clear();
+        state.num_read -= 1;
     }
 
     let filename = pak_filename(sprite);

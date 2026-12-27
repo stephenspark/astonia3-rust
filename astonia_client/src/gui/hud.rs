@@ -2,31 +2,19 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::window::view;
-use crate::gui::cmd::display_cmd;
-use crate::gui::state::{gui_colors, input, sel, GUI_RT};
-use crate::net::{player_state, vitals, SYNC, WORLD};
+use crate::gui::state::{gui_colors, sel};
+use crate::net::{SYNC, WORLD, player_state, vitals};
 use crate::{hd_set_environment, hd_set_player_status};
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::io::Write;
 
 use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_display_text, dd_drawtext, dd_scantext};
+use crate::display::text::dd_drawtext;
 use crate::game::display_list::TARGET_LOCK;
 use crate::game::map::hd_is_friendly_char;
 use crate::gui::math::trans_date;
 use crate::net::protocol::{cmd_kill, cmd_move, cmd_take, cmd_text, cmd_use};
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
-
-const V_HP: usize = 0;
-const V_MANA: usize = 2;
-
-const CMF_VISIBLE: u32 = 16;
-const CMF_TAKE: u32 = 32;
-const CMF_USE: u32 = 64;
-const CMF_UNDERWATER: u32 = 256;
+use astonia_proto::{CMF_TAKE, CMF_UNDERWATER, CMF_USE, CMF_VISIBLE, MAPDX, MAPDY, V_HP, V_MANA};
 
 const BUT_GLD: usize = 67;
 
@@ -354,18 +342,6 @@ pub fn display_screen() {
     hd_set_player_status(hp_pct, mn_pct, sh_pct, TARGET_LOCK.get().player_frozen);
 }
 
-#[allow(dead_code)]
-pub fn display_text() {
-    dd_display_text();
-    let inp = input();
-    GUI_RT.with_borrow_mut(|rt| {
-        if dd_scantext(inp.mousex, inp.mousey, rt.hitsel.as_mut_ptr() as *mut c_char) == 0 {
-            rt.hitsel[0] = 0;
-        }
-    });
-    display_cmd();
-}
-
 pub fn display_gold() {
     let s = sel();
     let cols = gui_colors();
@@ -439,11 +415,7 @@ pub fn gui_rank_name(rnk: i32) -> *const c_char {
         c"Earl of Astonia",
         c"Warlord of Astonia",
     ];
-    if (0..25).contains(&rnk) {
-        NAMES[rnk as usize].as_ptr()
-    } else {
-        c"Warlord".as_ptr()
-    }
+    if (0..25).contains(&rnk) { NAMES[rnk as usize].as_ptr() } else { c"Warlord".as_ptr() }
 }
 
 pub fn display_game_special() {

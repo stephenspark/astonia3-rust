@@ -31,10 +31,10 @@ fn all_quests_reference_real_spawned_npcs_and_obtainable_items() {
                 spawned_hostiles.insert(npc.template_key.to_ascii_lowercase());
                 for loot_key in &npc.loot_templates {
                     obtainable_keys.insert(loot_key.to_ascii_lowercase());
-                    if let Some(tpl) = w.templates.items.get(loot_key) {
-                        if tpl.id != 0 {
-                            obtainable_ids.insert(tpl.id);
-                        }
+                    if let Some(tpl) = w.templates.items.get(loot_key)
+                        && tpl.id != 0
+                    {
+                        obtainable_ids.insert(tpl.id);
                     }
                 }
             }
@@ -46,14 +46,14 @@ fn all_quests_reference_real_spawned_npcs_and_obtainable_items() {
                     obtainable_ids.insert(wi.item.id);
                 }
             }
-            if wi.item.driver == 5 {
-                if let Some(nr) = wi.chest_nr {
-                    let tkey = format!("treasure_{nr}");
-                    if let Some(tpl) = w.templates.items.get(&tkey) {
-                        obtainable_keys.insert(tkey.to_ascii_lowercase());
-                        if tpl.id != 0 {
-                            obtainable_ids.insert(tpl.id);
-                        }
+            if wi.item.driver == 5
+                && let Some(nr) = wi.chest_nr
+            {
+                let tkey = format!("treasure_{nr}");
+                if let Some(tpl) = w.templates.items.get(&tkey) {
+                    obtainable_keys.insert(tkey.to_ascii_lowercase());
+                    if tpl.id != 0 {
+                        obtainable_ids.insert(tpl.id);
                     }
                 }
             }
@@ -84,18 +84,18 @@ fn all_quests_reference_real_spawned_npcs_and_obtainable_items() {
         if !seen_ids.insert(q.id.clone()) {
             issues.push(format!("[{}] duplicate quest id", q.id));
         }
-        if let Some(slot) = q.questlog_index {
-            if let Some(prev) = seen_slots.insert(slot, q.id.clone()) {
-                issues.push(format!("[{}] questlog_index {} collides with [{}]", q.id, slot, prev));
-            }
+        if let Some(slot) = q.questlog_index
+            && let Some(prev) = seen_slots.insert(slot, q.id.clone())
+        {
+            issues.push(format!("[{}] questlog_index {} collides with [{}]", q.id, slot, prev));
         }
         if !spawned_npcs.contains_key(&q.npc.to_ascii_lowercase()) {
             issues.push(format!("[{}] giver NPC '{}' is NOT spawned in any zone", q.id, q.npc));
         }
-        if let Some(ref tnpc) = q.turnin_npc {
-            if !spawned_npcs.contains_key(&tnpc.to_ascii_lowercase()) {
-                issues.push(format!("[{}] turnin_npc '{}' is NOT spawned in any zone", q.id, tnpc));
-            }
+        if let Some(ref tnpc) = q.turnin_npc
+            && !spawned_npcs.contains_key(&tnpc.to_ascii_lowercase())
+        {
+            issues.push(format!("[{}] turnin_npc '{}' is NOT spawned in any zone", q.id, tnpc));
         }
         if q.target_kills > 0 {
             let tgt = q.target_npc.as_deref().unwrap_or("");

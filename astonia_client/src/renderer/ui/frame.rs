@@ -25,11 +25,13 @@ impl WgpuRenderer {
         self.render_popups_and_overlay();
         // Promote held cursor item batches strictly to the very top of the UI pass so
         // shift-clicked items never tuck behind HUD drawers, globes, or modals.
-        if let Some((s, e)) = self.citem_batch_range.take() {
-            if s >= self.world_batch_end && s < e && e <= self.batches.len() {
-                let tail: Vec<DrawBatch> = self.batches.drain(s..e).collect();
-                self.batches.extend(tail);
-            }
+        if let Some((s, e)) = self.citem_batch_range.take()
+            && s >= self.world_batch_end
+            && s < e
+            && e <= self.batches.len()
+        {
+            let tail: Vec<DrawBatch> = self.batches.drain(s..e).collect();
+            self.batches.extend(tail);
         }
         self.submit_frame();
     }
@@ -502,22 +504,16 @@ impl WgpuRenderer {
         let resolve_bg = |key: TexKey| -> Option<&wgpu::BindGroup> {
             match key {
                 TexKey::White => Some(&self.white_tex.bg_nearest),
-                TexKey::Atlas(page) => self.atlas.pages.get(page).map(|p| {
-                    if hd_linear {
-                        &p.bg_linear
-                    } else {
-                        &p.bg_nearest
-                    }
-                }),
-                TexKey::Sprite(idx) => {
-                    self.sprites.get(idx).and_then(|s| s.tex.as_ref()).map(|t| {
-                        if hd_linear {
-                            &t.bg_linear
-                        } else {
-                            &t.bg_nearest
-                        }
-                    })
-                }
+                TexKey::Atlas(page) => self
+                    .atlas
+                    .pages
+                    .get(page)
+                    .map(|p| if hd_linear { &p.bg_linear } else { &p.bg_nearest }),
+                TexKey::Sprite(idx) => self
+                    .sprites
+                    .get(idx)
+                    .and_then(|s| s.tex.as_ref())
+                    .map(|t| if hd_linear { &t.bg_linear } else { &t.bg_nearest }),
                 TexKey::TtfFont(idx) => self.ttf_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginFont(idx) => self.login_fonts[idx].tex.as_ref().map(|t| &t.bg_linear),
                 TexKey::LoginBg => self.login_bg.as_ref().map(|t| &t.bg_linear),
@@ -1036,10 +1032,10 @@ impl WgpuRenderer {
                 }
                 drop(data);
                 staging.unmap();
-                if let Some(parent) = std::path::Path::new(&shot_path).parent() {
-                    if !parent.as_os_str().is_empty() {
-                        let _ = std::fs::create_dir_all(parent);
-                    }
+                if let Some(parent) = std::path::Path::new(&shot_path).parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    let _ = std::fs::create_dir_all(parent);
                 }
                 if let Ok(file) = std::fs::File::create(&shot_path) {
                     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
@@ -1062,25 +1058,13 @@ fn f16_bits_to_f32(bits: u16) -> f32 {
     let exp = ((bits >> 10) & 0x1f) as i32;
     let frac = (bits & 0x03ff) as u32;
     let val = if exp == 0 {
-        if frac == 0 {
-            0.0f32
-        } else {
-            (frac as f32) * 2.0f32.powi(-24)
-        }
+        if frac == 0 { 0.0f32 } else { (frac as f32) * 2.0f32.powi(-24) }
     } else if exp == 31 {
-        if frac == 0 {
-            f32::INFINITY
-        } else {
-            0.0
-        }
+        if frac == 0 { f32::INFINITY } else { 0.0 }
     } else {
         (1.0 + (frac as f32) / 1024.0) * 2.0f32.powi(exp - 15)
     };
-    if sign != 0 {
-        -val
-    } else {
-        val
-    }
+    if sign != 0 { -val } else { val }
 }
 
 fn scrgb_f16_to_srgb_u8(bits: u16) -> u8 {

@@ -136,10 +136,10 @@ fn looks_like_modifier(line: &str) -> bool {
 }
 
 fn commit_capture(s: &mut TooltipState) {
-    if let Some(finished) = s.capture.take() {
-        if !finished.data.title.is_empty() {
-            s.cache.insert(map_key(&finished.key), (finished.sprite, finished.data));
-        }
+    if let Some(finished) = s.capture.take()
+        && !finished.data.title.is_empty()
+    {
+        s.cache.insert(map_key(&finished.key), (finished.sprite, finished.data));
     }
 }
 
@@ -151,10 +151,10 @@ fn prune_expired(s: &mut TooltipState, now: u32) {
             break;
         }
     }
-    if let Some(cap) = s.capture.as_ref() {
-        if now.wrapping_sub(cap.last_line_ms) > 350 {
-            commit_capture(s);
-        }
+    if let Some(cap) = s.capture.as_ref()
+        && now.wrapping_sub(cap.last_line_ms) > 350
+    {
+        commit_capture(s);
     }
 }
 
@@ -206,25 +206,19 @@ pub fn clear_hover() {
 
 pub fn set_forced_hover(key: Option<ItemTipKey>) {
     if let Ok(mut s) = st().lock() {
-        s.forced_hover =
-            key.and_then(|k| match k {
-                ItemTipKey::Inv(idx) if idx < 110 && WORLD.with_borrow(|w| w.item[idx] != 0) => {
-                    let price = CON.with_borrow(|c| {
-                        if c.cnt != 0 && c.kind == 2 {
-                            c.itemprice[idx]
-                        } else {
-                            0
-                        }
-                    });
-                    Some((ItemTipKey::Inv(idx), WORLD.with_borrow(|w| w.item[idx]), price))
-                }
-                ItemTipKey::Con(idx) if idx < 110 && CON.with_borrow(|c| c.items[idx] != 0) => CON
-                    .with_borrow(|c| {
-                        let price = if c.kind == 2 { c.price[idx] } else { 0 };
-                        Some((ItemTipKey::Con(idx), c.items[idx], price))
-                    }),
-                _ => None,
-            });
+        s.forced_hover = key.and_then(|k| match k {
+            ItemTipKey::Inv(idx) if idx < 110 && WORLD.with_borrow(|w| w.item[idx] != 0) => {
+                let price = CON
+                    .with_borrow(|c| if c.cnt != 0 && c.kind == 2 { c.itemprice[idx] } else { 0 });
+                Some((ItemTipKey::Inv(idx), WORLD.with_borrow(|w| w.item[idx]), price))
+            }
+            ItemTipKey::Con(idx) if idx < 110 && CON.with_borrow(|c| c.items[idx] != 0) => CON
+                .with_borrow(|c| {
+                    let price = if c.kind == 2 { c.price[idx] } else { 0 };
+                    Some((ItemTipKey::Con(idx), c.items[idx], price))
+                }),
+            _ => None,
+        });
     }
 }
 
@@ -429,11 +423,7 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
                 let spr = WORLD.with_borrow(|w| w.item[slot]);
                 if spr != 0 {
                     let price = CON.with_borrow(|c| {
-                        if c.cnt != 0 && c.kind == 2 {
-                            c.itemprice[slot]
-                        } else {
-                            0
-                        }
+                        if c.cnt != 0 && c.kind == 2 { c.itemprice[slot] } else { 0 }
                     });
                     Some((ItemTipKey::Inv(slot), spr, price))
                 } else {
@@ -444,11 +434,7 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
                 let spr = WORLD.with_borrow(|w| w.item[slot]);
                 if spr != 0 {
                     let price = CON.with_borrow(|c| {
-                        if c.cnt != 0 && c.kind == 2 {
-                            c.itemprice[slot]
-                        } else {
-                            0
-                        }
+                        if c.cnt != 0 && c.kind == 2 { c.itemprice[slot] } else { 0 }
                     });
                     Some((ItemTipKey::Inv(slot), spr, price))
                 } else {
@@ -495,20 +481,22 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
         s.hover_since_ms = now;
     }
 
-    if let Some((cached_spr, cached_data)) = s.cache.get(&map_key(&key)) {
-        if *cached_spr == sprite {
-            let mut out = cached_data.clone();
-            out.price = price;
-            return Some(out);
-        }
+    if let Some((cached_spr, cached_data)) = s.cache.get(&map_key(&key))
+        && *cached_spr == sprite
+    {
+        let mut out = cached_data.clone();
+        out.price = price;
+        return Some(out);
     }
 
-    if let Some(cap) = s.capture.as_ref() {
-        if cap.key == key && cap.sprite == sprite && !cap.data.title.is_empty() {
-            let mut out = cap.data.clone();
-            out.price = price;
-            return Some(out);
-        }
+    if let Some(cap) = s.capture.as_ref()
+        && cap.key == key
+        && cap.sprite == sprite
+        && !cap.data.title.is_empty()
+    {
+        let mut out = cap.data.clone();
+        out.price = price;
+        return Some(out);
     }
 
     let manual_active =

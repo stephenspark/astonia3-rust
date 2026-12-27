@@ -4,16 +4,16 @@
 use crate::app::APP;
 use crate::display::window::with_dd_cfg;
 use crate::gui::state::{
-    gui_cfg, gui_panel, sel, weatab, with_gui_cfg, with_gui_panel, GUI_BUFS, GUI_RT,
+    GUI_BUFS, GUI_RT, gui_cfg, gui_panel, sel, weatab, with_gui_cfg, with_gui_panel,
 };
-use crate::net::{player_state, WORLD};
+use crate::net::{WORLD, player_state};
 use crate::sprite_loader::GFX_CFG;
 use std::ffi::c_char;
 
 use crate::display::cache::{dd_exit_cache, dd_init_cache, dd_reset_cache};
 use crate::gui::cmd::cmd_add_text;
 use crate::gui::pick::{cmd_look_skill, set_conoff, set_invoff, set_skloff};
-use crate::gui::popups::{cmd_color, POPUP_STATE};
+use crate::gui::popups::{POPUP_STATE, cmd_color};
 use crate::net::protocol::{
     cmd_combat, cmd_con, cmd_con_fast, cmd_drop, cmd_drop_gold, cmd_fastsell, cmd_give,
     cmd_junk_item, cmd_kill, cmd_look_char, cmd_look_con, cmd_look_inv, cmd_look_item,
@@ -21,15 +21,9 @@ use crate::net::protocol::{
     cmd_take_gold, cmd_teleport, cmd_use, cmd_use_inv,
 };
 use crate::questlog::quest_select;
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: i32 = (DIST as i32) * 2 + 1;
-const MAPDY: i32 = (DIST as i32) * 2 + 1;
+use astonia_proto::{CL_BALL, CL_FIREBALL, MAPDX, MAPDY};
 
 const MAXHELP: i32 = 24;
-
-const CL_FIREBALL: i32 = 11;
-const CL_BALL: i32 = 18;
 
 const CMD_NONE: i32 = 0;
 const CMD_MAP_MOVE: i32 = 1;
@@ -117,8 +111,8 @@ const GEN_FORCE_DH: i32 = 6;
 
 pub fn exec_cmd(cmd: i32, a: i32) {
     let cells_cn = |idx: i32| WORLD.with_borrow(|w| w.map[idx as usize].cn as i32);
-    let wx = |mn: i32| player_state().originx - MAPDX / 2 + mn % MAPDX;
-    let wy = |mn: i32| player_state().originy - MAPDY / 2 + mn / MAPDX;
+    let wx = |mn: i32| player_state().originx - MAPDX as i32 / 2 + mn % MAPDX as i32;
+    let wy = |mn: i32| player_state().originy - MAPDY as i32 / 2 + mn / MAPDX as i32;
     let wt = &weatab;
 
     match cmd {
@@ -179,12 +173,12 @@ pub fn exec_cmd(cmd: i32, a: i32) {
             }
         }
 
-        CMD_MAP_CAST_L => cmd_some_spell(CL_FIREBALL, wx(sel().mapsel), wy(sel().mapsel), 0),
-        CMD_ITM_CAST_L => cmd_some_spell(CL_FIREBALL, wx(sel().itmsel), wy(sel().itmsel), 0),
-        CMD_CHR_CAST_L => cmd_some_spell(CL_FIREBALL, 0, 0, cells_cn(sel().chrsel)),
-        CMD_MAP_CAST_R => cmd_some_spell(CL_BALL, wx(sel().mapsel), wy(sel().mapsel), 0),
-        CMD_ITM_CAST_R => cmd_some_spell(CL_BALL, wx(sel().itmsel), wy(sel().itmsel), 0),
-        CMD_CHR_CAST_R => cmd_some_spell(CL_BALL, 0, 0, cells_cn(sel().chrsel)),
+        CMD_MAP_CAST_L => cmd_some_spell(CL_FIREBALL as i32, wx(sel().mapsel), wy(sel().mapsel), 0),
+        CMD_ITM_CAST_L => cmd_some_spell(CL_FIREBALL as i32, wx(sel().itmsel), wy(sel().itmsel), 0),
+        CMD_CHR_CAST_L => cmd_some_spell(CL_FIREBALL as i32, 0, 0, cells_cn(sel().chrsel)),
+        CMD_MAP_CAST_R => cmd_some_spell(CL_BALL as i32, wx(sel().mapsel), wy(sel().mapsel), 0),
+        CMD_ITM_CAST_R => cmd_some_spell(CL_BALL as i32, wx(sel().itmsel), wy(sel().itmsel), 0),
+        CMD_CHR_CAST_R => cmd_some_spell(CL_BALL as i32, 0, 0, cells_cn(sel().chrsel)),
 
         CMD_SLF_CAST_K => cmd_some_spell(a, 0, 0, cells_cn(sel().plrmn)),
         CMD_MAP_CAST_K => cmd_some_spell(a, wx(sel().mapsel), wy(sel().mapsel), 0),
@@ -363,8 +357,8 @@ pub fn exec_cmd(cmd: i32, a: i32) {
     }
 }
 
-pub fn exec_gen(gen: i32, a: i32, _c: *mut c_char) -> i32 {
-    match gen {
+pub fn exec_gen(cmd: i32, a: i32, _c: *mut c_char) -> i32 {
+    match cmd {
         GEN_SET_ALPHA => {
             if !(1..=32).contains(&a) {
                 return -1;

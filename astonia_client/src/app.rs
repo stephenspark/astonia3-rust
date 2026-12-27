@@ -1,7 +1,7 @@
 //! Cross-platform application entry point, `winit` event loop, CLI parsing,
 //! login flow, and globals previously owned by `Astonia_3_Client/moac/main.c`.
 
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::net::{Ipv4Addr, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -21,11 +21,11 @@ use crate::display::window::{
 };
 use crate::gui::cmd::update_user_keys;
 use crate::gui::event_loop::{
-    handle_char, handle_key_down, handle_mouse_button, handle_mouse_move, handle_mouse_wheel,
-    handle_resize, main_exit, main_init, GameLoop,
+    GameLoop, handle_char, handle_key_down, handle_mouse_button, handle_mouse_move,
+    handle_mouse_wheel, handle_resize, main_exit, main_init,
 };
-use crate::gui::state::{with_gui_cfg, VERSION};
-use crate::net::{player_state, with_player_state, NET};
+use crate::gui::state::{VERSION, with_gui_cfg};
+use crate::net::{NET, player_state, with_player_state};
 use crate::platform;
 use crate::util::{load_options, net_exit, net_init, rrandomize, save_options};
 
@@ -87,7 +87,7 @@ thread_local! {
 }
 
 #[cfg(windows)]
-extern "system" {
+unsafe extern "system" {
     fn timeBeginPeriod(u_period: u32) -> u32;
     fn timeEndPeriod(u_period: u32) -> u32;
     fn SetUnhandledExceptionFilter(
@@ -250,10 +250,10 @@ impl ClientApp {
                 if !h.is_empty() {
                     srv_host = h.to_string();
                 }
-                if let Ok(pv) = p.parse::<i32>() {
-                    if pv > 0 {
-                        srv_port = pv;
-                    }
+                if let Ok(pv) = p.parse::<i32>()
+                    && pv > 0
+                {
+                    srv_port = pv;
                 }
             } else if !ls.is_empty() {
                 srv_host = ls;
@@ -511,17 +511,19 @@ impl ApplicationHandler for ClientApp {
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
                     let mut consumed = false;
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        if let Some(vk) = platform::keycode_to_vk(code) {
-                            consumed = handle_key_down(vk);
-                        }
-                    }
-                    if !event.repeat && !consumed && !platform::alt_down() && !platform::ctrl_down()
+                    if let PhysicalKey::Code(code) = event.physical_key
+                        && let Some(vk) = platform::keycode_to_vk(code)
                     {
-                        if let Some(text) = event.text {
-                            for ch in text.chars() {
-                                handle_char(ch);
-                            }
+                        consumed = handle_key_down(vk);
+                    }
+                    if !event.repeat
+                        && !consumed
+                        && !platform::alt_down()
+                        && !platform::ctrl_down()
+                        && let Some(text) = event.text
+                    {
+                        for ch in text.chars() {
+                            handle_char(ch);
                         }
                     }
                 }
@@ -642,12 +644,11 @@ pub fn run_client() {
         SetUnhandledExceptionFilter(Some(moac_crash_filter));
 
         // Self-locate assets/ relative to the executable when launched from any directory.
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(dir) = exe.parent() {
-                if dir.join("assets").is_dir() {
-                    let _ = std::env::set_current_dir(dir);
-                }
-            }
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+            && dir.join("assets").is_dir()
+        {
+            let _ = std::env::set_current_dir(dir);
         }
         with_dd_cfg(|c| c.usesysmem = 1);
 

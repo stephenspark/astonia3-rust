@@ -8,8 +8,7 @@ use crate::font_data::{fonta, fontc};
 use crate::util::rrand;
 use crate::{
     hd_clear_frame, hd_draw_lightning, hd_draw_line, hd_draw_magic_ring, hd_draw_pixel,
-    hd_draw_text, hd_draw_text_char, hd_fill_rect, hd_hud_chat_clear, hd_hud_chat_line,
-    hd_shaded_rect,
+    hd_draw_text, hd_fill_rect, hd_hud_chat_clear, hd_hud_chat_line,
 };
 use std::f64::consts::PI;
 use std::ffi::c_char;
@@ -22,10 +21,6 @@ const DDT_BYTE: u8 = 0xB0;
 
 const MAXTEXTLINES: usize = 256;
 const MAXTEXTLETTERS: usize = 256;
-#[allow(dead_code)]
-const TEXTDISPLAY_X: i32 = 230;
-#[allow(dead_code)]
-const TEXTDISPLAY_Y: i32 = 438;
 const TEXTDISPLAY_SX: i32 = 396;
 const TEXTDISPLAY_SY: i32 = 150;
 
@@ -113,11 +108,7 @@ pub fn dd_clear_text() {
 #[inline]
 unsafe fn active_textfont() -> *mut DdFont {
     let tf = TEXT_STATE.with_borrow(|ts| ts.textfont);
-    if tf.is_null() {
-        fonta.as_ptr() as *mut DdFont
-    } else {
-        tf
-    }
+    if tf.is_null() { fonta.as_ptr() as *mut DdFont } else { tf }
 }
 
 #[inline]
@@ -208,22 +199,6 @@ pub fn dd_rect(sx: i32, sy: i32, ex: i32, ey: i32, color: u16) {
 
 pub fn dd_black() {
     hd_clear_frame();
-}
-
-#[allow(dead_code)]
-pub fn dd_shaded_rect(sx: i32, sy: i32, ex: i32, ey: i32) {
-    hd_shaded_rect(
-        sx,
-        sy,
-        ex,
-        ey,
-        view().x_offset,
-        view().y_offset,
-        dd_cfg().clipsx,
-        dd_cfg().clipsy,
-        dd_cfg().clipex,
-        dd_cfg().clipey,
-    );
 }
 
 pub fn dd_line(fx: i32, fy: i32, tx: i32, ty: i32, col: u16) {
@@ -525,26 +500,6 @@ pub fn dd_drawtext(sx: i32, sy: i32, color: u16, flags: i32, text_ptr: *const c_
 
 // --- Chat Text Buffer ---
 
-#[allow(dead_code)]
-pub fn dd_drawtext_char(sx: i32, sy: i32, c: i32, color: u16) -> i32 {
-    unsafe {
-        let is_big = if std::ptr::eq(active_textfont(), fontc.as_ptr()) { 1 } else { 0 };
-        hd_draw_text_char(
-            sx,
-            sy,
-            c,
-            color,
-            is_big,
-            view().x_offset,
-            view().y_offset,
-            dd_cfg().clipsx,
-            dd_cfg().clipsy,
-            dd_cfg().clipex,
-            dd_cfg().clipey,
-        )
-    }
-}
-
 pub fn dd_text_len(text_ptr: *const c_char) -> i32 {
     if text_ptr.is_null() {
         return 0;
@@ -559,14 +514,6 @@ pub fn dd_text_len(text_ptr: *const c_char) -> i32 {
             p = p.add(1);
         }
         x
-    }
-}
-
-#[allow(dead_code)]
-pub fn dd_char_len(c: c_char) -> i32 {
-    unsafe {
-        let tf = active_textfont();
-        (*tf.add((c as u8 as usize) & 0x7f)).dim as i32
     }
 }
 
@@ -617,55 +564,6 @@ pub fn dd_set_textfont(nr: i32) {
         ts.textdisplayline = 0;
         ts.chat_gen = ts.chat_gen.wrapping_add(1);
     });
-}
-
-#[allow(dead_code)]
-pub fn dd_display_text() {
-    unsafe {
-        let tf = active_textfont();
-        TEXT_STATE.with_borrow(|ts| {
-            if ts.text_vec.is_empty() {
-                return;
-            }
-            let pal = &ts.palette;
-            let dy = ts.textdisplay_dy.max(1);
-            let mut n = ts.textdisplayline;
-            let mut y = TEXTDISPLAY_Y;
-
-            while y <= TEXTDISPLAY_Y + TEXTDISPLAY_SY - dy {
-                let rn = (n as usize) % MAXTEXTLINES;
-                let mut x = TEXTDISPLAY_X;
-                let mut pos = rn * MAXTEXTLETTERS;
-
-                for _m in 0..MAXTEXTLETTERS {
-                    let ch = ts.text_vec[pos].c;
-                    if ch == 0 {
-                        break;
-                    }
-                    if ch > 0 && ch < 32 {
-                        x = (ch as i32) * 12 + TEXTDISPLAY_X;
-                        let mut i = pos + 1;
-                        while i < MAXTEXTLINES * MAXTEXTLETTERS {
-                            let ic = ts.text_vec[i].c as u8;
-                            if ic.is_ascii_digit() || ic == b'-' {
-                                x -= (*tf.add((ic as usize) & 0x7f)).dim as i32;
-                                i += 1;
-                            } else {
-                                break;
-                            }
-                        }
-                        pos += 1;
-                        continue;
-                    }
-                    x += dd_drawtext_char(x, y, ch as i32, pal[ts.text_vec[pos].color as usize]);
-                    pos += 1;
-                }
-
-                n += 1;
-                y += dy;
-            }
-        });
-    }
 }
 
 pub fn dd_sync_modern_chat() {
@@ -901,88 +799,6 @@ pub fn recent_chat_lines(max_lines: usize) -> Vec<(String, Vec<u8>)> {
         out.reverse();
         out
     })
-}
-
-#[allow(dead_code)]
-pub fn dd_scantext(x: i32, y: i32, hit: *mut c_char) -> i32 {
-    if hit.is_null() {
-        return 0;
-    }
-    unsafe {
-        if x < TEXTDISPLAY_X || y < TEXTDISPLAY_Y {
-            return 0;
-        }
-        if x > TEXTDISPLAY_X + TEXTDISPLAY_SX || y > TEXTDISPLAY_Y + TEXTDISPLAY_SY {
-            return 0;
-        }
-
-        let tf = active_textfont();
-        TEXT_STATE.with_borrow(|ts| {
-            if ts.text_vec.is_empty() {
-                return 0;
-            }
-            let dy = ts.textdisplay_dy.max(1);
-            let n = (((y - TEXTDISPLAY_Y) / dy) + ts.textdisplayline) as usize % MAXTEXTLINES;
-            let total = MAXTEXTLINES * MAXTEXTLETTERS;
-            let mut pos = n * MAXTEXTLETTERS;
-            let mut dx = 0i32;
-
-            for _m in 0..MAXTEXTLETTERS {
-                let ch = ts.text_vec[pos].c;
-                if ch == 0 {
-                    break;
-                }
-                if ch > 0 && ch < 32 {
-                    dx = (ch as i32) * 12 + TEXTDISPLAY_X;
-                    pos += 1;
-                    continue;
-                }
-                dx += (*tf.add((ch as u8 as usize) & 0x7f)).dim as i32;
-                if dx + TEXTDISPLAY_X > x {
-                    if ts.text_vec[pos].link != 0 {
-                        let mut panic = 0i32;
-                        let mut p = pos as isize;
-                        while (ts.text_vec[p as usize].link != 0 || ts.text_vec[p as usize].c == 0)
-                            && panic < 5000
-                        {
-                            panic += 1;
-                            p -= 1;
-                            if p < 0 {
-                                p = (total - 1) as isize;
-                            }
-                        }
-                        p += 1;
-                        if p as usize == total {
-                            p = 0;
-                        }
-                        let mut tmp = 0usize;
-                        let out = hit as *mut u8;
-                        while (ts.text_vec[p as usize].link != 0 || ts.text_vec[p as usize].c == 0)
-                            && panic < 5000
-                            && tmp < 80
-                        {
-                            panic += 1;
-                            let c = ts.text_vec[p as usize].c as u8;
-                            if !(tmp > 0 && c == b' ' && *out.add(tmp - 1) == b' ') && c != 0 {
-                                *out.add(tmp) = c;
-                                tmp += 1;
-                            }
-                            p += 1;
-                        }
-                        if tmp > 0 && *out.add(tmp - 1) == b' ' {
-                            *out.add(tmp - 1) = 0;
-                        } else {
-                            *out.add(tmp) = 0;
-                        }
-                        return 1;
-                    }
-                    return 0;
-                }
-                pos += 1;
-            }
-            0
-        })
-    }
 }
 
 pub fn dd_text_lineup() {

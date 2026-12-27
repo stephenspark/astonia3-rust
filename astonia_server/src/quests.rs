@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use astonia_proto::{pack_cquest, WorldRates, MAXQUEST, QF_DONE, QF_OPEN};
+use astonia_proto::{MAXQUEST, QF_DONE, QF_OPEN, WorldRates, pack_cquest};
 use serde::Deserialize;
 
 use crate::db::QuestState;
@@ -420,13 +420,12 @@ impl QuestCatalog {
         // 3. Unstarted quest gated by level/flag, or completed farewell.
         if let Some(locked) =
             npc_quests.iter().find(|q| progress_lookup(&q.id).0 == QuestState::NotStarted)
+            && player_level < locked.requires_level
         {
-            if player_level < locked.requires_level {
-                return Some(format!(
-                    "Return when you reach level {} if you seek further work ({}).",
-                    locked.requires_level, locked.title
-                ));
-            }
+            return Some(format!(
+                "Return when you reach level {} if you seek further work ({}).",
+                locked.requires_level, locked.title
+            ));
         }
         if let Some(done) = npc_quests.iter().rev().find(|q| !q.already_done_text.is_empty()) {
             return Some(done.already_done_text.clone());
@@ -596,11 +595,7 @@ mod tests {
 
         // Kill matching
         let updates = cat.on_npc_killed("Baby Bear", "south_wood_baby_bear", |id| {
-            if id == "bear_hunt" {
-                (QuestState::Active, 2)
-            } else {
-                (QuestState::NotStarted, 0)
-            }
+            if id == "bear_hunt" { (QuestState::Active, 2) } else { (QuestState::NotStarted, 0) }
         });
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].2, 3);
@@ -687,20 +682,12 @@ mod tests {
             ],
         };
         let bytes = cat.build_questlog_bytes(|id| {
-            if id == "first" {
-                QuestState::Completed
-            } else {
-                QuestState::NotStarted
-            }
+            if id == "first" { QuestState::Completed } else { QuestState::NotStarted }
         });
         assert_eq!(bytes[0], pack_cquest(1, QF_DONE));
 
         let bytes_open = cat.build_questlog_bytes(|id| {
-            if id == "first" {
-                QuestState::Active
-            } else {
-                QuestState::NotStarted
-            }
+            if id == "first" { QuestState::Active } else { QuestState::NotStarted }
         });
         assert_eq!(bytes_open[0], pack_cquest(0, QF_OPEN));
     }

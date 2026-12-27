@@ -43,15 +43,15 @@ use crate::gui::layout::gui_get_modern_drawer_rects;
 use crate::gui::math::mtos;
 use crate::gui::state::{gui_panel, sel, set_cmd_states};
 use crate::net::protocol::{
+    CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_WARCRY,
     cmd_getquestlog, cmd_give, cmd_kill, cmd_move, cmd_raise, cmd_some_spell, cmd_swap, cmd_take,
-    cmd_text, cmd_use, cmd_use_inv, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL,
-    CL_MAGICSHIELD, CL_WARCRY,
+    cmd_text, cmd_use, cmd_use_inv,
 };
 use crate::net::server_map::{DIST, MAPDX, MAPDY};
-use crate::net::{player_state, CON, NET, SYNC, WORLD};
+use crate::net::{CON, NET, SYNC, WORLD, player_state};
 use crate::platform::{
-    VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_F10, VK_F11, VK_F12, VK_F2, VK_F3,
-    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_HOME, VK_INSERT, VK_LEFT, VK_NEXT, VK_PRIOR,
+    VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6,
+    VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_F12, VK_HOME, VK_INSERT, VK_LEFT, VK_NEXT, VK_PRIOR,
     VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP,
 };
 use crate::{render_cfg, with_render_cfg};
@@ -772,13 +772,13 @@ pub(crate) fn build_state_json() -> String {
 }
 
 fn poll_control_channel(st: &mut AutoTestState) {
-    if let Some(ref listener) = st.listener {
-        if let Ok((stream, _addr)) = listener.accept() {
-            let _ = stream.set_nonblocking(true);
-            let _ = stream.set_nodelay(true);
-            st.client = Some(stream);
-            st.rx_buf.clear();
-        }
+    if let Some(ref listener) = st.listener
+        && let Ok((stream, _addr)) = listener.accept()
+    {
+        let _ = stream.set_nonblocking(true);
+        let _ = stream.set_nodelay(true);
+        st.client = Some(stream);
+        st.rx_buf.clear();
     }
 
     let mut lines = Vec::new();
@@ -952,8 +952,8 @@ pub fn tick() {
                 let exp_u = v.experience_used;
                 let gold = v.gold;
                 log_line(&format!(
-                        "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused} hp={hp} mp={mp} ls={ls} exp={exp}/{exp_u} gold={gold}"
-                    ));
+                    "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused} hp={hp} mp={mp} ls={ls} exp={exp}/{exp_u} gold={gold}"
+                ));
             }
             Step::Drawer(m) => {
                 with_render_cfg(|c| c.drawer_mode = m);

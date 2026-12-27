@@ -104,10 +104,11 @@ impl World {
         if self.map.is_blocked(tx, ty) {
             return false;
         }
-        if let Some(wi) = self.items.get(&(tx, ty)) {
-            if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                return false;
-            }
+        if let Some(wi) = self.items.get(&(tx, ty))
+            && (wi.item.flags & IF_MOVEBLOCK) != 0
+            && !wi.is_door_open
+        {
+            return false;
         }
         !self.npc_pos.contains_key(&(tx, ty)) && !player_positions.contains(&(tx, ty))
     }
@@ -512,23 +513,35 @@ impl World {
         let reply: Option<&str> = match nlow.as_str() {
             "james" => {
                 if lower.contains("cameron") || lower.contains("town") {
-                    Some("Cameron is a quiet frontier town, though skeletons and robbers have grown bold outside the walls.")
+                    Some(
+                        "Cameron is a quiet frontier town, though skeletons and robbers have grown bold outside the walls.",
+                    )
                 } else if lower.contains("aston") {
-                    Some("Aston is the great capital to the east. Use the arcane teleport pad once you're ready to travel.")
+                    Some(
+                        "Aston is the great capital to the east. Use the arcane teleport pad once you're ready to travel.",
+                    )
                 } else if lower.contains("thieves") || lower.contains("robber") {
-                    Some("The Thieves Guild lurks in the woods and tunnels near Cameron. Watch your purse and bring a sturdy blade.")
+                    Some(
+                        "The Thieves Guild lurks in the woods and tunnels near Cameron. Watch your purse and bring a sturdy blade.",
+                    )
                 } else if lower.contains("help") || lower.contains("who") || lower.contains("name")
                 {
-                    Some("I am James, quartermaster of the courtyard. Say 'hello' for your orientation, or 'heal' if you're battered.")
+                    Some(
+                        "I am James, quartermaster of the courtyard. Say 'hello' for your orientation, or 'heal' if you're battered.",
+                    )
                 } else {
                     None
                 }
             }
             "lydia" => {
                 if lower.contains("hello") || lower.contains("hi") || lower.contains("help") {
-                    Some("Greetings! My father's castle has been overrun with mad knights and skeletons. Say 'heal' if you need aid.")
+                    Some(
+                        "Greetings! My father's castle has been overrun with mad knights and skeletons. Say 'heal' if you need aid.",
+                    )
                 } else if lower.contains("castle") || lower.contains("knight") {
-                    Some("The Mad Knights once served the realm honorably before the curse took hold.")
+                    Some(
+                        "The Mad Knights once served the realm honorably before the curse took hold.",
+                    )
                 } else {
                     None
                 }
@@ -546,7 +559,9 @@ impl World {
                     || lower.contains("magic")
                     || lower.contains("spell")
                 {
-                    Some("Magic demands discipline: raise Duration for longer spells and Immunity to shrug off enemy curses.")
+                    Some(
+                        "Magic demands discipline: raise Duration for longer spells and Immunity to shrug off enemy curses.",
+                    )
                 } else {
                     None
                 }
@@ -554,21 +569,27 @@ impl World {
             "nook" | "talaman" | "guiwynn" | "asturin" | "reskin" | "logain" | "darkin"
             | "terion" => {
                 if lower.contains("hello") || lower.contains("hi") || lower.contains("help") {
-                    Some("Well met, traveler! Ask around Cameron for work — every blade and spell helps keep the dark at bay.")
+                    Some(
+                        "Well met, traveler! Ask around Cameron for work — every blade and spell helps keep the dark at bay.",
+                    )
                 } else {
                     None
                 }
             }
             "carlos" | "loisan" | "sanoa" => {
                 if lower.contains("hello") || lower.contains("hi") || lower.contains("aston") {
-                    Some("Welcome to Aston. Trade in the square, store valuables in the depot, and mind the sewers below.")
+                    Some(
+                        "Welcome to Aston. Trade in the square, store valuables in the depot, and mind the sewers below.",
+                    )
                 } else {
                     None
                 }
             }
             "arenamaster" | "arenamanager" => {
                 if lower.contains("hello") || lower.contains("hi") || lower.contains("arena") {
-                    Some("The Aston Arena tests steel and sorcery alike! Say 'fight' or use /arena to summon a challenger, or /duel <player> for PvP.")
+                    Some(
+                        "The Aston Arena tests steel and sorcery alike! Say 'fight' or use /arena to summon a challenger, or /duel <player> for PvP.",
+                    )
                 } else {
                     None
                 }
@@ -578,7 +599,9 @@ impl World {
                     if npc.is_merchant {
                         Some("Welcome! Right-click me to browse my wares or sell your loot.")
                     } else if is_guard_npc(&npc.name, npc.driver) {
-                        Some("Keep the peace inside the walls, traveler. I'll handle any monsters that wander too close.")
+                        Some(
+                            "Keep the peace inside the walls, traveler. I'll handle any monsters that wander too close.",
+                        )
                     } else {
                         Some("Good day to you, traveler.")
                     }

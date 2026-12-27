@@ -5,10 +5,10 @@ use super::*;
 impl WgpuRenderer {
     pub fn set_spell_bar(&mut self, slots: Vec<SpellBarSlot>) {
         self.spell_bar = slots;
-        if let Some(op) = self.armed_spell {
-            if !self.spell_bar.iter().any(|s| s.opcode == op && s.can_afford) {
-                self.armed_spell = None;
-            }
+        if let Some(op) = self.armed_spell
+            && !self.spell_bar.iter().any(|s| s.opcode == op && s.can_afford)
+        {
+            self.armed_spell = None;
         }
     }
 
@@ -315,9 +315,7 @@ impl WgpuRenderer {
                 CL_FIREBALL => {
                     "Aiming Fireball - Click target or tile  |  R-Click slot: Fire Ring  |  Esc: Cancel"
                 }
-                CL_BALL => {
-                    "Aiming Lightning Ball - Click target or tile  |  Esc / R-Click: Cancel"
-                }
+                CL_BALL => "Aiming Lightning Ball - Click target or tile  |  Esc / R-Click: Cancel",
                 CL_BLESS => {
                     "Targeting Bless - Click ally, or click Bless again / R-Click slot for Self  |  Esc: Cancel"
                 }
@@ -600,11 +598,7 @@ impl WgpuRenderer {
         let bottom_anchor = if has_buffs {
             buff_y - 8.0
         } else if self.player_cast.is_some() {
-            if !self.spell_bar.is_empty() {
-                action_bar[1] - 92.0
-            } else {
-                action_bar[1] - 60.0
-            }
+            if !self.spell_bar.is_empty() { action_bar[1] - 92.0 } else { action_bar[1] - 60.0 }
         } else if !self.spell_bar.is_empty() {
             action_bar[1] - 62.0
         } else {
@@ -934,20 +928,20 @@ impl WgpuRenderer {
             }
             let bucket = (sid / 1000) * 1000;
             let path = format!("assets/gfx_hd/{bucket:08}/{sid:08}.png");
-            if let Ok(bytes) = std::fs::read(&path) {
-                if let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes) {
-                    let tex = Self::upload_rgba_tex(
-                        &self.device,
-                        &self.queue,
-                        &self.tex_bgl,
-                        &self.sampler_linear,
-                        &self.sampler_nearest,
-                        w,
-                        h,
-                        &rgba,
-                    );
-                    self.fkey_tex[i].1 = Some(tex);
-                }
+            if let Ok(bytes) = std::fs::read(&path)
+                && let Some((w, h, rgba)) = Self::decode_embedded_png(&bytes)
+            {
+                let tex = Self::upload_rgba_tex(
+                    &self.device,
+                    &self.queue,
+                    &self.tex_bgl,
+                    &self.sampler_linear,
+                    &self.sampler_nearest,
+                    w,
+                    h,
+                    &rgba,
+                );
+                self.fkey_tex[i].1 = Some(tex);
             }
         }
     }

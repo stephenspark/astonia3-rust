@@ -11,7 +11,7 @@ use std::io::{Read, Write};
 
 const RAND_MAX: i64 = 0x7FFF;
 
-extern "C" {
+unsafe extern "C" {
     fn srand(seed: u32);
     fn rand() -> i32;
 }
@@ -303,10 +303,10 @@ pub fn parse_modern_settings(text: &str) -> ModernSettings {
                 }
             }
             "zoom" => {
-                if let Ok(n) = v.parse::<f32>() {
-                    if n.is_finite() {
-                        s.zoom = n.clamp(0.75, 2.0);
-                    }
+                if let Ok(n) = v.parse::<f32>()
+                    && n.is_finite()
+                {
+                    s.zoom = n.clamp(0.75, 2.0);
                 }
             }
             "shader_mode" => {
@@ -330,10 +330,10 @@ pub fn parse_modern_settings(text: &str) -> ModernSettings {
                 }
             }
             "view_scale" => {
-                if let Ok(n) = v.parse::<f32>() {
-                    if n.is_finite() {
-                        s.view_scale = n.clamp(1.0, 2.0);
-                    }
+                if let Ok(n) = v.parse::<f32>()
+                    && n.is_finite()
+                {
+                    s.view_scale = n.clamp(1.0, 2.0);
                 }
             }
             "show_minimap" => s.show_minimap = v != "0",
@@ -348,24 +348,24 @@ pub fn parse_modern_settings(text: &str) -> ModernSettings {
                 }
             }
             "dof_strength" => {
-                if let Ok(n) = v.parse::<f32>() {
-                    if n.is_finite() {
-                        s.dof_strength = n.clamp(0.0, 1.0);
-                    }
+                if let Ok(n) = v.parse::<f32>()
+                    && n.is_finite()
+                {
+                    s.dof_strength = n.clamp(0.0, 1.0);
                 }
             }
             "bloom_intensity" => {
-                if let Ok(n) = v.parse::<f32>() {
-                    if n.is_finite() {
-                        s.bloom_intensity = n.clamp(0.0, 1.0);
-                    }
+                if let Ok(n) = v.parse::<f32>()
+                    && n.is_finite()
+                {
+                    s.bloom_intensity = n.clamp(0.0, 1.0);
                 }
             }
             "cas_sharpness" => {
-                if let Ok(n) = v.parse::<f32>() {
-                    if n.is_finite() {
-                        s.cas_sharpness = n.clamp(0.0, 1.0);
-                    }
+                if let Ok(n) = v.parse::<f32>()
+                    && n.is_finite()
+                {
+                    s.cas_sharpness = n.clamp(0.0, 1.0);
                 }
             }
             _ => {}

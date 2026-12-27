@@ -30,19 +30,26 @@ cargo xtask test-server                # Runs `astonia_proto` + `astonia_server`
 cargo xtask fmt [--check]            # Formats (or checks) all 4 Rust crates + TOML files via taplo
 cargo xtask lint                     # Runs clippy --all-targets -D warnings across all 4 crates + taplo check
 cargo xtask deny                     # Runs cargo-deny audit across all 4 crates
-cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `test-server` + `test`
+cargo xtask install-hooks            # Installs local Git hooks via lefthook (one-time setup)
+cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `deny` + `test-server` + `test`
 cargo xtask play [-server h:p]         # Launches Astonia3(.exe) (default 127.0.0.1:5556)
 cargo xtask qa [opts] [png]            # Silent headless QA (--mage, --server h:p, --wait ms, --script s)
 cargo xtask server-rs [--dev] [args]   # Builds & runs pure-Rust SQLite server (no Docker; e.g. --port 5557)
 cargo xtask server                     # Builds and starts pure-Rust server via Docker Compose
 ```
 
+- `fmt`, `lint`, `deny`, and `verify` require `taplo-cli` (`cargo install taplo-cli --locked`) and `cargo-deny` (`cargo install cargo-deny --locked`) on `PATH`.
 - **Close `Astonia3.exe` before running `cargo xtask build`**, or the final copy will fail with a file-in-use error.
 - Client unit tests run in parallel by default (module state lives in `thread_local!` `Cell`/`RefCell` wrappers rather than `static mut`).
 - On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
+- **Cross-platform CI:** Every pull request and push to `main` runs `cargo check --workspace --all-targets` on `windows-latest` and `macos-latest` (alongside the Linux `ci` and `docker` jobs); run `cargo xtask check` locally for the equivalent fast workspace check. Full cross-platform builds and tests remain available via `workflow_dispatch`.
 
 ## QA & Verification Workflow
 
+- **Local Git hooks (`lefthook.yml`):** Run `cargo xtask install-hooks` once after installing `lefthook` (and `taplo` via `cargo install taplo-cli --locked`).
+  - **`pre-commit`** (staged files only, in parallel): runs `rustfmt --edition 2024 --check` on staged `.rs` files (respecting `rustfmt.toml` with `newline_style = "Auto"`) and `taplo fmt --check` + `taplo check` on staged `.toml` files outside `data/zones/**`, blocking commits on any failure.
+  - **`pre-push`**: runs `cargo xtask lint`.
+  - For full local verification before pushing, run `cargo xtask verify` (which runs `fmt --check`, `lint`, `deny`, `test-server`, and `test`).
 - **Always run `cargo xtask test`** (and `cargo xtask test-server` when touching `astonia_proto/` or `astonia_server/`) after code changes, and **add/update sibling unit tests** (`*_tests.rs`) for pure logic and regression fixes.
 - **Visual / in-game verification (headless harness):** For UI, rendering, shader, fog-of-war, camera, zoom, chat, tooltip, or art asset changes, run the client headlessly against the local server and inspect the captured PNG via `read_file` before declaring the change done:
 
@@ -65,7 +72,7 @@ Get-Content autotest.log
 
 - **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, `astonia_client`, and `xtask` (`cargo xtask lint` enforces `-D warnings`, and `.agents/plugins/rust-analyzer/mcp_config.json` enables live `check.command=clippy`).
 - **Formatting & TOML:** Stable `rustfmt.toml` (`newline_style = "Auto"` preserves CRLF/LF) and `.taplo.toml` govern `.rs` and `.toml` (including `data/quests/*.toml`; `data/zones/**` is excluded so formatting stays fast). The one-time bulk reformat commit is recorded in `.git-blame-ignore-revs`.
-- **Dependency audit:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates.
+- **Dependency audit & updates:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates. It runs in `.github/workflows/ci.yml` on pushes/PRs and weekly on schedule (plus `workflow_dispatch`) in `.github/workflows/audit.yml`. `.github/dependabot.yml` tracks weekly grouped updates for `cargo`, `docker` (`Dockerfile`), and `github-actions`.
 - **Code search & navigation:**
   - Prefer the repo-scoped `rust-analyzer` MCP tools (`rust-analyzer_lsp`) for Rust semantic navigation, hover types/docs, definitions, references, rename previews, and diagnostics (calling `rust_analyzer_set_workspace` for the target crate first).
   - Use `rg` (ripgrep) instead of PowerShell `Select-String` for fast text searches across non-Rust files (`.wgsl`, `.toml`, `.md`, logs). Always pass an explicit path (e.g., `rg <pattern> .` or `rg <pattern> data/quests`) so `rg` never blocks waiting on stdin in non-interactive shells.

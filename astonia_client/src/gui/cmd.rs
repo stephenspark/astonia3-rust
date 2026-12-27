@@ -2,24 +2,19 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::app::APP;
-use crate::display::cache::rgb2scr_at;
 use crate::display::window::dd_cfg;
 use crate::gui::actions::exec_gen;
-use crate::gui::state::{gui_cfg, with_gui_cfg, KEYTAB};
-use crate::net::{player_state, WORLD};
+use crate::gui::state::{KEYTAB, gui_cfg, with_gui_cfg};
+use crate::net::{WORLD, player_state};
 use crate::sprite_loader::GFX_CFG;
 use crate::util::save_options;
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::ptr;
 
-use crate::display::text::{dd_char_len, dd_drawtext_char, dd_shaded_rect};
 use crate::gui::math::strcasestr;
 use crate::gui::popups::POPUP_STATE;
 use crate::net::protocol::cmd_text;
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
+use astonia_proto::{MAPDX, MAPDY};
 
 const MAXCMDLINE: usize = 199;
 const MAXHIST: usize = 20;
@@ -41,12 +36,6 @@ const GEN_SET_LIGHTQUALITY: i32 = 4;
 const GEN_SET_LIGHTEFFECT: i32 = 5;
 const GEN_FORCE_DH: i32 = 6;
 
-#[inline]
-#[allow(dead_code)]
-const fn irgb(r: i32, g: i32, b: i32) -> usize {
-    (((r) << 10) | ((g) << 5) | (b)) as usize
-}
-
 /// Chat input line, command history, and reminder ring buffer.
 pub struct CmdState {
     pub cmdline: [u8; MAXCMDLINE + 1],
@@ -55,7 +44,6 @@ pub struct CmdState {
     pub rem_out: i32,
     history: Vec<Vec<u8>>,
     cmdcursor: usize,
-    cmddisplay: usize,
     histpos: i32,
 }
 
@@ -68,7 +56,6 @@ impl CmdState {
             rem_out: 0,
             history: Vec::new(),
             cmdcursor: 0,
-            cmddisplay: 0,
             histpos: -1,
         }
     }
@@ -88,7 +75,6 @@ pub fn prefill_chat_cmd(prefix: &str) {
         c.cmdline.fill(0);
         c.cmdline[..len].copy_from_slice(&bytes[..len]);
         c.cmdcursor = len;
-        c.cmddisplay = 0;
         c.histpos = -1;
     });
     crate::with_render_cfg(|cfg| cfg.chat_focused = 1);
@@ -113,11 +99,7 @@ unsafe fn atoi_bytes(mut p: *const u8) -> i32 {
         v = v.wrapping_mul(10).wrapping_add((*p - b'0') as i32);
         p = p.add(1);
     }
-    if neg {
-        -v
-    } else {
-        v
-    }
+    if neg { -v } else { v }
 }
 
 #[inline]
@@ -366,7 +348,6 @@ pub fn cmd_proc(key: i32) {
                     st.history.truncate(MAXHIST);
                 }
                 st.cmdcursor = 0;
-                st.cmddisplay = 0;
                 st.histpos = -1;
                 st.cmdline.fill(0);
             });
@@ -460,45 +441,6 @@ pub fn cmd_add_text(mut buf: *mut c_char) {
             buf = buf.add(1);
         }
     }
-}
-
-#[allow(dead_code)]
-pub fn display_cmd() {
-    CMD_STATE.with_borrow_mut(|st| {
-        let cl = &st.cmdline;
-        if st.cmdcursor < st.cmddisplay {
-            st.cmddisplay = 0;
-        }
-        let mut x = 0i32;
-        let mut n = st.cmdcursor;
-        while n > st.cmddisplay {
-            x += dd_char_len(cl[n] as c_char);
-            if x > 625 - 230 - 4 {
-                st.cmddisplay = n;
-                break;
-            }
-            n -= 1;
-        }
-
-        let white = rgb2scr_at(irgb(31, 31, 31));
-        x = 0;
-        n = st.cmddisplay;
-        while n < MAXCMDLINE {
-            let tmp = dd_drawtext_char(230 + x, 587, cl[n] as i32, white);
-            if n == st.cmdcursor {
-                if cl[n] != 0 {
-                    dd_shaded_rect(230 + x - 1, 587, 230 + x + tmp + 1, 587 + 9);
-                } else {
-                    dd_shaded_rect(230 + x, 587, 230 + x + 4, 587 + 9);
-                }
-            }
-            x += tmp;
-            if x > 625 - 230 {
-                break;
-            }
-            n += 1;
-        }
-    });
 }
 
 #[cfg(test)]

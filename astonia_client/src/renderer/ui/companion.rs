@@ -4,21 +4,12 @@
 
 use crate::renderer::*;
 
-pub const COMPANION_PKT_LEN: usize = 20;
-
-pub const COMP_STATE_DISMISSED: u8 = 0;
+pub use astonia_proto::{
+    COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING,
+    COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, COMPANION_PKT_LEN,
+};
 #[cfg(test)]
-pub const COMP_STATE_ALIVE: u8 = 1;
-pub const COMP_STATE_RALLYING: u8 = 2;
-
-pub const COMP_TYPE_WARRIOR: u8 = 1;
-pub const COMP_TYPE_MAGE: u8 = 2;
-pub const COMP_TYPE_SEYAN: u8 = 3;
-
-pub const COMP_STANCE_AGGRESSIVE: u8 = 0;
-#[cfg(test)]
-pub const COMP_STANCE_DEFENSIVE: u8 = 1;
-pub const COMP_STANCE_PASSIVE: u8 = 2;
+pub use astonia_proto::{COMP_STANCE_DEFENSIVE, COMP_STATE_ALIVE};
 
 // HUD action IDs dispatched in `gui/frame.rs`
 pub const ACT_COMP_WARRIOR: i32 = 30;
@@ -265,10 +256,10 @@ impl WgpuRenderer {
         if Self::point_in_rect(lx, ly, r.frame) {
             return true;
         }
-        if let Some(pop) = r.popover {
-            if Self::point_in_rect(lx, ly, pop) {
-                return true;
-            }
+        if let Some(pop) = r.popover
+            && Self::point_in_rect(lx, ly, pop)
+        {
+            return true;
         }
         false
     }

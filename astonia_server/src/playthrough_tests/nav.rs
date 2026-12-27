@@ -20,51 +20,55 @@ pub(super) fn walk_direct(
         pick_adjacent_loot(world, &mut agent.ch);
         let next =
             world.map.find_next_step((agent.ch.x, agent.ch.y), goal, stop_dist, 65536, |x, y| {
-                if let Some(wi) = world.items.get(&(x, y)) {
-                    if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                        if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
-                            if wi.item.drdata.len() >= 5 {
-                                let key_id = u32::from_le_bytes([
-                                    wi.item.drdata[1],
-                                    wi.item.drdata[2],
-                                    wi.item.drdata[3],
-                                    wi.item.drdata[4],
-                                ]);
-                                if key_id != 0 && !World::has_key(&agent.ch, key_id) {
-                                    return true;
-                                }
+                if let Some(wi) = world.items.get(&(x, y))
+                    && (wi.item.flags & IF_MOVEBLOCK) != 0
+                    && !wi.is_door_open
+                {
+                    if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
+                        if wi.item.drdata.len() >= 5 {
+                            let key_id = u32::from_le_bytes([
+                                wi.item.drdata[1],
+                                wi.item.drdata[2],
+                                wi.item.drdata[3],
+                                wi.item.drdata[4],
+                            ]);
+                            if key_id != 0 && !World::has_key(&agent.ch, key_id) {
+                                return true;
                             }
-                            return false;
                         }
-                        return true;
+                        return false;
                     }
+                    return true;
                 }
-                if let Some(&idx) = world.npc_pos.get(&(x, y)) {
-                    if world.npcs[idx].is_alive() && !world.npcs[idx].is_hostile {
-                        return true;
-                    }
+                if let Some(&idx) = world.npc_pos.get(&(x, y))
+                    && world.npcs[idx].is_alive()
+                    && !world.npcs[idx].is_hostile
+                {
+                    return true;
                 }
                 false
             });
         let Some((nx, ny)) = next else {
             return false;
         };
-        if let Some(wi) = world.items.get(&(nx, ny)) {
-            if (wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0) && !wi.is_door_open {
-                agent.tick += 6;
-                let _ = world.use_world_item(&mut agent.ch, nx, ny, rates, agent.tick);
-                let opened = world.items.get(&(nx, ny)).map(|w| w.is_door_open).unwrap_or(false);
-                if !opened {
-                    return false;
-                }
+        if let Some(wi) = world.items.get(&(nx, ny))
+            && (wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0)
+            && !wi.is_door_open
+        {
+            agent.tick += 6;
+            let _ = world.use_world_item(&mut agent.ch, nx, ny, rates, agent.tick);
+            let opened = world.items.get(&(nx, ny)).map(|w| w.is_door_open).unwrap_or(false);
+            if !opened {
+                return false;
             }
         }
-        if let Some(&idx) = world.npc_pos.get(&(nx, ny)) {
-            if world.npcs[idx].is_alive() && world.npcs[idx].is_hostile {
-                let ncn = world.npcs[idx].cn;
-                let _ = fight_npc_to_end(agent, world, ncn, quests, rates);
-                continue;
-            }
+        if let Some(&idx) = world.npc_pos.get(&(nx, ny))
+            && world.npcs[idx].is_alive()
+            && world.npcs[idx].is_hostile
+        {
+            let ncn = world.npcs[idx].cn;
+            let _ = fight_npc_to_end(agent, world, ncn, quests, rates);
+            continue;
         }
         agent.ch.x = nx;
         agent.ch.y = ny;
@@ -94,23 +98,24 @@ pub(super) fn reachable_region(
             if world.map.is_blocked(nx, ny) {
                 continue;
             }
-            if let Some(wi) = world.items.get(&(nx, ny)) {
-                if (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                    if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
-                        if wi.item.drdata.len() >= 5 {
-                            let key_id = u32::from_le_bytes([
-                                wi.item.drdata[1],
-                                wi.item.drdata[2],
-                                wi.item.drdata[3],
-                                wi.item.drdata[4],
-                            ]);
-                            if key_id != 0 && !World::has_key(ch, key_id) {
-                                continue;
-                            }
+            if let Some(wi) = world.items.get(&(nx, ny))
+                && (wi.item.flags & IF_MOVEBLOCK) != 0
+                && !wi.is_door_open
+            {
+                if wi.item.driver == 2 || (wi.item.flags & IF_DOOR) != 0 {
+                    if wi.item.drdata.len() >= 5 {
+                        let key_id = u32::from_le_bytes([
+                            wi.item.drdata[1],
+                            wi.item.drdata[2],
+                            wi.item.drdata[3],
+                            wi.item.drdata[4],
+                        ]);
+                        if key_id != 0 && !World::has_key(ch, key_id) {
+                            continue;
                         }
-                    } else {
-                        continue;
                     }
+                } else {
+                    continue;
                 }
             }
             visited.insert((nx, ny));
@@ -263,14 +268,14 @@ pub(super) fn cross_zone_portal(
         }
         agent.tick += 6;
         let out = w.use_world_item(&mut agent.ch, ppos.0, ppos.1, rates, agent.tick);
-        if let WorldUseOutcome::Teleport { area, x, y, .. } = out {
-            if area == to_area {
-                agent.ch.area_id = area;
-                agent.ch.x = x;
-                agent.ch.y = y;
-                agent.portals_used += 1;
-                return true;
-            }
+        if let WorldUseOutcome::Teleport { area, x, y, .. } = out
+            && area == to_area
+        {
+            agent.ch.area_id = area;
+            agent.ch.x = x;
+            agent.ch.y = y;
+            agent.portals_used += 1;
+            return true;
         }
     }
     agent.blockers.push(format!("cannot reach any portal {from_area}->{to_area}"));

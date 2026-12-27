@@ -10,7 +10,7 @@ use std::ptr;
 use crate::display::color::{colorbalance, colorize_pix, shine_pix};
 use crate::display::text::{dd_more_clip, dd_pop_clip, dd_push_clip};
 use crate::game::overlays::CDdfx;
-use crate::sprite_loader::{gfx_load_image_vecs, CImage};
+use crate::sprite_loader::{CImage, gfx_load_image_vecs};
 use crate::upscale::HdApix;
 
 const MAXSPRITE: i32 = 250_000;

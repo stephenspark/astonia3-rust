@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::math::{zup_to_gltf, Mat4, Quat, Vec3};
+use super::math::{Mat4, Quat, Vec3, zup_to_gltf};
 
 #[derive(Clone, Debug)]
 pub struct MaterialSpec {
@@ -444,17 +444,17 @@ pub fn write_glb(
         if mat.alpha < 0.999 {
             m_obj["alphaMode"] = json!("BLEND");
         }
-        if let Some(ec) = mat.emission_color {
-            if mat.emission_strength > 0.0 {
-                m_obj["emissiveFactor"] = json!(ec);
-                if (mat.emission_strength - 1.0).abs() > 1e-3 {
-                    used_emissive_strength = true;
-                    m_obj["extensions"] = json!({
-                        "KHR_materials_emissive_strength": {
-                            "emissiveStrength": mat.emission_strength,
-                        }
-                    });
-                }
+        if let Some(ec) = mat.emission_color
+            && mat.emission_strength > 0.0
+        {
+            m_obj["emissiveFactor"] = json!(ec);
+            if (mat.emission_strength - 1.0).abs() > 1e-3 {
+                used_emissive_strength = true;
+                m_obj["extensions"] = json!({
+                    "KHR_materials_emissive_strength": {
+                        "emissiveStrength": mat.emission_strength,
+                    }
+                });
             }
         }
         gltf_materials.push(m_obj);

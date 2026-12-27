@@ -485,11 +485,7 @@ impl WgpuRenderer {
         let dock_tip_y = if has_active_buff {
             buff_y - 24.0
         } else if has_cast_bar {
-            if has_spell_bar {
-                action_bar[1] - 108.0
-            } else {
-                action_bar[1] - 76.0
-            }
+            if has_spell_bar { action_bar[1] - 108.0 } else { action_bar[1] - 76.0 }
         } else if has_spell_bar {
             action_bar[1] - 78.0
         } else {
@@ -543,11 +539,7 @@ impl WgpuRenderer {
             }
             if self.ui_button_iron.is_some() {
                 let tint = if has_item {
-                    if hov {
-                        [1.22, 1.12, 0.90, 1.0]
-                    } else {
-                        [1.06, 0.96, 0.78, 1.0]
-                    }
+                    if hov { [1.22, 1.12, 0.90, 1.0] } else { [1.06, 0.96, 0.78, 1.0] }
                 } else if hov {
                     [1.08, 1.02, 0.94, 1.0]
                 } else {

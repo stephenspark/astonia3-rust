@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use crate::upscale::{self, SpriteShade, DDFX_MAX_FREEZE};
+use crate::upscale::{self, DDFX_MAX_FREEZE, SpriteShade};
 
 /// Metadata for a single animation sprite sheet (rows = directions, cols = frames).
 #[derive(Clone, Debug, PartialEq)]
@@ -516,12 +516,12 @@ impl CharSheetCache {
         if let Some(entry) = self.uploaded.get(&key) {
             return *entry;
         }
-        if !self.pending.contains(&key) {
-            if let Some(tx) = self.req_tx.as_ref() {
-                let path = format!("assets/gfx_hd/chars/{archetype}/{file}");
-                if tx.send((key.clone(), path)).is_ok() {
-                    self.pending.insert(key);
-                }
+        if !self.pending.contains(&key)
+            && let Some(tx) = self.req_tx.as_ref()
+        {
+            let path = format!("assets/gfx_hd/chars/{archetype}/{file}");
+            if tx.send((key.clone(), path)).is_ok() {
+                self.pending.insert(key);
             }
         }
         None

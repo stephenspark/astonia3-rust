@@ -2,9 +2,9 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::gui::state::{
-    gui_colors, gui_panel, input, max_keytab, sel, weatab, GUI_BUFS, GUI_RT, KEYTAB,
+    GUI_BUFS, GUI_RT, KEYTAB, gui_colors, gui_panel, input, max_keytab, sel, weatab,
 };
-use crate::net::{player_state, vitals, CON, LOOK, SYNC, WORLD};
+use crate::net::{CON, LOOK, SYNC, WORLD, player_state, vitals};
 use std::ffi::c_char;
 use std::io::Write;
 
@@ -45,20 +45,14 @@ const BUT_SKL_BEG: usize = 51;
 const BUT_SKL_END: usize = 66;
 const BUT_JNK: usize = 68;
 
-const IF_WNTWOHANDED: u32 = 1 << 17;
+use astonia_proto::{
+    IF_WNTWOHANDED, V_ARMOR, V_COLD, V_ENDURANCE, V_HP, V_LIGHT, V_MANA, V_SPEED, V_WEAPON,
+};
 
 const STV_EMPTYLINE: i32 = -1;
 const STV_JUSTAVALUE: i32 = -2;
 
-const V_HP: i32 = 0;
-const V_ENDURANCE: i32 = 1;
-const V_MANA: i32 = 2;
-const V_ARMOR: i32 = 7;
-const V_WEAPON: i32 = 8;
-const V_LIGHT: i32 = 9;
-const V_SPEED: i32 = 10;
-const V_COLD: i32 = 41;
-const V_PROFBASE: i32 = 43;
+const V_PROFBASE: i32 = astonia_proto::V_MAX as i32;
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -219,9 +213,8 @@ pub fn display_wear() {
         crate::hd_draw_ui_forged_button(jx0, jy0, jx1, jy1, "Junk", holding, hov_jnk, x_off, y_off);
 
         // Live ARM / WPN stat chips flanking FEET (Row 4)
-        let (arm_val, wpn_val) = WORLD.with_borrow(|w| {
-            (w.value[0][V_ARMOR as usize] as f64 / 20.0, w.value[0][V_WEAPON as usize])
-        });
+        let (arm_val, wpn_val) =
+            WORLD.with_borrow(|w| (w.value[0][V_ARMOR] as f64 / 20.0, w.value[0][V_WEAPON]));
         let mut arm_buf = [0u8; 24];
         let mut aw = &mut arm_buf[..23];
         let _ = write!(aw, "{arm_val:.1}");
@@ -687,14 +680,14 @@ pub fn display_skill() {
                 let value_text = if sk.v == STV_JUSTAVALUE {
                     format!("{}", sk.curr)
                 } else {
-                    match sk.v {
-                        V_WEAPON | V_SPEED | V_LIGHT | V_COLD => format!("{}", sk.curr),
-                        V_ARMOR => format!("{:.1}", sk.curr as f64 / 20.0),
-                        V_MANA => {
+                    match usize::try_from(sk.v) {
+                        Ok(V_WEAPON | V_SPEED | V_LIGHT | V_COLD) => format!("{}", sk.curr),
+                        Ok(V_ARMOR) => format!("{:.1}", sk.curr as f64 / 20.0),
+                        Ok(V_MANA) => {
                             let m = vitals().mana;
                             format!("{}/{}/{}", m, sk.base, sk.curr)
                         }
-                        V_HP => {
+                        Ok(V_HP) => {
                             let h = vitals().hp;
                             let ls = vitals().lifeshield;
                             if ls != 0 {
@@ -705,7 +698,7 @@ pub fn display_skill() {
                                 format!("{}/{}/{}", h, sk.base, sk.curr)
                             }
                         }
-                        V_ENDURANCE => {
+                        Ok(V_ENDURANCE) => {
                             let e = vitals().endurance;
                             format!("{}/{}/{}", e, sk.base, sk.curr)
                         }

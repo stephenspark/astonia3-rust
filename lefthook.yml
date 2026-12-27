@@ -1,0 +1,23 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: rustfmt
+      glob: "*.rs"
+      run: rustfmt --edition 2024 --check {staged_files}
+    - name: taplo-fmt
+      glob: "*.toml"
+      exclude:
+        - "data/zones/**"
+        - "**/target/**"
+      run: taplo fmt --check {staged_files}
+    - name: taplo-check
+      glob: "*.toml"
+      exclude:
+        - "data/zones/**"
+        - "**/target/**"
+      run: taplo check {staged_files}
+
+pre-push:
+  jobs:
+    - name: lint
+      run: cargo xtask lint

@@ -9,30 +9,22 @@ use crate::display::text::{
     dd_draw_rain, dd_drawtext, dd_pixel,
 };
 use crate::display::window::{dd_cfg, view};
-use crate::gui::math::{mtos, set_mapadd, set_mapoff, MAP_SCROLL};
+use crate::gui::math::{MAP_SCROLL, mtos, set_mapadd, set_mapoff};
 use crate::{
     hd_add_distortion, hd_add_light, hd_draw_shadow, hd_minimap_clear, hd_minimap_dot,
     hd_set_sprite_highlight, hd_update_rt_grid,
 };
 
-use crate::net::{player_state, WORLD};
+use crate::net::{WORLD, player_state};
 use std::ffi::{c_char, c_void};
 use std::io::Write;
 use std::ptr;
 
-use crate::game::map::{quick_qcmp, CQuick};
+use crate::game::map::{CQuick, quick_qcmp};
 use crate::game::overlays::CDl;
-
-const DIST: i32 = crate::net::server_map::DIST as i32;
-const MAPDX: usize = crate::net::server_map::MAPDX;
-const MAPDY: usize = crate::net::server_map::MAPDY;
-const MAP_CELLS: usize = crate::net::server_map::MAP_CELLS;
+use astonia_proto::{CMF_LIGHT, CMF_TAKE, CMF_VISIBLE, DIST, MAP_CELLS, MAPDX, MAPDY};
 
 const MAXSPRITE: i32 = 250000;
-
-const CMF_LIGHT: u32 = 1 + 2 + 4 + 8;
-const CMF_VISIBLE: u32 = 16;
-const CMF_TAKE: u32 = 32;
 
 const DD_CENTER: i32 = 1;
 const DD_SMALL: i32 = 8;
@@ -890,7 +882,7 @@ pub fn dl_play() {
 
 pub fn make_quick(game: i32) {
     unsafe {
-        let dist = DIST;
+        let dist = DIST as i32;
         if game != 0 {
             crate::log_note!("make_quick: game");
             set_mapoff(400, 270 - view().y_offset / 2, MAPDX as i32, MAPDY as i32);

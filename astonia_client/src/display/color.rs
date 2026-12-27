@@ -2,7 +2,7 @@
 //! and `dd_copysprite*` convenience wrappers.
 //! Direct ABI-compatible port of the corresponding functions in `Astonia_3_Client/moac/dd.c`.
 
-use crate::display::cache::{dd_copysprite_fx, CACHE};
+use crate::display::cache::{CACHE, dd_copysprite_fx};
 
 use crate::game::overlays::CDdfx;
 
@@ -57,11 +57,7 @@ pub fn shine_pix(mut irgb_val: u16, shine: u16) -> u16 {
         }
 
         irgb_val = irgb((r * 31.0) as i32, (g * 31.0) as i32, (b * 31.0) as i32);
-        if irgb_val == CACHE.get().rgbcolorkey {
-            irgb_val.wrapping_sub(1)
-        } else {
-            irgb_val
-        }
+        if irgb_val == CACHE.get().rgbcolorkey { irgb_val.wrapping_sub(1) } else { irgb_val }
     }
 }
 
@@ -132,11 +128,7 @@ pub fn colorize_pix(irgb_val: u16, c1v: u16, c2v: u16, c3v: u16) -> i32 {
         if shine > 0.1 {
             out = shine_pix(out, (shine * 50.0) as u16);
         }
-        if out == CACHE.get().rgbcolorkey {
-            out.wrapping_sub(1) as i32
-        } else {
-            out as i32
-        }
+        if out == CACHE.get().rgbcolorkey { out.wrapping_sub(1) as i32 } else { out as i32 }
     }
 }
 
@@ -217,11 +209,7 @@ pub fn colorbalance(irgb_val: u16, mut cr: i8, mut cg: i8, cb: i8, light: i8, sa
         }
 
         let out = irgb(r / 8, g / 8, b / 8);
-        if out == CACHE.get().rgbcolorkey {
-            out.wrapping_sub(1)
-        } else {
-            out
-        }
+        if out == CACHE.get().rgbcolorkey { out.wrapping_sub(1) } else { out }
     }
 }
 
