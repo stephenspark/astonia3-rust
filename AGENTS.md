@@ -47,7 +47,7 @@ cargo xtask server                     # Builds and starts pure-Rust server via 
 ## QA & Verification Workflow
 
 - **Local Git hooks (`lefthook.yml`):** Run `cargo xtask install-hooks` once after installing `lefthook` (and `taplo` via `cargo install taplo-cli --locked`).
-  - **`pre-commit`** (staged files only, in parallel): runs `rustfmt --edition 2021 --check` on staged `.rs` files (respecting `rustfmt.toml` with `newline_style = "Auto"`) and `taplo fmt --check` + `taplo check` on staged `.toml` files outside `data/zones/**`, blocking commits on any failure.
+  - **`pre-commit`** (staged files only, in parallel): runs `rustfmt --edition 2024 --check` on staged `.rs` files (respecting `rustfmt.toml` with `newline_style = "Auto"`) and `taplo fmt --check` + `taplo check` on staged `.toml` files outside `data/zones/**`, blocking commits on any failure.
   - **`pre-push`**: runs `cargo xtask lint`.
   - For full local verification before pushing, run `cargo xtask verify` (which runs `fmt --check`, `lint`, `deny`, `test-server`, and `test`).
 - **Always run `cargo xtask test`** (and `cargo xtask test-server` when touching `astonia_proto/` or `astonia_server/`) after code changes, and **add/update sibling unit tests** (`*_tests.rs`) for pure logic and regression fixes.

@@ -3,7 +3,7 @@ pre-commit:
   jobs:
     - name: rustfmt
       glob: "*.rs"
-      run: rustfmt --edition 2021 --check {staged_files}
+      run: rustfmt --edition 2024 --check {staged_files}
     - name: taplo-fmt
       glob: "*.toml"
       exclude:
