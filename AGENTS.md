@@ -30,6 +30,7 @@ cargo xtask test-server                # Runs `astonia_proto` + `astonia_server`
 cargo xtask fmt [--check]            # Formats (or checks) all 4 Rust crates + TOML files via taplo
 cargo xtask lint                     # Runs clippy --all-targets -D warnings across all 4 crates + taplo check
 cargo xtask deny                     # Runs cargo-deny audit across all 4 crates
+cargo xtask install-hooks            # Installs local Git hooks via lefthook (one-time setup)
 cargo xtask verify [--release]       # Runs `fmt --check` + `lint` + `test-server` + `test`
 cargo xtask play [-server h:p]         # Launches Astonia3(.exe) (default 127.0.0.1:5556)
 cargo xtask qa [opts] [png]            # Silent headless QA (--mage, --server h:p, --wait ms, --script s)
@@ -43,6 +44,10 @@ cargo xtask server                     # Builds and starts pure-Rust server via 
 
 ## QA & Verification Workflow
 
+- **Local Git hooks (`lefthook.yml`):** Run `cargo xtask install-hooks` once after installing `lefthook` (and `taplo` via `cargo install taplo-cli --locked`).
+  - **`pre-commit`** (staged files only, in parallel): runs `rustfmt --edition 2021 --check` on staged `.rs` files (respecting `rustfmt.toml` with `newline_style = "Auto"`) and `taplo fmt --check` + `taplo check` on staged `.toml` files outside `data/zones/**`, blocking commits on any failure.
+  - **`pre-push`**: runs `cargo xtask lint`.
+  - For full local verification before pushing, run `cargo xtask verify` (which runs `fmt --check`, `lint`, `test-server`, and `test`).
 - **Always run `cargo xtask test`** (and `cargo xtask test-server` when touching `astonia_proto/` or `astonia_server/`) after code changes, and **add/update sibling unit tests** (`*_tests.rs`) for pure logic and regression fixes.
 - **Visual / in-game verification (headless harness):** For UI, rendering, shader, fog-of-war, camera, zoom, chat, tooltip, or art asset changes, run the client headlessly against the local server and inspect the captured PNG via `read_file` before declaring the change done:
 
