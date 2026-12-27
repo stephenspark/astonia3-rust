@@ -11,7 +11,7 @@ use std::io::{Read, Write};
 
 const RAND_MAX: i64 = 0x7FFF;
 
-extern "C" {
+unsafe extern "C" {
     fn srand(seed: u32);
     fn rand() -> i32;
 }

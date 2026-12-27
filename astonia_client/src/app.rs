@@ -87,7 +87,7 @@ thread_local! {
 }
 
 #[cfg(windows)]
-extern "system" {
+unsafe extern "system" {
     fn timeBeginPeriod(u_period: u32) -> u32;
     fn timeEndPeriod(u_period: u32) -> u32;
     fn SetUnhandledExceptionFilter(

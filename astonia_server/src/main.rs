@@ -169,7 +169,7 @@ fn install_shutdown_handler() {
         }
     }
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn SetConsoleCtrlHandler(handler: Option<extern "system" fn(u32) -> i32>, add: i32) -> i32;
     }
     unsafe {
@@ -182,7 +182,7 @@ fn install_shutdown_handler() {
     extern "C" fn handler(_sig: i32) {
         SHUTDOWN_SIGNAL.store(true, Ordering::SeqCst);
     }
-    extern "C" {
+    unsafe extern "C" {
         fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
     }
     unsafe {
@@ -351,7 +351,10 @@ fn main() {
         tick = tick.wrapping_add(1);
         zones.poll_preloaded();
 
-        while let Ok((stream, addr)) = listener.accept() {
+        loop {
+            let Ok((stream, addr)) = listener.accept() else {
+                break;
+            };
             let ip = addr.ip();
             let preauth_cnt = sessions.iter().filter(|s| !s.logged_in).count();
             let ip_cnt = sessions.iter().filter(|s| s.peer_ip == ip).count();

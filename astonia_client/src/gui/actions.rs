@@ -357,8 +357,8 @@ pub fn exec_cmd(cmd: i32, a: i32) {
     }
 }
 
-pub fn exec_gen(gen: i32, a: i32, _c: *mut c_char) -> i32 {
-    match gen {
+pub fn exec_gen(cmd: i32, a: i32, _c: *mut c_char) -> i32 {
+    match cmd {
         GEN_SET_ALPHA => {
             if !(1..=32).contains(&a) {
                 return -1;

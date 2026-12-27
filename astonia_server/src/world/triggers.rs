@@ -54,7 +54,7 @@ impl World {
         let target = self
             .items
             .iter()
-            .filter(|(&(ix, iy), wi)| {
+            .filter(|&(&(ix, iy), wi)| {
                 (ix != cx || iy != cy)
                     && (ix - cx).abs().max((iy - cy).abs()) <= radius
                     && !wi.is_door_open
@@ -81,7 +81,7 @@ impl World {
                             | 190
                     ) || (wi.item.flags & IF_DOOR) != 0)
             })
-            .min_by_key(|(&(ix, iy), _)| (ix - cx).abs().max((iy - cy).abs()))
+            .min_by_key(|&(&(ix, iy), _)| (ix - cx).abs().max((iy - cy).abs()))
             .map(|(&pos, _)| pos);
         if let Some((tx, ty)) = target {
             self.open_door_at(tx, ty, tick)
@@ -100,7 +100,7 @@ impl World {
         self.items
             .iter()
             .filter(|(_, wi)| wi.item.driver == 30)
-            .min_by_key(|(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
+            .min_by_key(|&(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
             .map(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(1))
     }
 

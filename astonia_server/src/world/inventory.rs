@@ -1258,7 +1258,7 @@ impl World {
             let paired: Vec<(i32, i32)> = self
                 .items
                 .iter()
-                .filter(|(&(ix, iy), wi)| {
+                .filter(|&(&(ix, iy), wi)| {
                     wi.item.driver == 62
                         && wi.item.drdata.first().copied().unwrap_or(0) == door_id
                         && (ix - x).abs().max((iy - y).abs()) <= 6
@@ -1721,7 +1721,7 @@ impl World {
                     let all_pressed = self
                         .items
                         .iter()
-                        .filter(|(&(ix, iy), wi)| {
+                        .filter(|&(&(ix, iy), wi)| {
                             wi.item.driver == 144
                                 && wi.item.drdata.first().copied() == Some(2)
                                 && (ix - x).abs().max((iy - y).abs()) <= 16
@@ -1731,7 +1731,7 @@ impl World {
                         let doors: Vec<(i32, i32)> = self
                             .items
                             .iter()
-                            .filter(|(&(ix, iy), wi)| {
+                            .filter(|&(&(ix, iy), wi)| {
                                 wi.item.driver == 144
                                     && wi.item.drdata.first().copied() == Some(3)
                                     && (ix - x).abs().max((iy - y).abs()) <= 24
@@ -1763,7 +1763,7 @@ impl World {
                 let weights = self
                     .items
                     .iter()
-                    .filter(|(&(ix, iy), wi)| {
+                    .filter(|&(&(ix, iy), wi)| {
                         wi.item.driver == 144
                             && wi.item.drdata.first().copied() == Some(2)
                             && (ix - x).abs().max((iy - y).abs()) <= 24
@@ -1772,7 +1772,7 @@ impl World {
                 let all_pressed = self
                     .items
                     .iter()
-                    .filter(|(&(ix, iy), wi)| {
+                    .filter(|&(&(ix, iy), wi)| {
                         wi.item.driver == 144
                             && wi.item.drdata.first().copied() == Some(2)
                             && (ix - x).abs().max((iy - y).abs()) <= 24
@@ -1952,7 +1952,7 @@ impl World {
                 let all_lit = self
                     .items
                     .iter()
-                    .filter(|(&(ix, iy), wi)| {
+                    .filter(|&(&(ix, iy), wi)| {
                         wi.item.driver == driver && (ix - x).abs().max((iy - y).abs()) <= 16
                     })
                     .all(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(0) != 0);
@@ -1960,7 +1960,7 @@ impl World {
                     let doors: Vec<(i32, i32)> = self
                         .items
                         .iter()
-                        .filter(|(&(ix, iy), wi)| {
+                        .filter(|&(&(ix, iy), wi)| {
                             wi.item.driver == 9 && (ix - x).abs().max((iy - y).abs()) <= 24
                         })
                         .map(|(&pos, _)| pos)
@@ -2005,12 +2005,12 @@ impl World {
             let wall = self
                 .items
                 .iter()
-                .filter(|(&(ix, iy), wi)| {
+                .filter(|&(&(ix, iy), wi)| {
                     wi.item.driver == 92
                         && !wi.is_door_open
                         && (ix - x).abs().max((iy - y).abs()) <= 16
                 })
-                .min_by_key(|(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
+                .min_by_key(|&(&(ix, iy), _)| (ix - x).abs().max((iy - y).abs()))
                 .map(|(&pos, _)| pos);
             if let Some((wx, wy)) = wall {
                 self.open_door_at(wx, wy, tick);
@@ -2319,14 +2319,14 @@ impl World {
             let torches_nearby = self
                 .items
                 .iter()
-                .filter(|(&(ix, iy), wi)| {
+                .filter(|&(&(ix, iy), wi)| {
                     wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 24
                 })
                 .count();
             let all_lit = self
                 .items
                 .iter()
-                .filter(|(&(ix, iy), wi)| {
+                .filter(|&(&(ix, iy), wi)| {
                     wi.item.driver == 17 && (ix - x).abs().max((iy - y).abs()) <= 24
                 })
                 .all(|(_, wi)| wi.item.drdata.first().copied().unwrap_or(0) != 0);
@@ -2766,7 +2766,7 @@ impl World {
         let coords: Vec<(i32, i32)> = self
             .items
             .iter()
-            .filter(|(&(ix, iy), wi)| {
+            .filter(|&(&(ix, iy), wi)| {
                 wi.decay_at_tick.is_some()
                     && (wi.item.flags & IF_TAKE) != 0
                     && (ix - ch.x).abs().max((iy - ch.y).abs()) <= radius

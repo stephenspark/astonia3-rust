@@ -1,5 +1,6 @@
 //! C FFI entrypoints for Astonia 3's Rust wgpu renderer and cpal audio engine.
 #![allow(non_upper_case_globals)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
 mod app;
 mod atlas;
