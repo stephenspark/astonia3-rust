@@ -922,8 +922,6 @@ pub unsafe fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut 
     }
 }
 
-pub fn hd_begin_frame_if_needed() {}
-
 pub fn hd_clear_frame() {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
@@ -1057,46 +1055,6 @@ pub fn hd_fill_rect(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn hd_darken_rect(
-    sx: i32,
-    sy: i32,
-    ex: i32,
-    ey: i32,
-    x_offset: i32,
-    y_offset: i32,
-    clipsx: i32,
-    clipsy: i32,
-    clipex: i32,
-    clipey: i32,
-) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
-            r.darken_rect(sx, sy, ex, ey, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn hd_shaded_rect(
-    sx: i32,
-    sy: i32,
-    ex: i32,
-    ey: i32,
-    x_offset: i32,
-    y_offset: i32,
-    clipsx: i32,
-    clipsy: i32,
-    clipex: i32,
-    clipey: i32,
-) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
-            r.shaded_rect(sx, sy, ex, ey, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
 pub fn hd_draw_line(
     fx: i32,
     fy: i32,
@@ -1171,33 +1129,6 @@ pub unsafe fn hd_draw_text(
     sx
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn hd_draw_text_char(
-    sx: i32,
-    sy: i32,
-    c: i32,
-    color565: u16,
-    big_font: i32,
-    x_offset: i32,
-    y_offset: i32,
-    clipsx: i32,
-    clipsy: i32,
-    clipex: i32,
-    clipey: i32,
-) -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
-            return unsafe {
-                r.draw_text_char(
-                    sx, sy, c, color565, big_font, x_offset, y_offset, clipsx, clipsy, clipex,
-                    clipey,
-                )
-            };
-        }
-    }
-    0
-}
-
 /// # Safety
 /// If `text` is non-null, it must point to a valid NUL-terminated C string.
 pub unsafe fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32, scry: i32) {
@@ -1216,14 +1147,6 @@ pub fn hd_push_speech_bubble(speaker: &str, text: &str) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(ren) = guard.as_mut() {
             ren.push_speech_bubble(speaker, text);
-        }
-    }
-}
-
-pub fn hd_update_fps_sample() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
-            r.update_fps();
         }
     }
 }

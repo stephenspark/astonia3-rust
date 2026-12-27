@@ -275,38 +275,6 @@ impl WgpuRenderer {
         sx + width
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub unsafe fn draw_text_char(
-        &mut self,
-        sx: i32,
-        sy: i32,
-        c: i32,
-        color565: u16,
-        big_font: i32,
-        x_offset: i32,
-        y_offset: i32,
-        clipsx: i32,
-        clipsy: i32,
-        clipex: i32,
-        clipey: i32,
-    ) -> i32 {
-        if !(0..=127).contains(&c) {
-            return 0;
-        }
-        let font_idx = if big_font != 0 { 2 } else { 0 };
-        self.ensure_fonts();
-        let sc = self.compute_scissor(clipsx, clipsy, clipex, clipey, x_offset, y_offset);
-        let [r, g, b] = upscale::rgb565_to_rgb8(color565);
-        let col = [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0];
-        let tmp = [c as u8, 0];
-        let lx = (sx + x_offset) as f32;
-        let ly = (sy + y_offset) as f32;
-
-        self.draw_ttf_run(font_idx, lx + 0.7, ly + 0.7, [0.0, 0.0, 0.0, 0.78], sc, &tmp, true);
-        self.draw_ttf_run(font_idx, lx, ly, col, sc, &tmp, true);
-        font::char_dim(font_idx, c as u8)
-    }
-
     pub fn push_speech_bubble(&mut self, speaker: &str, text: &str) {
         let sp = speaker.trim();
         let tx = text.trim();
