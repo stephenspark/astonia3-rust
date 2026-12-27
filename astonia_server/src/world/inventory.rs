@@ -39,11 +39,10 @@ impl World {
         if slot >= MAXDEPOT {
             return Err("Invalid depot slot.".into());
         }
-        if let Some(ref ci) = ch.citem {
-            if (ci.flags & (IF_NODEPOT | IF_MONEY)) != 0 {
+        if let Some(ref ci) = ch.citem
+            && (ci.flags & (IF_NODEPOT | IF_MONEY)) != 0 {
                 return Err("You cannot store that item in your depot.".into());
             }
-        }
         let old = ch.depot[slot].take();
         ch.depot[slot] = ch.citem.take();
         ch.citem = old;
@@ -109,8 +108,8 @@ impl World {
             return Err("Cannot place items in spell slots.".into());
         }
         // Dropping held gold pouch (`IF_MONEY`) onto any backpack slot returns it cleanly to purse.
-        if let Some(ref ci) = ch.citem {
-            if (ci.flags & IF_MONEY) != 0 {
+        if let Some(ref ci) = ch.citem
+            && (ci.flags & IF_MONEY) != 0 {
                 if slot < 12 {
                     return Err("You cannot equip gold.".into());
                 }
@@ -118,12 +117,10 @@ impl World {
                 ch.gold = ch.gold.saturating_add(pouch.value);
                 return Ok(());
             }
-        }
-        if slot < 12 {
-            if let Some(ref citem) = ch.citem {
+        if slot < 12
+            && let Some(ref citem) = ch.citem {
                 can_equip(citem, slot, &ch.inventory, &ch.base_values, ch.level, ch.class_id)?;
             }
-        }
         let old = ch.inventory[slot].take();
         ch.inventory[slot] = ch.citem.take();
         ch.citem = old;
@@ -399,8 +396,8 @@ impl World {
             let is_empty = item.template_key.starts_with("empty_potion")
                 || item.mods.iter().all(|&(mi, mv)| mi < 0 || mv <= 0);
             if is_empty {
-                if let Some(ref ing) = ch.citem {
-                    if ing.template_key.starts_with("alc_") || ing.id == 0x0100_0043 {
+                if let Some(ref ing) = ch.citem
+                    && (ing.template_key.starts_with("alc_") || ing.id == 0x0100_0043) {
                         let recipe = if ing.template_key.contains("mushroom") {
                             "healing"
                         } else if ing.template_key.contains("berry") {
@@ -410,7 +407,6 @@ impl World {
                         };
                         return Self::brew_potion(ch, recipe, templates).map(plain);
                     }
-                }
                 return Err(
                     "Hold an herb/berry/mushroom or use /brew healing|mana|combo|elixir.".into()
                 );
@@ -697,8 +693,8 @@ impl World {
                     found_slots.push(idx);
                 }
             }
-            if found_slots.len() == needed.len() {
-                if let Some(tpl) = templates.items.get("palace_key_full") {
+            if found_slots.len() == needed.len()
+                && let Some(tpl) = templates.items.get("palace_key_full") {
                     for idx in found_slots {
                         ch.inventory[idx] = None;
                     }
@@ -707,7 +703,6 @@ impl World {
                         "\u{00B0}c2All six key shards fuse into the complete Palace Key!".into(),
                     ));
                 }
-            }
             return Ok(plain(format!(
                 "\u{00B0}c5Palace Key Part ({}/6 collected): \u{00B0}c0Gather all 6 parts and use one to forge the Palace Key.",
                 found_slots.len()
@@ -730,8 +725,8 @@ impl World {
                     found_slots.push(idx);
                 }
             }
-            if found_slots.len() == needed.len() {
-                if let Some(tpl) = templates.items.get("key11_13") {
+            if found_slots.len() == needed.len()
+                && let Some(tpl) = templates.items.get("key11_13") {
                     for idx in found_slots {
                         ch.inventory[idx] = None;
                     }
@@ -741,7 +736,6 @@ impl World {
                             .into(),
                     ));
                 }
-            }
             return Ok(plain(format!(
                 "\u{00B0}c5Golem Key Part ({}/3 collected): \u{00B0}c0Collect all 3 orange key parts to assemble the finished key.",
                 found_slots.len()
@@ -762,15 +756,14 @@ impl World {
                 if i == slot {
                     continue;
                 }
-                if let Some(it) = o {
-                    if it.driver == 118 {
+                if let Some(it) = o
+                    && it.driver == 118 {
                         let b = it.drdata.first().copied().unwrap_or(0);
                         if (mask | b) != mask {
                             mask |= b;
                             consume_slots.push(i);
                         }
                     }
-                }
             }
             if mask == 0x07 {
                 for idx in consume_slots {
@@ -809,15 +802,14 @@ impl World {
                 if i == slot {
                     continue;
                 }
-                if let Some(it) = o {
-                    if it.driver == 126 {
+                if let Some(it) = o
+                    && it.driver == 126 {
                         let b = it.drdata.first().copied().unwrap_or(0);
                         if (mask | b) != mask {
                             mask |= b;
                             consume_slots.push(i);
                         }
                     }
-                }
             }
             if mask == 0x0F {
                 for idx in consume_slots {
@@ -895,8 +887,8 @@ impl World {
         }
         // Combinable quest parts (driver == 29): combine matching pieces via cursor or 3 Sun Amulet parts in bag.
         if item.driver == 29 {
-            if let Some(ref held) = ch.citem {
-                if held.driver == 29 && held.template_key != item.template_key {
+            if let Some(ref held) = ch.citem
+                && held.driver == 29 && held.template_key != item.template_key {
                     let target_key = if item.name.to_ascii_lowercase().contains("sun amulet")
                         || item.template_key.starts_with("sun_amulet")
                     {
@@ -912,7 +904,6 @@ impl World {
                         return Ok(plain(format!("\u{00B0}c2You join the pieces into {cname}!")));
                     }
                 }
-            }
             if item.name.to_ascii_lowercase().contains("sun amulet") {
                 let sun_slots: Vec<usize> = ch
                     .inventory
@@ -926,8 +917,8 @@ impl World {
                     })
                     .take(3)
                     .collect();
-                if sun_slots.len() >= 3 {
-                    if let Some(tpl) = templates.items.get("sun_amulet123") {
+                if sun_slots.len() >= 3
+                    && let Some(tpl) = templates.items.get("sun_amulet123") {
                         for idx in sun_slots {
                             ch.inventory[idx] = None;
                         }
@@ -936,7 +927,6 @@ impl World {
                             "\u{00B0}c2You assemble the three pieces into the Sun Amulet!".into(),
                         ));
                     }
-                }
             }
             return Ok(plain(format!(
                 "\u{00B0}c5{}: \u{00B0}c0{} (Gather the matching parts to combine or turn in.)",
@@ -1192,8 +1182,8 @@ impl World {
             // Stack onto an existing driver==61 Silver/Gold pile in backpack if present.
             let mut stacked = false;
             for slot_opt in ch.inventory.iter_mut().take(INVENTORYSIZE).skip(BAG_START) {
-                if let Some(it) = slot_opt.as_mut() {
-                    if it.driver == 61 && it.drdata.first().copied() == Some(metal_kind) {
+                if let Some(it) = slot_opt.as_mut()
+                    && it.driver == 61 && it.drdata.first().copied() == Some(metal_kind) {
                         let cur = if it.drdata.len() >= 5 {
                             u32::from_le_bytes([
                                 it.drdata[1],
@@ -1212,7 +1202,6 @@ impl World {
                         stacked = true;
                         break;
                     }
-                }
             }
             if !stacked {
                 let [b0, b1, b2, b3] = units.to_le_bytes();
@@ -1415,13 +1404,12 @@ impl World {
                 )]);
             }
             let cd_key = 250u8.wrapping_add((x as u8 ^ y as u8) % 5);
-            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
-                if tick < ready {
+            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key))
+                && tick < ready {
                     return WorldUseOutcome::Messages(vec![
                         "The Orb Spawner is recharging its arcane matrix.".into(),
                     ]);
                 }
-            }
             if Self::find_free_bag_slot(ch).is_none() && ch.citem.is_none() {
                 return WorldUseOutcome::Messages(vec![
                     "Your backpack is full. Free a slot before using the Orb Spawner.".into(),
@@ -1796,13 +1784,12 @@ impl World {
                 drdata.first().copied() == Some(3) || item_name.eq_ignore_ascii_case("Chest");
             if is_chest {
                 let cd_key = 200u8.saturating_add(((x as u8).wrapping_mul(13) ^ (y as u8)) % 50);
-                if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
-                    if tick < ready {
+                if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key))
+                    && tick < ready {
                         return WorldUseOutcome::Messages(vec![
                             "This Labyrinth chest is empty.".into()
                         ]);
                     }
-                }
                 self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
                 let gold = (120 + (self.next_rand() % 180)).saturating_mul(rates.gold_multiplier);
                 ch.gold = ch.gold.saturating_add(gold);
@@ -2574,11 +2561,10 @@ impl World {
                 }
             }
             let nr = wi.chest_nr.unwrap_or(0);
-            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, nr)) {
-                if tick < ready {
+            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, nr))
+                && tick < ready {
                     return WorldUseOutcome::Messages(vec!["The chest is empty.".into()]);
                 }
-            }
             let treasure_key = format!("treasure_{nr}");
             if let Some(tpl) = self.templates.items.get(&treasure_key) {
                 let inst = ItemInstance::from_template(tpl);
@@ -2622,11 +2608,10 @@ impl World {
         if wi.item.driver == 34 {
             let tier = wi.item.drdata.get(1).copied().unwrap_or(1).clamp(1, 3);
             let cd_key = 128u8.saturating_add(((x as u8).wrapping_mul(17) ^ (y as u8)) % 120);
-            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key)) {
-                if tick < ready {
+            if let Some(&ready) = self.chest_cooldowns.get(&(ch.id, cd_key))
+                && tick < ready {
                     return WorldUseOutcome::Messages(vec!["The chest is empty.".into()]);
                 }
-            }
             self.chest_cooldowns.insert((ch.id, cd_key), tick + 5 * 60 * TICKS);
             let roll = self.next_rand();
             let gold = (tier as u32 * 40 + (roll % 45)).saturating_mul(rates.gold_multiplier);
@@ -2860,12 +2845,11 @@ impl World {
                 }
                 true
             });
-            if is_junk {
-                if let Some(it) = slot_ref.take() {
+            if is_junk
+                && let Some(it) = slot_ref.take() {
                     total = total.saturating_add(Self::shop_sell_price(&it, barter, trader_prof));
                     count += 1;
                 }
-            }
         }
         ch.gold = ch.gold.saturating_add(total);
         (count, total)

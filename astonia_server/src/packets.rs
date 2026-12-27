@@ -93,14 +93,13 @@ pub(crate) fn consume_client_commands(
             CL_MOVE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                if let Some(world) = zones.zone(cur_area) {
-                    if (0..world.map.width as i32).contains(&x)
+                if let Some(world) = zones.zone(cur_area)
+                    && (0..world.map.width as i32).contains(&x)
                         && (0..world.map.height as i32).contains(&y)
                     {
                         sess.teleporter_open = false;
                         sess.intent = PlayerIntent::MoveTo(x, y);
                     }
-                }
             }
             CL_STOP => {
                 sess.intent = PlayerIntent::Idle;
@@ -111,13 +110,12 @@ pub(crate) fn consume_client_commands(
             CL_TAKE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                if let Some(world) = zones.zone(cur_area) {
-                    if (0..world.map.width as i32).contains(&x)
+                if let Some(world) = zones.zone(cur_area)
+                    && (0..world.map.width as i32).contains(&x)
                         && (0..world.map.height as i32).contains(&y)
                     {
                         sess.intent = PlayerIntent::TakeItem(x, y);
                     }
-                }
             }
             CL_DROP => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
@@ -130,24 +128,22 @@ pub(crate) fn consume_client_commands(
                     .unwrap_or(false);
                 if blocked_drop {
                     sess.enc.push_text("\u{00B0}c3You cannot drop that item.");
-                } else if let Some(world) = zones.zone(cur_area) {
-                    if (0..world.map.width as i32).contains(&x)
+                } else if let Some(world) = zones.zone(cur_area)
+                    && (0..world.map.width as i32).contains(&x)
                         && (0..world.map.height as i32).contains(&y)
                     {
                         sess.intent = PlayerIntent::DropItem(x, y);
                     }
-                }
             }
             CL_USE => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                if let Some(world) = zones.zone(cur_area) {
-                    if (0..world.map.width as i32).contains(&x)
+                if let Some(world) = zones.zone(cur_area)
+                    && (0..world.map.width as i32).contains(&x)
                         && (0..world.map.height as i32).contains(&y)
                     {
                         sess.intent = PlayerIntent::UseItem(x, y);
                     }
-                }
             }
             CL_KILL => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
@@ -255,11 +251,10 @@ pub(crate) fn consume_client_commands(
                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                     }
                 }
-                if pending_cured {
-                    if let Some(world) = zones.zone_mut(cur_area) {
+                if pending_cured
+                    && let Some(world) = zones.zone_mut(cur_area) {
                         world.clear_char_debuffs(sess_cn);
                     }
-                }
                 if let Some((bonus, dur_secs)) = pending_potion {
                     let until = tick + dur_secs * TICKS;
                     sess.potion_buff = Some((until, bonus));
@@ -326,8 +321,8 @@ pub(crate) fn consume_client_commands(
                 }
             }
             CL_DROP_GOLD => {
-                if let Some(ch) = sess.char_rec.as_mut() {
-                    if let Some(it) = ch.citem.take() {
+                if let Some(ch) = sess.char_rec.as_mut()
+                    && let Some(it) = ch.citem.take() {
                         if (it.flags & astonia_proto::IF_MONEY) != 0 {
                             ch.gold = ch.gold.saturating_add(it.value);
                             sess.enc.push_sound(SFX_PICKUP1 + (tick % 3), -300, 0);
@@ -335,11 +330,10 @@ pub(crate) fn consume_client_commands(
                             ch.citem = Some(it);
                         }
                     }
-                }
             }
             CL_JUNK_ITEM => {
-                if let Some(ch) = sess.char_rec.as_mut() {
-                    if let Some(it) = ch.citem.clone() {
+                if let Some(ch) = sess.char_rec.as_mut()
+                    && let Some(it) = ch.citem.clone() {
                         if (it.flags & (IF_QUEST | IF_NOJUNK | astonia_proto::IF_MONEY)) != 0 {
                             sess.enc.push_text("\u{00B0}c3Cannot junk that item.");
                         } else {
@@ -347,7 +341,6 @@ pub(crate) fn consume_client_commands(
                             sess.enc.push_text(&format!("Destroyed {}.", it.name));
                         }
                     }
-                }
             }
             CL_RAISE => {
                 let vn = u16::from_le_bytes([pkt[1], pkt[2]]) as usize;
@@ -379,9 +372,9 @@ pub(crate) fn consume_client_commands(
                 let unlocked = nr < mask.len() * 8 && (mask[nr / 8] & (1u8 << (nr & 7))) != 0;
                 if !is_admin && !sess.teleporter_open {
                     sess.enc.push_text("\u{00B0}c3You must be at an active teleporter to travel.");
-                } else if unlocked {
-                    if let Some(node) = TELEPORT_NODES.get(nr) {
-                        if node.area > 0 {
+                } else if unlocked
+                    && let Some(node) = TELEPORT_NODES.get(nr)
+                        && node.area > 0 {
                             sess.teleporter_open = false;
                             transition_player_zone(
                                 sess,
@@ -393,8 +386,6 @@ pub(crate) fn consume_client_commands(
                                 Some(&format!("\u{00B0}c5Arrived in {}.", node.name)),
                             );
                         }
-                    }
-                }
             }
             CL_CONTAINER | CL_CONTAINER_FAST => {
                 let slot = pkt[1] as usize;
@@ -679,8 +670,8 @@ pub(crate) fn consume_client_commands(
                                 }
                                 continue;
                             }
-                        } else if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&target_cn) {
-                            if let Some(ch) = sess.char_rec.as_ref() {
+                        } else if (PLAYER_CN_BASE..COMP_CN_BASE).contains(&target_cn)
+                            && let Some(ch) = sess.char_rec.as_ref() {
                                 if op == CL_HEAL {
                                     if ch.eff_values[astonia_proto::V_HEAL] <= 0 {
                                         sess.enc.push_text("You do not know the Heal spell.");
@@ -717,7 +708,6 @@ pub(crate) fn consume_client_commands(
                                 }
                                 continue;
                             }
-                        }
                     }
                 }
                 let spell = match op {
@@ -779,8 +769,8 @@ pub(crate) fn consume_client_commands(
                                 World::is_daytime(crate::session::unix_now_u32()),
                             ));
                         World::recalc_char_stats(ch, rates, combined);
-                        if let Some(comp) = sess.companion.as_mut() {
-                            if comp.area_id == ch.area_id && comp.hp > 0 {
+                        if let Some(comp) = sess.companion.as_mut()
+                            && comp.area_id == ch.area_id && comp.hp > 0 {
                                 let bonus_hp = (comp.max_hp / 5).max(8);
                                 comp.hp = (comp.hp + bonus_hp).min(comp.max_hp);
                                 sess.enc.push_text(&format!(
@@ -788,10 +778,9 @@ pub(crate) fn consume_client_commands(
                                     comp.display_name()
                                 ));
                             }
-                        }
-                    } else if op == CL_HEAL && anim != AC_IDLE {
-                        if let Some(comp) = sess.companion.as_mut() {
-                            if comp.area_id == ch.area_id && comp.hp > 0 && comp.hp < comp.max_hp {
+                    } else if op == CL_HEAL && anim != AC_IDLE
+                        && let Some(comp) = sess.companion.as_mut()
+                            && comp.area_id == ch.area_id && comp.hp > 0 && comp.hp < comp.max_hp {
                                 let cheal =
                                     (ch.eff_values[astonia_proto::V_HEAL] as i32 * 2).max(10);
                                 let before = comp.hp;
@@ -804,8 +793,6 @@ pub(crate) fn consume_client_commands(
                                     ));
                                 }
                             }
-                        }
-                    }
                     for m in msgs {
                         sess.enc.push_text(&m);
                     }
@@ -836,49 +823,44 @@ pub(crate) fn consume_client_commands(
                 };
                 record_npc_kills(sess, store, quests, rates, &spell_kills);
                 emit_party_kill_share(sess, &spell_kills, rates, social);
-                if sess.auto_loot && !spell_kills.is_empty() {
-                    if let (Some(ch), Some(world)) =
+                if sess.auto_loot && !spell_kills.is_empty()
+                    && let (Some(ch), Some(world)) =
                         (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
                     {
                         for m in world.auto_loot_nearby(ch, 8) {
                             sess.enc.push_text(&m);
                         }
                     }
-                }
             }
             CL_LOOK_INV => {
                 let slot = pkt[1] as usize;
-                if let Some(ch) = sess.char_rec.as_ref() {
-                    if let Some(item) = ch.inventory.get(slot).and_then(|o| o.as_ref()) {
+                if let Some(ch) = sess.char_rec.as_ref()
+                    && let Some(item) = ch.inventory.get(slot).and_then(|o| o.as_ref()) {
                         for line in format_item_look(item, &ch.base_values, ch.is_admin) {
                             sess.enc.push_text(&line);
                         }
                     }
-                }
             }
             CL_LOOK_CONTAINER => {
                 let slot = pkt[1] as usize;
                 match sess.container {
                     OpenContainer::Depot => {
-                        if let Some(ch) = sess.char_rec.as_ref() {
-                            if let Some(item) = ch.depot.get(slot).and_then(|o| o.as_ref()) {
+                        if let Some(ch) = sess.char_rec.as_ref()
+                            && let Some(item) = ch.depot.get(slot).and_then(|o| o.as_ref()) {
                                 for line in format_item_look(item, &ch.base_values, ch.is_admin) {
                                     sess.enc.push_text(&line);
                                 }
                             }
-                        }
                     }
                     OpenContainer::Merchant(mcn) => {
                         if let (Some(ch), Some(world)) =
                             (sess.char_rec.as_ref(), zones.zone(cur_area))
-                        {
-                            if let Some(ware) = world.npc_by_cn(mcn).and_then(|n| n.wares.get(slot))
+                            && let Some(ware) = world.npc_by_cn(mcn).and_then(|n| n.wares.get(slot))
                             {
                                 for line in format_item_look(ware, &ch.base_values, ch.is_admin) {
                                     sess.enc.push_text(&line);
                                 }
                             }
-                        }
                     }
                     OpenContainer::None => {}
                 }
@@ -886,13 +868,12 @@ pub(crate) fn consume_client_commands(
             CL_LOOK_ITEM => {
                 let x = u16::from_le_bytes([pkt[1], pkt[2]]) as i32;
                 let y = u16::from_le_bytes([pkt[3], pkt[4]]) as i32;
-                if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(cur_area)) {
-                    if let Some(wi) = world.items.get(&(x, y)) {
+                if let (Some(ch), Some(world)) = (sess.char_rec.as_ref(), zones.zone(cur_area))
+                    && let Some(wi) = world.items.get(&(x, y)) {
                         for line in format_item_look(&wi.item, &ch.base_values, ch.is_admin) {
                             sess.enc.push_text(&line);
                         }
                     }
-                }
             }
             CL_LOOK_CHAR => {
                 let cn = u16::from_le_bytes([pkt[1], pkt[2]]);
@@ -973,8 +954,8 @@ pub(crate) fn step_player_intent(
     tick: u32,
     social: &mut Vec<SocialEvent>,
 ) {
-    if let Some((until, _)) = sess.bless {
-        if tick >= until {
+    if let Some((until, _)) = sess.bless
+        && tick >= until {
             sess.bless = None;
             let rem_bonus = sess.bless_bonus();
             if let Some(ch) = sess.char_rec.as_mut() {
@@ -982,9 +963,8 @@ pub(crate) fn step_player_intent(
                 sess.enc.push_text("Your Bless has worn off.");
             }
         }
-    }
-    if let Some((until, _)) = sess.potion_buff {
-        if tick >= until {
+    if let Some((until, _)) = sess.potion_buff
+        && tick >= until {
             sess.potion_buff = None;
             let rem_bonus = sess.bless_bonus();
             if let Some(ch) = sess.char_rec.as_mut() {
@@ -992,7 +972,6 @@ pub(crate) fn step_player_intent(
                 sess.enc.push_text("Your elixir effect has worn off.");
             }
         }
-    }
     if tick < sess.frozen_until_tick {
         return;
     }
@@ -1170,8 +1149,8 @@ pub(crate) fn step_player_intent(
                     });
                     match world.use_world_item(ch, x, y, rates, tick) {
                         WorldUseOutcome::None => {
-                            if let Some((drv, is_door, was_open)) = prev_item_meta {
-                                if matches!(drv, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190) || is_door {
+                            if let Some((drv, is_door, was_open)) = prev_item_meta
+                                && (matches!(drv, 2 | 9 | 31 | 41 | 62 | 81 | 144 | 190) || is_door) {
                                     let now_open = world
                                         .items
                                         .get(&(x, y))
@@ -1185,7 +1164,6 @@ pub(crate) fn step_player_intent(
                                         }
                                     }
                                 }
-                            }
                         }
                         WorldUseOutcome::Messages(msgs) => {
                             if let Some((drv, _, _)) = prev_item_meta {
@@ -1334,43 +1312,39 @@ pub(crate) fn step_player_intent(
                     sess.intent = PlayerIntent::Idle;
                 }
                 PlayerIntent::OpenMerchant(cn) => {
-                    if let Some(npc) = world.npc_by_cn(cn) {
-                        if npc.is_merchant {
+                    if let Some(npc) = world.npc_by_cn(cn)
+                        && npc.is_merchant {
                             sess.container = OpenContainer::Merchant(cn);
                             open_merchant_store(&mut sess.enc, npc, ch);
                         }
-                    }
                     sess.intent = PlayerIntent::Idle;
                 }
                 PlayerIntent::Idle => {}
             }
         } else {
             let extra_blocked = |x: i32, y: i32| {
-                if let Some(wi) = world.items.get(&(x, y)) {
-                    if (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0
+                if let Some(wi) = world.items.get(&(x, y))
+                    && (wi.item.flags & astonia_proto::IF_MOVEBLOCK) != 0
                         && !wi.is_door_open
                         && !world.can_auto_open_door(ch, x, y)
                     {
                         return true;
                     }
-                }
-                if let Some(&idx) = world.npc_pos.get(&(x, y)) {
-                    if world.npcs[idx].is_alive() {
+                if let Some(&idx) = world.npc_pos.get(&(x, y))
+                    && world.npcs[idx].is_alive() {
                         return true;
                     }
-                }
                 false
             };
             let goal_key = (goal.0, goal.1, stop_dist);
             let mut next_step = None;
-            if sess.cached_path_goal == Some(goal_key) {
-                if let Some(&(cx, cy)) = sess.cached_path.front() {
+            if sess.cached_path_goal == Some(goal_key)
+                && let Some(&(cx, cy)) = sess.cached_path.front() {
                     let adj = (cx - ch.x).abs().max((cy - ch.y).abs()) == 1;
                     if adj && !world.map.is_blocked(cx, cy) && !extra_blocked(cx, cy) {
                         next_step = sess.cached_path.pop_front();
                     }
                 }
-            }
             if next_step.is_none() {
                 sess.cached_path.clear();
                 sess.cached_path_goal = Some(goal_key);
@@ -1450,13 +1424,12 @@ pub(crate) fn step_player_intent(
     }
     record_npc_kills(sess, store, quests, rates, &pending_kills);
     emit_party_kill_share(sess, &pending_kills, rates, social);
-    if sess.auto_loot && !pending_kills.is_empty() {
-        if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
+    if sess.auto_loot && !pending_kills.is_empty()
+        && let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area)) {
             for m in world.auto_loot_nearby(ch, 3) {
                 sess.enc.push_text(&m);
             }
         }
-    }
     if let Some(QuestOutcome::Completed {
         quest_id,
         npc,
@@ -1466,8 +1439,7 @@ pub(crate) fn step_player_intent(
         grants_flags,
         reward_items,
     }) = pending_turnin
-    {
-        if let Some(world) = zones.zone(cur_area) {
+        && let Some(world) = zones.zone(cur_area) {
             complete_quest_rewards(
                 sess,
                 store,
@@ -1485,7 +1457,6 @@ pub(crate) fn step_player_intent(
                 },
             );
         }
-    }
 }
 
 fn handle_look_npc(sess: &mut ClientSession, npc: &crate::world::WorldNpc, quests: &QuestCatalog) {

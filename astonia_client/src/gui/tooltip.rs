@@ -136,11 +136,10 @@ fn looks_like_modifier(line: &str) -> bool {
 }
 
 fn commit_capture(s: &mut TooltipState) {
-    if let Some(finished) = s.capture.take() {
-        if !finished.data.title.is_empty() {
+    if let Some(finished) = s.capture.take()
+        && !finished.data.title.is_empty() {
             s.cache.insert(map_key(&finished.key), (finished.sprite, finished.data));
         }
-    }
 }
 
 fn prune_expired(s: &mut TooltipState, now: u32) {
@@ -151,11 +150,10 @@ fn prune_expired(s: &mut TooltipState, now: u32) {
             break;
         }
     }
-    if let Some(cap) = s.capture.as_ref() {
-        if now.wrapping_sub(cap.last_line_ms) > 350 {
+    if let Some(cap) = s.capture.as_ref()
+        && now.wrapping_sub(cap.last_line_ms) > 350 {
             commit_capture(s);
         }
-    }
 }
 
 /// Mark that the player manually right-clicked to look, so the next response prints in chat.
@@ -495,21 +493,19 @@ pub fn poll_active_tooltip() -> Option<ItemTooltipData> {
         s.hover_since_ms = now;
     }
 
-    if let Some((cached_spr, cached_data)) = s.cache.get(&map_key(&key)) {
-        if *cached_spr == sprite {
+    if let Some((cached_spr, cached_data)) = s.cache.get(&map_key(&key))
+        && *cached_spr == sprite {
             let mut out = cached_data.clone();
             out.price = price;
             return Some(out);
         }
-    }
 
-    if let Some(cap) = s.capture.as_ref() {
-        if cap.key == key && cap.sprite == sprite && !cap.data.title.is_empty() {
+    if let Some(cap) = s.capture.as_ref()
+        && cap.key == key && cap.sprite == sprite && !cap.data.title.is_empty() {
             let mut out = cap.data.clone();
             out.price = price;
             return Some(out);
         }
-    }
 
     let manual_active =
         s.manual_look_until_ms != 0 && now.wrapping_sub(s.manual_look_until_ms) > 0x8000_0000;

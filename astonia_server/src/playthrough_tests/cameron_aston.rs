@@ -32,14 +32,13 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
     {
         let z1 = zones.ensure_zone(1).unwrap();
         // Starter orientation + scout report at James
-        if let Some(james) = find_npc_pos(z1, "James") {
-            if walk_with_portals(&mut agent, z1, james, 4, &quests, &rates) {
+        if let Some(james) = find_npc_pos(z1, "James")
+            && walk_with_portals(&mut agent, z1, james, 4, &quests, &rates) {
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "hello");
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "report");
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "walls");
                 let _ = say_quest(&mut agent, z1, &quests, &rates, "secure");
             }
-        }
         // Lydia's Potion (James -> wood_key2 -> wood_chest11 -> Lydia)
         do_turnin_quest(
             &mut agent,
@@ -298,16 +297,14 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
                 }
             }
         }
-        if let Some(sey) = find_npc_pos(z3, "Seymour") {
-            if walk_with_portals(&mut agent, z3, sey, 4, &quests, &rates) {
+        if let Some(sey) = find_npc_pos(z3, "Seymour")
+            && walk_with_portals(&mut agent, z3, sey, 4, &quests, &rates) {
                 let _ = say_quest(&mut agent, z3, &quests, &rates, "loisan");
             }
-        }
-        if let Some(ger) = find_npc_pos(z3, "Gerassimo") {
-            if walk_with_portals(&mut agent, z3, ger, 4, &quests, &rates) {
+        if let Some(ger) = find_npc_pos(z3, "Gerassimo")
+            && walk_with_portals(&mut agent, z3, ger, 4, &quests, &rates) {
                 let _ = say_quest(&mut agent, z3, &quests, &rates, "notes");
             }
-        }
     }
 
     // ===== WALK INTO EACH REAL UNDER-ASTON (Zone 2) WING VIA ITS OWN ASTON ENTRANCE =====
@@ -363,8 +360,8 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
         // Turn in all 5 Aston/Under-Aston quests back in Aston (Zone 3)!
         if agent.ch.area_id == 3 {
             let z3 = zones.zone_mut(3).unwrap();
-            if let Some(sey) = find_npc_pos(z3, "Seymour") {
-                if walk_with_portals(&mut agent, z3, sey, 4, &quests, &rates) {
+            if let Some(sey) = find_npc_pos(z3, "Seymour")
+                && walk_with_portals(&mut agent, z3, sey, 4, &quests, &rates) {
                     if !give_quest_item(
                         &mut agent,
                         z3,
@@ -401,9 +398,8 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
                         agent.blockers.push("find_loisan: turnin failed".into());
                     }
                 }
-            }
-            if let Some(kel) = find_npc_pos(z3, "Kelly") {
-                if walk_with_portals(&mut agent, z3, kel, 4, &quests, &rates) {
+            if let Some(kel) = find_npc_pos(z3, "Kelly")
+                && walk_with_portals(&mut agent, z3, kel, 4, &quests, &rates) {
                     let _ = say_quest(&mut agent, z3, &quests, &rates, "jeepers");
                     if !give_quest_item(
                         &mut agent,
@@ -417,9 +413,8 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
                         agent.blockers.push("jeepers_creepers: turnin failed".into());
                     }
                 }
-            }
-            if let Some(ger) = find_npc_pos(z3, "Gerassimo") {
-                if walk_with_portals(&mut agent, z3, ger, 4, &quests, &rates)
+            if let Some(ger) = find_npc_pos(z3, "Gerassimo")
+                && walk_with_portals(&mut agent, z3, ger, 4, &quests, &rates)
                     && !give_quest_item(
                         &mut agent,
                         z3,
@@ -432,7 +427,6 @@ fn run_class_playthrough(name: &str, class_id: i32) -> Agent {
                 {
                     agent.blockers.push("astronomers_notes: turnin failed".into());
                 }
-            }
         }
     }
 

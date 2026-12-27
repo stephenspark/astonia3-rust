@@ -125,16 +125,14 @@ impl CompanionState {
                     .unwrap_or(false)
                     && !world.can_auto_open_door(owner, x, y))
         };
-        if self.cached_goal == Some(goal) {
-            if let Some(&(nx, ny)) = self.cached_path.front() {
-                if (nx - self.x).abs().max((ny - self.y).abs()) <= 1
+        if self.cached_goal == Some(goal)
+            && let Some(&(nx, ny)) = self.cached_path.front()
+                && (nx - self.x).abs().max((ny - self.y).abs()) <= 1
                     && !world.map.is_blocked(nx, ny)
                     && !blocked(nx, ny)
                 {
                     return self.cached_path.pop_front();
                 }
-            }
-        }
         self.cached_path.clear();
         self.cached_goal = Some(goal);
         if let Some(mut path) = world.map.find_path((self.x, self.y), goal, 1, 120, blocked) {
@@ -689,8 +687,8 @@ impl CompanionState {
         }
 
         // Follow owner if further than 2 tiles
-        if dist_owner > 2 {
-            if let Some((nx, ny)) = self.next_step_cached(world, owner, (owner.x, owner.y)) {
+        if dist_owner > 2
+            && let Some((nx, ny)) = self.next_step_cached(world, owner, (owner.x, owner.y)) {
                 if world.can_auto_open_door(owner, nx, ny) {
                     world.open_door_at(nx, ny, tick);
                 }
@@ -703,7 +701,6 @@ impl CompanionState {
                 self.action_end_tick = tick + d;
                 self.cooldown_until_tick = tick + ticks_from_legacy(7);
             }
-        }
 
         // Ambient exploration / idle dialogue when walking or resting beside owner
         if self.last_ambient_tick == 0 {

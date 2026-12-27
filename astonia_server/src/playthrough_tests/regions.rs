@@ -81,19 +81,16 @@ fn zone_entry_point(zones: &ZoneManager, area_id: u16) -> (i32, i32) {
         return (node.x, node.y);
     }
     // Below Aston 2 (26): main entry is Aston's `link_vault` stairs (Smugglers wing is separate).
-    if area_id == 26 {
-        if let Some(z3) = zones.zone(3) {
-            if let Some(wi) = z3.items.values().find(|wi| wi.item.template_key == "link_vault") {
-                if wi.item.drdata.len() >= 4 {
+    if area_id == 26
+        && let Some(z3) = zones.zone(3)
+            && let Some(wi) = z3.items.values().find(|wi| wi.item.template_key == "link_vault")
+                && wi.item.drdata.len() >= 4 {
                     let tx = u16::from_le_bytes([wi.item.drdata[0], wi.item.drdata[1]]) as i32;
                     let ty = u16::from_le_bytes([wi.item.drdata[2], wi.item.drdata[3]]) as i32;
                     if (1..255).contains(&tx) && (1..255).contains(&ty) {
                         return (tx, ty);
                     }
                 }
-            }
-        }
-    }
     // Fall back deterministically to the first sorted cross-zone portal targeting `area_id`.
     let mut srcs = zones.loaded_zone_ids();
     srcs.sort_unstable();

@@ -165,14 +165,13 @@ pub(crate) fn handle_command(
                 match sub.as_str() {
                     "create" if parts.len() >= 3 => {
                         let nm = parts[2..].join(" ");
-                        if let Some(last) = sess.last_clan_create_at {
-                            if last.elapsed() < CLAN_CREATE_COOLDOWN {
+                        if let Some(last) = sess.last_clan_create_at
+                            && last.elapsed() < CLAN_CREATE_COOLDOWN {
                                 sess.enc.push_text(
                                     "\u{00B0}c3Please wait before creating another clan.",
                                 );
                                 return None;
                             }
-                        }
                         if let Some(ch) = sess.char_rec.as_mut() {
                             match store.create_clan(ch.id, &nm) {
                                 Ok(cid) => {
@@ -416,14 +415,13 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
                 match sub.as_str() {
                     "send" if parts.len() >= 4 => {
-                        if let Some(last) = sess.last_mail_at {
-                            if last.elapsed() < MAIL_SEND_COOLDOWN {
+                        if let Some(last) = sess.last_mail_at
+                            && last.elapsed() < MAIL_SEND_COOLDOWN {
                                 sess.enc.push_text(
                                     "\u{00B0}c3Please wait a few seconds before sending more mail.",
                                 );
                                 return None;
                             }
-                        }
                         let to = parts[2];
                         let body = parts[3..].join(" ");
                         let from =
@@ -960,8 +958,7 @@ pub(crate) fn handle_command(
                 if !is_admin {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
                 } else if let (Ok(tx), Ok(ty)) = (parts[1].parse::<i32>(), parts[2].parse::<i32>())
-                {
-                    if (1..255).contains(&tx) && (1..255).contains(&ty) {
+                    && (1..255).contains(&tx) && (1..255).contains(&ty) {
                         transition_player_zone(
                             sess,
                             zones,
@@ -972,7 +969,6 @@ pub(crate) fn handle_command(
                             Some(&format!("\u{00B0}c5Teleported to ({tx}, {ty}).")),
                         );
                     }
-                }
             }
             "heal" => {
                 if !is_admin {
@@ -1180,9 +1176,9 @@ pub(crate) fn handle_command(
                 let area_id = sess.area_id();
                 let mut got_names = Vec::new();
                 sess.set_quest_progress_cached(store, &quest_id, QuestState::Active, 0);
-                if let Some(ch) = sess.char_rec.as_mut() {
-                    if !start_items.is_empty() {
-                        if let Some(world) = zones.zone(area_id) {
+                if let Some(ch) = sess.char_rec.as_mut()
+                    && !start_items.is_empty()
+                        && let Some(world) = zones.zone(area_id) {
                             for key in &start_items {
                                 let already_has = ch
                                     .inventory
@@ -1222,8 +1218,6 @@ pub(crate) fn handle_command(
                                 let _ = store.save_character(ch);
                             }
                         }
-                    }
-                }
                 sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
                 if !got_names.is_empty() {
                     sess.enc.push_text(&format!("\u{00B0}c2Received {}.", got_names.join(", ")));

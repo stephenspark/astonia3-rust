@@ -84,11 +84,10 @@ impl ZoneManager {
     pub fn new(zones_root: PathBuf, primary_map: PathBuf) -> Self {
         let generic_dir = zones_root.join("generic");
         let mut generic_templates = TemplateCatalog::default();
-        if generic_dir.is_dir() {
-            if let Err(e) = generic_templates.load_dir(&generic_dir) {
+        if generic_dir.is_dir()
+            && let Err(e) = generic_templates.load_dir(&generic_dir) {
                 eprintln!("warning: generic template load error: {e}");
             }
-        }
         let (preload_tx, preload_rx) = mpsc::channel();
         let mut mgr = Self {
             zones_root,
@@ -121,11 +120,10 @@ impl ZoneManager {
             .map(Path::to_path_buf)
             .unwrap_or_else(|| zones_root.join(area_id.to_string()));
         let mut templates = generic_templates.clone();
-        if zone_dir.is_dir() {
-            if let Err(e) = templates.load_dir(&zone_dir) {
+        if zone_dir.is_dir()
+            && let Err(e) = templates.load_dir(&zone_dir) {
                 eprintln!("warning: zone {area_id} template load error: {e}");
             }
-        }
         let map = WorldMap::load_zone_file(&map_path).unwrap_or_else(|e| {
             eprintln!("warning: {e} (falling back to empty map)");
             WorldMap::empty(256, 256)

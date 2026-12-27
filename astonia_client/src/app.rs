@@ -250,11 +250,10 @@ impl ClientApp {
                 if !h.is_empty() {
                     srv_host = h.to_string();
                 }
-                if let Ok(pv) = p.parse::<i32>() {
-                    if pv > 0 {
+                if let Ok(pv) = p.parse::<i32>()
+                    && pv > 0 {
                         srv_port = pv;
                     }
-                }
             } else if !ls.is_empty() {
                 srv_host = ls;
             } else {
@@ -511,19 +510,16 @@ impl ApplicationHandler for ClientApp {
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
                     let mut consumed = false;
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        if let Some(vk) = platform::keycode_to_vk(code) {
+                    if let PhysicalKey::Code(code) = event.physical_key
+                        && let Some(vk) = platform::keycode_to_vk(code) {
                             consumed = handle_key_down(vk);
                         }
-                    }
                     if !event.repeat && !consumed && !platform::alt_down() && !platform::ctrl_down()
-                    {
-                        if let Some(text) = event.text {
+                        && let Some(text) = event.text {
                             for ch in text.chars() {
                                 handle_char(ch);
                             }
                         }
-                    }
                 }
             }
             WindowEvent::RedrawRequested => {
@@ -642,13 +638,11 @@ pub fn run_client() {
         SetUnhandledExceptionFilter(Some(moac_crash_filter));
 
         // Self-locate assets/ relative to the executable when launched from any directory.
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(dir) = exe.parent() {
-                if dir.join("assets").is_dir() {
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+                && dir.join("assets").is_dir() {
                     let _ = std::env::set_current_dir(dir);
                 }
-            }
-        }
         with_dd_cfg(|c| c.usesysmem = 1);
 
         load_options();

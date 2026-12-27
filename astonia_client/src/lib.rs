@@ -177,19 +177,17 @@ pub fn hd_resize(width: i32, height: i32) {
     if width <= 0 || height <= 0 {
         return;
     }
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.resize(width as u32, height as u32);
         }
-    }
 }
 
 pub fn hd_reload_shaders() -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return if r.reload_shaders() { 1 } else { 0 };
         }
-    }
     0
 }
 
@@ -197,59 +195,52 @@ pub fn hd_invalidate_sc(sidx: i32) {
     if sidx < 0 {
         return;
     }
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.invalidate_sc(sidx as usize);
         }
-    }
 }
 
 pub fn hd_invalidate_all_sprites() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.invalidate_all_sprites();
         }
-    }
 }
 
 pub fn hd_set_viewport(x: i32, y: i32, w: i32, h: i32, log_w: i32, log_h: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_viewport(x, y, w, h, log_w, log_h);
         }
-    }
 }
 
 pub fn hd_begin_world_pass(x_offset: i32, y_offset: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.begin_world_pass(x_offset, y_offset);
         }
-    }
 }
 
 pub fn hd_end_world_pass() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.end_world_pass();
         }
-    }
 }
 
 pub fn hd_set_cam_subpixel(fx: f32, fy: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_cam_subpixel(fx, fy);
         }
-    }
 }
 
 pub fn hd_set_cam_world_pos(wx: f32, wy: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_cam_world_pos(wx, wy);
         }
-    }
 }
 
 /// # Safety
@@ -268,67 +259,59 @@ pub unsafe fn hd_update_rt_grid(
     }
     let len = (w as usize) * (h as usize) * 4;
     let slice = unsafe { std::slice::from_raw_parts(rgba, len) };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.update_rt_grid(slice, (w as usize, h as usize), map_ox, map_oy, origin_x, origin_y);
         }
-    }
 }
 
 pub fn hd_set_environment(indoor: i32, hour: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_environment(indoor != 0, hour);
         }
-    }
 }
 
 pub fn hd_set_player_status(hp_pct: f32, mana_pct: f32, shield_pct: f32, frozen: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_player_status(hp_pct, mana_pct, shield_pct, frozen != 0);
         }
-    }
 }
 
 pub fn hd_set_sprite_highlight(kind: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_sprite_highlight(kind);
         }
-    }
 }
 
 pub fn hd_set_next_sprite_subpixel(fx: f32, fy: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_next_sprite_subpixel(fx, fy);
         }
-    }
 }
 
 pub fn hd_set_next_ui_icon_box(cx: f32, cy: f32, size: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_next_ui_icon_box(cx, cy, size);
         }
-    }
 }
 
 pub fn hd_request_screenshot(path: &str) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.request_screenshot(path.to_string());
         }
-    }
 }
 
 pub fn hd_trigger_shake(intensity: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.trigger_shake(intensity);
         }
-    }
 }
 
 pub fn hd_add_distortion(
@@ -339,11 +322,10 @@ pub fn hd_add_distortion(
     strength: f32,
     kind: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.add_distortion(scrx, scry, x_offset, radius, strength, kind);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -359,11 +341,10 @@ pub fn hd_draw_lightning(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_lightning(fx, fy, tx, ty, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -382,14 +363,13 @@ pub fn hd_draw_magic_ring(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_magic_ring(
                 cx, cy, radius, red, green, blue, alpha, x_offset, y_offset, clipsx, clipsy,
                 clipex, clipey,
             );
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -403,61 +383,54 @@ pub fn hd_draw_move_target(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_move_target(cx, cy, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
         }
-    }
 }
 
 pub fn hd_minimap_clear() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.clear_minimap_dots();
         }
-    }
 }
 
 pub fn hd_minimap_dot(gx: i32, gy: i32, kind: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.add_minimap_dot(gx, gy, kind.clamp(0, 4) as u8);
         }
-    }
 }
 
 pub fn hd_toggle_minimap() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.toggle_minimap();
         }
-    }
 }
 
 pub fn hd_toggle_photo_mode() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.toggle_photo_mode();
         }
-    }
 }
 
 pub fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.record_rpg_gain(exp_delta, gold_delta);
         }
-    }
 }
 
 pub fn hd_flush_world_plates() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe {
                 r.flush_world_plates();
             }
         }
-    }
 }
 
 pub fn hd_push_unit_plate(
@@ -467,11 +440,10 @@ pub fn hd_push_unit_plate(
     y_offset: i32,
     plate: renderer::WorldUnitPlate,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.push_unit_plate(scrx, scry, x_offset, y_offset, plate);
         }
-    }
 }
 
 /// # Safety
@@ -488,11 +460,10 @@ pub unsafe fn hd_draw_world_label(
     if s.is_empty() {
         return;
     }
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.push_world_label(scrx, scry, s, kind, x_offset, y_offset);
         }
-    }
 }
 
 /// # Safety
@@ -507,19 +478,17 @@ pub unsafe fn hd_set_target_frame(
     locked: i32,
 ) {
     let n = unsafe { read_cstr_lossy(name) };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_target_frame(active != 0, n, level, (hp_pct, shield_pct), kind, locked != 0);
         }
-    }
 }
 
 pub fn hd_set_hotkey_bar(title: &str, slots: Vec<renderer::HotkeySlotInfo>) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_hotkey_bar(title, slots);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -564,8 +533,8 @@ pub unsafe fn hd_update_hud_state(
     let clk_s = unsafe { read_cstr_lossy(clock_text) };
     let con_s = unsafe { read_cstr_lossy(con_name) };
     let cmd_s = unsafe { read_cstr_lossy(cmdline) };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.update_hud_state(
                 hp,
                 max_hp,
@@ -599,188 +568,165 @@ pub unsafe fn hd_update_hud_state(
                 [fk0, fk1, fk2, fk3],
             );
         }
-    }
 }
 
 pub fn hd_set_fkey_sprites(sprites: [i32; 4]) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_fkey_sprites(sprites);
         }
-    }
 }
 
 pub fn hd_hud_chat_clear() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.hud_chat_clear();
         }
-    }
 }
 
 pub fn hd_hud_chat_line(line: &str, r_col: u8, g_col: u8, b_col: u8) {
     let s = line.to_string();
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.hud_chat_push(
                 s,
                 [r_col as f32 / 255.0, g_col as f32 / 255.0, b_col as f32 / 255.0, 1.0],
             );
         }
-    }
 }
 
 pub fn hd_hud_poll_action() -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.hud_poll_action();
         }
-    }
     0
 }
 
 pub fn hd_poll_slash_cmd() -> Option<(String, bool)> {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.poll_slash_cmd();
         }
-    }
     None
 }
 
 pub fn hd_set_spell_bar(slots: Vec<renderer::SpellBarSlot>) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_spell_bar(slots);
         }
-    }
 }
 
 pub fn hd_poll_spell_cast() -> Option<(u8, bool)> {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.poll_spell_cast();
         }
-    }
     None
 }
 
 pub fn hd_armed_spell() -> Option<u8> {
-    if let Ok(guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_ref() {
+    if let Ok(guard) = ren_cell().lock()
+        && let Some(r) = guard.as_ref() {
             return r.armed_spell();
         }
-    }
     None
 }
 
 pub fn hd_set_armed_spell(op: Option<u8>) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_armed_spell(op);
         }
-    }
 }
 
 pub fn hd_set_player_cast(cast: Option<renderer::PlayerCastState>) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_player_cast(cast);
         }
-    }
 }
 
 pub fn hd_spell_bar_rclick(lx: i32, ly: i32) -> bool {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.spell_bar_rclick(lx as f32, ly as f32);
         }
-    }
     false
 }
 
 pub fn hd_begin_cursor_item() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.begin_cursor_item();
         }
-    }
 }
 
 pub fn hd_end_cursor_item() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.end_cursor_item();
         }
-    }
 }
 
 pub fn hd_toggle_zone_map() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.toggle_zone_map();
         }
-    }
 }
 
 pub fn hd_close_zone_map() -> bool {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.close_zone_map();
         }
-    }
     false
 }
 
 pub fn hd_set_map_and_quests(px: i32, py: i32, active_quests: Vec<(String, String)>) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_map_and_quests(px, py, active_quests);
         }
-    }
 }
 
 pub fn hd_set_info_card(card: renderer::ui::cards::InfoCard) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_info_card(card);
         }
-    }
 }
 
 pub fn hd_close_info_card() -> bool {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.close_info_card();
         }
-    }
     false
 }
 
 pub fn hd_set_auto_loot_enabled(on: bool) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_auto_loot_enabled(on);
         }
-    }
 }
 
 pub fn hd_set_is_admin(is_admin: bool) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_is_admin(is_admin);
         }
-    }
 }
 
 pub fn hd_set_companion_packet(buf: &[u8]) {
-    if let Some(snap) = renderer::ui::companion::CompanionSnapshot::parse_packet(buf) {
-        if let Ok(mut guard) = ren_cell().lock() {
-            if let Some(r) = guard.as_mut() {
+    if let Some(snap) = renderer::ui::companion::CompanionSnapshot::parse_packet(buf)
+        && let Ok(mut guard) = ren_cell().lock()
+            && let Some(r) = guard.as_mut() {
                 r.set_companion_state(snap);
             }
-        }
-    }
 }
 
 /// # Safety
@@ -795,11 +741,10 @@ pub unsafe fn hd_draw_frosted_panel(
     y_offset: i32,
 ) {
     let t = unsafe { read_cstr_lossy(title) };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_frosted_panel_hud([sx, sy, ex, ey], &t, [x_offset, y_offset]);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -814,22 +759,20 @@ pub fn hd_add_light(
     intensity: f32,
     flicker: f32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.add_point_light(scrx, scry, x_offset, radius, r, g, b, intensity, flicker);
         }
-    }
 }
 
 pub fn hd_spawn_particles(scrx: f32, scry: f32, x_offset: i32, r: f32, g: f32, b: f32, count: i32) {
     if count <= 0 {
         return;
     }
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.spawn_particles(scrx, scry, x_offset, [r, g, b], count as usize);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -846,8 +789,8 @@ pub fn hd_draw_shadow(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.draw_shadow(
                 [scrx, scry],
                 [rx, ry],
@@ -856,33 +799,29 @@ pub fn hd_draw_shadow(
                 [clipsx, clipsy, clipex, clipey],
             );
         }
-    }
 }
 
 pub fn hd_mouse_event(lx: i32, ly: i32, event: i32) -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             return if ren.handle_mouse(lx as f32, ly as f32, event) { 1 } else { 0 };
         }
-    }
     0
 }
 
 pub fn hd_overlay_captures_mouse(lx: i32, ly: i32) -> i32 {
-    if let Ok(guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_ref() {
+    if let Ok(guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_ref() {
             return if ren.overlay_captures_mouse(lx as f32, ly as f32) { 1 } else { 0 };
         }
-    }
     0
 }
 
 pub fn hd_reset_session() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.reset_session();
         }
-    }
 }
 
 pub fn hd_adjust_zoom(delta: f32) {
@@ -926,21 +865,19 @@ pub unsafe fn hd_unproject_world(mx: i32, my: i32, out_x: *mut i32, out_y: *mut 
 pub fn hd_begin_frame_if_needed() {}
 
 pub fn hd_clear_frame() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.clear_frame();
         }
-    }
 }
 
 pub fn hd_present() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe {
                 r.present();
             }
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -974,8 +911,8 @@ pub unsafe fn hd_draw_sprite(
     if sidx < 0 {
         return;
     }
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe {
                 r.draw_sprite(
                     sidx as usize,
@@ -1003,7 +940,6 @@ pub unsafe fn hd_draw_sprite(
                 );
             }
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1023,14 +959,13 @@ pub fn hd_draw_char_sheet(
     clipey: i32,
     shade: crate::upscale::SpriteShade,
 ) -> bool {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return r.draw_char_sheet(
                 hd_char, scale, sink, grid, freeze, cx, cy, x_offset, y_offset, clipsx, clipsy,
                 clipex, clipey, shade,
             );
         }
-    }
     false
 }
 
@@ -1048,13 +983,12 @@ pub fn hd_fill_rect(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.fill_rect(
                 sx, sy, ex, ey, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey,
             );
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1070,11 +1004,10 @@ pub fn hd_darken_rect(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.darken_rect(sx, sy, ex, ey, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1090,11 +1023,10 @@ pub fn hd_shaded_rect(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.shaded_rect(sx, sy, ex, ey, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1111,13 +1043,12 @@ pub fn hd_draw_line(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_line(
                 fx, fy, tx, ty, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey,
             );
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1132,11 +1063,10 @@ pub fn hd_draw_pixel(
     clipex: i32,
     clipey: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_pixel(x, y, color565, x_offset, y_offset, clipsx, clipsy, clipex, clipey);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1159,8 +1089,8 @@ pub unsafe fn hd_draw_text(
         return sx;
     }
     let bytes = unsafe { CStr::from_ptr(text).to_bytes() };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return unsafe {
                 r.draw_text(
                     sx, sy, color565, flags, bytes, x_offset, y_offset, clipsx, clipsy, clipex,
@@ -1168,7 +1098,6 @@ pub unsafe fn hd_draw_text(
                 )
             };
         }
-    }
     sx
 }
 
@@ -1186,8 +1115,8 @@ pub fn hd_draw_text_char(
     clipex: i32,
     clipey: i32,
 ) -> i32 {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             return unsafe {
                 r.draw_text_char(
                     sx, sy, c, color565, big_font, x_offset, y_offset, clipsx, clipsy, clipex,
@@ -1195,7 +1124,6 @@ pub fn hd_draw_text_char(
                 )
             };
         }
-    }
     0
 }
 
@@ -1206,27 +1134,24 @@ pub unsafe fn hd_spawn_popup(text: *const c_char, r: u8, g: u8, b: u8, scrx: i32
         return;
     }
     let s = unsafe { CStr::from_ptr(text).to_string_lossy() };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.spawn_popup(&s, r, g, b, scrx, scry);
         }
-    }
 }
 
 pub fn hd_push_speech_bubble(speaker: &str, text: &str) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             ren.push_speech_bubble(speaker, text);
         }
-    }
 }
 
 pub fn hd_update_fps_sample() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.update_fps();
         }
-    }
 }
 
 // ============================================================================
@@ -1292,11 +1217,10 @@ pub unsafe fn hd_login_open(
 }
 
 pub fn hd_login_active() -> i32 {
-    if let Ok(st) = login_cell().lock() {
-        if st.active {
+    if let Ok(st) = login_cell().lock()
+        && st.active {
             return 1;
         }
-    }
     0
 }
 
@@ -1361,28 +1285,25 @@ pub fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     } else {
         (1066.0, 600.0)
     };
-    if let Ok(mut st) = login_cell().lock() {
-        if st.active {
+    if let Ok(mut st) = login_cell().lock()
+        && st.active {
             st.handle_mouse(lx as f32, ly as f32, event, log_w, log_h);
         }
-    }
 }
 
 pub fn hd_login_key(vk: u32, shift: i32, ctrl: i32) -> bool {
-    if let Ok(mut st) = login_cell().lock() {
-        if st.active {
+    if let Ok(mut st) = login_cell().lock()
+        && st.active {
             return st.handle_key(vk, shift != 0, ctrl != 0);
         }
-    }
     false
 }
 
 pub fn hd_login_char(ch: u32) {
-    if let Ok(mut st) = login_cell().lock() {
-        if st.active {
+    if let Ok(mut st) = login_cell().lock()
+        && st.active {
             st.handle_char(ch);
         }
-    }
 }
 
 pub fn hd_login_render_frame() {
@@ -1390,11 +1311,10 @@ pub fn hd_login_render_frame() {
     let Ok(st) = st_guard else {
         return;
     };
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.render_login_frame(&st) };
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1447,11 +1367,10 @@ pub fn hd_draw_help_drawer(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_help_drawer(px0, py0, px1, py1, page, x_offset, y_offset) };
         }
-    }
 }
 
 pub fn hd_draw_quest_drawer(
@@ -1463,11 +1382,10 @@ pub fn hd_draw_quest_drawer(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_quest_drawer(px0, py0, px1, py1, page, x_offset, y_offset) };
         }
-    }
 }
 
 pub fn hd_draw_modern_skills_rows(
@@ -1479,43 +1397,38 @@ pub fn hd_draw_modern_skills_rows(
     y_offset: i32,
     rows: &[renderer::ui::drawers::ModernSkillRow],
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_modern_skills_rows(sx0, sy0, sx1, sy1, x_offset, y_offset, rows) };
         }
-    }
 }
 
 pub fn hd_draw_modern_look_card(name: &str, desc: &str, x_offset: i32, y_offset: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_modern_look_card(name, desc, x_offset, y_offset) };
         }
-    }
 }
 
 pub fn hd_draw_modern_tutor_hint(text: &str) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_modern_tutor_hint(text) };
         }
-    }
 }
 
 pub fn hd_draw_modern_color_toolbox(cur_tab: i32, r: i32, g: i32, b: i32, paused: bool) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(ren) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(ren) = guard.as_mut() {
             unsafe { ren.draw_modern_color_toolbox(cur_tab, r, g, b, paused) };
         }
-    }
 }
 
 pub fn hd_draw_modern_teleport_frame(clan_offset: i32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_modern_teleport_frame(clan_offset) };
         }
-    }
 }
 
 pub fn hd_draw_modern_teleport_pins(
@@ -1524,11 +1437,10 @@ pub fn hd_draw_modern_teleport_pins(
     pins: &[renderer::ui::drawers::TeleportPin],
     hover_label: &str,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_modern_teleport_pins(map_x0, map_y0, pins, hover_label) };
         }
-    }
 }
 
 pub fn hd_draw_ui_slot_well(
@@ -1539,11 +1451,10 @@ pub fn hd_draw_ui_slot_well(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_ui_slot_well(cx, cy, size, selected, x_offset, y_offset);
         }
-    }
 }
 
 pub fn hd_draw_ui_rect_plate(
@@ -1555,11 +1466,10 @@ pub fn hd_draw_ui_rect_plate(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_ui_rect_plate(x0, y0, x1, y1, highlighted, x_offset, y_offset);
         }
-    }
 }
 
 pub fn hd_draw_ui_hud_icon(
@@ -1571,11 +1481,10 @@ pub fn hd_draw_ui_hud_icon(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_ui_hud_icon(icon_idx, cx, cy, size, bright, x_offset, y_offset);
         }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1590,40 +1499,36 @@ pub fn hd_draw_ui_forged_button(
     x_offset: i32,
     y_offset: i32,
 ) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.draw_ui_forged_button(x0, y0, x1, y1, label, danger, hovered, x_offset, y_offset);
         }
-    }
 }
 
 pub fn hd_draw_item_tooltip(data: &gui::tooltip::ItemTooltipData, anchor_x: f32, anchor_y: f32) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             unsafe { r.draw_item_tooltip(data, anchor_x, anchor_y) };
         }
-    }
 }
 
 pub fn hd_set_disconnect_overlay(is_kicked: bool, reason: &str) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_disconnect_overlay(Some((is_kicked, reason.to_string())));
         }
-    }
 }
 
 pub fn hd_clear_disconnect_overlay() {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.set_disconnect_overlay(None);
         }
-    }
 }
 
 pub fn hd_apply_modern_settings(s: &util::ModernSettings) {
-    if let Ok(mut guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_mut() {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut() {
             r.tuning.show_minimap = s.show_minimap;
             r.tuning.rtgi_enabled = s.rtgi_enabled;
             r.tuning.sun_shadows = s.sun_shadows;
@@ -1636,12 +1541,11 @@ pub fn hd_apply_modern_settings(s: &util::ModernSettings) {
             r.tuning.cas_sharpness = s.cas_sharpness;
             r.apply_hdr_swapchain();
         }
-    }
 }
 
 pub fn hd_collect_modern_settings(s: &mut util::ModernSettings) {
-    if let Ok(guard) = ren_cell().lock() {
-        if let Some(r) = guard.as_ref() {
+    if let Ok(guard) = ren_cell().lock()
+        && let Some(r) = guard.as_ref() {
             s.show_minimap = r.tuning.show_minimap;
             s.rtgi_enabled = r.tuning.rtgi_enabled;
             s.sun_shadows = r.tuning.sun_shadows;
@@ -1653,5 +1557,4 @@ pub fn hd_collect_modern_settings(s: &mut util::ModernSettings) {
             s.bloom_intensity = r.tuning.bloom_intensity;
             s.cas_sharpness = r.tuning.cas_sharpness;
         }
-    }
 }

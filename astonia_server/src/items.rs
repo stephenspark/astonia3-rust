@@ -161,13 +161,11 @@ pub fn can_equip(
     {
         return Err("Remove your off-hand item before equipping a two-handed weapon.".into());
     }
-    if slot == WN_LHAND {
-        if let Some(rh) = inv.get(WN_RHAND).and_then(|o| o.as_ref()) {
-            if (rh.flags & IF_WNTWOHANDED) != 0 {
+    if slot == WN_LHAND
+        && let Some(rh) = inv.get(WN_RHAND).and_then(|o| o.as_ref())
+            && (rh.flags & IF_WNTWOHANDED) != 0 {
                 return Err("You are wielding a two-handed weapon.".into());
             }
-        }
-    }
     if item.min_level > 0 && level < item.min_level as i32 {
         return Err(format!("Requires level {}.", item.min_level));
     }

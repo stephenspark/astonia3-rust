@@ -374,8 +374,8 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
     }
 
     // Evict LRU open file handle if needed
-    if state.num_open >= MAX_OPEN_PAK {
-        if let Some((kill, _)) = state
+    if state.num_open >= MAX_OPEN_PAK
+        && let Some((kill, _)) = state
             .cache
             .iter()
             .enumerate()
@@ -385,11 +385,10 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
             state.cache[kill].file = None;
             state.num_open -= 1;
         }
-    }
 
     // Evict LRU parsed pack data if needed
-    if state.num_read >= MAX_READ_PAK {
-        if let Some((kill, _)) = state
+    if state.num_read >= MAX_READ_PAK
+        && let Some((kill, _)) = state
             .cache
             .iter()
             .enumerate()
@@ -402,7 +401,6 @@ fn load_pak_locked(state: &mut GfxState, sprite: i32) -> Result<usize, String> {
             e.pal.clear();
             state.num_read -= 1;
         }
-    }
 
     let filename = pak_filename(sprite);
     let mut file = File::open(&filename).map_err(|_| format!("failed to open {filename}"))?;
