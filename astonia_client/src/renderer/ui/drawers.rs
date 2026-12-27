@@ -241,8 +241,9 @@ impl WgpuRenderer {
             self.draw_ui_box([x, y, w, h], bg, bdr, sc);
         }
         let fg = if hov { [1.0, 0.92, 0.68, 1.0] } else { [0.90, 0.82, 0.64, 0.98] };
+        let ty = self.text_vcenter_y(3, y + h * 0.5);
         unsafe {
-            self.draw_overlay_text_centered(3, x + w * 0.5, y + (h - 9.0) * 0.5, fg, sc, label);
+            self.draw_overlay_text_centered(3, x + w * 0.5, ty, fg, sc, label);
         }
     }
 
@@ -281,43 +282,47 @@ impl WgpuRenderer {
 
         if page == 1 {
             // Controls at a Glance card (2 columns x 6 rows)
-            let card_y = ly + 38.0;
-            let card_h = 90.0;
+            let card_y = ly + 37.0;
+            let card_h = 93.0;
             self.draw_ui_box(
                 [inner_x, card_y, inner_w, card_h],
                 [0.055, 0.050, 0.048, 0.86],
                 [0.36, 0.29, 0.20, 0.68],
                 sc,
             );
-            self.draw_overlay_text(
-                3,
-                inner_x + 8.0,
-                card_y + 4.0,
-                gold,
-                sc,
-                "CONTROLS AT A GLANCE",
-            );
+            let card_hdr_ty = self.text_vcenter_y(3, card_y + 8.0);
+            self.draw_overlay_text(3, inner_x + 8.0, card_hdr_ty, gold, sc, "CONTROLS AT A GLANCE");
             let col_w = (inner_w - 16.0) * 0.5;
             for (i, (key, desc)) in crate::game::help::HELP_CONTROLS.iter().enumerate() {
                 let col = i / 6;
                 let row = i % 6;
                 let rx = inner_x + 8.0 + col as f32 * (col_w + 4.0);
-                let ry = card_y + 17.0 + row as f32 * 11.7;
+                let ry = card_y + 15.5 + row as f32 * 12.4;
                 let kw = (self.measure_ttf_text(3, key) + 8.0).max(34.0);
+                let box_h = 11.2;
                 self.draw_ui_box(
-                    [rx, ry - 1.0, kw, 10.5],
+                    [rx, ry, kw, box_h],
                     [0.12, 0.10, 0.08, 0.95],
                     [0.54, 0.43, 0.26, 0.78],
                     sc,
                 );
-                self.draw_overlay_text_centered(3, rx + kw * 0.5, ry + 0.3, gold, sc, key);
-                self.draw_overlay_text(3, rx + kw + 4.0, ry + 0.3, body, sc, desc);
+                let row_ty = self.text_vcenter_y(3, ry + box_h * 0.5);
+                self.draw_overlay_text_centered(3, rx + kw * 0.5, row_ty, gold, sc, key);
+                self.draw_overlay_text(3, rx + kw + 4.0, row_ty, body, sc, desc);
             }
 
             // Topic directory header & 2-column clickable links (exact match to gui::layout::hit_test_modern_help_quest)
-            let hdr_y = ly + 133.0;
-            self.draw_overlay_text(3, inner_x + 2.0, hdr_y, gold, sc, "TOPICS  (CLICK TO OPEN)");
-            self.draw_hud_fill(inner_x, hdr_y + 11.0, inner_w, 1.0, [0.38, 0.31, 0.21, 0.68], sc);
+            let hdr_y = ly + 135.0;
+            let topics_hdr_ty = self.text_vcenter_y(3, hdr_y + 4.0);
+            self.draw_overlay_text(
+                3,
+                inner_x + 2.0,
+                topics_hdr_ty,
+                gold,
+                sc,
+                "TOPICS  (CLICK TO OPEN)",
+            );
+            self.draw_hud_fill(inner_x, hdr_y + 9.5, inner_w, 1.0, [0.38, 0.31, 0.21, 0.68], sc);
 
             let topic_y0 = ly + 148.0;
             let row_h = if lh < 360.0 { 12.0 } else { 15.0 };
@@ -389,7 +394,8 @@ impl WgpuRenderer {
 
         // Footer pagination
         let pg_lbl = format!("{page} / 24");
-        self.draw_overlay_text(3, inner_x + 2.0, foot_y + 7.0, muted, sc, &pg_lbl);
+        let pg_ty = self.text_vcenter_y(3, foot_y + 10.5);
+        self.draw_overlay_text(3, inner_x + 2.0, pg_ty, muted, sc, &pg_lbl);
         self.drawer_nav_btn(lx + lw - 118.0, foot_y + 1.0, 50.0, 19.0, "Prev", sc);
         self.drawer_nav_btn(lx + lw - 64.0, foot_y + 1.0, 50.0, 19.0, "Next", sc);
     }
@@ -469,7 +475,8 @@ impl WgpuRenderer {
             } else {
                 muted
             };
-            r.draw_overlay_text_centered(1, x + w * 0.5, tab_y + 4.5, fg, sc, label);
+            let tab_ty = r.text_vcenter_y(1, tab_y + 10.0);
+            r.draw_overlay_text_centered(1, x + w * 0.5, tab_ty, fg, sc, label);
         };
         draw_tab(self, lx + 16.0, 88.0, "Quests", !is_shrines);
         draw_tab(self, lx + 108.0, 104.0, "Shrines", is_shrines);
@@ -485,7 +492,8 @@ impl WgpuRenderer {
                 [0.48, 0.39, 0.24, 0.76],
                 sc,
             );
-            self.draw_overlay_text(1, inner_x + 10.0, cy + 4.5, gold, sc, &cont_lbl);
+            let cont_ty = self.text_vcenter_y(1, cy + 10.0);
+            self.draw_overlay_text(1, inner_x + 10.0, cont_ty, gold, sc, &cont_lbl);
             cy += 26.0;
 
             for row in &snap.rows {
@@ -668,7 +676,8 @@ impl WgpuRenderer {
                 );
                 if snap.total_pages > 1 {
                     let pg_lbl = format!("{page} / {}", snap.total_pages);
-                    self.draw_overlay_text(3, inner_x + 2.0, foot_y + 7.0, muted, sc, &pg_lbl);
+                    let pg_ty = self.text_vcenter_y(3, foot_y + 10.5);
+                    self.draw_overlay_text(3, inner_x + 2.0, pg_ty, muted, sc, &pg_lbl);
                     self.drawer_nav_btn(lx + lw - 118.0, foot_y + 1.0, 50.0, 19.0, "Prev", sc);
                     self.drawer_nav_btn(lx + lw - 64.0, foot_y + 1.0, 50.0, 19.0, "Next", sc);
                 }
@@ -1048,14 +1057,8 @@ impl WgpuRenderer {
                 sc,
             );
         }
-        self.draw_overlay_text_centered(
-            3,
-            lx + 31.0,
-            ly + 8.0,
-            [0.98, 0.86, 0.54, 1.0],
-            sc,
-            "HINT",
-        );
+        let hint_ty = self.text_vcenter_y(3, ly + 12.5);
+        self.draw_overlay_text_centered(3, lx + 31.0, hint_ty, [0.98, 0.86, 0.54, 1.0], sc, "HINT");
 
         // Unified medieval [X] dismiss
         self.draw_close_button([lx + lw - 24.0, ly + 5.0, 16.0, 15.0], sc);
@@ -1132,10 +1135,11 @@ impl WgpuRenderer {
             if active {
                 self.draw_hud_fill(tx + 4.0, ty + 20.0, 40.0, 2.0, gold, sc);
             }
+            let tab_ty = self.text_vcenter_y(1, ty + 11.0);
             self.draw_overlay_text_centered(
                 1,
                 tx + 24.0,
-                ty + 5.5,
+                tab_ty,
                 if active { gold } else { muted },
                 sc,
                 label,
@@ -1150,7 +1154,8 @@ impl WgpuRenderer {
         ];
         for (idx, (lbl, val, fill)) in channels.iter().enumerate() {
             let ry = ly + 82.0 + idx as f32 * 26.0;
-            self.draw_overlay_text(1, lx + 18.0, ry + 1.5, *fill, sc, lbl);
+            let row_ty = self.text_vcenter_y(1, ry + 7.5);
+            self.draw_overlay_text(1, lx + 18.0, row_ty, *fill, sc, lbl);
             let track_x = lx + 34.0;
             let track_w = 116.0;
             let track_h = 13.0;
@@ -1204,7 +1209,7 @@ impl WgpuRenderer {
                 sc,
             );
             let val_s = format!("{val}");
-            self.draw_tabular_right(1, lx + 174.0, ry + 1.5, body, sc, &val_s);
+            self.draw_tabular_right(1, lx + 174.0, row_ty, body, sc, &val_s);
         }
 
         // Active color swatch strip framed with bar chrome
@@ -1261,10 +1266,11 @@ impl WgpuRenderer {
         }
         // Rotate arrows below bay
         self.drawer_nav_btn(bay_x, ly + 192.0, 34.0, 17.0, "<", sc);
+        let spin_ty = self.text_vcenter_y(3, ly + 200.5);
         self.draw_overlay_text_centered(
             3,
             bay_x + bay_w * 0.5,
-            ly + 196.5,
+            spin_ty,
             muted,
             sc,
             if paused { "Held" } else { "Spin" },
@@ -1275,38 +1281,7 @@ impl WgpuRenderer {
         let foot_y = ly + lh - 40.0;
         self.draw_hud_fill(lx + 16.0, foot_y - 6.0, lw - 32.0, 1.0, [0.46, 0.37, 0.24, 0.72], sc);
         self.drawer_nav_btn(lx + 16.0, foot_y, 76.0, 24.0, "Cancel", sc);
-
-        let ax = lx + lw - 96.0;
-        let ahov = Self::point_in_rect(self.hover_mx, self.hover_my, [ax, foot_y, 80.0, 24.0]);
-        if self.ui_button_crimson.is_some() {
-            let tint = if ahov { [1.16, 1.10, 1.04, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-            self.draw_horiz_three_slice(
-                TexKey::UiButtonCrimson,
-                ax,
-                foot_y,
-                80.0,
-                24.0,
-                32.0 / 384.0,
-                32.0 / 138.0,
-                tint,
-                sc,
-            );
-        } else {
-            self.draw_ui_box(
-                [ax, foot_y, 80.0, 24.0],
-                if ahov { [0.56, 0.16, 0.15, 0.96] } else { [0.42, 0.12, 0.12, 0.94] },
-                [0.86, 0.66, 0.34, 0.92],
-                sc,
-            );
-        }
-        self.draw_overlay_text_centered(
-            1,
-            ax + 40.0,
-            foot_y + 6.5,
-            [1.0, 0.94, 0.80, 1.0],
-            sc,
-            "Apply",
-        );
+        self.draw_crimson_button(lx + lw - 96.0, foot_y, 80.0, 24.0, 1, "Apply", sc);
     }
 
     pub unsafe fn draw_modern_teleport_frame(&mut self, clan_offset: i32) {

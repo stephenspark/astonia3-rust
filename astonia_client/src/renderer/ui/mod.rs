@@ -57,10 +57,11 @@ impl WgpuRenderer {
                 let iy = ly + 13.5;
                 self.draw_hud_fill(ix, iy, iw, 20.0, [0.055, 0.048, 0.042, 0.88], sc);
                 self.draw_hud_fill(ix, iy + 20.0, iw, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+                let title_ty = self.text_vcenter_y(1, iy + 10.0);
                 self.draw_overlay_text_centered(
                     1,
                     lx + lw * 0.5,
-                    iy + 4.5,
+                    title_ty,
                     [0.98, 0.89, 0.64, 1.0],
                     sc,
                     title,

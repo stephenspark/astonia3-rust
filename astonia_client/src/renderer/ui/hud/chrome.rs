@@ -98,10 +98,11 @@ impl WgpuRenderer {
                 sc,
             );
         }
+        let top_ty = self.text_vcenter_y(0, top_strip[1] + top_strip[3] * 0.5);
         self.draw_overlay_text_centered(
             0,
             top_strip[0] + 24.0,
-            top_strip[1] + 7.5,
+            top_ty,
             [0.98, 0.88, 0.62, 1.0],
             sc,
             &lv_lbl,
@@ -139,7 +140,7 @@ impl WgpuRenderer {
         self.draw_overlay_text(
             0,
             top_strip[0] + 50.0,
-            top_strip[1] + 7.5,
+            top_ty,
             [0.90, 0.85, 0.74, 0.98],
             sc,
             &top_txt,
@@ -164,14 +165,7 @@ impl WgpuRenderer {
                 [0.0, 0.0, 0.0, 0.0],
             );
         }
-        self.draw_overlay_text_right(
-            0,
-            gold_right,
-            top_strip[1] + 7.5,
-            [0.98, 0.86, 0.46, 1.0],
-            sc,
-            &gold_str,
-        );
+        self.draw_overlay_text_right(0, gold_right, top_ty, [0.98, 0.86, 0.46, 1.0], sc, &gold_str);
 
         // Compact understated [Help] and [Quest] buttons with comfortable border padding
         self.draw_ornate_button(
@@ -311,7 +305,8 @@ impl WgpuRenderer {
         } else {
             [0.62, 0.59, 0.54, 0.72 * chat_alpha]
         };
-        self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
+        let prompt_y = self.text_vcenter_y(0, inp_y + 9.0);
+        self.draw_overlay_text(0, chat_box[0] + 17.0, prompt_y, p_col, sc, &prompt);
 
         // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the spell bar & cast bar
         let has_spell_bar = !self.spell_bar.is_empty();
@@ -456,10 +451,11 @@ impl WgpuRenderer {
                     col,
                     sc,
                 );
+                let buff_ty = self.text_vcenter_y(0, buff_y + 9.5);
                 self.draw_overlay_text_centered(
                     0,
                     bx + 21.0 + (bw - 24.0) * 0.5,
-                    buff_y + 4.5,
+                    buff_ty,
                     [0.96, 0.92, 0.84, 0.98],
                     sc,
                     &txt,
@@ -615,10 +611,11 @@ impl WgpuRenderer {
                     sc,
                 );
             } else {
+                let dash_y = self.text_vcenter_y(0, r1_y + slot_h * 0.5 + 2.0);
                 self.draw_overlay_text_centered(
                     0,
                     px + slot_w * 0.5,
-                    r1_y + 11.5,
+                    dash_y,
                     [0.48, 0.44, 0.40, 0.65],
                     sc,
                     "-",
@@ -895,10 +892,11 @@ impl WgpuRenderer {
                     [0.72, 0.58, 0.34, 0.88],
                     sc,
                 );
+                let tip_ty = self.text_vcenter_y(0, ty + 9.5);
                 self.draw_overlay_text_centered(
                     0,
                     tx + tw * 0.5,
-                    ty + 4.0,
+                    tip_ty,
                     [0.97, 0.91, 0.76, 1.0],
                     sc,
                     &txt,

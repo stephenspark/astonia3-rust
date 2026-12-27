@@ -475,10 +475,11 @@ impl WgpuRenderer {
                 self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, c_plus, sc);
                 self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, c_plus, sc);
             }
+            let pill_ty = self.text_vcenter_y(1, r.frame[1] + r.frame[3] * 0.5);
             self.draw_overlay_text(
                 1,
                 r.frame[0] + 28.0,
-                r.frame[1] + 7.5,
+                pill_ty,
                 if hov { [1.0, 0.94, 0.76, 1.0] } else { [0.92, 0.85, 0.70, 0.98] },
                 sc,
                 "Summon Companion",
@@ -506,10 +507,11 @@ impl WgpuRenderer {
                     [0.72, 0.58, 0.34, 0.90],
                     sc,
                 );
+                let pop_ty = self.text_vcenter_y(1, pop[1] + 10.5);
                 self.draw_overlay_text_centered(
                     1,
                     pop[0] + pop[2] * 0.5,
-                    pop[1] + 5.5,
+                    pop_ty,
                     [0.96, 0.84, 0.52, 1.0],
                     sc,
                     "Choose Companion",
@@ -633,10 +635,11 @@ impl WgpuRenderer {
             } else {
                 format!("{} Lv.{}  {}%", data.short_name(), data.level, hp_pct.clamp(0, 100))
             };
+            let coll_ty = self.text_vcenter_y(0, r.frame[1] + 10.5);
             self.draw_overlay_text(
                 0,
                 r.frame[0] + 29.0,
-                r.frame[1] + 7.5,
+                coll_ty,
                 if rallying { [0.94, 0.74, 0.36, 1.0] } else { [0.96, 0.91, 0.80, 1.0] },
                 sc,
                 &lbl,
@@ -717,10 +720,11 @@ impl WgpuRenderer {
             if rallying {
                 self.draw_hud_fill(pr[0], pr[1], pr[2], pr[3], [0.04, 0.03, 0.02, 0.50], sc);
                 let cd = format!("{}s", data.respawn_sec);
+                let cd_ty = self.text_vcenter_y(1, pr[1] + pr[3] * 0.5);
                 self.draw_overlay_text_centered(
                     1,
                     pr[0] + pr[2] * 0.5,
-                    pr[1] + 13.0,
+                    cd_ty,
                     [0.96, 0.76, 0.34, 1.0],
                     sc,
                     &cd,

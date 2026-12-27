@@ -57,6 +57,8 @@ impl WgpuRenderer {
                     tex: Some(tex),
                     raster_px: data.raster_px,
                     logical_h: data.logical_h,
+                    cap_top_logical: data.cap_top_logical,
+                    cap_h_logical: data.cap_h_logical,
                     glyphs: data.glyphs,
                 };
             }

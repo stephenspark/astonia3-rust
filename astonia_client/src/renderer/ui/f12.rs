@@ -249,10 +249,11 @@ impl WgpuRenderer {
         // Header plate flush inside the exact inner gold pinstripe
         self.draw_hud_fill(ox + 13.0, oy + 13.5, pw - 26.0, 23.0, [0.055, 0.048, 0.042, 0.88], sc);
         self.draw_hud_fill(ox + 13.0, oy + 36.5, pw - 26.0, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+        let hdr_ty = self.text_vcenter_y(2, oy + 25.0);
         self.draw_overlay_text_centered(
             2,
             ox + pw * 0.5,
-            oy + 19.5,
+            hdr_ty,
             [0.98, 0.89, 0.62, 1.0],
             sc,
             "Astonia 3 Remaster Engine (F12)",
@@ -678,7 +679,8 @@ impl WgpuRenderer {
         for (idx, (name, frac, val_str)) in sliders.iter().enumerate() {
             let sy = slider_y0 + idx as f32 * slider_step;
             let f = frac.clamp(0.0, 1.0);
-            self.draw_overlay_text(0, inner_x, sy + 2.0, [0.90, 0.85, 0.74, 1.0], sc, name);
+            let sl_ty = self.text_vcenter_y(0, sy + 8.0);
+            self.draw_overlay_text(0, inner_x, sl_ty, [0.90, 0.85, 0.74, 1.0], sc, name);
             self.draw_hud_fill(slider_x, sy + 4.0, slider_w, 8.0, [0.042, 0.038, 0.034, 0.96], sc);
             let fw = (slider_w * f).max(2.0);
             self.draw_hud_fill(
@@ -729,7 +731,7 @@ impl WgpuRenderer {
             self.draw_overlay_text(
                 0,
                 inner_x + inner_w - val_w,
-                sy + 2.5,
+                sl_ty,
                 [0.96, 0.88, 0.64, 1.0],
                 sc,
                 val_str,

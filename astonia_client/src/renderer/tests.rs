@@ -896,3 +896,22 @@ fn embedded_hud_emblems_and_buff_icons_decode_as_128x128_rgba() {
         }
     }
 }
+
+#[test]
+fn ttf_atlas_measures_cap_height_metrics_for_optical_centering() {
+    for &(px, bold, lh) in
+        &[(34, false, 11.2f32), (34, true, 10.6), (42, true, 14.0), (28, true, 9.0)]
+    {
+        let data = crate::font::rasterize_ttf_atlas_face("Palatino", px, bold, lh);
+        assert!(
+            data.cap_h_logical > lh * 0.40 && data.cap_h_logical < lh * 0.95,
+            "cap_h_logical={} out of sane range for logical_h={lh}",
+            data.cap_h_logical
+        );
+        assert!(
+            data.cap_top_logical >= 0.0 && data.cap_top_logical < lh * 0.60,
+            "cap_top_logical={} out of sane range for logical_h={lh}",
+            data.cap_top_logical
+        );
+    }
+}

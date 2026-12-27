@@ -32,9 +32,9 @@ impl WgpuRenderer {
 
     pub(in crate::renderer) fn zone_map_rect(&self) -> [f32; 4] {
         let w = 336.0f32.min((self.log_w as f32 - 32.0).max(280.0));
-        let h = 368.0f32.min((self.log_h as f32 - 48.0).max(300.0));
+        let h = 354.0f32.min((self.log_h as f32 - 56.0).max(300.0));
         let x = ((self.log_w as f32 - w) * 0.5).floor();
-        let y = ((self.log_h as f32 - h) * 0.44).clamp(24.0, 64.0).floor();
+        let y = ((self.log_h as f32 - h) * 0.36).clamp(18.0, 48.0).floor();
         [x, y, w, h]
     }
 
@@ -456,15 +456,16 @@ impl WgpuRenderer {
         );
         // Carved antique-bronze header banner with painted wax-seal quest emblem
         self.draw_hud_fill(x + 4.0, y + 3.5, w - 8.0, 18.0, [0.055, 0.045, 0.036, 0.88], sc);
+        let qhdr_ty = self.text_vcenter_y(1, y + 12.5);
         if self.hud_icons[HUD_ICON_QUEST_SEAL].is_some() {
             self.push_quad_px(
                 TexKey::HudIcon(HUD_ICON_QUEST_SEAL),
                 BlendKind::Alpha,
                 sc,
                 self.map_raw_lx(x + 6.0),
-                self.map_raw_ly(y + 5.0),
+                self.map_raw_ly(y + 5.5),
                 self.map_raw_lx(x + 20.0),
-                self.map_raw_ly(y + 19.0),
+                self.map_raw_ly(y + 19.5),
                 0.0,
                 0.0,
                 1.0,
@@ -475,17 +476,17 @@ impl WgpuRenderer {
             self.draw_overlay_text(
                 1,
                 x + 23.0,
-                y + 6.0,
+                qhdr_ty,
                 [0.96, 0.85, 0.56, 1.0],
                 sc,
                 "Active Quests",
             );
         } else {
-            self.draw_hud_fill(x + 8.0, y + 9.0, 4.0, 4.0, [0.92, 0.76, 0.36, 0.96], sc);
+            self.draw_hud_fill(x + 8.0, y + 10.5, 4.0, 4.0, [0.92, 0.76, 0.36, 0.96], sc);
             self.draw_overlay_text(
                 1,
                 x + 16.0,
-                y + 5.0,
+                qhdr_ty,
                 [0.96, 0.85, 0.56, 1.0],
                 sc,
                 "Active Quests",
@@ -502,10 +503,11 @@ impl WgpuRenderer {
             if tog_hov { Some([0.92, 0.76, 0.40, 0.95]) } else { None },
             sc,
         );
+        let tog_ty = self.text_vcenter_y(3, tog_r[1] + tog_r[3] * 0.5);
         self.draw_overlay_text_centered(
             3,
             tog_r[0] + tog_r[2] * 0.5,
-            tog_r[1] + 3.0,
+            tog_ty,
             if tog_hov { [1.0, 0.94, 0.72, 1.0] } else { [0.88, 0.80, 0.62, 0.96] },
             sc,
             arrow,
@@ -584,10 +586,11 @@ impl WgpuRenderer {
         let title = format!("{zname}  ({}, {})", self.player_coords.0, self.player_coords.1);
         self.draw_hud_fill(x + 13.0, y + 13.5, w - 26.0, 23.0, [0.055, 0.048, 0.042, 0.90], sc);
         self.draw_hud_fill(x + 13.0, y + 36.5, w - 26.0, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+        let title_ty = self.text_vcenter_y(2, y + 25.0);
         self.draw_overlay_text_centered(
             2,
-            x + w * 0.5 - 8.0,
-            y + 19.0,
+            x + w * 0.5 - 4.0,
+            title_ty,
             [0.98, 0.89, 0.62, 1.0],
             sc,
             &title,
@@ -638,19 +641,15 @@ impl WgpuRenderer {
             [1.0, 1.0, 1.0, 0.98],
             [0.0, 0.0, 0.0, 0.0],
         );
-        // Cardinal compass labels
+        // Cardinal compass labels optically centered outside the 4px map bezel
         let comp_col = [0.94, 0.82, 0.52, 0.94];
-        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, my - 12.0, comp_col, sc, "N");
-        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, my + map_sz + 4.0, comp_col, sc, "S");
-        self.draw_overlay_text_centered(3, mx - 10.0, my + map_sz * 0.5 - 4.0, comp_col, sc, "W");
-        self.draw_overlay_text_centered(
-            3,
-            mx + map_sz + 10.0,
-            my + map_sz * 0.5 - 4.0,
-            comp_col,
-            sc,
-            "E",
-        );
+        let n_ty = self.text_vcenter_y(3, my - 9.5);
+        let s_ty = self.text_vcenter_y(3, my + map_sz + 10.0);
+        let we_ty = self.text_vcenter_y(3, my + map_sz * 0.5);
+        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, n_ty, comp_col, sc, "N");
+        self.draw_overlay_text_centered(3, mx + map_sz * 0.5, s_ty, comp_col, sc, "S");
+        self.draw_overlay_text_centered(3, mx - 11.0, we_ty, comp_col, sc, "W");
+        self.draw_overlay_text_centered(3, mx + map_sz + 11.0, we_ty, comp_col, sc, "E");
 
         // Legend + quick [Teleport] button in footer
         let leg_y = my + map_sz + 20.0;
@@ -662,9 +661,10 @@ impl WgpuRenderer {
             ("Portal", [0.75, 0.44, 1.0, 1.0]),
         ];
         let mut lx = x + 22.0;
+        let leg_ty = self.text_vcenter_y(3, leg_y + 5.5);
         for (lbl, col) in legend {
             self.draw_hud_fill(lx, leg_y + 3.0, 5.0, 5.0, col, sc);
-            self.draw_overlay_text(3, lx + 8.0, leg_y + 1.0, [0.88, 0.84, 0.76, 0.94], sc, lbl);
+            self.draw_overlay_text(3, lx + 8.0, leg_ty, [0.88, 0.84, 0.76, 0.94], sc, lbl);
             lx += self.measure_ttf_text(3, lbl) + 18.0;
         }
         let tp_r = [x + w - 92.0, y + h - 38.0, 72.0, 20.0];

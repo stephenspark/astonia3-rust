@@ -29,6 +29,8 @@ impl WgpuRenderer {
                 tex: Some(tex),
                 raster_px: data.raster_px,
                 logical_h: data.logical_h,
+                cap_top_logical: data.cap_top_logical,
+                cap_h_logical: data.cap_h_logical,
                 glyphs: data.glyphs,
             };
         }
@@ -222,28 +224,24 @@ impl WgpuRenderer {
 
         let reserve_right = if is_match { 30.0 } else { 10.0 };
         let max_text_w = (r.w - 9.0 - reserve_right).max(16.0);
+        let well_cy = r.y + r.h * 0.5;
         let end_x = if val.is_empty() {
-            self.draw_login_text(
-                0,
-                0.96,
-                r.x + 9.0,
-                r.y + 7.5,
-                [0.40, 0.36, 0.30, 0.88],
-                sc,
-                placeholder,
-            );
+            let py = self.login_text_vcenter_y(0, 0.96, well_cy);
+            self.draw_login_text(0, 0.96, r.x + 9.0, py, [0.40, 0.36, 0.30, 0.88], sc, placeholder);
             r.x + 9.0
         } else {
             let shown = self.trailing_fit_slice(0, 1.02, val, max_text_w);
-            self.draw_login_text(0, 1.02, r.x + 9.0, r.y + 7.0, [0.92, 0.87, 0.77, 1.0], sc, shown)
+            let vy = self.login_text_vcenter_y(0, 1.02, well_cy);
+            self.draw_login_text(0, 1.02, r.x + 9.0, vy, [0.92, 0.87, 0.77, 1.0], sc, shown)
         };
 
         if is_match {
+            let oky = self.login_text_vcenter_y(0, 0.80, well_cy);
             self.draw_login_text(
                 0,
                 0.80,
                 r.x + r.w - 24.0,
-                r.y + 8.5,
+                oky,
                 [0.86, 0.72, 0.34, 0.96],
                 sc,
                 "OK",
@@ -257,9 +255,9 @@ impl WgpuRenderer {
                 BlendKind::Alpha,
                 sc,
                 self.map_raw_lx(cx),
-                self.map_raw_ly(r.y + 6.0),
+                self.map_raw_ly(r.y + 7.5),
                 self.map_raw_lx(cx + 1.5),
-                self.map_raw_ly(r.y + r.h - 6.0),
+                self.map_raw_ly(r.y + r.h - 7.5),
                 0.0,
                 0.0,
                 1.0,
@@ -291,20 +289,16 @@ impl WgpuRenderer {
             } else {
                 [0.92, 0.90, 0.86, 0.98]
             };
-            self.push_quad_px(
+            self.draw_horiz_three_slice(
                 TexKey::UiButtonIron,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(r.x),
-                self.map_raw_ly(r.y),
-                self.map_raw_lx(r.x + r.w),
-                self.map_raw_ly(r.y + r.h),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                32.0 / 384.0,
+                32.0 / 138.0,
                 tint,
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
         } else {
             self.draw_forged_frame(
@@ -342,7 +336,7 @@ impl WgpuRenderer {
         } else {
             [0.82, 0.77, 0.68, 1.0]
         };
-        let ty = r.y + (r.h - 12.5 * scale) * 0.5 + 1.0;
+        let ty = self.login_text_vcenter_y(1, scale, r.y + r.h * 0.5);
         self.draw_login_text_centered(1, scale, r.x + r.w * 0.5, ty, tc, sc, label, !disabled);
     }
 
@@ -364,20 +358,16 @@ impl WgpuRenderer {
             } else {
                 [1.0, 1.0, 1.0, 1.0]
             };
-            self.push_quad_px(
+            self.draw_horiz_three_slice(
                 TexKey::UiButtonCrimson,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(r.x - 2.0),
-                self.map_raw_ly(r.y - 4.0),
-                self.map_raw_lx(r.x + r.w + 2.0),
-                self.map_raw_ly(r.y + r.h + 4.0),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                38.0 / 512.0,
+                38.0 / 123.0,
                 tint,
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
         } else {
             self.draw_ui_box(
@@ -400,7 +390,7 @@ impl WgpuRenderer {
             );
         }
         let tc = if disabled { [0.55, 0.48, 0.46, 0.72] } else { [0.98, 0.92, 0.78, 1.0] };
-        let ty = r.y + (r.h - 12.5 * scale) * 0.5 + 1.0;
+        let ty = self.login_text_vcenter_y(1, scale, r.y + r.h * 0.5);
         self.draw_login_text_centered(1, scale, r.x + r.w * 0.5, ty, tc, sc, label, !disabled);
     }
 
@@ -494,20 +484,16 @@ impl WgpuRenderer {
                     } else {
                         [0.88, 0.86, 0.82, 0.96]
                     };
-                    self.push_quad_px(
+                    self.draw_horiz_three_slice(
                         TexKey::UiButtonIron,
-                        BlendKind::Alpha,
-                        sc,
-                        self.map_raw_lx(pill.x),
-                        self.map_raw_ly(pill.y),
-                        self.map_raw_lx(pill.x + pill.w),
-                        self.map_raw_ly(pill.y + pill.h),
-                        0.0,
-                        0.0,
-                        1.0,
-                        1.0,
+                        pill.x,
+                        pill.y,
+                        pill.w,
+                        pill.h,
+                        32.0 / 384.0,
+                        32.0 / 138.0,
                         tint,
-                        [0.0, 0.0, 0.0, 0.0],
+                        sc,
                     );
                 } else {
                     self.draw_ui_box(
@@ -531,16 +517,36 @@ impl WgpuRenderer {
                         sc,
                     );
                 }
+                let pill_cy = pill.y + pill.h * 0.5;
                 let short_name: String = p.name.chars().take(14).collect();
                 let tc = if selected { [0.97, 0.92, 0.80, 1.0] } else { [0.76, 0.71, 0.64, 1.0] };
-                self.draw_login_text(0, 0.90, pill.x + 8.0, pill.y + 5.0, tc, sc, &short_name);
+                let name_ty = self.login_text_vcenter_y(0, 0.88, pill_cy);
+                self.draw_login_text(0, 0.88, pill.x + 9.0, name_ty, tc, sc, &short_name);
 
-                let del_col = if del.contains(hx, hy) {
-                    [0.92, 0.36, 0.30, 1.0]
-                } else {
-                    [0.46, 0.41, 0.36, 0.80]
-                };
-                self.draw_login_text(0, 0.85, del.x + 4.0, pill.y + 5.0, del_col, sc, "x");
+                let del_hov = del.contains(hx, hy);
+                if del_hov {
+                    self.draw_hud_fill(
+                        del.x + 1.0,
+                        pill.y + 4.0,
+                        del.w - 2.0,
+                        pill.h - 8.0,
+                        [0.44, 0.14, 0.12, 0.78],
+                        sc,
+                    );
+                }
+                let del_col =
+                    if del_hov { [0.98, 0.52, 0.44, 1.0] } else { [0.60, 0.54, 0.46, 0.88] };
+                let del_ty = self.login_text_vcenter_y(0, 0.80, pill_cy);
+                self.draw_login_text_centered(
+                    0,
+                    0.80,
+                    del.x + del.w * 0.5,
+                    del_ty,
+                    del_col,
+                    sc,
+                    "x",
+                    false,
+                );
             }
         }
         self.draw_login_iron_btn(
@@ -586,7 +592,8 @@ impl WgpuRenderer {
         for (label, r, val, placeholder, kind) in fields {
             let focused = interactive && state.focus == kind;
             let lbl_col = if focused { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] };
-            self.draw_login_text(0, 0.90, r.x, r.y - 14.0, lbl_col, sc, label);
+            let lbl_ty = self.login_text_vcenter_y(0, 0.88, r.y - 9.0);
+            self.draw_login_text(0, 0.88, r.x + 1.0, lbl_ty, lbl_col, sc, label);
             self.draw_login_input_well(
                 r,
                 val,
@@ -605,7 +612,7 @@ impl WgpuRenderer {
         let sp_lbl = if state.show_password { "Hide" } else { "Show" };
         self.draw_login_iron_btn(sp, sp_lbl, 0.84, sp.contains(hx, hy), false, false, sc);
 
-        // Grounded Medieval Iron-Framed Checkboxes (2x2)
+        // Grounded Medieval Iron-Framed Checkboxes (2x2) using `ui_slot_well.png` sockets
         let toggles: [(Rect, &str, bool); 4] = [
             (
                 lay.btn_windowed,
@@ -621,77 +628,85 @@ impl WgpuRenderer {
             if hov {
                 self.draw_hud_fill(r.x, r.y, r.w, r.h, [1.0, 0.96, 0.88, 0.04], sc);
             }
-            let bx = r.x + 4.0;
-            let by = r.y + 7.0;
-            let bsz = 11.0;
-            self.draw_ui_box(
+            let row_cy = r.y + r.h * 0.5;
+            let bsz = 13.0;
+            let bx = r.x + 3.0;
+            let by = (row_cy - bsz * 0.5).floor();
+            self.draw_icon_socket(
                 [bx, by, bsz, bsz],
-                [0.03, 0.028, 0.026, 0.96],
-                if on { [0.74, 0.58, 0.30, 0.92] } else { [0.36, 0.31, 0.26, 0.78] },
+                None,
+                0.0,
+                [1.0, 1.0, 1.0, 1.0],
+                if on {
+                    Some([0.84, 0.66, 0.32, 0.94])
+                } else if hov {
+                    Some([0.56, 0.48, 0.34, 0.82])
+                } else {
+                    None
+                },
                 sc,
             );
             if on {
-                self.push_quad_px(
-                    TexKey::White,
-                    BlendKind::Alpha,
+                self.draw_hud_fill(
+                    bx + 3.0,
+                    by + 3.0,
+                    bsz - 6.0,
+                    bsz - 6.0,
+                    [0.92, 0.72, 0.30, 0.98],
                     sc,
-                    self.map_raw_lx(bx + 2.5),
-                    self.map_raw_ly(by + 2.5),
-                    self.map_raw_lx(bx + bsz - 2.5),
-                    self.map_raw_ly(by + bsz - 2.5),
-                    0.0,
-                    0.0,
-                    1.0,
-                    1.0,
-                    [0.86, 0.66, 0.30, 0.96],
-                    [0.0, 0.0, 1.0, 0.0],
                 );
+                self.draw_hud_fill(bx + 3.5, by + 3.5, bsz - 7.0, 2.0, [1.0, 0.94, 0.72, 0.72], sc);
             }
-            let tc = if on || hov { [0.90, 0.85, 0.76, 1.0] } else { [0.62, 0.57, 0.50, 1.0] };
-            self.draw_login_text(0, 0.90, r.x + 22.0, r.y + 6.5, tc, sc, txt);
+            let tc = if on || hov { [0.92, 0.87, 0.78, 1.0] } else { [0.64, 0.59, 0.52, 1.0] };
+            let txt_ty = self.login_text_vcenter_y(0, 0.90, row_cy);
+            self.draw_login_text(0, 0.90, r.x + 22.0, txt_ty, tc, sc, txt);
         }
 
-        // Error, warm gold confirmation notice, or quiet keybind hint
+        // Error, warm gold confirmation notice, or quiet keybind hint optically centered in gap
+        let status_cy = lay.status_y + 5.0;
         if !state.error_msg.is_empty() {
+            let st_ty = self.login_text_vcenter_y(0, 0.88, status_cy);
             self.draw_login_text_centered(
                 0,
                 0.88,
                 lay.ix + lay.inner_w * 0.5,
-                lay.status_y,
+                st_ty,
                 [0.92, 0.38, 0.32, 1.0],
                 sc,
                 &state.error_msg,
                 false,
             );
         } else if !state.notice_msg.is_empty() {
+            let st_ty = self.login_text_vcenter_y(0, 0.88, status_cy);
             self.draw_login_text_centered(
                 0,
                 0.88,
                 lay.ix + lay.inner_w * 0.5,
-                lay.status_y,
+                st_ty,
                 [0.94, 0.78, 0.38, 1.0],
                 sc,
                 &state.notice_msg,
                 false,
             );
         } else {
+            let st_ty = self.login_text_vcenter_y(0, 0.82, status_cy);
             self.draw_login_text_centered(
                 0,
                 0.82,
                 lay.ix + lay.inner_w * 0.5,
-                lay.status_y + 2.0,
-                [0.52, 0.47, 0.41, 0.88],
+                st_ty,
+                [0.56, 0.51, 0.44, 0.90],
                 sc,
                 "Enter: Play   |   Tab: Next Field   |   F11: Fullscreen   |   F12: Menu",
                 false,
             );
         }
 
-        // Primary CTAs
+        // Primary CTAs (matched height & 3-sliced ornate end-caps)
         self.draw_login_crimson_btn(
             lay.btn_play,
             "Enter World",
-            1.12,
+            1.08,
             lay.btn_play.contains(hx, hy),
             false,
             sc,
@@ -708,10 +723,12 @@ impl WgpuRenderer {
 
         // Subtle bottom utility row: Create Character | Delete Character
         self.draw_hud_fill(lay.ix, lay.util_div_y, lay.inner_w, 1.0, [0.52, 0.44, 0.30, 0.25], sc);
-        let pipe_x = lay.ix + lay.inner_w * 0.5;
-        self.draw_hud_fill(pipe_x, lay.util_div_y + 10.0, 1.0, 14.0, [0.52, 0.44, 0.30, 0.35], sc);
-
         let cr = lay.btn_open_create;
+        let dl = lay.btn_open_delete;
+        let util_cy = cr.y + cr.h * 0.5;
+        let pipe_x = lay.ix + lay.inner_w * 0.5;
+        self.draw_hud_fill(pipe_x, util_cy - 6.0, 1.0, 12.0, [0.52, 0.44, 0.30, 0.38], sc);
+
         let cr_hov = cr.contains(hx, hy);
         if cr_hov {
             self.draw_hud_fill(cr.x, cr.y, cr.w, cr.h, [1.0, 0.90, 0.66, 0.06], sc);
@@ -724,18 +741,18 @@ impl WgpuRenderer {
                 sc,
             );
         }
+        let util_ty = self.login_text_vcenter_y(0, 0.90, util_cy);
         self.draw_login_text_centered(
             0,
             0.90,
             cr.x + cr.w * 0.5,
-            cr.y + 6.0,
-            if cr_hov { [0.96, 0.84, 0.56, 1.0] } else { [0.78, 0.70, 0.56, 0.92] },
+            util_ty,
+            if cr_hov { [0.96, 0.84, 0.56, 1.0] } else { [0.78, 0.70, 0.56, 0.94] },
             sc,
             "Create Character",
             false,
         );
 
-        let dl = lay.btn_open_delete;
         let dl_hov = dl.contains(hx, hy);
         if dl_hov {
             self.draw_hud_fill(dl.x, dl.y, dl.w, dl.h, [0.88, 0.26, 0.20, 0.07], sc);
@@ -752,8 +769,8 @@ impl WgpuRenderer {
             0,
             0.90,
             dl.x + dl.w * 0.5,
-            dl.y + 6.0,
-            if dl_hov { [0.94, 0.42, 0.34, 1.0] } else { [0.66, 0.52, 0.48, 0.86] },
+            util_ty,
+            if dl_hov { [0.94, 0.42, 0.34, 1.0] } else { [0.66, 0.52, 0.48, 0.88] },
             sc,
             "Delete Character",
             false,
@@ -787,21 +804,23 @@ impl WgpuRenderer {
         }
 
         // Header
+        let hdr_ty = self.login_text_vcenter_y(1, 1.44, c.y + 30.0);
         self.draw_login_text_centered(
             1,
             1.44,
             c.x + c.w * 0.5,
-            c.y + 20.0,
+            hdr_ty,
             [0.92, 0.84, 0.66, 1.0],
             sc,
             "CREATE CHARACTER",
             true,
         );
+        let sub_ty = self.login_text_vcenter_y(0, 0.86, c.y + 52.0);
         self.draw_login_text_centered(
             0,
             0.86,
             c.x + c.w * 0.5,
-            c.y + 47.0,
+            sub_ty,
             [0.64, 0.58, 0.49, 0.94],
             sc,
             "Forge a new hero to enter the realm of Astonia",
@@ -818,11 +837,12 @@ impl WgpuRenderer {
         );
 
         // Left Column: Class Portrait Cards
+        let cls_lbl_ty = self.login_text_vcenter_y(0, 0.88, lay.card_warrior.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             lay.ix,
-            c.y + 80.0,
+            cls_lbl_ty,
             [0.80, 0.72, 0.54, 1.0],
             sc,
             "Choose Class",
@@ -897,7 +917,7 @@ impl WgpuRenderer {
                 );
             }
 
-            // Bottom name scrim inside card
+            // Bottom name scrim inside card (optically centered)
             self.draw_hud_fill(
                 r.x + 2.0,
                 r.y + r.h - 26.0,
@@ -906,11 +926,12 @@ impl WgpuRenderer {
                 [0.04, 0.035, 0.03, 0.84],
                 sc,
             );
+            let card_lbl_ty = self.login_text_vcenter_y(1, 0.92, r.y + r.h - 14.0);
             self.draw_login_text_centered(
                 1,
-                0.90,
+                0.92,
                 r.x + r.w * 0.5,
-                r.y + r.h - 19.0,
+                card_lbl_ty,
                 if selected { [0.98, 0.90, 0.72, 1.0] } else { [0.76, 0.71, 0.64, 0.96] },
                 sc,
                 label,
@@ -990,7 +1011,8 @@ impl WgpuRenderer {
         );
 
         // Gender selector
-        self.draw_login_text(0, 0.90, lay.ix, c.y + 286.0, [0.80, 0.72, 0.54, 1.0], sc, "Gender");
+        let gen_lbl_ty = self.login_text_vcenter_y(0, 0.88, lay.btn_male.y - 9.0);
+        self.draw_login_text(0, 0.88, lay.ix, gen_lbl_ty, [0.80, 0.72, 0.54, 1.0], sc, "Gender");
         self.draw_login_iron_btn(
             lay.btn_male,
             "Male",
@@ -1028,22 +1050,24 @@ impl WgpuRenderer {
         // Right Column: Credentials
         let rx = lay.rx;
         let name_foc = !busy && state.create_focus == CreateField::Name;
+        let name_lbl_ty = self.login_text_vcenter_y(0, 0.88, lay.name_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             rx,
-            c.y + 80.0,
+            name_lbl_ty,
             if name_foc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             "Character Name",
         );
         let cnt = format!("{}/39", state.create_name.len());
         let cnt_w = self.measure_login_text(0, 0.76, &cnt);
+        let cnt_ty = self.login_text_vcenter_y(0, 0.76, lay.name_box.y - 9.0);
         self.draw_login_text(
             0,
             0.76,
             rx + lay.rw - cnt_w,
-            c.y + 82.0,
+            cnt_ty,
             [0.54, 0.49, 0.42, 0.90],
             sc,
             &cnt,
@@ -1070,11 +1094,12 @@ impl WgpuRenderer {
         );
 
         let pass_foc = !busy && state.create_focus == CreateField::Password;
+        let pass_lbl_ty = self.login_text_vcenter_y(0, 0.88, lay.pass_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             rx,
-            c.y + 156.0,
+            pass_lbl_ty,
             if pass_foc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             "Password",
@@ -1116,11 +1141,12 @@ impl WgpuRenderer {
         );
 
         let email_foc = !busy && state.create_focus == CreateField::Email;
+        let email_lbl_ty = self.login_text_vcenter_y(0, 0.88, lay.email_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             rx,
-            c.y + 232.0,
+            email_lbl_ty,
             if email_foc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             "Email (Optional)",
@@ -1165,11 +1191,12 @@ impl WgpuRenderer {
         );
         let realm_txt = format!("Realm: {}", state.server.trim());
         let realm_shown = self.trailing_fit_slice(0, 0.80, &realm_txt, rp.w - 14.0);
+        let realm_ty = self.login_text_vcenter_y(0, 0.80, rp.y + rp.h * 0.5);
         self.draw_login_text_centered(
             0,
             0.80,
             rp.x + rp.w * 0.5,
-            rp.y + 7.5,
+            realm_ty,
             [0.74, 0.68, 0.56, 0.96],
             sc,
             realm_shown,
@@ -1188,13 +1215,15 @@ impl WgpuRenderer {
         // Status Band
         self.draw_hud_fill(lay.ix, c.y + 380.0, lay.inner_w, 1.0, [0.52, 0.44, 0.30, 0.28], sc);
         let center_x = lay.ix + lay.inner_w * 0.5;
+        let st_cy = lay.status_y + 9.0;
         if busy {
             let alpha = 0.78 + 0.22 * (t * 4.0).sin();
+            let ty = self.login_text_vcenter_y(0, 0.88, st_cy);
             self.draw_login_text_centered(
                 0,
                 0.88,
                 center_x,
-                lay.status_y,
+                ty,
                 [0.94, 0.76, 0.36, alpha],
                 sc,
                 "Creating character...",
@@ -1207,23 +1236,25 @@ impl WgpuRenderer {
                 } else {
                     0.88
                 };
+            let ty = self.login_text_vcenter_y(0, err_scale, st_cy);
             self.draw_login_text_centered(
                 0,
                 err_scale,
                 center_x,
-                lay.status_y,
+                ty,
                 [0.92, 0.38, 0.32, 1.0],
                 sc,
                 &state.create_error,
                 false,
             );
         } else {
+            let ty = self.login_text_vcenter_y(0, 0.78, st_cy);
             self.draw_login_text_centered(
                 0,
                 0.78,
                 center_x,
-                lay.status_y + 1.5,
-                [0.52, 0.47, 0.41, 0.88],
+                ty,
+                [0.54, 0.49, 0.42, 0.90],
                 sc,
                 "Tab: Next   |   Arrows: Class/Gender   |   Enter: Create   |   Esc: Back",
                 false,
@@ -1318,31 +1349,34 @@ impl WgpuRenderer {
         }
 
         let center_x = c.x + c.w * 0.5;
+        let del_hdr_ty = self.login_text_vcenter_y(1, 1.30, c.y + 76.0);
         self.draw_login_text_centered(
             1,
             1.30,
             center_x,
-            c.y + 68.0,
+            del_hdr_ty,
             [0.94, 0.46, 0.36, 1.0],
             sc,
             "DELETE CHARACTER",
             true,
         );
+        let del_sub1_ty = self.login_text_vcenter_y(0, 0.84, c.y + 98.0);
         self.draw_login_text_centered(
             0,
             0.84,
             center_x,
-            c.y + 92.0,
+            del_sub1_ty,
             [0.82, 0.72, 0.66, 0.96],
             sc,
             "Permanent server deletion. This cannot be undone.",
             false,
         );
+        let del_sub2_ty = self.login_text_vcenter_y(0, 0.76, c.y + 112.0);
         self.draw_login_text_centered(
             0,
             0.76,
             center_x,
-            c.y + 106.0,
+            del_sub2_ty,
             [0.58, 0.52, 0.47, 0.90],
             sc,
             "To only forget locally, use the 'x' on a profile chip.",
@@ -1352,11 +1386,12 @@ impl WgpuRenderer {
 
         // Character Name
         let nfoc = !busy && state.delete_focus == DeleteField::Name;
+        let del_n_ty = self.login_text_vcenter_y(0, 0.88, lay.name_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             lay.ix,
-            c.y + 134.0,
+            del_n_ty,
             if nfoc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             "Character Name",
@@ -1375,11 +1410,12 @@ impl WgpuRenderer {
 
         // Account Password
         let pfoc = !busy && state.delete_focus == DeleteField::Password;
+        let del_p_ty = self.login_text_vcenter_y(0, 0.88, lay.pass_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             lay.ix,
-            c.y + 184.0,
+            del_p_ty,
             if pfoc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             "Account Password",
@@ -1420,11 +1456,12 @@ impl WgpuRenderer {
         } else {
             "Type character name to confirm".to_string()
         };
+        let del_c_ty = self.login_text_vcenter_y(0, 0.88, lay.confirm_box.y - 9.0);
         self.draw_login_text(
             0,
-            0.90,
+            0.88,
             lay.ix,
-            c.y + 236.0,
+            del_c_ty,
             if cfoc { [0.88, 0.75, 0.50, 1.0] } else { [0.68, 0.61, 0.51, 0.96] },
             sc,
             &conf_label,
@@ -1637,13 +1674,14 @@ impl WgpuRenderer {
 
         // Quiet subtle engine credit in bottom-right corner
         let credit = format!("{}  -  {}", self.backend_name, self.adapter_name);
-        let cw = self.measure_login_text(0, 0.80, &credit);
+        let cw = self.measure_login_text(0, 0.78, &credit);
+        let cr_ty = self.login_text_vcenter_y(0, 0.78, log_h - 12.0);
         self.draw_login_text(
             0,
-            0.80,
-            log_w - cw - 10.0,
-            log_h - 16.0,
-            [0.52, 0.47, 0.40, 0.75],
+            0.78,
+            log_w - cw - 12.0,
+            cr_ty,
+            [0.54, 0.49, 0.42, 0.78],
             sc,
             &credit,
         );

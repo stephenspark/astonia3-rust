@@ -48,6 +48,8 @@ pub struct TtfGlyphInfo {
 pub struct TtfAtlasData {
     pub raster_px: i32,
     pub logical_h: f32,
+    pub cap_top_logical: f32,
+    pub cap_h_logical: f32,
     pub glyphs: [TtfGlyphInfo; 128],
     pub pixels: Vec<u8>,
 }
@@ -123,10 +125,24 @@ pub fn rasterize_ttf_atlas_face(
     let mut glyphs = [TtfGlyphInfo::default(); 128];
 
     let Some(font_bytes) = find_system_font(face_name, bold) else {
-        return TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels };
+        return TtfAtlasData {
+            raster_px: pixel_h,
+            logical_h,
+            cap_top_logical: logical_h * 0.20,
+            cap_h_logical: logical_h * 0.68,
+            glyphs,
+            pixels,
+        };
     };
     let Ok(font) = fontdue::Font::from_bytes(font_bytes, fontdue::FontSettings::default()) else {
-        return TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels };
+        return TtfAtlasData {
+            raster_px: pixel_h,
+            logical_h,
+            cap_top_logical: logical_h * 0.20,
+            cap_h_logical: logical_h * 0.68,
+            glyphs,
+            pixels,
+        };
     };
 
     let px_size = pixel_h.max(8) as f32;
@@ -181,5 +197,23 @@ pub fn rasterize_ttf_atlas_face(
         }
     }
 
-    TtfAtlasData { raster_px: pixel_h, logical_h, glyphs, pixels }
+    let fscale = logical_h / pixel_h.max(1) as f32;
+    let mut cap_top_sum = 0.0f32;
+    let mut cap_h_sum = 0.0f32;
+    let mut cap_n = 0u32;
+    for &ch in b"HEMX0" {
+        let g = glyphs[ch as usize];
+        if g.valid && g.h > 0 {
+            cap_top_sum += g.off_y as f32 * fscale;
+            cap_h_sum += g.h as f32 * fscale;
+            cap_n += 1;
+        }
+    }
+    let (cap_top_logical, cap_h_logical) = if cap_n > 0 {
+        (cap_top_sum / cap_n as f32, cap_h_sum / cap_n as f32)
+    } else {
+        (logical_h * 0.20, logical_h * 0.68)
+    };
+
+    TtfAtlasData { raster_px: pixel_h, logical_h, cap_top_logical, cap_h_logical, glyphs, pixels }
 }

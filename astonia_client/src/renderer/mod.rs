@@ -245,12 +245,21 @@ struct TtfSlot {
     tex: Option<GpuTex>,
     raster_px: i32,
     logical_h: f32,
+    cap_top_logical: f32,
+    cap_h_logical: f32,
     glyphs: [TtfGlyphInfo; 128],
 }
 
 impl Default for TtfSlot {
     fn default() -> Self {
-        Self { tex: None, raster_px: 24, logical_h: 10.5, glyphs: [TtfGlyphInfo::default(); 128] }
+        Self {
+            tex: None,
+            raster_px: 24,
+            logical_h: 10.5,
+            cap_top_logical: 2.1,
+            cap_h_logical: 7.1,
+            glyphs: [TtfGlyphInfo::default(); 128],
+        }
     }
 }
 

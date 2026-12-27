@@ -410,6 +410,25 @@ impl WgpuRenderer {
         }
     }
 
+    /// Returns the exact logical Y coordinate for `draw_overlay_text*` so that the measured
+    /// ink vertical midpoint of capital letters/digits lands dead-center on `center_y`.
+    /// Accounts for the `-1.5` baseline shift in `draw_ui_ttf_run`.
+    #[inline]
+    pub(super) fn text_vcenter_y(&self, font_idx: usize, center_y: f32) -> f32 {
+        let slot = &self.ttf_fonts[font_idx.min(3)];
+        let mid_offset = slot.cap_top_logical + slot.cap_h_logical * 0.5 - 1.5;
+        (center_y - mid_offset).round()
+    }
+
+    /// Returns the exact logical Y coordinate for `draw_login_text*` so that the measured
+    /// ink vertical midpoint of capital letters/digits lands dead-center on `center_y`.
+    #[inline]
+    pub(super) fn login_text_vcenter_y(&self, font_idx: usize, scale: f32, center_y: f32) -> f32 {
+        let slot = &self.login_fonts[font_idx.min(1)];
+        let mid_offset = (slot.cap_top_logical + slot.cap_h_logical * 0.5) * scale;
+        (center_y - mid_offset).round()
+    }
+
     pub(super) unsafe fn draw_overlay_text(
         &mut self,
         font_idx: usize,
@@ -724,11 +743,11 @@ impl WgpuRenderer {
                 sc,
             );
         }
-        let text_h = if font_idx == 3 { 8.5 } else { 10.5 };
+        let ty = self.text_vcenter_y(font_idx, ly + lh * 0.5);
         self.draw_overlay_text_centered(
             font_idx,
             lx + lw * 0.5,
-            ly + (lh - text_h) * 0.5,
+            ty,
             if hovered { [1.0, 0.96, 0.92, 1.0] } else { [0.96, 0.88, 0.84, 0.98] },
             sc,
             label,
@@ -774,10 +793,11 @@ impl WgpuRenderer {
                 sc,
             );
         }
+        let xy = self.text_vcenter_y(3, by + bh * 0.5);
         self.draw_overlay_text_centered(
             3,
             bx + bw * 0.5,
-            by + (bh - 8.5) * 0.5,
+            xy,
             if hov { [1.0, 0.94, 0.88, 1.0] } else { [0.90, 0.82, 0.64, 0.98] },
             sc,
             "X",
@@ -1024,25 +1044,12 @@ impl WgpuRenderer {
 
         let txt_col =
             if active || hovered { [0.98, 0.94, 0.84, 1.0] } else { [0.82, 0.78, 0.72, 0.95] };
+        let ty = self.text_vcenter_y(0, ly + lh * 0.5);
         if let Some(pcol) = pip {
             self.draw_hud_fill(lx + 7.0, ly + lh * 0.5 - 2.0, 4.0, 4.0, pcol, sc);
-            self.draw_overlay_text_centered(
-                0,
-                lx + lw * 0.5 + 3.5,
-                ly + (lh - 10.0) * 0.5,
-                txt_col,
-                sc,
-                label,
-            );
+            self.draw_overlay_text_centered(0, lx + lw * 0.5 + 3.5, ty, txt_col, sc, label);
         } else {
-            self.draw_overlay_text_centered(
-                0,
-                lx + lw * 0.5,
-                ly + (lh - 10.0) * 0.5,
-                txt_col,
-                sc,
-                label,
-            );
+            self.draw_overlay_text_centered(0, lx + lw * 0.5, ty, txt_col, sc, label);
         }
     }
 
@@ -1109,11 +1116,11 @@ impl WgpuRenderer {
         }
 
         let label_font = if lh <= 14.5 { 3 } else { 0 };
-        let label_h = if label_font == 3 { 8.0 } else { 9.5 };
+        let ty = self.text_vcenter_y(label_font, ly + lh * 0.5);
         self.draw_overlay_text_centered(
             label_font,
             lx + lw * 0.5,
-            ly + (lh - label_h) * 0.5,
+            ty,
             [0.98, 0.94, 0.86, 1.0],
             sc,
             label,
@@ -1350,9 +1357,11 @@ impl WgpuRenderer {
             );
         }
 
-        // Crisp single-shadow text centered cleanly inside the glass sphere (draw_overlay_text_centered adds its own shadow)
-        self.draw_overlay_text_centered(0, cx, cy - 11.0, [0.98, 0.90, 0.72, 0.98], sc, title);
-        self.draw_overlay_text_centered(0, cx, cy + 1.0, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
+        // Crisp single-shadow text optically centered inside the glass sphere
+        let t_y = self.text_vcenter_y(0, cy - 6.0);
+        let v_y = self.text_vcenter_y(0, cy + 6.5);
+        self.draw_overlay_text_centered(0, cx, t_y, [0.98, 0.90, 0.72, 0.98], sc, title);
+        self.draw_overlay_text_centered(0, cx, v_y, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
     }
 
     pub(super) unsafe fn draw_hud_fill(

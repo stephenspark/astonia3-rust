@@ -403,8 +403,8 @@ pub fn display_gold() {
     let written = 63 - w.len();
     buf[written] = 0;
     dd_drawtext(
-        bx0 + 182,
-        by0 + 212,
+        bx0 + 180,
+        by0 + 213,
         cols.text,
         DD_SMALL | DD_FRAME,
         buf.as_ptr() as *const c_char,
