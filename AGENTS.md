@@ -44,6 +44,24 @@ cargo xtask server                     # Builds and starts pure-Rust server via 
 - On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
 - **Cross-platform CI:** Every pull request and push to `main` runs `cargo check --workspace --all-targets` on `windows-latest` and `macos-latest` (alongside the Linux `ci` and `docker` jobs); run `cargo xtask check` locally for the equivalent fast workspace check. Full cross-platform builds and tests remain available via `workflow_dispatch`.
 
+## Definition of Done
+
+Before pushing or opening a pull request, run all applicable checks **locally** (do not wait on CI to catch formatting, lint, test, or build failures):
+
+1. **Workspace verification (required on every PR):**
+   - `cargo xtask fmt --check` — Rust (`rustfmt` edition 2024) + TOML (`taplo fmt --check`)
+   - `cargo xtask lint` — `clippy --workspace --all-targets -- -D warnings` (0 warnings) + `taplo check`
+   - `cargo xtask deny` — `cargo-deny` (`advisories`, `bans`, `licenses`, `sources` all ok)
+   - `cargo test -p xtask` — all `xtask` unit tests pass
+   - `cargo xtask test-server` — all `astonia_proto` + `astonia_server` unit tests pass
+   - `cargo xtask test` — all `astonia_client` unit tests pass (including `validate_all_wgsl_pipelines_and_uniform_layouts`)
+   - *(Shortcut: `cargo xtask verify` runs `fmt --check`, `lint`, `deny`, `test-server`, and `test`; also run `cargo test -p xtask` when touching `xtask/`.)*
+2. **Binary link check:** Run `cargo build -p astonia_client` whenever touching `astonia_client/`, `astonia_proto/`, `Cargo.toml`, or `Cargo.lock`.
+3. **Docker check (when touching `Dockerfile` or server startup):** Verify the container builds and boots cleanly (`docker build` + startup smoke check matching `.github/workflows/ci.yml`) when Docker is available locally.
+4. **Headless visual QA (when touching UI, rendering, shaders, fog-of-war, camera, tooltips, or art):** Capture a headless screenshot (`MOAC_HIDDEN=1` + `MOAC_AUTOTEST`) against a local server and visually inspect it via `read_file`.
+5. **Regression tests:** Add or update sibling unit tests (`*_tests.rs`) for every bug fix, performance invariant, or new feature.
+6. **Clean working tree:** No leftover `autotest.log`, temporary PNGs, or `.db*`/`.dat` artifacts outside `scratch/`.
+
 ## QA & Verification Workflow
 
 - **Local Git hooks (`lefthook.yml`):** Run `cargo xtask install-hooks` once after installing `lefthook` (and `taplo` via `cargo install taplo-cli --locked`).
