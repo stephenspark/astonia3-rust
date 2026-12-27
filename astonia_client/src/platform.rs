@@ -254,10 +254,6 @@ pub fn set_game_cursor(cursor: GameCursor) {
     }
 }
 
-pub fn set_cursor_icon(icon: CursorIcon) {
-    set_game_cursor(GameCursor::System(icon));
-}
-
 pub fn set_cursor_visible(visible: bool) {
     if let Some(win) = window_arc() {
         win.set_cursor_visible(visible);

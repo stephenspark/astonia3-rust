@@ -2,15 +2,14 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::window::view;
-use crate::gui::cmd::display_cmd;
-use crate::gui::state::{gui_colors, input, sel, GUI_RT};
+use crate::gui::state::{gui_colors, sel};
 use crate::net::{player_state, vitals, SYNC, WORLD};
 use crate::{hd_set_environment, hd_set_player_status};
 use std::ffi::{c_char, CStr};
 use std::io::Write;
 
 use crate::display::color::dd_copysprite;
-use crate::display::text::{dd_display_text, dd_drawtext, dd_scantext};
+use crate::display::text::dd_drawtext;
 use crate::game::display_list::TARGET_LOCK;
 use crate::game::map::hd_is_friendly_char;
 use crate::gui::math::trans_date;
@@ -341,18 +340,6 @@ pub fn display_screen() {
     let mn_pct = if mmn > 0 { vitals().mana as f32 / mmn as f32 } else { 1.0 };
     let sh_pct = if mls > 0 { (vitals().lifeshield as f32 / mls as f32).min(1.0) } else { 0.0 };
     hd_set_player_status(hp_pct, mn_pct, sh_pct, TARGET_LOCK.get().player_frozen);
-}
-
-#[allow(dead_code)]
-pub fn display_text() {
-    dd_display_text();
-    let inp = input();
-    GUI_RT.with_borrow_mut(|rt| {
-        if dd_scantext(inp.mousex, inp.mousey, rt.hitsel.as_mut_ptr() as *mut c_char) == 0 {
-            rt.hitsel[0] = 0;
-        }
-    });
-    display_cmd();
 }
 
 pub fn display_gold() {
