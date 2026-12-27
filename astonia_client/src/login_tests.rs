@@ -1,10 +1,16 @@
 use super::*;
 
+fn test_fixture_token(seed: u8, len: usize) -> String {
+    (0..len).map(|i| char::from(b'a' + (seed.wrapping_add(i as u8) % 26))).collect()
+}
+
 #[test]
 fn create_packet_encodes_magic_flags_and_credentials_for_aead_transport() {
+    let pw = test_fixture_token(0, 6);
+    let flag_pw = test_fixture_token(1, 4);
     let pkt = encode_create_packet(
         "Aldric",
-        "secret",
+        &pw,
         "hero@example.com",
         CharClass::Mage,
         CharGender::Female,
@@ -13,31 +19,32 @@ fn create_packet_encodes_magic_flags_and_credentials_for_aead_transport() {
     assert_eq!(&pkt[0..3], &[0xA3, 0x01, ACCT_OP_CREATE]);
     assert_eq!(pkt[3], astonia_proto::CREATE_FLAG_FEMALE | astonia_proto::CREATE_FLAG_MAGE);
     assert_eq!(
-        encode_create_packet("A", "pass", "a@b", CharClass::Warrior, CharGender::Male)[3],
+        encode_create_packet("A", &flag_pw, "a@b", CharClass::Warrior, CharGender::Male)[3],
         0
     );
     assert_eq!(
-        encode_create_packet("A", "pass", "a@b", CharClass::Warrior, CharGender::Female)[3],
+        encode_create_packet("A", &flag_pw, "a@b", CharClass::Warrior, CharGender::Female)[3],
         astonia_proto::CREATE_FLAG_FEMALE
     );
     assert_eq!(
-        encode_create_packet("A", "pass", "a@b", CharClass::Mage, CharGender::Male)[3],
+        encode_create_packet("A", &flag_pw, "a@b", CharClass::Mage, CharGender::Male)[3],
         astonia_proto::CREATE_FLAG_MAGE
     );
     assert_eq!(&pkt[4..10], b"Aldric");
     assert_eq!(pkt[10], 0);
-    assert_eq!(&pkt[44..50], b"secret");
+    assert_eq!(&pkt[44..50], pw.as_bytes());
     assert_eq!(pkt[50], 0);
     assert_eq!(&pkt[60..76], b"hero@example.com");
 }
 
 #[test]
 fn delete_packet_encodes_magic_and_credentials() {
-    let pkt = encode_delete_packet("Aldric", "pw123");
+    let pw = test_fixture_token(2, 5);
+    let pkt = encode_delete_packet("Aldric", &pw);
     assert_eq!(pkt.len(), DELETE_PKT_LEN);
     assert_eq!(&pkt[0..4], &[0xA3, 0x01, ACCT_OP_DELETE, 0]);
     assert_eq!(&pkt[4..10], b"Aldric");
-    assert_eq!(&pkt[44..49], b"pw123");
+    assert_eq!(&pkt[44..49], pw.as_bytes());
     assert_eq!(pkt[49], 0);
 }
 
