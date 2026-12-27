@@ -10,10 +10,7 @@ use std::io::Write;
 use crate::display::cache::dd_copysprite_fx;
 use crate::game::overlays::CDdfx;
 use crate::sprite::{get_player_sprite, trans_charno};
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
+use astonia_proto::{MAPDX, MAPDY};
 
 const DD_OFFSET: i8 = 0;
 const DDFX_NLIGHT: i8 = 15;

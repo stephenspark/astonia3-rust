@@ -10,10 +10,7 @@ use std::ffi::{c_char, CStr};
 
 use crate::gui::math::{mtos, stom};
 use crate::skill::raise_cost;
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
+use astonia_proto::{IF_USE, MAPDX, MAPDY, V_ARMOR, V_COLD, V_DEMON, V_LIGHT, V_SPEED, V_WEAPON};
 
 const LINEHEIGHT: i32 = 10;
 const SKLWIDTH: i32 = 145;
@@ -21,16 +18,8 @@ const SKLWIDTH: i32 = 145;
 const STV_EMPTYLINE: i32 = -1;
 const STV_JUSTAVALUE: i32 = -2;
 
-const V_ARMOR: usize = 7;
-const V_WEAPON: usize = 8;
-const V_LIGHT: usize = 9;
-const V_SPEED: usize = 10;
-const V_DEMON: usize = 38;
-const V_COLD: usize = 41;
-const V_PROFBASE: usize = 43;
-const V_MAX: usize = 63;
-
-const IF_USE: u32 = 1 << 4;
+const V_PROFBASE: usize = astonia_proto::V_MAX;
+const V_MAX: usize = astonia_proto::V_MAX + astonia_proto::P_MAX;
 
 const MAX_BUT: usize = 86;
 const BUT_WEA_BEG: usize = 1;

@@ -55,3 +55,14 @@ fn is_char_ceffect_recognizes_burn_potion_freeze_and_poison_curse() {
     assert_eq!(is_char_ceffect(18), 1); // CEF_CURSE (Poison)
     assert_eq!(is_char_ceffect(2), 0); // CEF_BALL (projectile)
 }
+
+#[test]
+fn exp2level_delegates_to_proto_and_clamps_non_positive() {
+    assert_eq!(exp2level(-100), 1);
+    assert_eq!(exp2level(0), 1);
+    assert_eq!(exp2level(1), 1);
+    assert_eq!(exp2level(16), 2);
+    assert_eq!(exp2level(81), 3);
+    assert_eq!(exp2level(10_000), 10);
+    assert_eq!(exp2level(306_800), 23);
+}

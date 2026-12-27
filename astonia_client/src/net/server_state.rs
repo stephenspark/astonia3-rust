@@ -10,12 +10,10 @@ use crate::net::{
 use crate::questlog::{CQuest, CShrinePpd};
 use crate::skill::{P_MAX, V_MAX, V_PROFBASE};
 use crate::{hd_record_rpg_gain, hd_spawn_popup, hd_trigger_shake, render_cfg};
+use astonia_proto::{INVENTORYSIZE, MAXQUEST, V_PROFESSION};
 use std::ffi::CString;
 
-const V_PROFESSION: usize = 42;
-const INVENTORYSIZE: usize = 110;
 const CONTAINERSIZE: usize = 110;
-const MAXQUEST: usize = 100;
 
 #[inline]
 fn read_i16(buf: &[u8], off: usize) -> Option<i32> {

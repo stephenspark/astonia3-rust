@@ -16,10 +16,7 @@ use crate::display::text::{dd_char_len, dd_drawtext_char, dd_shaded_rect};
 use crate::gui::math::strcasestr;
 use crate::gui::popups::POPUP_STATE;
 use crate::net::protocol::cmd_text;
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
+use astonia_proto::{MAPDX, MAPDY};
 
 const MAXCMDLINE: usize = 199;
 const MAXHIST: usize = 20;

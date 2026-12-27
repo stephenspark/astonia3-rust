@@ -3,14 +3,12 @@
 
 use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
 use crate::net::WORLD;
+use astonia_proto::{MAXQUEST, QF_DONE, QF_OPEN};
 use std::sync::Mutex;
 
 const QLF_REPEATABLE: u32 = 1 << 0;
 const QLF_XREPEAT: u32 = 1 << 1;
 
-const MAXQUEST: usize = 100;
-const QF_OPEN: u8 = 1;
-const QF_DONE: u8 = 2;
 const MAXSHRINE: usize = 256;
 
 #[repr(C)]

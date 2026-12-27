@@ -15,18 +15,7 @@ use crate::game::display_list::TARGET_LOCK;
 use crate::game::map::hd_is_friendly_char;
 use crate::gui::math::trans_date;
 use crate::net::protocol::{cmd_kill, cmd_move, cmd_take, cmd_text, cmd_use};
-
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
-
-const V_HP: usize = 0;
-const V_MANA: usize = 2;
-
-const CMF_VISIBLE: u32 = 16;
-const CMF_TAKE: u32 = 32;
-const CMF_USE: u32 = 64;
-const CMF_UNDERWATER: u32 = 256;
+use astonia_proto::{CMF_TAKE, CMF_UNDERWATER, CMF_USE, CMF_VISIBLE, MAPDX, MAPDY, V_HP, V_MANA};
 
 const BUT_GLD: usize = 67;
 
