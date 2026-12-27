@@ -423,7 +423,7 @@ impl WgpuRenderer {
         let t = self.start_time.elapsed().as_secs_f32();
         let mut tip: Option<(String, f32, f32)> = None;
 
-        // 1. Dismissed Pill + Optional Summon Picker
+        // 1. Dismissed Pill + Optional Summon Picker (matching Top Strip carved-stone finish!)
         if !data.is_active() {
             let hov = Self::point_in_rect(hx, hy, r.frame);
             let bdr = if hov || pop_kind == CompanionPopover::SummonPicker {
@@ -431,26 +431,53 @@ impl WgpuRenderer {
             } else {
                 [0.54, 0.45, 0.31, 0.74]
             };
-            self.draw_ornate_frame(
-                [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
-                [0.032, 0.029, 0.032, 0.88],
-                bdr,
+            if self.ui_top_strip.is_some() {
+                let tint = if hov || pop_kind == CompanionPopover::SummonPicker {
+                    [1.12, 1.04, 0.92, 0.99]
+                } else {
+                    [0.96, 0.94, 0.92, 0.97]
+                };
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    r.frame[0] - 8.0,
+                    r.frame[1] - 3.0,
+                    r.frame[2] + 16.0,
+                    r.frame[3] + 6.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    tint,
+                    sc,
+                );
+            } else {
+                self.draw_ornate_frame(
+                    [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
+                    [0.032, 0.029, 0.032, 0.88],
+                    bdr,
+                    sc,
+                );
+            }
+            // Painted Companion Crest seated cleanly in a wrought-iron `ui_slot_well.png` socket
+            let crest_tex = self.hud_icons[HUD_ICON_COMPANION]
+                .as_ref()
+                .map(|_| TexKey::HudIcon(HUD_ICON_COMPANION));
+            self.draw_icon_socket(
+                [r.frame[0] + 4.0, r.frame[1] + 3.0, 20.0, 20.0],
+                crest_tex,
+                1.0,
+                if hov { [1.24, 1.18, 1.06, 1.0] } else { [1.14, 1.10, 1.00, 1.0] },
+                None,
                 sc,
             );
-            self.draw_ui_box(
-                [r.frame[0] + 6.0, r.frame[1] + 6.0, 14.0, 14.0],
-                [0.08, 0.068, 0.058, 0.96],
-                [0.74, 0.58, 0.32, 0.88],
-                sc,
-            );
-            let c_plus = [0.95, 0.82, 0.48, 1.0];
-            let pcx = r.frame[0] + 13.0;
-            let pcy = r.frame[1] + 13.0;
-            self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, c_plus, sc);
-            self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, c_plus, sc);
+            if crest_tex.is_none() {
+                let c_plus = [0.95, 0.82, 0.48, 1.0];
+                let pcx = r.frame[0] + 14.0;
+                let pcy = r.frame[1] + 13.0;
+                self.draw_hud_fill(pcx - 3.5, pcy - 0.75, 7.0, 1.5, c_plus, sc);
+                self.draw_hud_fill(pcx - 0.75, pcy - 3.5, 1.5, 7.0, c_plus, sc);
+            }
             self.draw_overlay_text(
                 1,
-                r.frame[0] + 26.0,
+                r.frame[0] + 28.0,
                 r.frame[1] + 7.5,
                 if hov { [1.0, 0.94, 0.76, 1.0] } else { [0.92, 0.85, 0.70, 0.98] },
                 sc,
@@ -571,15 +598,29 @@ impl WgpuRenderer {
                 }
             }
         } else if collapsed {
-            // 2. Collapsed Active/Rallying Pill
+            // 2. Collapsed Active/Rallying Pill (matching Top Strip carved-stone rail!)
             let rallying = data.state == COMP_STATE_RALLYING;
             let hov = Self::point_in_rect(hx, hy, r.frame);
-            self.draw_ornate_frame(
-                [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
-                [0.032, 0.029, 0.032, 0.88],
-                if hov { [0.82, 0.68, 0.36, 0.90] } else { [0.54, 0.45, 0.31, 0.74] },
-                sc,
-            );
+            if self.ui_top_strip.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    r.frame[0] - 8.0,
+                    r.frame[1] - 3.0,
+                    r.frame[2] + 16.0,
+                    r.frame[3] + 6.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    if hov { [1.10, 1.04, 0.92, 0.99] } else { [0.96, 0.94, 0.92, 0.97] },
+                    sc,
+                );
+            } else {
+                self.draw_ornate_frame(
+                    [r.frame[0], r.frame[1], r.frame[2], r.frame[3]],
+                    [0.032, 0.029, 0.032, 0.88],
+                    if hov { [0.82, 0.68, 0.36, 0.90] } else { [0.54, 0.45, 0.31, 0.74] },
+                    sc,
+                );
+            }
             self.draw_companion_portrait(
                 r.portrait,
                 data.kind,
@@ -625,15 +666,12 @@ impl WgpuRenderer {
             );
 
             let ehov = Self::point_in_rect(hx, hy, r.collapse_toggle);
-            self.draw_ui_box(
-                [
-                    r.collapse_toggle[0],
-                    r.collapse_toggle[1],
-                    r.collapse_toggle[2],
-                    r.collapse_toggle[3],
-                ],
-                if ehov { [0.18, 0.15, 0.12, 0.96] } else { [0.07, 0.062, 0.060, 0.90] },
-                if ehov { [0.84, 0.68, 0.36, 0.92] } else { [0.44, 0.37, 0.28, 0.72] },
+            self.draw_icon_socket(
+                r.collapse_toggle,
+                None,
+                0.0,
+                [1.0, 1.0, 1.0, 1.0],
+                if ehov { Some([0.90, 0.74, 0.38, 0.94]) } else { None },
                 sc,
             );
             let pcx = r.collapse_toggle[0] + 8.0;
@@ -747,17 +785,15 @@ impl WgpuRenderer {
             );
 
             let sw_hov = Self::point_in_rect(hx, hy, r.swap_toggle);
-            self.draw_ui_box(
-                [r.swap_toggle[0], r.swap_toggle[1], r.swap_toggle[2], r.swap_toggle[3]],
+            self.draw_icon_socket(
+                r.swap_toggle,
+                None,
+                0.0,
+                [1.0, 1.0, 1.0, 1.0],
                 if sw_hov || pop_kind == CompanionPopover::SwapMenu {
-                    [0.18, 0.14, 0.10, 0.96]
+                    Some([0.90, 0.74, 0.38, 0.96])
                 } else {
-                    [0.07, 0.062, 0.060, 0.90]
-                },
-                if sw_hov || pop_kind == CompanionPopover::SwapMenu {
-                    [0.88, 0.72, 0.36, 0.94]
-                } else {
-                    [0.44, 0.37, 0.28, 0.72]
+                    None
                 },
                 sc,
             );
@@ -781,15 +817,12 @@ impl WgpuRenderer {
             }
 
             let col_hov = Self::point_in_rect(hx, hy, r.collapse_toggle);
-            self.draw_ui_box(
-                [
-                    r.collapse_toggle[0],
-                    r.collapse_toggle[1],
-                    r.collapse_toggle[2],
-                    r.collapse_toggle[3],
-                ],
-                if col_hov { [0.18, 0.14, 0.10, 0.96] } else { [0.07, 0.062, 0.060, 0.90] },
-                if col_hov { [0.88, 0.72, 0.36, 0.94] } else { [0.44, 0.37, 0.28, 0.72] },
+            self.draw_icon_socket(
+                r.collapse_toggle,
+                None,
+                0.0,
+                [1.0, 1.0, 1.0, 1.0],
+                if col_hov { Some([0.90, 0.74, 0.38, 0.96]) } else { None },
                 sc,
             );
             let mcx = r.collapse_toggle[0] + 8.0;
@@ -982,38 +1015,7 @@ impl WgpuRenderer {
 
                 let db = r.dismiss_btn;
                 let dbh = Self::point_in_rect(hx, hy, db);
-                if dbh && self.ui_button_crimson.is_some() {
-                    self.push_quad_px(
-                        TexKey::UiButtonCrimson,
-                        BlendKind::Alpha,
-                        sc,
-                        self.map_raw_lx(db[0]),
-                        self.map_raw_ly(db[1] - 2.0),
-                        self.map_raw_lx(db[0] + db[2]),
-                        self.map_raw_ly(db[1] + db[3] + 2.0),
-                        0.0,
-                        0.0,
-                        1.0,
-                        1.0,
-                        [1.12, 1.0, 1.0, 1.0],
-                        [0.0, 0.0, 0.0, 0.0],
-                    );
-                } else {
-                    self.draw_ui_box(
-                        [db[0], db[1], db[2], db[3]],
-                        if dbh { [0.46, 0.11, 0.12, 0.96] } else { [0.085, 0.035, 0.038, 0.92] },
-                        if dbh { [0.92, 0.36, 0.34, 0.95] } else { [0.62, 0.24, 0.24, 0.72] },
-                        sc,
-                    );
-                }
-                self.draw_overlay_text_centered(
-                    0,
-                    db[0] + db[2] * 0.5,
-                    db[1] + 7.5,
-                    if dbh { [1.0, 0.94, 0.92, 1.0] } else { [0.88, 0.76, 0.74, 0.96] },
-                    sc,
-                    "Dismiss Companion",
-                );
+                self.draw_crimson_button(db[0], db[1], db[2], db[3], 0, "Dismiss Companion", sc);
                 if dbh {
                     tip = Some((
                         "Dismiss your companion (no penalty)".to_string(),

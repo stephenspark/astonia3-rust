@@ -406,21 +406,7 @@ impl WgpuRenderer {
             &title,
         );
 
-        let close_hov = Self::point_in_rect(self.hover_mx, self.hover_my, lay.close_btn);
-        self.draw_ui_box(
-            lay.close_btn,
-            if close_hov { [0.36, 0.14, 0.14, 0.96] } else { [0.12, 0.08, 0.08, 0.88] },
-            [0.76, 0.52, 0.34, 0.88],
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            3,
-            lay.close_btn[0] + 9.0,
-            lay.close_btn[1] + 4.5,
-            [0.98, 0.90, 0.80, 1.0],
-            sc,
-            "X",
-        );
+        self.draw_close_button(lay.close_btn, sc);
 
         let ix = px + 22.0;
         let iw = pw - 44.0;
@@ -527,22 +513,34 @@ impl WgpuRenderer {
                     &format!("{}/10  (+{} Stats)", c.jewels, c.jewels),
                 );
 
-                // Jewel progress bar
+                // Jewel progress bar (unified 3-sliced `ui_bar_frame.png`)
                 let bar_y = py + 100.0;
-                self.draw_ui_box(
-                    [ix, bar_y, iw, 8.0],
-                    [0.024, 0.026, 0.032, 0.92],
-                    [0.40, 0.54, 0.72, 0.72],
-                    sc,
-                );
+                self.draw_hud_fill(ix, bar_y, iw, 9.0, [0.024, 0.026, 0.032, 0.94], sc);
                 let frac = (c.jewels as f32 / 10.0).clamp(0.0, 1.0);
                 if frac > 0.01 {
                     self.draw_hud_fill(
-                        ix + 1.0,
-                        bar_y + 1.0,
-                        (iw - 2.0) * frac,
+                        ix + 1.5,
+                        bar_y + 1.5,
+                        (iw - 3.0) * frac,
                         6.0,
                         [0.34, 0.72, 0.96, 0.96],
+                        sc,
+                    );
+                }
+                if self.ui_bar_frame.is_some() {
+                    self.draw_bar_frame_three_slice(
+                        ix - 3.0,
+                        bar_y - 1.5,
+                        iw + 6.0,
+                        12.0,
+                        [0.90, 0.98, 1.12, 0.98],
+                        sc,
+                    );
+                } else {
+                    self.draw_ui_box(
+                        [ix, bar_y, iw, 9.0],
+                        [0.0, 0.0, 0.0, 0.0],
+                        [0.40, 0.54, 0.72, 0.72],
                         sc,
                     );
                 }

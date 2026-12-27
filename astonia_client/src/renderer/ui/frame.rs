@@ -544,6 +544,12 @@ impl WgpuRenderer {
                 TexKey::SpellIcon(i) => {
                     self.spell_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
                 }
+                TexKey::BuffIcon(i) => {
+                    self.buff_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
+                }
+                TexKey::HudIcon(i) => {
+                    self.hud_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
+                }
                 TexKey::CharSheet(i) => self.char_sheet_tex.get(i).map(|t| &t.bg_linear),
                 TexKey::Mesh3D(_) => None,
                 TexKey::FkeyIcon(i) => self.fkey_tex[i.min(3)].1.as_ref().map(|t| &t.bg_linear),

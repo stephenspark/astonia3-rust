@@ -196,9 +196,21 @@ enum TexKey {
     UiPortraitFrame,
     UiTeleportMap,
     SpellIcon(usize),
+    BuffIcon(usize),
+    HudIcon(usize),
     FkeyIcon(usize),
     Minimap,
 }
+
+pub(crate) const BUFF_ICON_POTION: usize = 0;
+pub(crate) const BUFF_ICON_RAGE: usize = 1;
+pub(crate) const BUFF_ICON_BURN: usize = 2;
+pub(crate) const BUFF_ICON_POISON: usize = 3;
+
+pub(crate) const HUD_ICON_QUEST_SEAL: usize = 0;
+pub(crate) const HUD_ICON_COMPANION: usize = 1;
+pub(crate) const HUD_ICON_GOLD_COIN: usize = 2;
+pub(crate) const HUD_ICON_COMPASS: usize = 3;
 
 struct DrawBatch {
     tex_key: TexKey,
@@ -622,6 +634,8 @@ pub struct WgpuRenderer {
     ui_portrait_frame: Option<GpuTex>,
     ui_teleport_map: Option<GpuTex>,
     spell_icons: [Option<GpuTex>; 9],
+    buff_icons: [Option<GpuTex>; 4],
+    hud_icons: [Option<GpuTex>; 4],
     fkey_tex: [(i32, Option<GpuTex>); 4],
     ttf_fonts_ready: bool,
     login_assets_ready: bool,

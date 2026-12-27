@@ -67,65 +67,45 @@ impl WgpuRenderer {
                 );
                 if title == "Equipment & Bag" {
                     let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
-                    let shov = Self::point_in_rect(self.hover_mx, self.hover_my, sr);
-                    self.draw_ui_box(
-                        sr,
-                        if shov { [0.26, 0.20, 0.12, 0.96] } else { [0.12, 0.10, 0.08, 0.90] },
-                        if shov { [0.94, 0.78, 0.42, 0.96] } else { [0.58, 0.48, 0.30, 0.78] },
-                        sc,
-                    );
-                    self.draw_overlay_text_centered(
-                        3,
-                        sr[0] + sr[2] * 0.5,
-                        sr[1] + 3.5,
-                        if shov { [1.0, 0.94, 0.70, 1.0] } else { [0.88, 0.80, 0.60, 0.96] },
-                        sc,
+                    self.draw_ornate_button(
+                        sr[0],
+                        sr[1],
+                        sr[2],
+                        sr[3],
+                        false,
+                        [0.64, 0.52, 0.32, 0.84],
+                        None,
                         "Sort",
+                        sc,
                     );
                     self.bag_sort_rect = Some(sr);
 
                     let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
-                    let lhov = Self::point_in_rect(self.hover_mx, self.hover_my, lr);
                     let on = self.auto_loot_enabled;
-                    self.draw_ui_box(
-                        lr,
-                        if on || lhov {
-                            [0.26, 0.20, 0.10, 0.96]
-                        } else {
-                            [0.12, 0.10, 0.08, 0.90]
-                        },
-                        if on || lhov {
-                            [0.94, 0.78, 0.38, 0.96]
-                        } else {
-                            [0.54, 0.46, 0.30, 0.76]
-                        },
-                        sc,
-                    );
-                    self.draw_overlay_text_centered(
-                        3,
-                        lr[0] + lr[2] * 0.5,
-                        lr[1] + 3.5,
-                        if on { [1.0, 0.92, 0.56, 1.0] } else { [0.84, 0.78, 0.62, 0.94] },
-                        sc,
+                    self.draw_ornate_button(
+                        lr[0],
+                        lr[1],
+                        lr[2],
+                        lr[3],
+                        on,
+                        [0.78, 0.62, 0.32, 0.88],
+                        None,
                         if on { "Loot*" } else { "Loot" },
+                        sc,
                     );
                     self.bag_loot_rect = Some(lr);
                 } else if title.ends_with("'s Shop") {
                     let jr = [ix + iw - 54.0, iy + 2.0, 50.0, 16.0];
-                    let jhov = Self::point_in_rect(self.hover_mx, self.hover_my, jr);
-                    self.draw_ui_box(
-                        jr,
-                        if jhov { [0.28, 0.20, 0.10, 0.96] } else { [0.14, 0.11, 0.08, 0.90] },
-                        if jhov { [0.96, 0.78, 0.38, 0.96] } else { [0.64, 0.52, 0.30, 0.80] },
-                        sc,
-                    );
-                    self.draw_overlay_text_centered(
-                        3,
-                        jr[0] + jr[2] * 0.5,
-                        jr[1] + 3.5,
-                        if jhov { [1.0, 0.94, 0.68, 1.0] } else { [0.90, 0.82, 0.60, 0.96] },
-                        sc,
+                    self.draw_ornate_button(
+                        jr[0],
+                        jr[1],
+                        jr[2],
+                        jr[3],
+                        true,
+                        [0.86, 0.68, 0.34, 0.90],
+                        None,
                         "Sell Junk",
+                        sc,
                     );
                     self.shop_sell_junk_rect = Some(jr);
                 }

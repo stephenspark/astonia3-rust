@@ -99,6 +99,48 @@ impl WgpuRenderer {
             }
         }
 
+        let buff_pngs: [&[u8]; 4] = [
+            include_bytes!("../../../../assets/ui/buff_potion.png"),
+            include_bytes!("../../../../assets/ui/buff_rage.png"),
+            include_bytes!("../../../../assets/ui/buff_burn.png"),
+            include_bytes!("../../../../assets/ui/buff_poison.png"),
+        ];
+        for (i, bytes) in buff_pngs.into_iter().enumerate() {
+            if let Some((w, h, rgba)) = Self::decode_embedded_png(bytes) {
+                self.buff_icons[i] = Some(Self::upload_rgba_tex(
+                    &self.device,
+                    &self.queue,
+                    &self.tex_bgl,
+                    &self.sampler_linear,
+                    &self.sampler_nearest,
+                    w,
+                    h,
+                    &rgba,
+                ));
+            }
+        }
+
+        let hud_pngs: [&[u8]; 4] = [
+            include_bytes!("../../../../assets/ui/icon_quest_seal.png"),
+            include_bytes!("../../../../assets/ui/icon_companion_crest.png"),
+            include_bytes!("../../../../assets/ui/icon_gold_coin.png"),
+            include_bytes!("../../../../assets/ui/icon_compass.png"),
+        ];
+        for (i, bytes) in hud_pngs.into_iter().enumerate() {
+            if let Some((w, h, rgba)) = Self::decode_embedded_png(bytes) {
+                self.hud_icons[i] = Some(Self::upload_rgba_tex(
+                    &self.device,
+                    &self.queue,
+                    &self.tex_bgl,
+                    &self.sampler_linear,
+                    &self.sampler_nearest,
+                    w,
+                    h,
+                    &rgba,
+                ));
+            }
+        }
+
         self.login_assets_ready = true;
     }
 

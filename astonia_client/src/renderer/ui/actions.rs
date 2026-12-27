@@ -564,23 +564,8 @@ impl WgpuRenderer {
             [0, 0],
         );
 
-        // Close [X] button
-        let [bx, by, bw, bh] = lay.close_btn;
-        let chov = Self::point_in_rect(self.hover_mx, self.hover_my, lay.close_btn);
-        self.draw_ui_box(
-            [bx, by, bw, bh],
-            if chov { [0.34, 0.14, 0.12, 0.94] } else { [0.09, 0.08, 0.075, 0.85] },
-            if chov { [0.88, 0.56, 0.42, 0.96] } else { [0.44, 0.36, 0.24, 0.72] },
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            3,
-            bx + bw * 0.5,
-            by + 4.0,
-            if chov { [1.0, 0.92, 0.84, 1.0] } else { [0.86, 0.78, 0.62, 0.96] },
-            sc,
-            "X",
-        );
+        // Unified forged Close [X] button
+        self.draw_close_button(lay.close_btn, sc);
 
         // Tab Pills (3 for players, 4 with crimson-gold Admin tab for admins)
         for (i, (r, lbl)) in lay.tabs.iter().enumerate() {

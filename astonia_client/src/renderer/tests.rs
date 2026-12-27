@@ -861,3 +861,38 @@ fn walking_unit_plate_cancels_camera_subpixel_wobble() {
     }
     crate::with_render_cfg(|c| c.subtick_alpha = 0.0);
 }
+
+#[test]
+fn embedded_hud_emblems_and_buff_icons_decode_as_128x128_rgba() {
+    let assets: &[(&str, &[u8], bool)] = &[
+        ("buff_potion", include_bytes!("../../../assets/ui/buff_potion.png"), false),
+        ("buff_rage", include_bytes!("../../../assets/ui/buff_rage.png"), false),
+        ("buff_burn", include_bytes!("../../../assets/ui/buff_burn.png"), false),
+        ("buff_poison", include_bytes!("../../../assets/ui/buff_poison.png"), false),
+        ("icon_quest_seal", include_bytes!("../../../assets/ui/icon_quest_seal.png"), true),
+        (
+            "icon_companion_crest",
+            include_bytes!("../../../assets/ui/icon_companion_crest.png"),
+            true,
+        ),
+        ("icon_gold_coin", include_bytes!("../../../assets/ui/icon_gold_coin.png"), true),
+        ("icon_compass", include_bytes!("../../../assets/ui/icon_compass.png"), true),
+    ];
+    for (name, bytes, expect_transparent_bg) in assets {
+        let (w, h, rgba) = WgpuRenderer::decode_embedded_png(bytes)
+            .unwrap_or_else(|| panic!("failed to decode {name}.png"));
+        assert_eq!((w, h), (128, 128), "{name}.png should be 128x128");
+        let opaque_px = rgba.as_chunks::<4>().0.iter().filter(|p| p[3] > 200).count();
+        assert!(
+            opaque_px > 2_000,
+            "{name}.png should have visible artwork ({opaque_px} opaque px)"
+        );
+        if *expect_transparent_bg {
+            let corner_alpha = rgba[3];
+            assert!(
+                corner_alpha < 16,
+                "{name}.png emblem should have transparent corners (got alpha={corner_alpha})"
+            );
+        }
+    }
+}

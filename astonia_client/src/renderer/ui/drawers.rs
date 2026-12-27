@@ -36,13 +36,8 @@ impl WgpuRenderer {
     fn drawer_close_btn(&mut self, lx: f32, ly: f32, pw: f32, sc: [u32; 4]) {
         let bx = lx + pw - 34.0;
         let by = ly + 15.0;
-        let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [bx, by, 18.0, 17.0]);
-        let bg = if hov { [0.34, 0.14, 0.12, 0.94] } else { [0.09, 0.08, 0.075, 0.85] };
-        let bdr = if hov { [0.88, 0.56, 0.42, 0.96] } else { [0.44, 0.36, 0.24, 0.72] };
-        let fg = if hov { [1.0, 0.92, 0.84, 1.0] } else { [0.86, 0.78, 0.62, 0.96] };
-        self.draw_ui_box([bx, by, 18.0, 17.0], bg, bdr, sc);
         unsafe {
-            self.draw_overlay_text_centered(3, bx + 9.0, by + 4.0, fg, sc, "X");
+            self.draw_close_button([bx, by, 18.0, 17.0], sc);
         }
     }
 
@@ -97,10 +92,138 @@ impl WgpuRenderer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_ui_rect_plate(
+        &mut self,
+        x0: i32,
+        y0: i32,
+        x1: i32,
+        y1: i32,
+        highlighted: bool,
+        x_offset: i32,
+        y_offset: i32,
+    ) {
+        self.ensure_login_assets();
+        let sc = self.full_viewport_scissor();
+        let lx = (x0 + x_offset) as f32;
+        let ly = (y0 + y_offset) as f32;
+        let lw = (x1 - x0).max(4) as f32;
+        let lh = (y1 - y0).max(4) as f32;
+        if self.ui_slot_well.is_some() {
+            let tint = if highlighted { [1.18, 1.08, 0.90, 1.0] } else { [0.92, 0.90, 0.88, 0.98] };
+            self.push_quad_px(
+                TexKey::UiSlotWell,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(lx),
+                self.map_raw_ly(ly),
+                self.map_raw_lx(lx + lw),
+                self.map_raw_ly(ly + lh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            if highlighted {
+                let g = [0.94, 0.78, 0.38, 0.92];
+                unsafe {
+                    self.draw_hud_fill(lx, ly, lw, 1.0, g, sc);
+                    self.draw_hud_fill(lx, ly + lh - 1.0, lw, 1.0, g, sc);
+                }
+            }
+        } else {
+            self.draw_ui_box(
+                [lx, ly, lw, lh],
+                [0.055, 0.050, 0.048, 0.94],
+                if highlighted { [0.88, 0.70, 0.34, 0.95] } else { [0.36, 0.29, 0.19, 0.82] },
+                sc,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_ui_hud_icon(
+        &mut self,
+        icon_idx: usize,
+        cx: i32,
+        cy: i32,
+        size: i32,
+        bright: bool,
+        x_offset: i32,
+        y_offset: i32,
+    ) {
+        self.ensure_login_assets();
+        if icon_idx >= self.hud_icons.len() || self.hud_icons[icon_idx].is_none() {
+            return;
+        }
+        let sc = self.full_viewport_scissor();
+        let hs = size as f32 * 0.5;
+        let lx = (cx + x_offset) as f32 - hs;
+        let ly = (cy + y_offset) as f32 - hs;
+        let lw = size as f32;
+        let tint = if bright { [1.20, 1.14, 1.0, 1.0] } else { [1.02, 0.98, 0.92, 1.0] };
+        self.push_quad_px(
+            TexKey::HudIcon(icon_idx),
+            BlendKind::Alpha,
+            sc,
+            self.map_raw_lx(lx),
+            self.map_raw_ly(ly),
+            self.map_raw_lx(lx + lw),
+            self.map_raw_ly(ly + lw),
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            tint,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_ui_forged_button(
+        &mut self,
+        x0: i32,
+        y0: i32,
+        x1: i32,
+        y1: i32,
+        label: &str,
+        danger: bool,
+        hovered: bool,
+        x_offset: i32,
+        y_offset: i32,
+    ) {
+        self.ensure_login_assets();
+        let sc = self.full_viewport_scissor();
+        let lx = (x0 + x_offset) as f32;
+        let ly = (y0 + y_offset) as f32;
+        let lw = (x1 - x0).max(8) as f32;
+        let lh = (y1 - y0).max(8) as f32;
+        unsafe {
+            self.ensure_fonts();
+            if danger {
+                self.draw_crimson_button(lx, ly, lw, lh, 1, label, sc);
+            } else {
+                self.draw_ornate_button(
+                    lx,
+                    ly,
+                    lw,
+                    lh,
+                    hovered,
+                    [0.72, 0.56, 0.34, 0.88],
+                    None,
+                    label,
+                    sc,
+                );
+            }
+        }
+    }
+
     fn drawer_nav_btn(&mut self, x: f32, y: f32, w: f32, h: f32, label: &str, sc: [u32; 4]) {
         let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [x, y, w, h]);
         if self.ui_button_iron.is_some() {
-            let tint = if hov { [1.18, 1.12, 0.98, 1.0] } else { [0.92, 0.90, 0.86, 0.98] };
+            let tint = if hov { [1.24, 1.16, 1.02, 1.0] } else { [1.04, 1.00, 0.95, 1.0] };
             self.draw_horiz_three_slice(
                 TexKey::UiButtonIron,
                 x,
@@ -465,13 +588,36 @@ impl WgpuRenderer {
                         if card_hov { [0.86, 0.70, 0.38, 0.88] } else { [0.48, 0.39, 0.25, 0.76] },
                         sc,
                     );
-                    // Left engraved status ribbon + wax-seal gem
+                    // Left engraved status ribbon + painted wax-seal quest emblem
                     self.draw_hud_fill(inner_x + 2.0, cy + 3.0, 2.5, card_h - 6.0, seal_rim, sc);
-                    self.draw_hud_fill(inner_x + 9.0, cy + 9.5, 6.0, 6.0, seal_rim, sc);
-                    self.draw_hud_fill(inner_x + 10.5, cy + 11.0, 3.0, 3.0, seal_core, sc);
+                    if self.hud_icons[HUD_ICON_QUEST_SEAL].is_some() {
+                        let st = if card.is_done {
+                            [1.06, 0.96, 0.76, 0.96]
+                        } else {
+                            [0.82, 1.12, 0.86, 1.0]
+                        };
+                        self.push_quad_px(
+                            TexKey::HudIcon(HUD_ICON_QUEST_SEAL),
+                            BlendKind::Alpha,
+                            sc,
+                            self.map_raw_lx(inner_x + 7.0),
+                            self.map_raw_ly(cy + 6.0),
+                            self.map_raw_lx(inner_x + 20.0),
+                            self.map_raw_ly(cy + 19.0),
+                            0.0,
+                            0.0,
+                            1.0,
+                            1.0,
+                            st,
+                            [0.0, 0.0, 0.0, 0.0],
+                        );
+                    } else {
+                        self.draw_hud_fill(inner_x + 9.0, cy + 9.5, 6.0, 6.0, seal_rim, sc);
+                        self.draw_hud_fill(inner_x + 10.5, cy + 11.0, 3.0, 3.0, seal_core, sc);
+                    }
                     self.draw_overlay_text(
                         1,
-                        inner_x + 20.0,
+                        inner_x + 22.0,
                         cy + 6.5,
                         if card_hov { [1.0, 0.95, 0.78, 1.0] } else { [0.96, 0.91, 0.80, 1.0] },
                         sc,
@@ -874,42 +1020,45 @@ impl WgpuRenderer {
         let (lx, ly, lw, lh) = (x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32);
 
         self.draw_hud_fill(lx + 2.0, ly + 3.0, lw, lh, [0.0, 0.0, 0.0, 0.45], sc);
-        self.draw_ui_box(
+        self.draw_ornate_frame(
             [lx, ly, lw, lh],
             [0.048, 0.042, 0.039, 0.94],
-            [0.46, 0.37, 0.24, 0.80],
+            [0.72, 0.58, 0.34, 0.88],
             sc,
         );
-        // Gold top accent hairline
-        self.draw_hud_fill(lx + 1.0, ly, lw - 2.0, 1.5, [0.77, 0.61, 0.33, 0.95], sc);
 
-        // Micro HINT pill
-        self.draw_ui_box(
-            [lx + 12.0, ly + 6.0, 34.0, 12.0],
-            [0.16, 0.13, 0.08, 0.95],
-            [0.72, 0.56, 0.30, 0.88],
-            sc,
-        );
+        // Micro forged HINT badge
+        if self.ui_button_iron.is_some() {
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonIron,
+                lx + 12.0,
+                ly + 5.5,
+                38.0,
+                14.0,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                [1.14, 1.04, 0.86, 1.0],
+                sc,
+            );
+        } else {
+            self.draw_ui_box(
+                [lx + 12.0, ly + 6.0, 34.0, 12.0],
+                [0.16, 0.13, 0.08, 0.95],
+                [0.72, 0.56, 0.30, 0.88],
+                sc,
+            );
+        }
         self.draw_overlay_text_centered(
             3,
-            lx + 29.0,
-            ly + 7.5,
-            [0.94, 0.80, 0.48, 1.0],
+            lx + 31.0,
+            ly + 8.0,
+            [0.98, 0.86, 0.54, 1.0],
             sc,
             "HINT",
         );
 
-        // Compact [X] dismiss
-        let bx = lx + lw - 22.0;
-        let by = ly + 5.0;
-        let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [bx, by, 16.0, 15.0]);
-        self.draw_ui_box(
-            [bx, by, 16.0, 15.0],
-            if hov { [0.34, 0.14, 0.12, 0.94] } else { [0.09, 0.08, 0.075, 0.85] },
-            if hov { [0.88, 0.56, 0.42, 0.96] } else { [0.44, 0.36, 0.24, 0.72] },
-            sc,
-        );
-        self.draw_overlay_text_centered(3, bx + 8.0, by + 3.0, [0.94, 0.88, 0.76, 1.0], sc, "X");
+        // Unified medieval [X] dismiss
+        self.draw_close_button([lx + lw - 24.0, ly + 5.0, 16.0, 15.0], sc);
 
         let mut cy = ly + 24.0;
         let max_y = ly + lh - 6.0;
@@ -1006,20 +1155,21 @@ impl WgpuRenderer {
             let track_w = 116.0;
             let track_h = 13.0;
             if self.ui_bar_frame.is_some() {
-                self.push_quad_px(
-                    TexKey::UiBarFrame,
-                    BlendKind::Alpha,
+                self.draw_hud_fill(
+                    track_x + 2.0,
+                    ry + 2.5,
+                    track_w - 4.0,
+                    track_h - 3.0,
+                    [0.035, 0.032, 0.034, 0.94],
                     sc,
-                    self.map_raw_lx(track_x),
-                    self.map_raw_ly(ry + 1.0),
-                    self.map_raw_lx(track_x + track_w),
-                    self.map_raw_ly(ry + 1.0 + track_h),
-                    0.0,
-                    0.0,
-                    1.0,
-                    1.0,
-                    [0.92, 0.88, 0.82, 0.98],
-                    [0.0, 0.0, 0.0, 0.0],
+                );
+                self.draw_bar_frame_three_slice(
+                    track_x,
+                    ry + 1.0,
+                    track_w,
+                    track_h,
+                    [0.96, 0.92, 0.86, 0.98],
+                    sc,
                 );
             } else {
                 self.draw_ui_box(

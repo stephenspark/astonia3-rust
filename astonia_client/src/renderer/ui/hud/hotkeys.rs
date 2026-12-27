@@ -142,16 +142,26 @@ impl WgpuRenderer {
             let by = first[1] - 4.0;
             let bw = (last[0] + last[2] - first[0]) + 12.0;
             let bh = first[3] + 8.0;
-            self.draw_ornate_frame(
-                [bx, by, bw, bh],
-                [0.028, 0.024, 0.022, 0.92],
-                [0.64, 0.52, 0.32, 0.86],
-                sc,
-            );
-            // Tiny brass flange rivets on the left & right rails
-            let rcol = [0.84, 0.68, 0.38, 0.90];
-            self.draw_hud_fill(bx + 2.0, by + bh * 0.5 - 1.5, 2.0, 3.0, rcol, sc);
-            self.draw_hud_fill(bx + bw - 4.0, by + bh * 0.5 - 1.5, 2.0, 3.0, rcol, sc);
+            if self.ui_top_strip.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    bx - 9.0,
+                    by - 4.0,
+                    bw + 18.0,
+                    bh + 8.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    [0.96, 0.94, 0.92, 0.98],
+                    sc,
+                );
+            } else {
+                self.draw_ornate_frame(
+                    [bx, by, bw, bh],
+                    [0.028, 0.024, 0.022, 0.92],
+                    [0.64, 0.52, 0.32, 0.86],
+                    sc,
+                );
+            }
         }
 
         let hm = (self.hover_mx, self.hover_my);
@@ -318,13 +328,27 @@ impl WgpuRenderer {
             let hw = (self.measure_ttf_text(0, hint) + 22.0).min(self.log_w as f32 - 20.0);
             let hx = (cx - hw * 0.5).clamp(8.0, (self.log_w as f32 - hw - 8.0).max(8.0)).floor();
             let hy = (bar_top_y - 23.0).floor();
-            self.draw_hud_fill(hx + 1.0, hy + 2.0, hw, 19.0, [0.0, 0.0, 0.0, 0.54], sc);
-            self.draw_ornate_frame(
-                [hx, hy, hw, 19.0],
-                [0.055, 0.042, 0.026, 0.95],
-                [0.96, 0.78, 0.36, 0.94],
-                sc,
-            );
+            if self.ui_top_strip.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    hx - 9.0,
+                    hy - 3.0,
+                    hw + 18.0,
+                    25.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    [1.12, 1.02, 0.84, 0.98],
+                    sc,
+                );
+            } else {
+                self.draw_hud_fill(hx + 1.0, hy + 2.0, hw, 19.0, [0.0, 0.0, 0.0, 0.54], sc);
+                self.draw_ornate_frame(
+                    [hx, hy, hw, 19.0],
+                    [0.055, 0.042, 0.026, 0.95],
+                    [0.96, 0.78, 0.36, 0.94],
+                    sc,
+                );
+            }
             self.draw_overlay_text_centered(
                 0,
                 hx + hw * 0.5,
@@ -367,43 +391,22 @@ impl WgpuRenderer {
         let bx = if has_icon { x0 + icon_sz + 4.0 } else { x0 };
         let by = y0 + 1.0;
 
-        // Docked painted spell icon in tarnished-gold iron socket on the left
+        // Docked painted spell icon in tarnished-gold iron socket (`ui_slot_well.png`) on the left
         if has_icon {
             let idx = cast.icon_idx.unwrap_or(0);
             self.draw_hud_fill(x0 + 1.0, y0 + 2.0, icon_sz, icon_sz, [0.0, 0.0, 0.0, 0.56], sc);
-            self.draw_ui_box(
+            self.draw_icon_socket(
                 [x0, y0, icon_sz, icon_sz],
-                [0.04, 0.034, 0.030, 0.98],
-                [cast.accent[0], cast.accent[1], cast.accent[2], 0.94],
-                sc,
-            );
-            self.push_quad_px(
-                TexKey::SpellIcon(idx),
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(x0 + 2.0),
-                self.map_raw_ly(y0 + 2.0),
-                self.map_raw_lx(x0 + icon_sz - 2.0),
-                self.map_raw_ly(y0 + icon_sz - 2.0),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                Some(TexKey::SpellIcon(idx)),
+                2.0,
                 [1.05, 1.02, 0.98, 1.0],
-                [0.0, 0.0, 0.0, 0.0],
+                Some([cast.accent[0], cast.accent[1], cast.accent[2], 0.94]),
+                sc,
             );
         }
 
-        // Forged iron & antique-bronze cast bar frame
+        // Forged iron & antique-bronze cast bar using the unified 3-sliced `ui_bar_frame.png`
         self.draw_hud_fill(bx + 1.0, by + 2.0, bar_w, bar_h, [0.0, 0.0, 0.0, 0.54], sc);
-        self.draw_ornate_frame(
-            [bx, by, bar_w, bar_h],
-            [0.042, 0.034, 0.028, 0.95],
-            [cast.accent[0] * 0.92, cast.accent[1] * 0.86, cast.accent[2] * 0.72, 0.95],
-            sc,
-        );
-
-        // Recessed inner trough & luminous jewel progress fill
         let tx = bx + 3.0;
         let ty = by + 3.0;
         let tw = bar_w - 6.0;
@@ -425,9 +428,25 @@ impl WgpuRenderer {
         );
         self.draw_hud_fill(tx, ty, fw, th * 0.28, bright, sc);
         self.draw_hud_fill(tx, ty, fw, 1.0, [1.0, 0.97, 0.88, 0.35], sc);
-        // Leading incandescent casting spark
         let spark_x = (tx + fw - 3.0).max(tx);
         self.draw_hud_fill(spark_x, ty - 0.5, 3.0, th + 1.0, [1.0, 0.96, 0.82, 0.96], sc);
+        if self.ui_bar_frame.is_some() {
+            self.draw_bar_frame_three_slice(
+                bx - 4.0,
+                by - 2.0,
+                bar_w + 8.0,
+                bar_h + 4.0,
+                [1.0, 0.98, 0.94, 0.99],
+                sc,
+            );
+        } else {
+            self.draw_ornate_frame(
+                [bx, by, bar_w, bar_h],
+                [0.0, 0.0, 0.0, 0.0],
+                [cast.accent[0] * 0.92, cast.accent[1] * 0.86, cast.accent[2] * 0.72, 0.95],
+                sc,
+            );
+        }
 
         // Medieval serif spell name (left) + tabular remaining time (right)
         self.draw_outlined_text(
@@ -552,31 +571,11 @@ impl WgpuRenderer {
         };
         let ribbon_y = (bottom_anchor - ribbon_h).max(52.0).floor();
 
-        // Single sleek translucent obsidian ribbon — zero nested heavy rectangles!
-        self.draw_hud_fill(
-            ribbon_x + 2.0,
-            ribbon_y + 3.0,
-            ribbon_w,
-            ribbon_h,
-            [0.0, 0.0, 0.0, 0.44],
-            sc,
-        );
-        self.draw_hud_fill(ribbon_x, ribbon_y, ribbon_w, ribbon_h, [0.024, 0.022, 0.026, 0.86], sc);
-        // Subtle antique-gold top & bottom hairline rules matching the forged-iron HUD language
-        self.draw_hud_fill(
-            ribbon_x + 8.0,
-            ribbon_y,
-            ribbon_w - 16.0,
-            1.0,
-            [0.76, 0.62, 0.34, 0.72],
-            sc,
-        );
-        self.draw_hud_fill(
-            ribbon_x + 8.0,
-            ribbon_y + ribbon_h - 1.0,
-            ribbon_w - 16.0,
-            1.0,
-            [0.62, 0.50, 0.28, 0.58],
+        // Forged gothic obsidian hotkey ribbon using unified `ui_card_bezel.png` 9-slice
+        self.draw_ornate_frame(
+            [ribbon_x, ribbon_y, ribbon_w, ribbon_h],
+            [0.026, 0.023, 0.026, 0.92],
+            [0.76, 0.62, 0.34, 0.86],
             sc,
         );
 

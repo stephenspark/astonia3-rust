@@ -784,6 +784,8 @@ impl WgpuRenderer {
             ui_portrait_frame: None,
             ui_teleport_map: None,
             spell_icons: std::array::from_fn(|_| None),
+            buff_icons: std::array::from_fn(|_| None),
+            hud_icons: std::array::from_fn(|_| None),
             fkey_tex: [(0, None), (0, None), (0, None), (0, None)],
             ttf_fonts_ready: false,
             login_assets_ready: false,

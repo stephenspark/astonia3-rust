@@ -454,23 +454,73 @@ impl WgpuRenderer {
             if hdr_hov { [0.88, 0.72, 0.38, 0.92] } else { [0.58, 0.47, 0.29, 0.76] },
             sc,
         );
-        // Carved antique-bronze header banner with tiny diamond emblem
-        self.draw_hud_fill(x + 2.0, y + 2.0, w - 4.0, 19.0, [0.068, 0.056, 0.044, 0.88], sc);
-        self.draw_hud_fill(x + 8.0, y + 9.0, 4.0, 4.0, [0.92, 0.76, 0.36, 0.96], sc);
-        self.draw_overlay_text(1, x + 16.0, y + 5.0, [0.96, 0.85, 0.56, 1.0], sc, "Active Quests");
+        // Carved antique-bronze header banner with painted wax-seal quest emblem
+        self.draw_hud_fill(x + 4.0, y + 3.5, w - 8.0, 18.0, [0.055, 0.045, 0.036, 0.88], sc);
+        if self.hud_icons[HUD_ICON_QUEST_SEAL].is_some() {
+            self.push_quad_px(
+                TexKey::HudIcon(HUD_ICON_QUEST_SEAL),
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(x + 6.0),
+                self.map_raw_ly(y + 5.0),
+                self.map_raw_lx(x + 20.0),
+                self.map_raw_ly(y + 19.0),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.02, 0.98, 0.92, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            self.draw_overlay_text(
+                1,
+                x + 23.0,
+                y + 6.0,
+                [0.96, 0.85, 0.56, 1.0],
+                sc,
+                "Active Quests",
+            );
+        } else {
+            self.draw_hud_fill(x + 8.0, y + 9.0, 4.0, 4.0, [0.92, 0.76, 0.36, 0.96], sc);
+            self.draw_overlay_text(
+                1,
+                x + 16.0,
+                y + 5.0,
+                [0.96, 0.85, 0.56, 1.0],
+                sc,
+                "Active Quests",
+            );
+        }
         let arrow = if self.quest_tracker_collapsed { "+" } else { "-" };
-        self.draw_overlay_text_right(3, x + w - 9.0, y + 6.0, [0.86, 0.78, 0.60, 0.94], sc, arrow);
+        let tog_r = [x + w - 21.0, y + 5.0, 15.0, 15.0];
+        let tog_hov = Self::point_in_rect(hm.0, hm.1, tog_r);
+        self.draw_icon_socket(
+            tog_r,
+            None,
+            0.0,
+            [1.0, 1.0, 1.0, 1.0],
+            if tog_hov { Some([0.92, 0.76, 0.40, 0.95]) } else { None },
+            sc,
+        );
+        self.draw_overlay_text_centered(
+            3,
+            tog_r[0] + tog_r[2] * 0.5,
+            tog_r[1] + 3.0,
+            if tog_hov { [1.0, 0.94, 0.72, 1.0] } else { [0.88, 0.80, 0.62, 0.96] },
+            sc,
+            arrow,
+        );
         if self.quest_tracker_collapsed {
             return;
         }
         // Etched bronze rule beneath header
-        self.draw_hud_fill(x + 7.0, y + 21.5, w - 14.0, 1.0, [0.64, 0.52, 0.30, 0.55], sc);
+        self.draw_hud_fill(x + 8.0, y + 22.0, w - 16.0, 1.0, [0.64, 0.52, 0.30, 0.55], sc);
         let quests = self.active_quests.clone();
         if quests.is_empty() {
             self.draw_overlay_text(
                 0,
-                x + 9.0,
-                y + 27.0,
+                x + 10.0,
+                y + 27.5,
                 [0.80, 0.76, 0.66, 0.90],
                 sc,
                 "Speak to James or Lydia",
@@ -479,26 +529,43 @@ impl WgpuRenderer {
         }
         for (i, (qname, sub)) in quests.iter().take(3).enumerate() {
             let ry = y + 25.0 + i as f32 * 28.0;
-            let row_hov = Self::point_in_rect(hm.0, hm.1, [x + 3.0, ry, w - 6.0, 26.0]);
+            let row_hov = Self::point_in_rect(hm.0, hm.1, [x + 4.0, ry, w - 8.0, 26.0]);
             if row_hov {
-                self.draw_hud_fill(x + 3.0, ry, w - 6.0, 25.0, [0.16, 0.125, 0.08, 0.72], sc);
-                self.draw_hud_fill(x + 3.0, ry + 1.0, 2.0, 23.0, [0.94, 0.76, 0.36, 0.95], sc);
+                self.draw_hud_fill(x + 4.0, ry, w - 8.0, 25.0, [0.16, 0.125, 0.08, 0.72], sc);
+                self.draw_hud_fill(x + 4.0, ry + 1.0, 2.0, 23.0, [0.94, 0.76, 0.36, 0.95], sc);
             }
-            // Gold wax-seal bullet pip
-            self.draw_hud_fill(x + 8.0, ry + 5.5, 4.0, 4.0, [0.94, 0.76, 0.32, 0.98], sc);
-            self.draw_hud_fill(x + 9.0, ry + 6.5, 2.0, 2.0, [1.0, 0.94, 0.72, 0.95], sc);
+            if self.hud_icons[HUD_ICON_QUEST_SEAL].is_some() {
+                self.push_quad_px(
+                    TexKey::HudIcon(HUD_ICON_QUEST_SEAL),
+                    BlendKind::Alpha,
+                    sc,
+                    self.map_raw_lx(x + 7.0),
+                    self.map_raw_ly(ry + 4.0),
+                    self.map_raw_lx(x + 17.0),
+                    self.map_raw_ly(ry + 14.0),
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    [1.0, 0.96, 0.90, 0.96],
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+            } else {
+                self.draw_hud_fill(x + 8.0, ry + 5.5, 4.0, 4.0, [0.94, 0.76, 0.32, 0.98], sc);
+                self.draw_hud_fill(x + 9.0, ry + 6.5, 2.0, 2.0, [1.0, 0.94, 0.72, 0.95], sc);
+            }
             let title =
-                if qname.len() > 22 { format!("{}..", &qname[..20]) } else { qname.clone() };
-            let sub_s = if sub.len() > 27 { format!("{}..", &sub[..25]) } else { sub.clone() };
+                if qname.len() > 21 { format!("{}..", &qname[..19]) } else { qname.clone() };
+            let sub_s = if sub.len() > 26 { format!("{}..", &sub[..24]) } else { sub.clone() };
             self.draw_overlay_text(
                 1,
-                x + 16.0,
+                x + 20.0,
                 ry + 2.0,
                 if row_hov { [1.0, 0.95, 0.76, 1.0] } else { [0.94, 0.90, 0.80, 0.98] },
                 sc,
                 &title,
             );
-            self.draw_overlay_text(3, x + 16.0, ry + 14.0, [0.72, 0.67, 0.58, 0.90], sc, &sub_s);
+            self.draw_overlay_text(3, x + 20.0, ry + 14.0, [0.72, 0.67, 0.58, 0.90], sc, &sub_s);
         }
     }
 
@@ -525,32 +592,35 @@ impl WgpuRenderer {
             sc,
             &title,
         );
+        if self.hud_icons[HUD_ICON_COMPASS].is_some() {
+            self.push_quad_px(
+                TexKey::HudIcon(HUD_ICON_COMPASS),
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(x + 18.0),
+                self.map_raw_ly(y + 17.0),
+                self.map_raw_lx(x + 34.0),
+                self.map_raw_ly(y + 33.0),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 0.96, 0.88, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        }
         // Close [X]
         let close_r = [x + w - 34.0, y + 16.0, 18.0, 18.0];
-        let close_hov = Self::point_in_rect(self.hover_mx, self.hover_my, close_r);
-        self.draw_ui_box(
-            close_r,
-            if close_hov { [0.36, 0.14, 0.14, 0.96] } else { [0.12, 0.08, 0.08, 0.88] },
-            [0.76, 0.52, 0.34, 0.88],
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            3,
-            close_r[0] + 9.0,
-            close_r[1] + 4.5,
-            [0.98, 0.90, 0.80, 1.0],
-            sc,
-            "X",
-        );
+        self.draw_close_button(close_r, sc);
 
-        // Centered 244x244 live map view using the already-updated Minimap GPU texture
+        // Centered 244x244 live map view framed in our 9-sliced `ui_card_bezel.png`
         let map_sz = (w - 64.0).min(h - 118.0).clamp(180.0, 256.0).floor();
         let mx = (x + (w - map_sz) * 0.5).floor();
         let my = (y + 52.0).floor();
-        self.draw_ui_box(
-            [mx - 2.0, my - 2.0, map_sz + 4.0, map_sz + 4.0],
+        self.draw_ornate_frame(
+            [mx - 4.0, my - 4.0, map_sz + 8.0, map_sz + 8.0],
             [0.02, 0.02, 0.026, 0.96],
-            [0.72, 0.58, 0.34, 0.86],
+            [0.72, 0.58, 0.34, 0.88],
             sc,
         );
         self.push_quad_px(

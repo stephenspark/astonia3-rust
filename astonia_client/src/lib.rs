@@ -1526,6 +1526,57 @@ pub fn hd_draw_ui_slot_well(
     }
 }
 
+pub fn hd_draw_ui_rect_plate(
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    highlighted: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_rect_plate(x0, y0, x1, y1, highlighted, x_offset, y_offset);
+        }
+    }
+}
+
+pub fn hd_draw_ui_hud_icon(
+    icon_idx: usize,
+    cx: i32,
+    cy: i32,
+    size: i32,
+    bright: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_hud_icon(icon_idx, cx, cy, size, bright, x_offset, y_offset);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn hd_draw_ui_forged_button(
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    label: &str,
+    danger: bool,
+    hovered: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_forged_button(x0, y0, x1, y1, label, danger, hovered, x_offset, y_offset);
+        }
+    }
+}
+
 pub fn hd_draw_item_tooltip(data: &gui::tooltip::ItemTooltipData, anchor_x: f32, anchor_y: f32) {
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {

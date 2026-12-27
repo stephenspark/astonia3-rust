@@ -379,30 +379,19 @@ pub fn display_gold() {
     );
     let [gx0, gy0, gx1, gy1] = crate::gui::layout::modern_gold_rect(bx0, by0);
     let hov = s.butsel == BUT_GLD as i32;
-    let bdr = if hov || s.capbut == BUT_GLD as i32 {
-        ((210u16 >> 3) << 11) | ((174u16 >> 2) << 5) | (98u16 >> 3)
-    } else {
-        ((92u16 >> 3) << 11) | ((74u16 >> 2) << 5) | (48u16 >> 3)
-    };
-    let bg = ((18u16 >> 3) << 11) | ((16u16 >> 2) << 5) | (14u16 >> 3);
-    crate::display::text::dd_rect(gx0, gy0, gx1, gy1, bdr);
-    crate::display::text::dd_rect(gx0 + 1, gy0 + 1, gx1 - 1, gy1 - 1, bg);
-    // Crisp pixel-centered metallic gold coin emblem inside footer box
-    let cx = bx0 + 168;
-    let cy = by0 + 216;
-    let rim = if light == DDFX_BRIGHT {
-        ((252u16 >> 3) << 11) | ((224u16 >> 2) << 5) | (124u16 >> 3)
-    } else {
-        ((168u16 >> 3) << 11) | ((124u16 >> 2) << 5) | (40u16 >> 3)
-    };
-    let fill = ((232u16 >> 3) << 11) | ((184u16 >> 2) << 5) | (64u16 >> 3);
-    let gleam = ((255u16 >> 3) << 11) | ((238u16 >> 2) << 5) | (162u16 >> 3);
-    crate::display::text::dd_rect(cx - 4, cy - 5, cx + 4, cy + 5, rim);
-    crate::display::text::dd_rect(cx - 5, cy - 4, cx + 5, cy + 4, rim);
-    crate::display::text::dd_rect(cx - 3, cy - 4, cx + 3, cy + 4, fill);
-    crate::display::text::dd_rect(cx - 4, cy - 3, cx + 4, cy + 3, fill);
-    crate::display::text::dd_rect(cx - 2, cy - 2, cx, cy - 1, gleam);
-    crate::display::text::dd_rect(cx - 1, cy - 3, cx + 1, cy - 2, gleam);
+    let highlighted = hov || s.capbut == BUT_GLD as i32;
+    let (x_off, y_off) = (view().x_offset, view().y_offset);
+    crate::hd_draw_ui_rect_plate(gx0, gy0, gx1, gy1, highlighted, x_off, y_off);
+    // Painted metallic gold coin emblem matching the Top Strip
+    crate::hd_draw_ui_hud_icon(
+        crate::renderer::HUD_ICON_GOLD_COIN,
+        bx0 + 168,
+        by0 + 216,
+        14,
+        light == DDFX_BRIGHT || highlighted,
+        x_off,
+        y_off,
+    );
     let mut buf = [0u8; 64];
     let shown = if s.capbut == BUT_GLD as i32 { s.takegold } else { vitals().gold };
     let mut w = &mut buf[..63];
