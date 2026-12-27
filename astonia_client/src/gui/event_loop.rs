@@ -16,23 +16,23 @@ use crate::display::window::{
 use crate::game::map::init_game;
 use crate::game::overlays::exit_game;
 use crate::gui::actions::exec_cmd;
-use crate::gui::cmd::{cmd_proc, CMD_STATE};
+use crate::gui::cmd::{CMD_STATE, cmd_proc};
 use crate::gui::frame::display;
 use crate::gui::hud::{hd_cycle_target, hd_quick_loot, hd_smart_interact};
-use crate::gui::layout::{gui_get_modern_drawer_rects, set_but, set_dot, CBut, CDot};
+use crate::gui::layout::{CBut, CDot, gui_get_modern_drawer_rects, set_but, set_dot};
 use crate::gui::pick::{set_conoff, set_invoff, set_skloff};
 use crate::gui::state::{
-    gui_cfg, gui_keyproc, gui_panel, input, sel, set_cmd_states, with_gui_cfg, with_gui_colors,
-    with_gui_panel, with_input, with_sel, BUT_CON_BEG, BUT_GLD, BUT_INV_BEG, BUT_JNK, BUT_MAP,
-    BUT_MOD_COMB0, BUT_MOD_COMB1, BUT_MOD_COMB2, BUT_MOD_WALK0, BUT_MOD_WALK1, BUT_MOD_WALK2,
-    BUT_SCL_DW, BUT_SCL_TR, BUT_SCL_UP, BUT_SCR_DW, BUT_SCR_TR, BUT_SCR_UP, BUT_SKL_BEG,
-    BUT_WEA_BEG, CMD_USE_FKEYITEM, GUI_BUFS, GUI_RT,
+    BUT_CON_BEG, BUT_GLD, BUT_INV_BEG, BUT_JNK, BUT_MAP, BUT_MOD_COMB0, BUT_MOD_COMB1,
+    BUT_MOD_COMB2, BUT_MOD_WALK0, BUT_MOD_WALK1, BUT_MOD_WALK2, BUT_SCL_DW, BUT_SCL_TR, BUT_SCL_UP,
+    BUT_SCR_DW, BUT_SCR_TR, BUT_SCR_UP, BUT_SKL_BEG, BUT_WEA_BEG, CMD_USE_FKEYITEM, GUI_BUFS,
+    GUI_RT, gui_cfg, gui_keyproc, gui_panel, input, sel, set_cmd_states, with_gui_cfg,
+    with_gui_colors, with_gui_panel, with_input, with_sel,
 };
 use crate::net::protocol::{cl_client_info, cl_ticker};
 use crate::net::server_dispatch::do_tick;
-use crate::net::{close_client, next_tick, poll_network, CON, NET, SYNC};
+use crate::net::{CON, NET, SYNC, close_client, next_tick, poll_network};
 use crate::platform::{
-    self, VK_ADD, VK_F10, VK_F11, VK_F12, VK_F5, VK_F6, VK_F7, VK_F9, VK_NUMPAD0, VK_OEM_4,
+    self, VK_ADD, VK_F5, VK_F6, VK_F7, VK_F9, VK_F10, VK_F11, VK_F12, VK_NUMPAD0, VK_OEM_4,
     VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE, VK_SUBTRACT, VK_TAB,
 };
 use crate::{
@@ -255,9 +255,9 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
 fn cast_armed_spell_at_cursor(op: u8) {
     use crate::gui::pick::get_near_char;
     use crate::hd_unproject_world;
-    use crate::net::protocol::{cmd_some_spell, CL_BALL, CL_BLESS, CL_FIREBALL, CL_HEAL};
+    use crate::net::protocol::{CL_BALL, CL_BLESS, CL_FIREBALL, CL_HEAL, cmd_some_spell};
     use crate::net::server_map::{MAPDX, MAPDY};
-    use crate::net::{player_state, WORLD};
+    use crate::net::{WORLD, player_state};
 
     let s = sel();
     let inp = input();

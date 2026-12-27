@@ -12,25 +12,24 @@ pub use npc_ai::{is_banker_npc, is_clan_clerk_npc, is_healer_npc, is_military_np
 use std::collections::HashMap;
 
 use astonia_proto::{
-    dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy, WorldRates, AC_ATTACK1,
-    AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_MAGICSHIELD,
-    AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_BURN, CEF_CURSE,
-    CEF_EXPLODE, CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE,
+    AC_ATTACK1, AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
+    AC_MAGICSHIELD, AC_PULSE, AC_USE, AC_WALK, AC_WARCRY, BAG_START, CEF_BALL, CEF_BLESS, CEF_BURN,
+    CEF_CURSE, CEF_EXPLODE, CEF_FIREBALL, CEF_FIRERING, CEF_FLASH, CEF_FREEZE, CEF_HEAL, CEF_PULSE,
     CEF_PULSEBACK, CEF_SHIELD, CEF_STRIKE, CEF_WARCRY, CF_HASNAME, CF_IMMORTAL, CF_NOATTACK,
     CF_PLAYERLIKE, IF_AXE, IF_BEYONDBOUNDS, IF_BEYONDMAXMOD, IF_DAGGER, IF_DEPOT, IF_DOOR,
     IF_MONEY, IF_MOVEBLOCK, IF_NODEPOT, IF_NOENHANCE, IF_QUEST, IF_SIGHTBLOCK, IF_STAFF,
     IF_STEPACTION, IF_SWORD, IF_TAKE, IF_TWOHAND, IF_USE, IF_WEAR, INVENTORYSIZE, MAXDEPOT,
-    MF_RESTAREA, PROF_TABLE, P_ALCHEMIST, P_ASSASSIN, P_ATHLETE, P_CLAN, P_DARK, P_DEMON,
-    P_HERBALIST, P_LIGHT, P_MINER, P_THIEF, P_TRADER, SKILL_TABLE, STORESIZE, TICKS, V_AGI,
-    V_ARMOR, V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION,
-    V_ENDURANCE, V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT,
-    V_MAGICSHIELD, V_MANA, V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE,
-    V_SPEED, V_SPEEDSKILL, V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND,
-    V_WARCRY, V_WEAPON, V_WIS, WN_RHAND,
+    MF_RESTAREA, P_ALCHEMIST, P_ASSASSIN, P_ATHLETE, P_CLAN, P_DARK, P_DEMON, P_HERBALIST, P_LIGHT,
+    P_MINER, P_THIEF, P_TRADER, PROF_TABLE, SKILL_TABLE, STORESIZE, TICKS, V_AGI, V_ARMOR,
+    V_ARMORSKILL, V_ATTACK, V_BARTER, V_BLESS, V_BODYCONTROL, V_DAGGER, V_DURATION, V_ENDURANCE,
+    V_FIREBALL, V_FLASH, V_FREEZE, V_HAND, V_HEAL, V_HP, V_IMMUNITY, V_INT, V_MAGICSHIELD, V_MANA,
+    V_MAX, V_MEDITATE, V_PARRY, V_PERCEPT, V_PULSE, V_RAGE, V_REGENERATE, V_SPEED, V_SPEEDSKILL,
+    V_STAFF, V_STEALTH, V_STR, V_SURROUND, V_SWORD, V_TACTICS, V_TWOHAND, V_WARCRY, V_WEAPON,
+    V_WIS, WN_RHAND, WorldRates, dir_from_delta, exp2level, skill_raise_cost, ticks_from_legacy,
 };
 
 use crate::db::CharacterRecord;
-use crate::items::{can_equip, starter_inventory, ItemInstance};
+use crate::items::{ItemInstance, can_equip, starter_inventory};
 use crate::map::WorldMap;
 use crate::templates::{CharTemplate, TemplateCatalog};
 
@@ -109,11 +108,7 @@ impl WorldNpc {
     }
 
     pub fn pk_status(&self) -> u8 {
-        if self.is_friendly() {
-            6
-        } else {
-            0
-        }
+        if self.is_friendly() { 6 } else { 0 }
     }
 
     pub fn hp_pct(&self) -> u8 {
@@ -412,11 +407,12 @@ impl World {
                     | CEF_BURN
                     | CEF_FREEZE
                     | CEF_WARCRY
-            ) {
-                self.effects.retain(|e| {
-                    !(e.tile.is_none() && e.words[1] == ef_type && e.words[2] == target_cn)
-                });
-            }
+            )
+        {
+            self.effects.retain(|e| {
+                !(e.tile.is_none() && e.words[1] == ef_type && e.words[2] == target_cn)
+            });
+        }
         let nr = self.alloc_effect_nr();
         let mut words = [0i32; 8];
         words[0] = nr;
@@ -478,9 +474,10 @@ impl World {
     ) {
         let (nx, ny) = (self.npcs[idx].x, self.npcs[idx].y);
         if let Some(prev_dest) = self.npcs[idx].walk_dest.take()
-            && prev_dest != (nx, ny) {
-                self.npc_pos.remove(&prev_dest);
-            }
+            && prev_dest != (nx, ny)
+        {
+            self.npc_pos.remove(&prev_dest);
+        }
         self.npcs[idx].dir = dir_from_delta(tx - nx, ty - ny);
         self.npcs[idx].action = AC_WALK;
         self.npcs[idx].duration = dur_ticks.clamp(1, 255) as u8;
@@ -496,9 +493,10 @@ impl World {
     /// Release any reserved walk destination tile if an NPC dies or aborts mid-step.
     pub(crate) fn clear_npc_walk_dest(&mut self, idx: usize) {
         if let Some(dest) = self.npcs[idx].walk_dest.take()
-            && dest != (self.npcs[idx].x, self.npcs[idx].y) {
-                self.npc_pos.remove(&dest);
-            }
+            && dest != (self.npcs[idx].x, self.npcs[idx].y)
+        {
+            self.npc_pos.remove(&dest);
+        }
     }
 
     /// Clear active char-attached debuff effects (`CEF_BURN`, `CEF_CURSE`, `CEF_FREEZE`) on `cn`.
@@ -797,9 +795,11 @@ impl World {
             return true;
         }
         if let Some(wi) = self.items.get(&(x, y))
-            && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                return true;
-            }
+            && (wi.item.flags & IF_MOVEBLOCK) != 0
+            && !wi.is_door_open
+        {
+            return true;
+        }
         if let Some(&idx) = self.npc_pos.get(&(x, y)) {
             let npc = &self.npcs[idx];
             if npc.is_alive() && ignore_cn != Some(npc.cn) {
@@ -839,9 +839,11 @@ impl World {
                 return false;
             }
             if let Some(wi) = self.items.get(&(x, y))
-                && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                    return false;
-                }
+                && (wi.item.flags & IF_MOVEBLOCK) != 0
+                && !wi.is_door_open
+            {
+                return false;
+            }
             true
         };
         let cx = tx.clamp(1, 254);
@@ -1128,11 +1130,7 @@ impl World {
     }
 
     pub fn npc_action_anim(use_anim: bool) -> u8 {
-        if use_anim {
-            AC_USE
-        } else {
-            AC_IDLE
-        }
+        if use_anim { AC_USE } else { AC_IDLE }
     }
 }
 

@@ -3,9 +3,9 @@
 
 use crate::display::window::view;
 use crate::gui::state::{gui_colors, sel};
-use crate::net::{player_state, vitals, SYNC, WORLD};
+use crate::net::{SYNC, WORLD, player_state, vitals};
 use crate::{hd_set_environment, hd_set_player_status};
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::io::Write;
 
 use crate::display::color::dd_copysprite;
@@ -415,11 +415,7 @@ pub fn gui_rank_name(rnk: i32) -> *const c_char {
         c"Earl of Astonia",
         c"Warlord of Astonia",
     ];
-    if (0..25).contains(&rnk) {
-        NAMES[rnk as usize].as_ptr()
-    } else {
-        c"Warlord".as_ptr()
-    }
+    if (0..25).contains(&rnk) { NAMES[rnk as usize].as_ptr() } else { c"Warlord".as_ptr() }
 }
 
 pub fn display_game_special() {

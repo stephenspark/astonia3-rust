@@ -1339,9 +1339,10 @@ impl LoginState {
         let trimmed = self.server.trim();
         if let Some((host, port_str)) = trimmed.rsplit_once(':')
             && let Ok(port) = port_str.parse::<i32>()
-                && (1..=65535).contains(&port) {
-                    return (host.trim().to_string(), port);
-                }
+            && (1..=65535).contains(&port)
+        {
+            return (host.trim().to_string(), port);
+        }
         let host = if trimmed.is_empty() { "127.0.0.1".to_string() } else { trimmed.to_string() };
         (host, 5556)
     }

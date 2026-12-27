@@ -5,7 +5,7 @@
 use astonia_proto::{SV_MAPNEXT, SV_MAPOFF, SV_MAPTHIS};
 use std::cell::Cell;
 
-pub use astonia_proto::{DIST, MAPDX, MAPDY, MAP_CELLS};
+pub use astonia_proto::{DIST, MAP_CELLS, MAPDX, MAPDY};
 
 thread_local! {
     static MAP_GEN: Cell<u64> = const { Cell::new(1) };

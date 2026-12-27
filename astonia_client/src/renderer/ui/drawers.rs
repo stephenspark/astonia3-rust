@@ -810,32 +810,33 @@ impl WgpuRenderer {
             // Optional 11x11 painted spell emblem inline for magic/shout skills
             let mut label_x = text_x;
             if let Some(icon_idx) = skill_spell_icon_idx(row.skill_id)
-                && self.spell_icons.get(icon_idx).and_then(|o| o.as_ref()).is_some() {
-                    let isz = 11.0f32;
-                    let iy = cy + 0.5;
-                    self.draw_ui_box(
-                        [label_x - 0.5, iy - 0.5, isz + 1.0, isz + 1.0],
-                        [0.03, 0.026, 0.024, 0.95],
-                        [0.64, 0.52, 0.30, 0.82],
-                        sc,
-                    );
-                    self.push_quad_px(
-                        TexKey::SpellIcon(icon_idx),
-                        BlendKind::Alpha,
-                        sc,
-                        self.map_raw_lx(label_x),
-                        self.map_raw_ly(iy),
-                        self.map_raw_lx(label_x + isz),
-                        self.map_raw_ly(iy + isz),
-                        0.0,
-                        0.0,
-                        1.0,
-                        1.0,
-                        [1.0, 0.98, 0.95, 0.98],
-                        [0.0, 0.0, 0.0, 0.0],
-                    );
-                    label_x += isz + 4.0;
-                }
+                && self.spell_icons.get(icon_idx).and_then(|o| o.as_ref()).is_some()
+            {
+                let isz = 11.0f32;
+                let iy = cy + 0.5;
+                self.draw_ui_box(
+                    [label_x - 0.5, iy - 0.5, isz + 1.0, isz + 1.0],
+                    [0.03, 0.026, 0.024, 0.95],
+                    [0.64, 0.52, 0.30, 0.82],
+                    sc,
+                );
+                self.push_quad_px(
+                    TexKey::SpellIcon(icon_idx),
+                    BlendKind::Alpha,
+                    sc,
+                    self.map_raw_lx(label_x),
+                    self.map_raw_ly(iy),
+                    self.map_raw_lx(label_x + isz),
+                    self.map_raw_ly(iy + isz),
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    [1.0, 0.98, 0.95, 0.98],
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+                label_x += isz + 4.0;
+            }
 
             // Medieval serif skill label
             let name_col = if row.is_selected || hov {

@@ -3,7 +3,7 @@
 
 use crate::net::{NET, SYNC};
 use astonia_proto::CLIENT_INFO_SIZE;
-use std::ffi::{c_char, c_void, CString};
+use std::ffi::{CString, c_char, c_void};
 
 // Client -> Server opcodes re-exported from `astonia_proto`
 pub use astonia_proto::{

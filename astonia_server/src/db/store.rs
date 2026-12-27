@@ -275,13 +275,12 @@ impl Store for SqliteStore {
         if !ok {
             return Ok(None);
         }
-        if needs_rehash
-            && let Ok(new_hash) = hash_password(password) {
-                let _ = self.conn.execute(
-                    "UPDATE accounts SET password_hash = ?1 WHERE id = ?2",
-                    params![new_hash, acc.id],
-                );
-            }
+        if needs_rehash && let Ok(new_hash) = hash_password(password) {
+            let _ = self.conn.execute(
+                "UPDATE accounts SET password_hash = ?1 WHERE id = ?2",
+                params![new_hash, acc.id],
+            );
+        }
         Ok(Some((acc, ch)))
     }
 

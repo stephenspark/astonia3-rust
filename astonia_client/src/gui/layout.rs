@@ -2,7 +2,7 @@
 //! Direct ABI-compatible port of the corresponding section in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::window::view;
-use crate::gui::state::{gui_panel, GUI_BUFS};
+use crate::gui::state::{GUI_BUFS, gui_panel};
 use crate::net::CON;
 
 const DOT_BR: usize = 1;
@@ -243,11 +243,7 @@ pub fn hit_test_modern_tutor(sx: i32, sy: i32, rect: [i32; 4]) -> i32 {
     if sx < x0 || sx > x1 || sy < y0 || sy > y1 {
         return -1;
     }
-    if sx >= x1 - 24 && sx <= x1 - 4 && sy >= y0 + 4 && sy <= y0 + 24 {
-        1
-    } else {
-        0
-    }
+    if sx >= x1 - 24 && sx <= x1 - 4 && sy >= y0 + 4 && sy <= y0 + 24 { 1 } else { 0 }
 }
 
 /// Single-source-of-truth pin position inside the painted `520x320` Modern Teleport map.

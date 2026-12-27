@@ -12,10 +12,10 @@ use crate::quests::QuestCatalog;
 use crate::wire::{ClientViewport, FrameEncoder, SFX_CHIME, SFX_TELEPORT};
 use crate::world::{PlayerIntent, World};
 use crate::zones::ZoneManager;
-use astonia_proto::crypto::{EncryptedChannel, HandshakeState, HANDSHAKE_LEN};
+use astonia_proto::crypto::{EncryptedChannel, HANDSHAKE_LEN, HandshakeState};
 use astonia_proto::{
-    read_cstr, WorldRates, ACCT_RESP_MAGIC, AC_IDLE, MAX_PASSWORD, MAX_USERNAME, PAC_IDLE,
-    P_MERCENARY,
+    AC_IDLE, ACCT_RESP_MAGIC, MAX_PASSWORD, MAX_USERNAME, P_MERCENARY, PAC_IDLE, WorldRates,
+    read_cstr,
 };
 pub(crate) const LOGIN_PKT_LEN: usize = MAX_USERNAME + MAX_PASSWORD + 4 + 12; // 72 bytes
 pub(crate) const PLAYER_CN_BASE: u16 = 100;

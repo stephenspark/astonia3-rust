@@ -9,14 +9,14 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
-use astonia_proto::{WorldRates, INVENTORYSIZE, MAXDEPOT, P_MAX, V_MAX};
-use rusqlite::{params, Connection, OptionalExtension};
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use astonia_proto::{INVENTORYSIZE, MAXDEPOT, P_MAX, V_MAX, WorldRates};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use crate::items::{default_class_skills, ItemInstance};
+use crate::items::{ItemInstance, default_class_skills};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct StoredSkills {
@@ -193,7 +193,7 @@ pub trait Store {
     ) -> Result<HashMap<String, (QuestState, u32)>, String>;
     #[allow(dead_code)]
     fn get_quest_progress(&self, char_id: i64, quest_id: &str)
-        -> Result<(QuestState, u32), String>;
+    -> Result<(QuestState, u32), String>;
     fn set_quest_progress(
         &self,
         char_id: i64,

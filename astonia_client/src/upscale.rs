@@ -108,9 +108,10 @@ impl PngDiskCache {
                 if let Ok(files) = fs::read_dir(b.path()) {
                     for f in files.flatten() {
                         if let Some(stem) = f.path().file_stem().and_then(|s| s.to_str())
-                            && let Ok(id) = stem.parse::<i32>() {
-                                self.available_ids.insert(id);
-                            }
+                            && let Ok(id) = stem.parse::<i32>()
+                        {
+                            self.available_ids.insert(id);
+                        }
                     }
                 }
             }
@@ -386,11 +387,7 @@ pub unsafe fn build_sprite_rgba(
         let freeze_table = if freeze > 0 && freeze < DDFX_MAX_FREEZE && !rgbfx_freeze_lut.is_null()
         {
             let p = *rgbfx_freeze_lut.add(freeze as usize);
-            if p.is_null() {
-                None
-            } else {
-                Some(p)
-            }
+            if p.is_null() { None } else { Some(p) }
         } else {
             None
         };
@@ -423,19 +420,21 @@ pub unsafe fn build_sprite_rgba(
 
     if hd_enabled
         && let Some((hw, hh, hd_rgba)) = cache.lookup(sprite_id)
-            && hw > 0 && hh > 0 {
-                let out = apply_replacement_hd_png(
-                    hd_rgba,
-                    hw as usize,
-                    hh as usize,
-                    grid,
-                    freeze,
-                    xoff,
-                    yoff,
-                    shade,
-                );
-                return (hw, hh, out);
-            }
+        && hw > 0
+        && hh > 0
+    {
+        let out = apply_replacement_hd_png(
+            hd_rgba,
+            hw as usize,
+            hh as usize,
+            grid,
+            freeze,
+            xoff,
+            yoff,
+            shade,
+        );
+        return (hw, hh, out);
+    }
 
     (w as u32, h as u32, base)
 }

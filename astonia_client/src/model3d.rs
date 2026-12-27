@@ -174,11 +174,7 @@ pub fn mat4_transform_point(m: Mat4, p: [f32; 3]) -> [f32; 3] {
 #[inline]
 pub fn quat_normalize(q: [f32; 4]) -> [f32; 4] {
     let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    if len > 1e-8 {
-        [q[0] / len, q[1] / len, q[2] / len, q[3] / len]
-    } else {
-        [0.0, 0.0, 0.0, 1.0]
-    }
+    if len > 1e-8 { [q[0] / len, q[1] / len, q[2] / len, q[3] / len] } else { [0.0, 0.0, 0.0, 1.0] }
 }
 
 #[inline]
@@ -288,11 +284,12 @@ pub fn load_glb_bytes(archetype: i32, bytes: &[u8]) -> Result<Model3DAsset, Stri
             let start = view.offset();
             let end = start + view.length();
             if end <= blob.len()
-                && let Some(decoded) = decode_png_bytes(&blob[start..end]) {
-                    let idx = textures.len();
-                    textures.push(decoded);
-                    image_to_tex.insert(img.index(), idx);
-                }
+                && let Some(decoded) = decode_png_bytes(&blob[start..end])
+            {
+                let idx = textures.len();
+                textures.push(decoded);
+                image_to_tex.insert(img.index(), idx);
+            }
         }
     }
 
@@ -584,9 +581,10 @@ fn build_topo_order(nodes: &[SkeletonNode]) -> Vec<usize> {
         }
         visited[i] = true;
         if let Some(p) = nodes[i].parent
-            && p < nodes.len() {
-                visit(p, nodes, visited, order);
-            }
+            && p < nodes.len()
+        {
+            visit(p, nodes, visited, order);
+        }
         order.push(i);
     }
     for i in 0..nodes.len() {
@@ -840,32 +838,33 @@ impl Model3DAsset {
             }
             if let Some((clip_b, time_b, prev_weight)) = blend_prev
                 && prev_weight > 0.001
-                    && let Some(cb) = self.clips.get(clip_b) {
-                        let mut prev_locals = [NodeTrs::default(); MAX_JOINTS_PER_CHAR];
-                        for (i, node) in self.nodes.iter().enumerate() {
-                            prev_locals[i] = node.rest;
-                        }
-                        for tr in &cb.tracks {
-                            if tr.node >= n_nodes {
-                                continue;
-                            }
-                            if let Some(v) = sample_vec3(&tr.t_times, &tr.t_vals, time_b) {
-                                prev_locals[tr.node].t = v;
-                            }
-                            if let Some(q) = sample_quat(&tr.r_times, &tr.r_vals, time_b) {
-                                prev_locals[tr.node].r = q;
-                            }
-                            if let Some(s) = sample_vec3(&tr.s_times, &tr.s_vals, time_b) {
-                                prev_locals[tr.node].s = s;
-                            }
-                        }
-                        let w = prev_weight.clamp(0.0, 1.0);
-                        for i in 0..n_nodes {
-                            locals[i].t = lerp3(locals[i].t, prev_locals[i].t, w);
-                            locals[i].r = quat_slerp(locals[i].r, prev_locals[i].r, w);
-                            locals[i].s = lerp3(locals[i].s, prev_locals[i].s, w);
-                        }
+                && let Some(cb) = self.clips.get(clip_b)
+            {
+                let mut prev_locals = [NodeTrs::default(); MAX_JOINTS_PER_CHAR];
+                for (i, node) in self.nodes.iter().enumerate() {
+                    prev_locals[i] = node.rest;
+                }
+                for tr in &cb.tracks {
+                    if tr.node >= n_nodes {
+                        continue;
                     }
+                    if let Some(v) = sample_vec3(&tr.t_times, &tr.t_vals, time_b) {
+                        prev_locals[tr.node].t = v;
+                    }
+                    if let Some(q) = sample_quat(&tr.r_times, &tr.r_vals, time_b) {
+                        prev_locals[tr.node].r = q;
+                    }
+                    if let Some(s) = sample_vec3(&tr.s_times, &tr.s_vals, time_b) {
+                        prev_locals[tr.node].s = s;
+                    }
+                }
+                let w = prev_weight.clamp(0.0, 1.0);
+                for i in 0..n_nodes {
+                    locals[i].t = lerp3(locals[i].t, prev_locals[i].t, w);
+                    locals[i].r = quat_slerp(locals[i].r, prev_locals[i].r, w);
+                    locals[i].s = lerp3(locals[i].s, prev_locals[i].s, w);
+                }
+            }
             let mut globals = [MAT4_IDENTITY; MAX_JOINTS_PER_CHAR];
             for &ni in &self.topo_order {
                 let local = trs_to_mat4(locals[ni]);
@@ -1102,9 +1101,10 @@ impl Model3DAsyncLoader {
         }
         self.ensure_worker();
         if let Some(tx) = self.req_tx.as_ref()
-            && tx.send((nr, path)).is_ok() {
-                self.pending.insert(nr);
-            }
+            && tx.send((nr, path)).is_ok()
+        {
+            self.pending.insert(nr);
+        }
     }
 
     pub fn drain_ready<F>(&mut self, mut on_ready: F)

@@ -5,13 +5,13 @@ use crate::app::APP;
 use crate::display::text::dd_drawtext;
 use crate::game::display_list::{make_quick, quick_grid_raw};
 use crate::gui::state::{gui_cfg, gui_colors};
-use crate::net::{player_state, WORLD};
+use crate::net::{WORLD, player_state};
 use std::cell::Cell;
 use std::ffi::c_char;
 
-use crate::net::server_map::{map_generation, CMap};
+use crate::net::server_map::{CMap, map_generation};
 use crate::sprite::{is_cut_sprite, is_door_sprite, trans_asprite, trans_csprite};
-use astonia_proto::{CMF_LIGHT, CMF_VISIBLE, MAPDX, MAPDY, MAP_CELLS};
+use astonia_proto::{CMF_LIGHT, CMF_VISIBLE, MAP_CELLS, MAPDX, MAPDY};
 
 const CENTER_MN: usize = (MAPDX / 2) + (MAPDY / 2) * MAPDX;
 const MAXCHARS: usize = 2048;

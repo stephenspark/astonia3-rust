@@ -18,10 +18,10 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::atlas::{AtlasRegion, SpriteAtlas};
 use crate::font::{
-    self, TtfGlyphInfo, DDT, DD_BIG, DD_CENTER, DD_FRAME, DD_RIGHT, DD_SHADE, DD_SMALL,
-    TTF_ATLAS_H, TTF_ATLAS_W, TTF_CELL_H, TTF_CELL_W, TTF_COLS,
+    self, DD_BIG, DD_CENTER, DD_FRAME, DD_RIGHT, DD_SHADE, DD_SMALL, DDT, TTF_ATLAS_H, TTF_ATLAS_W,
+    TTF_CELL_H, TTF_CELL_W, TTF_COLS, TtfGlyphInfo,
 };
-use crate::particles::{GpuParticle, GpuParticleSpawner, ParticleSimUniforms, MAX_GPU_PARTICLES};
+use crate::particles::{GpuParticle, GpuParticleSpawner, MAX_GPU_PARTICLES, ParticleSimUniforms};
 use crate::upscale::{self, HdApix, PngDiskCache};
 
 const MAX_POINT_LIGHTS: usize = 64;

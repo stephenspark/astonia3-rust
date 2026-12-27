@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::glb::{AnimTrack, ExportAnimClip, ExportBone};
-use super::math::{zup_to_gltf, Mat3, Mat4, Quat, Vec3};
+use super::math::{Mat3, Mat4, Quat, Vec3, zup_to_gltf};
 
 pub struct RigBoneDef {
     pub name: String,

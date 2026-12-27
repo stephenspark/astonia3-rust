@@ -3,13 +3,13 @@
 
 use crate::app::APP;
 use crate::display::window::{view, with_dd_stats};
-use crate::gui::state::{gui_is_alt_down, gui_panel, input, with_gui_panel, GUI_RT};
-use crate::net::{player_state, vitals, CON, NET, SYNC, WORLD};
+use crate::gui::state::{GUI_RT, gui_is_alt_down, gui_panel, input, with_gui_panel};
+use crate::net::{CON, NET, SYNC, WORLD, player_state, vitals};
 use crate::{
     hd_begin_world_pass, hd_draw_frosted_panel, hd_end_world_pass, hd_hud_poll_action,
     hd_update_hud_state,
 };
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::io::Write;
 
 use crate::display::cache::CACHE_STATS;
@@ -28,8 +28,8 @@ use crate::gui::panels::{
 };
 use crate::gui::popups::{display_color, display_teleport, display_tutor};
 use crate::net::protocol::{
-    cmd_combat, cmd_some_spell, cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp, CL_BALL,
-    CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE, CL_WARCRY,
+    CL_BALL, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE,
+    CL_WARCRY, cmd_combat, cmd_some_spell, cmd_speed, cmd_text, cmd_use_inv, exp2level, level2exp,
 };
 use crate::net::server_effects::find_cn_ceffect;
 use astonia_proto::{MAPDX, MAPDY, V_ENDURANCE, V_HP, V_MANA};
@@ -415,11 +415,7 @@ pub fn display() {
             );
             let inv = WORLD.with_borrow(|w| w.item);
             let fk_spr = |idx: i32| -> i32 {
-                if idx > 0 && (idx as usize) < inv.len() {
-                    inv[idx as usize]
-                } else {
-                    0
-                }
+                if idx > 0 && (idx as usize) < inv.len() { inv[idx as usize] } else { 0 }
             };
             crate::hd_set_fkey_sprites([
                 fk_spr(fk[0]),

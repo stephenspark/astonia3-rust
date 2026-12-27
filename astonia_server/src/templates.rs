@@ -86,9 +86,10 @@ impl CharTemplate {
         for part in self.arg.split(';') {
             let p = part.trim();
             if let Some((k, v)) = p.split_once('=')
-                && k.trim().eq_ignore_ascii_case(key) {
-                    return v.trim().parse::<i32>().ok();
-                }
+                && k.trim().eq_ignore_ascii_case(key)
+            {
+                return v.trim().parse::<i32>().ok();
+            }
         }
         None
     }
@@ -400,17 +401,19 @@ impl TemplateCatalog {
                 let mut idx = 0usize;
                 for m in &raw.mods {
                     if let Some(vi) = parse_v_name(&m.key)
-                        && idx < MAXMOD {
-                            mods[idx] = (vi as i16, m.value);
-                            idx += 1;
-                        }
+                        && idx < MAXMOD
+                    {
+                        mods[idx] = (vi as i16, m.value);
+                        idx += 1;
+                    }
                 }
                 for r in &raw.reqs {
                     if let Some(vi) = parse_v_name(&r.key)
-                        && idx < MAXMOD {
-                            mods[idx] = (-(vi as i16), r.value);
-                            idx += 1;
-                        }
+                        && idx < MAXMOD
+                    {
+                        mods[idx] = (-(vi as i16), r.value);
+                        idx += 1;
+                    }
                 }
                 let id = if raw.id.is_empty() {
                     0

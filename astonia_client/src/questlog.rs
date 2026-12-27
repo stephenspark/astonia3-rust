@@ -1,8 +1,8 @@
 //! Questlog & Random Dungeon shrine display.
 //! Direct ABI-compatible port of `Astonia_3_Client/moac/questlog.c`.
 
-use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
 use crate::net::WORLD;
+use crate::net::protocol::{cmd_getquestlog, cmd_reopen_quest};
 use astonia_proto::{MAXQUEST, QF_DONE, QF_OPEN};
 use std::sync::Mutex;
 

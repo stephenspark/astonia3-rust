@@ -83,11 +83,7 @@ impl World {
             })
             .min_by_key(|&(&(ix, iy), _)| (ix - cx).abs().max((iy - cy).abs()))
             .map(|(&pos, _)| pos);
-        if let Some((tx, ty)) = target {
-            self.open_door_at(tx, ty, tick)
-        } else {
-            false
-        }
+        if let Some((tx, ty)) = target { self.open_door_at(tx, ty, tick) } else { false }
     }
 
     /// Returns whether this zone contains any `driver == 30` Pentagram Quest items.
@@ -302,26 +298,29 @@ impl World {
         let npc_pos = &self.npc_pos;
         for (&(ix, iy), wi) in &mut self.items {
             if let Some(close_at) = wi.auto_close_at_tick
-                && tick >= close_at && wi.is_door_open {
-                    let occupied = players.iter().any(|&(_, px, py)| px == ix && py == iy)
-                        || npc_pos.contains_key(&(ix, iy));
-                    if occupied {
-                        wi.auto_close_at_tick = Some(tick + 2 * TICKS);
-                    } else {
-                        wi.is_door_open = false;
-                        wi.item.sprite = wi.closed_sprite;
-                        wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
-                        wi.auto_close_at_tick = None;
-                        closed_doors.push((ix, iy));
-                        changed = true;
-                    }
-                }
-            if let Some(respawn_at) = wi.respawn_at_tick
-                && tick >= respawn_at {
+                && tick >= close_at
+                && wi.is_door_open
+            {
+                let occupied = players.iter().any(|&(_, px, py)| px == ix && py == iy)
+                    || npc_pos.contains_key(&(ix, iy));
+                if occupied {
+                    wi.auto_close_at_tick = Some(tick + 2 * TICKS);
+                } else {
+                    wi.is_door_open = false;
                     wi.item.sprite = wi.closed_sprite;
-                    wi.respawn_at_tick = None;
+                    wi.item.flags |= IF_MOVEBLOCK | IF_SIGHTBLOCK;
+                    wi.auto_close_at_tick = None;
+                    closed_doors.push((ix, iy));
                     changed = true;
                 }
+            }
+            if let Some(respawn_at) = wi.respawn_at_tick
+                && tick >= respawn_at
+            {
+                wi.item.sprite = wi.closed_sprite;
+                wi.respawn_at_tick = None;
+                changed = true;
+            }
         }
         if changed {
             self.mark_items_dirty();

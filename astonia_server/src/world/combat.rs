@@ -323,9 +323,11 @@ impl World {
                     continue;
                 }
                 if let Some(wi) = self.items.get(&(nx, ny))
-                    && (wi.item.flags & IF_MOVEBLOCK) != 0 && !wi.is_door_open {
-                        continue;
-                    }
+                    && (wi.item.flags & IF_MOVEBLOCK) != 0
+                    && !wi.is_door_open
+                {
+                    continue;
+                }
                 visited.insert((nx, ny));
                 queue.push_back((nx, ny, dist + 1));
             }
@@ -616,9 +618,10 @@ impl World {
         let d = if is_crit { ((base_d * 3) / 2).max(base_d + 1) } else { base_d };
         self.npcs[idx].hp = (self.npcs[idx].hp - d).max(0);
         if let Some(acn) = attacker_cn
-            && self.npcs[idx].hp > 0 {
-                self.alert_npc_and_allies(idx, acn, tick);
-            }
+            && self.npcs[idx].hp > 0
+        {
+            self.alert_npc_and_allies(idx, acn, tick);
+        }
         let mut msgs = if is_crit {
             vec![format!("\u{00B0}c5CRITICAL! Your {spell_name} blasts {name} for {d} damage!")]
         } else {
@@ -770,11 +773,7 @@ impl World {
                     }
                     let dist = (px - nx).abs().max((py - ny).abs());
                     let leash = (px - hx).abs().max((py - hy).abs());
-                    if leash <= stop_d {
-                        Some((dist, pcn, px, py))
-                    } else {
-                        None
-                    }
+                    if leash <= stop_d { Some((dist, pcn, px, py)) } else { None }
                 })
             });
             if alerted.is_none() && self.npcs[idx].target_player_cn.is_some() {

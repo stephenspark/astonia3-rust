@@ -17,11 +17,7 @@ pub const TICKS: u32 = 60;
 #[inline]
 pub const fn ticks_from_legacy(t24: u32) -> u32 {
     let scaled = (t24 * TICKS + 12) / 24;
-    if t24 > 0 && scaled == 0 {
-        1
-    } else {
-        scaled
-    }
+    if t24 > 0 && scaled == 0 { 1 } else { scaled }
 }
 
 pub const DEFAULT_PORT: u16 = 5556;
@@ -182,11 +178,7 @@ pub const fn classify_hand_equip(flags: u64, sprite: u32, is_offhand: bool) -> u
             EQUIP_NONE
         }
     } else if sprite != 0 {
-        if (flags & IF_STAFF) != 0 {
-            EQUIP_ORB
-        } else {
-            EQUIP_SHIELD
-        }
+        if (flags & IF_STAFF) != 0 { EQUIP_ORB } else { EQUIP_SHIELD }
     } else {
         EQUIP_NONE
     }

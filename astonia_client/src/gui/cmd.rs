@@ -4,11 +4,11 @@
 use crate::app::APP;
 use crate::display::window::dd_cfg;
 use crate::gui::actions::exec_gen;
-use crate::gui::state::{gui_cfg, with_gui_cfg, KEYTAB};
-use crate::net::{player_state, WORLD};
+use crate::gui::state::{KEYTAB, gui_cfg, with_gui_cfg};
+use crate::net::{WORLD, player_state};
 use crate::sprite_loader::GFX_CFG;
 use crate::util::save_options;
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 use std::ptr;
 
 use crate::gui::math::strcasestr;
@@ -99,11 +99,7 @@ unsafe fn atoi_bytes(mut p: *const u8) -> i32 {
         v = v.wrapping_mul(10).wrapping_add((*p - b'0') as i32);
         p = p.add(1);
     }
-    if neg {
-        -v
-    } else {
-        v
-    }
+    if neg { -v } else { v }
 }
 
 #[inline]

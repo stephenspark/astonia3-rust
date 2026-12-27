@@ -150,11 +150,7 @@ pub fn get_offset_sprite(sprite: i32, px: *mut i32, py: *mut i32) -> i32 {
             *py = y;
         }
     }
-    if x != 0 || y != 0 {
-        1
-    } else {
-        0
-    }
+    if x != 0 || y != 0 { 1 } else { 0 }
 }
 
 pub fn additional_sprite(sprite: i32, attick: i32) -> i32 {
@@ -381,8 +377,8 @@ const fn irgb(r: i32, g: i32, b: i32) -> i32 {
 mod anim;
 mod char_sprite;
 
-pub use anim::{trans_asprite, AspriteOut};
-pub use char_sprite::{trans_charno, CharSpriteOut};
+pub use anim::{AspriteOut, trans_asprite};
+pub use char_sprite::{CharSpriteOut, trans_charno};
 
 use std::cell::Cell;
 

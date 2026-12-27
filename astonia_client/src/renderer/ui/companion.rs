@@ -5,8 +5,8 @@
 use crate::renderer::*;
 
 pub use astonia_proto::{
-    COMPANION_PKT_LEN, COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE, COMP_STATE_DISMISSED,
-    COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR,
+    COMP_STANCE_AGGRESSIVE, COMP_STANCE_PASSIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING,
+    COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR, COMPANION_PKT_LEN,
 };
 #[cfg(test)]
 pub use astonia_proto::{COMP_STANCE_DEFENSIVE, COMP_STATE_ALIVE};
@@ -257,9 +257,10 @@ impl WgpuRenderer {
             return true;
         }
         if let Some(pop) = r.popover
-            && Self::point_in_rect(lx, ly, pop) {
-                return true;
-            }
+            && Self::point_in_rect(lx, ly, pop)
+        {
+            return true;
+        }
         false
     }
 

@@ -3,12 +3,12 @@
 
 use crate::display::text::dd_drawtext;
 use crate::display::window::{dd_cfg, view, with_dd_stats};
-use crate::game::display_list::{dl_next_set, quick_grid_raw, DL_BUF, TARGET_LOCK};
+use crate::game::display_list::{DL_BUF, TARGET_LOCK, dl_next_set, quick_grid_raw};
 use crate::game::scene_build::{display_game_map, display_game_spells, display_game_spells2};
-use crate::gui::math::{mtos, MAP_SCROLL};
+use crate::gui::math::{MAP_SCROLL, mtos};
 use crate::gui::state::gui_colors;
-use crate::net::{player_state, SYNC, WORLD};
-use std::ffi::{c_char, CStr};
+use crate::net::{SYNC, WORLD, player_state};
+use std::ffi::{CStr, c_char};
 
 use crate::game::map::{display_pents, get_sink};
 use crate::net::server_map::CMap;
@@ -419,40 +419,35 @@ pub fn display_game_act() {
     };
 
     if acttyp != -1
-        && let Some(s) = actstr {
-            let mn = mapmn(
-                ps.actx - ps.originx + (MAPDX as i32) / 2,
-                ps.acty - ps.originy + (MAPDY as i32) / 2,
-            );
-            if mn < 0 {
-                return;
-            }
-            let mapx = mn % (MAPDX as i32);
-            let mapy = mn / (MAPDX as i32);
-            let mut scrx = 0i32;
-            let mut scry = 0i32;
-            mtos(mapx, mapy, &mut scrx, &mut scry);
-            if acttyp == 0 {
-                crate::hd_draw_move_target(
-                    scrx as f32,
-                    scry as f32,
-                    view().x_offset,
-                    view().y_offset,
-                    dd_cfg().clipsx,
-                    dd_cfg().clipsy,
-                    dd_cfg().clipex,
-                    dd_cfg().clipey,
-                );
-            } else {
-                dd_drawtext(
-                    scrx,
-                    scry,
-                    gui_colors().text,
-                    DD_CENTER | DD_SMALL | DD_FRAME,
-                    s.as_ptr(),
-                );
-            }
+        && let Some(s) = actstr
+    {
+        let mn = mapmn(
+            ps.actx - ps.originx + (MAPDX as i32) / 2,
+            ps.acty - ps.originy + (MAPDY as i32) / 2,
+        );
+        if mn < 0 {
+            return;
         }
+        let mapx = mn % (MAPDX as i32);
+        let mapy = mn / (MAPDX as i32);
+        let mut scrx = 0i32;
+        let mut scry = 0i32;
+        mtos(mapx, mapy, &mut scrx, &mut scry);
+        if acttyp == 0 {
+            crate::hd_draw_move_target(
+                scrx as f32,
+                scry as f32,
+                view().x_offset,
+                view().y_offset,
+                dd_cfg().clipsx,
+                dd_cfg().clipsy,
+                dd_cfg().clipex,
+                dd_cfg().clipey,
+            );
+        } else {
+            dd_drawtext(scrx, scry, gui_colors().text, DD_CENTER | DD_SMALL | DD_FRAME, s.as_ptr());
+        }
+    }
 }
 
 pub fn display_game() {

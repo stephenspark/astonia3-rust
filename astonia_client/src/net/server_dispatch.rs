@@ -14,7 +14,7 @@ use crate::net::server_state::{
     sv_realtime, sv_server, sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin,
     sv_setrage, sv_settick, sv_setval, sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate,
 };
-use crate::net::{sv_unique, NET, SYNC, WORLD};
+use crate::net::{NET, SYNC, WORLD, sv_unique};
 use crate::questlog::CShrinePpd;
 use astonia_proto::{
     SV_ACT, SV_CEFFECT, SV_COMPANION, SV_CONCNT, SV_CONNAME, SV_CONTAINER, SV_CONTYPE, SV_CPRICE,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::display::window::with_view;
-use crate::gui::layout::{gui_update_top_layout, CBut, CDot};
+use crate::gui::layout::{CBut, CDot, gui_update_top_layout};
 use crate::gui::panels::CSklTab;
 use crate::gui::state::with_gui_panel;
 use crate::with_render_cfg;

@@ -22,15 +22,15 @@ use crate::display::text::{dd_text_pagedown, dd_text_pageup};
 use crate::display::window::{dd_window_to_logical, view};
 use crate::gui::actions::exec_cmd;
 use crate::gui::cmd::cmd_proc;
-use crate::gui::layout::{gui_get_modern_drawer_rects, CBut, CDot};
+use crate::gui::layout::{CBut, CDot, gui_get_modern_drawer_rects};
 use crate::gui::math::set_mapadd;
 use crate::gui::panels::{CKeyTab, CSklTab};
 use crate::gui::pick::{
     get_near_button, get_near_char, get_near_ground, get_near_item, get_skl_look, is_fkey_use_item,
     set_button_flags, set_conoff, set_skloff, set_skltab,
 };
-use crate::gui::popups::{get_color, get_teleport, POPUP_STATE};
-use crate::net::{player_state, vitals, with_player_state, CON, NET, SYNC, WORLD};
+use crate::gui::popups::{POPUP_STATE, get_color, get_teleport};
+use crate::net::{CON, NET, SYNC, WORLD, player_state, vitals, with_player_state};
 use astonia_proto::{
     CL_BALL, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE,
     CL_WARCRY, V_BLESS, V_FIREBALL, V_FLASH, V_FREEZE, V_HEAL, V_MAGICSHIELD, V_PULSE, V_WARCRY,

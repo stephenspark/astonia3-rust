@@ -318,7 +318,9 @@ fn print_help() {
         "  verify [--release]         Run fmt --check, lint, deny, server tests, and client tests"
     );
     println!("  play [args...]             Launch Astonia3");
-    println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
+    println!(
+        "  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)"
+    );
     println!("  export-chars [--only ids]  Export all 77 real-time 3D character GLBs (pure Rust)");
     println!("  export-items               Export all 11 rigid 3D equipment prop GLBs (pure Rust)");
     println!(
@@ -363,11 +365,7 @@ fn main() -> ExitCode {
             false
         }
     };
-    if ok {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 #[cfg(test)]

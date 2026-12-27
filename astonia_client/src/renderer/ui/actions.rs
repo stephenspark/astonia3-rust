@@ -573,11 +573,7 @@ impl WgpuRenderer {
             let hov = Self::point_in_rect(self.hover_mx, self.hover_my, *r);
             let is_admin_tab = i == 3;
             let bdr = if is_admin_tab {
-                if active {
-                    [0.96, 0.42, 0.36, 0.98]
-                } else {
-                    [0.76, 0.36, 0.32, 0.82]
-                }
+                if active { [0.96, 0.42, 0.36, 0.98] } else { [0.76, 0.36, 0.32, 0.82] }
             } else if active {
                 [0.92, 0.75, 0.38, 0.96]
             } else {

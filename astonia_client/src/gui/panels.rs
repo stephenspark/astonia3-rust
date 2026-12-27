@@ -2,9 +2,9 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::gui::state::{
-    gui_colors, gui_panel, input, max_keytab, sel, weatab, GUI_BUFS, GUI_RT, KEYTAB,
+    GUI_BUFS, GUI_RT, KEYTAB, gui_colors, gui_panel, input, max_keytab, sel, weatab,
 };
-use crate::net::{player_state, vitals, CON, LOOK, SYNC, WORLD};
+use crate::net::{CON, LOOK, SYNC, WORLD, player_state, vitals};
 use std::ffi::c_char;
 use std::io::Write;
 

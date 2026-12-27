@@ -1285,10 +1285,11 @@ impl WgpuRenderer {
         let mut src_opt = None;
         for path in candidates {
             if Path::new(path).exists()
-                && let Ok(s) = std::fs::read_to_string(path) {
-                    src_opt = Some((path, s));
-                    break;
-                }
+                && let Ok(s) = std::fs::read_to_string(path)
+            {
+                src_opt = Some((path, s));
+                break;
+            }
         }
         let Some((path, src)) = src_opt else {
             self.spawn_popup("shaders.wgsl not found", 255, 120, 90, self.log_w / 2, 118);

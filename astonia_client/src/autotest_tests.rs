@@ -126,9 +126,10 @@ fn control_channel_serves_state_and_queues_commands() {
     for _ in 0..20 {
         poll_control_channel(&mut st);
         if let Ok(n) = client.read(&mut buf)
-            && n > 0 {
-                got.push_str(&String::from_utf8_lossy(&buf[..n]));
-            }
+            && n > 0
+        {
+            got.push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
         if got.lines().count() >= 3 {
             break;
         }
