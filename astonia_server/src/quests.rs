@@ -222,8 +222,13 @@ impl QuestCatalog {
         // completed quest sharing `"hello"` / `"quest"`.
         let mut already_done_fallback: Option<QuestOutcome> = None;
         for &(_, q) in &ranked {
-            let matches =
-                q.trigger_words.iter().any(|kw| words.iter().any(|w| w.eq_ignore_ascii_case(kw)));
+            let matches = q.trigger_words.iter().any(|kw| {
+                words.iter().any(|w| {
+                    w.eq_ignore_ascii_case(kw)
+                        || (kw.eq_ignore_ascii_case("hello") && w.eq_ignore_ascii_case("hi"))
+                        || (kw.eq_ignore_ascii_case("hi") && w.eq_ignore_ascii_case("hello"))
+                })
+            });
             if !matches || player_level < q.requires_level {
                 continue;
             }
@@ -364,9 +369,21 @@ impl QuestCatalog {
             let (st, prog) = progress_lookup(&q.id);
             if st == QuestState::Active {
                 if let Some(ref item) = q.turnin_item {
+                    let target_npc = q.turnin_npc.as_deref().unwrap_or(&q.npc);
+                    let item_label = if item.starts_with("treasure_") {
+                        format!("the item for {}", q.title)
+                    } else {
+                        format!("'{item}'")
+                    };
+                    if target_npc.eq_ignore_ascii_case(&q.npc) {
+                        return Some(format!(
+                            "Still working on {}? Bring me {item_label} and use Give on me.",
+                            q.title
+                        ));
+                    }
                     return Some(format!(
-                        "Still working on {}? Bring me '{}' and use Give on me.",
-                        q.title, item
+                        "Still working on {}? Bring {item_label} to {target_npc} and use Give.",
+                        q.title
                     ));
                 }
                 if q.target_kills > 0 && prog < q.target_kills {

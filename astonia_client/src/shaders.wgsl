@@ -1455,3 +1455,259 @@ fn fs_composite(in: FsOut) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(color, 1.0);
 }
+
+// ============================================================================
+// Pass 1b: Real-Time 3D Skinned glTF Character Pipeline (Orthographic 2:1 Iso + PBR)
+// Interleaved directly inside scene_hdr_world using Painter-Order Depth Slicing
+// ============================================================================
+
+struct Mesh3DVertexIn {
+    @location(0) pos: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) joints: vec4<u32>,
+    @location(4) weights: vec4<f32>,
+    @location(5) color: vec4<f32>,
+};
+
+struct Mesh3DVertexOut {
+    @builtin(position) clip_pos: vec4<f32>,
+    @location(0) world_n: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @location(3) @interpolate(flat) draw_id: u32,
+    @location(4) char_h: f32,
+};
+
+struct Mesh3DDraw {
+    // xy = foot_px (screen px), zw = ppm_x, ppm_y (screen px per 3D meter)
+    foot_ppm: vec4<f32>,
+    // x = yaw_rad, y = slice_near, z = slice_far, w = joint_base
+    yaw_depth_joint: vec4<f32>,
+    // rgba = material.base_color * tile_light * variant/freeze/stealth tint
+    base_tint: vec4<f32>,
+    // rgb = material.emissive (HDR), w = sink_cut_py (<= 0 disables water clip)
+    emissive_sink: vec4<f32>,
+    // x = metallic, y = roughness, z = hl_kind, w = underwater_flag
+    pbr_flags: vec4<f32>,
+};
+
+@group(2) @binding(0) var<storage, read> mesh3d_draws: array<Mesh3DDraw>;
+@group(2) @binding(1) var<storage, read> mesh3d_joints: array<mat4x4<f32>>;
+
+@vertex
+fn vs_mesh3d(in: Mesh3DVertexIn, @builtin(instance_index) draw_id: u32) -> Mesh3DVertexOut {
+    let d = mesh3d_draws[draw_id];
+    let j_base = u32(d.yaw_depth_joint.w + 0.5);
+
+    let skin = mesh3d_joints[j_base + in.joints.x] * in.weights.x
+        + mesh3d_joints[j_base + in.joints.y] * in.weights.y
+        + mesh3d_joints[j_base + in.joints.z] * in.weights.z
+        + mesh3d_joints[j_base + in.joints.w] * in.weights.w;
+
+    let p_canon = (skin * vec4<f32>(in.pos, 1.0)).xyz;
+    let n_raw = (skin * vec4<f32>(in.normal, 0.0)).xyz;
+    let n_len = length(n_raw);
+    let n_canon = select(vec3<f32>(0.0, 0.0, 1.0), n_raw / n_len, n_len > 1e-5);
+
+    // Smooth 360-deg character yaw around +Z
+    let cy = cos(d.yaw_depth_joint.x);
+    let sy = sin(d.yaw_depth_joint.x);
+    let rx = p_canon.x * cy - p_canon.y * sy;
+    let ry = p_canon.x * sy + p_canon.y * cy;
+    let rz = p_canon.z;
+
+    let nrx = n_canon.x * cy - n_canon.y * sy;
+    let nry = n_canon.x * sy + n_canon.y * cy;
+    let nrz = n_canon.z;
+
+    // Exact orthonormal 2:1 Orthographic Isometric Projection (camera looking 30 deg DOWN from -Y)
+    // right   = (1, 0, 0)
+    // up      = (0, +sin30, +cos30) = (0, +0.5, +0.8660254)
+    // forward = (0, +cos30, -sin30) = (0, +0.8660254, -0.5)
+    let iso_x = rx;
+    let iso_y = rz * 0.8660254 + ry * 0.5;
+    let iso_d = ry * 0.8660254 - rz * 0.5;
+
+    let px = d.foot_ppm.x + iso_x * d.foot_ppm.z;
+    let py = d.foot_ppm.y - iso_y * d.foot_ppm.w;
+
+    let inv_sz = vec2<f32>(1.0) / max(scene.screen_size, vec2<f32>(1.0));
+    let shake_ndc = (scene.world_cam.zw * inv_sz) * 2.0;
+    let ndc_x = (px * inv_sz.x) * 2.0 - 1.0 + shake_ndc.x;
+    let ndc_y = 1.0 - (py * inv_sz.y) * 2.0 - shake_ndc.y;
+
+    // Painter-Order Depth Slicing: hardware depth inside character + strict painter order between chars
+    let local_z = clamp((iso_d + 2.5) / 5.0, 0.001, 0.999);
+    let ndc_z = mix(d.yaw_depth_joint.y, d.yaw_depth_joint.z, local_z);
+
+    var out: Mesh3DVertexOut;
+    out.clip_pos = vec4<f32>(ndc_x, ndc_y, ndc_z, 1.0);
+    out.world_n = normalize(vec3<f32>(nrx, nry, nrz));
+    out.uv = in.uv;
+    out.color = in.color;
+    out.draw_id = draw_id;
+    out.char_h = rz;
+    return out;
+}
+
+fn ggx_spec(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, rough: f32, f0: vec3<f32>) -> vec3<f32> {
+    let ndl = max(dot(n, l), 0.0);
+    let ndv = max(dot(n, v), 0.001);
+    if (ndl <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let h = normalize(l + v);
+    let ndh = max(dot(n, h), 0.0);
+    let hdv = max(dot(h, v), 0.0);
+    let a = max(rough * rough, 0.02);
+    let a2 = a * a;
+    let denom = ndh * ndh * (a2 - 1.0) + 1.0;
+    let d_term = a2 / (3.14159265 * denom * denom + 1e-5);
+    let f_term = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - hdv, 5.0);
+    let k = (rough + 1.0) * (rough + 1.0) * 0.125;
+    let g_v = ndv / (ndv * (1.0 - k) + k);
+    let g_l = ndl / (ndl * (1.0 - k) + k);
+    return (d_term * g_v * g_l * f_term) / (4.0 * ndv * ndl + 0.001) * ndl;
+}
+
+@fragment
+fn fs_mesh3d(in: Mesh3DVertexOut) -> @location(0) vec4<f32> {
+    let d = mesh3d_draws[in.draw_id];
+
+    // Clip submerged legs cleanly when wading in water
+    if (d.emissive_sink.w > 0.0 && in.clip_pos.y > d.emissive_sink.w) {
+        discard;
+    }
+
+    let tex = textureSample(t_sprite, s_sprite, in.uv);
+    // Real-time screen-space micro-bump from embedded gritty PBR albedo texture (evaluated in
+    // uniform control flow before any discard so WGSL derivative rules hold everywhere).
+    let tex_luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let bump_dx = dpdx(tex_luma);
+    let bump_dy = dpdy(tex_luma);
+    let alpha = tex.a * in.color.a * d.base_tint.a;
+    if (alpha <= 0.02) {
+        discard;
+    }
+
+    let n_geo = normalize(in.world_n);
+    let n = normalize(n_geo + vec3<f32>(-bump_dx * 2.4, bump_dy * 1.4, -bump_dy * 1.6));
+    // Debug View 4: inspect real 3D surface normals
+    if (i32(scene.fx_ctrl.w + 0.5) == 4) {
+        return vec4<f32>(n * 0.5 + vec3<f32>(0.5), alpha);
+    }
+
+    let v = normalize(vec3<f32>(0.0, -0.8660254, 0.5));
+    let metallic = clamp(d.pbr_flags.x, 0.0, 1.0);
+    let rough = clamp(d.pbr_flags.y, 0.08, 1.0);
+
+    // Base albedo (color_0 patina * embedded texture * material factor * tile light/variant tint)
+    let albedo = in.color.rgb * tex.rgb * d.base_tint.rgb;
+    let diff_albedo = albedo * (1.0 - metallic * 0.78);
+    let f0 = mix(vec3<f32>(0.045), albedo, metallic);
+
+    // 1. Dark-fantasy 3-point key + moonlit rim + hemisphere ambient + ground contact AO
+    let l_key = normalize(vec3<f32>(-0.56, -0.56, 0.62));
+    let l_rim = normalize(vec3<f32>(0.68, 0.44, 0.58));
+    let l_fill = normalize(vec3<f32>(0.42, -0.78, 0.30));
+
+    let ndl_key = max(dot(n, l_key), 0.0);
+    let ndl_fill = max(dot(n, l_fill), 0.0);
+    let fresnel_rim = pow(1.0 - max(dot(n, v), 0.0), 2.8);
+
+    // Ground-proximity contact AO & subtle heroic top-light gradient anchor 3D figures to painterly floors
+    let ground_ao = mix(0.68, 1.0, smoothstep(0.0, 0.42, in.char_h));
+    let height_grad = mix(0.88, 1.07, smoothstep(0.18, 1.65, in.char_h));
+    let vert_shade = ground_ao * height_grad;
+
+    let sky_col = vec3<f32>(0.32, 0.38, 0.48) * scene.ambient_tint.rgb;
+    let gnd_col = vec3<f32>(0.15, 0.13, 0.11);
+    let hemi = mix(gnd_col, sky_col, n.z * 0.5 + 0.5) * vert_shade;
+
+    // Subtle forged-metal environment bounce so steel armor/weapons read crisply at game zoom
+    let metal_env = f0 * metallic * mix(vec3<f32>(0.16, 0.14, 0.13), vec3<f32>(0.48, 0.54, 0.64), n.z * 0.5 + 0.5) * 0.42;
+
+    var rgb = (diff_albedo * hemi
+        + diff_albedo * vec3<f32>(1.0, 0.93, 0.82) * (ndl_key * 1.48 * vert_shade)
+        + diff_albedo * vec3<f32>(0.78, 0.85, 0.98) * (ndl_fill * 0.38 * vert_shade)
+        + metal_env
+        + ggx_spec(n, v, l_key, rough, f0) * vec3<f32>(1.0, 0.95, 0.86) * 1.78
+        + ggx_spec(n, v, l_rim, max(rough * 0.82, 0.14), f0) * vec3<f32>(0.72, 0.86, 1.0) * 1.22
+        + (albedo * 0.42 + vec3<f32>(0.22, 0.30, 0.44)) * fresnel_rim * (0.68 * ground_ao));
+
+    // 2. Astonia Live World Lighting (24h Sun/Moon Shadows + Dynamic Point Lights + RT-GI)
+    let frag_px = in.clip_pos.xy;
+    let frag_tile = screen_to_tile(frag_px);
+    let grid_sz = max(scene.map_origin.zw, vec2<f32>(1.0, 1.0));
+    let rt_shadow_str = scene.rt_reproj.w;
+    let rt_str = scene.extra.z;
+
+    if (scene.env_sun.z > 0.01 && scene.env_sun.w < 0.5) {
+        let sun_dir = scene.env_sun.xy;
+        var sun_vis = 1.0;
+        if (rt_shadow_str > 0.01) {
+            sun_vis = mix(1.0, trace_directional_shadow(frag_tile, sun_dir), scene.env_sun.z * rt_shadow_str);
+        }
+        let l_sun = normalize(vec3<f32>(sun_dir.x - sun_dir.y, (sun_dir.x + sun_dir.y) * 0.5, 0.72));
+        let sun_diff = max(dot(n, l_sun), 0.0) * 0.32 * scene.env_sun.z * sun_vis;
+        let sun_sp = ggx_spec(n, v, l_sun, rough, f0) * 0.55 * scene.env_sun.z * sun_vis;
+        rgb = rgb * mix(0.82, 1.0, sun_vis) + (diff_albedo * sun_diff + sun_sp) * scene.sun_color.rgb;
+    }
+
+    let light_str = scene.ambient_tint.w;
+    if (light_str > 0.001 && scene.light_count > 0u) {
+        let count = min(scene.light_count, 64u);
+        for (var i: u32 = 0u; i < count; i = i + 1u) {
+            let l = scene.lights[i];
+            let delta = frag_px - l.pos_radius.xy;
+            let rad = max(l.pos_radius.z, 1.0);
+            let dist_sq = (delta.x * delta.x) / (rad * rad) + (delta.y * delta.y) / (rad * rad * 0.52);
+            if (dist_sq < 1.0) {
+                let atten = (1.0 - dist_sq);
+                var s_atten = atten * atten;
+                if (rt_shadow_str > 0.001) {
+                    let vis = trace_shadow_ray(frag_tile, screen_to_tile(l.pos_radius.xy));
+                    s_atten = s_atten * mix(1.0, vis, rt_shadow_str);
+                }
+                let l_dir = normalize(vec3<f32>(-delta.x / rad, delta.y / rad, 0.52));
+                let ndl = max(dot(n, l_dir), 0.12);
+                let sp = ggx_spec(n, v, l_dir, rough, f0) * 0.85;
+                let contrib = (diff_albedo * ndl * 0.95 + sp) * l.color_pad.rgb * (s_atten * l.pos_radius.w * light_str);
+                rgb = rgb + contrib;
+            }
+        }
+    }
+
+    if (rt_str > 0.001) {
+        let tile_uv = clamp(frag_tile / grid_sz, vec2<f32>(0.004), vec2<f32>(0.996));
+        let gi = textureSampleLevel(t_scene_rt_gi, s_scene_lin, tile_uv, 0.0).rgb;
+        rgb = rgb + diff_albedo * gi * (rt_str * 0.55);
+    }
+
+    // Underwater tint
+    if (d.pbr_flags.w > 0.5) {
+        rgb = rgb * vec3<f32>(0.80, 0.94, 1.12);
+    }
+
+    // 3. Emissive HDR glow (e.g., Skeleton glowing ember eyes feed directly into Kawase Bloom!)
+    rgb = rgb + d.emissive_sink.rgb * 1.45;
+
+    // 4. Hover / Target-Lock 3D Fresnel Rim Highlight
+    let hl_kind = i32(d.pbr_flags.z + 0.5);
+    if (hl_kind > 0) {
+        let pulse = 0.88 + 0.14 * sin(scene.time_sec * 4.4);
+        var rim_col = vec3<f32>(0.96, 0.80, 0.34);
+        if (hl_kind == 2) {
+            rim_col = vec3<f32>(0.98, 0.28, 0.24);
+        } else if (hl_kind == 3) {
+            rim_col = vec3<f32>(0.38, 0.84, 0.98);
+        } else if (hl_kind == 4) {
+            rim_col = vec3<f32>(0.38, 0.88, 0.54);
+        }
+        let hl_edge = smoothstep(0.22, 0.82, fresnel_rim);
+        rgb = mix(rgb, rim_col * (1.25 * pulse), hl_edge * 0.82);
+    }
+
+    return vec4<f32>(rgb, alpha);
+}

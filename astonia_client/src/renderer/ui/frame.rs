@@ -334,6 +334,62 @@ impl WgpuRenderer {
             self.queue.write_buffer(&self.water_vbuf, 0, bytemuck::cast_slice(&self.water_verts));
         }
 
+        // Grow & upload real-time 3D skinned character draw/joint storage buffers if active
+        if !self.mesh3d_draws.is_empty() {
+            let mut rebuild_bg = false;
+            if self.mesh3d_draws.len() > self.mesh3d_draw_cap {
+                self.mesh3d_draw_cap = self.mesh3d_draws.len().next_power_of_two();
+                self.mesh3d_draw_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("mesh3d_draw_buf"),
+                    size: (self.mesh3d_draw_cap * std::mem::size_of::<Mesh3DDrawGpu>()) as u64,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                rebuild_bg = true;
+            }
+            if self.mesh3d_joints.len() > self.mesh3d_joint_cap {
+                self.mesh3d_joint_cap = self.mesh3d_joints.len().next_power_of_two();
+                self.mesh3d_joint_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("mesh3d_joint_buf"),
+                    size: (self.mesh3d_joint_cap * std::mem::size_of::<crate::model3d::Mat4>())
+                        as u64,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                rebuild_bg = true;
+            }
+            if rebuild_bg {
+                self.bg_mesh3d = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("bg_mesh3d"),
+                    layout: &self.mesh3d_bgl,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: self.mesh3d_draw_buf.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: self.mesh3d_joint_buf.as_entire_binding(),
+                        },
+                    ],
+                });
+            }
+            self.queue.write_buffer(
+                &self.mesh3d_draw_buf,
+                0,
+                bytemuck::cast_slice(&self.mesh3d_draws),
+            );
+            self.queue.write_buffer(
+                &self.mesh3d_joint_buf,
+                0,
+                bytemuck::cast_slice(&self.mesh3d_joints),
+            );
+            if self.rt_frame_idx.is_multiple_of(240) {
+                self.entity_anim.prune(time_sec);
+                self.entity_hit_flash.retain(|_, st| time_sec - st.last_seen <= 12.0);
+            }
+        }
+
         let frame = match self.surface.get_current_texture() {
             Ok(f) => f,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -479,7 +535,13 @@ impl WgpuRenderer {
                 TexKey::UiDrawerPanel => self.ui_drawer_panel.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiGlobeFrame => self.ui_globe_frame.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiClassWarrior => self.ui_class_warrior.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassWarriorFemale => {
+                    self.ui_class_warrior_female.as_ref().map(|t| &t.bg_linear)
+                }
                 TexKey::UiClassMage => self.ui_class_mage.as_ref().map(|t| &t.bg_linear),
+                TexKey::UiClassMageFemale => {
+                    self.ui_class_mage_female.as_ref().map(|t| &t.bg_linear)
+                }
                 TexKey::UiClassSeyan => self.ui_class_seyan.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiWarningCrest => self.ui_warning_crest.as_ref().map(|t| &t.bg_linear),
                 TexKey::UiCardBezel => self.ui_card_bezel.as_ref().map(|t| &t.bg_linear),
@@ -489,6 +551,14 @@ impl WgpuRenderer {
                 TexKey::SpellIcon(i) => {
                     self.spell_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
                 }
+                TexKey::BuffIcon(i) => {
+                    self.buff_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
+                }
+                TexKey::HudIcon(i) => {
+                    self.hud_icons.get(i).and_then(|o| o.as_ref()).map(|t| &t.bg_linear)
+                }
+                TexKey::CharSheet(i) => self.char_sheet_tex.get(i).map(|t| &t.bg_linear),
+                TexKey::Mesh3D(_) => None,
                 TexKey::FkeyIcon(i) => self.fkey_tex[i.min(3)].1.as_ref().map(|t| &t.bg_linear),
                 TexKey::Minimap => Some(&self.minimap_tex.bg_nearest),
             }
@@ -500,7 +570,7 @@ impl WgpuRenderer {
             self.batches.len()
         };
 
-        // Pass 1: World (or Login Screen) -> HDR Offscreen Target
+        // Pass 1: World (or Login Screen) -> HDR Offscreen Target (+ Depth32Float for Real-Time 3D Characters)
         {
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene_hdr_world"),
@@ -512,7 +582,14 @@ impl WgpuRenderer {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: None,
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.targets.hdr_depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
@@ -520,17 +597,61 @@ impl WgpuRenderer {
             if world_end > 0 {
                 rp.set_vertex_buffer(0, self.vbuf.slice(..));
                 let mut cur_blend: Option<BlendKind> = None;
+                let mut in_3d = false;
                 for b in &self.batches[..world_end] {
+                    if let TexKey::Mesh3D(call_idx) = b.tex_key {
+                        let Some(call) = self.mesh3d_calls.get(call_idx) else {
+                            continue;
+                        };
+                        let Some(model) = self.gpu_models3d.get(call.model_slot) else {
+                            continue;
+                        };
+                        if !in_3d {
+                            rp.set_pipeline(&self.pipes.mesh3d);
+                            rp.set_bind_group(1, bg_scene_cur, &[]);
+                            rp.set_bind_group(2, &self.bg_mesh3d, &[]);
+                            in_3d = true;
+                            cur_blend = None;
+                        }
+                        rp.set_scissor_rect(
+                            call.scissor[0],
+                            call.scissor[1],
+                            call.scissor[2],
+                            call.scissor[3],
+                        );
+                        rp.set_vertex_buffer(0, model.vbuf.slice(..));
+                        rp.set_index_buffer(model.ibuf.slice(..), wgpu::IndexFormat::Uint32);
+                        for (pi, prim) in model.asset.primitives.iter().enumerate() {
+                            let bg_tex = prim
+                                .material
+                                .albedo_tex
+                                .and_then(|ti| model.textures.get(ti))
+                                .map(|t| &t.bg_linear)
+                                .unwrap_or(&self.white_tex.bg_linear);
+                            let draw_idx = call.first_draw_idx + pi as u32;
+                            rp.set_bind_group(0, bg_tex, &[]);
+                            rp.draw_indexed(
+                                prim.first_index..prim.first_index + prim.index_count,
+                                0,
+                                draw_idx..draw_idx + 1,
+                            );
+                        }
+                        continue;
+                    }
                     let Some(bg) = resolve_bg(b.tex_key) else {
                         continue;
                     };
+                    if in_3d {
+                        rp.set_vertex_buffer(0, self.vbuf.slice(..));
+                        in_3d = false;
+                    }
                     if cur_blend != Some(b.blend) {
                         match b.blend {
                             BlendKind::Alpha | BlendKind::Refract => {
-                                rp.set_pipeline(&self.pipes.alpha)
+                                rp.set_pipeline(&self.pipes.world_alpha)
                             }
-                            BlendKind::Opaque => rp.set_pipeline(&self.pipes.opaque),
-                            BlendKind::Additive => rp.set_pipeline(&self.pipes.additive),
+                            BlendKind::Opaque => rp.set_pipeline(&self.pipes.world_opaque),
+                            BlendKind::Additive => rp.set_pipeline(&self.pipes.world_additive),
                         }
                         rp.set_bind_group(1, bg_scene_cur, &[]);
                         cur_blend = Some(b.blend);

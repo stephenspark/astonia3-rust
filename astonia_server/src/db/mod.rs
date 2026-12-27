@@ -6,6 +6,7 @@ mod store;
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
@@ -58,6 +59,20 @@ struct StoredShrines {
 
 fn default_shrine_continuity() -> u8 {
     100
+}
+
+static CHAR_SAVE_EPOCHS: OnceLock<Mutex<HashMap<i64, u64>>> = OnceLock::new();
+
+pub(crate) fn save_epoch_table() -> &'static Mutex<HashMap<i64, u64>> {
+    CHAR_SAVE_EPOCHS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Reserve the next monotonic save epoch for `char_id` before queuing an async autosave.
+pub fn next_char_save_epoch(char_id: i64) -> u64 {
+    let mut guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
+    let entry = guard.entry(char_id).or_insert(0);
+    *entry = entry.wrapping_add(1);
+    *entry
 }
 
 #[allow(dead_code)]

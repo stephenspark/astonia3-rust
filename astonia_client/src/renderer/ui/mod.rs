@@ -57,77 +57,78 @@ impl WgpuRenderer {
                 let iy = ly + 13.5;
                 self.draw_hud_fill(ix, iy, iw, 20.0, [0.055, 0.048, 0.042, 0.88], sc);
                 self.draw_hud_fill(ix, iy + 20.0, iw, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
-                self.draw_overlay_text_centered(
-                    1,
-                    lx + lw * 0.5,
-                    iy + 4.5,
-                    [0.98, 0.89, 0.64, 1.0],
-                    sc,
-                    title,
-                );
-                if title == "Equipment & Bag" {
-                    let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
-                    let shov = Self::point_in_rect(self.hover_mx, self.hover_my, sr);
-                    self.draw_ui_box(
-                        sr,
-                        if shov { [0.26, 0.20, 0.12, 0.96] } else { [0.12, 0.10, 0.08, 0.90] },
-                        if shov { [0.94, 0.78, 0.42, 0.96] } else { [0.58, 0.48, 0.30, 0.78] },
-                        sc,
-                    );
-                    self.draw_overlay_text_centered(
-                        3,
-                        sr[0] + sr[2] * 0.5,
-                        sr[1] + 3.5,
-                        if shov { [1.0, 0.94, 0.70, 1.0] } else { [0.88, 0.80, 0.60, 0.96] },
-                        sc,
-                        "Sort",
-                    );
-                    self.bag_sort_rect = Some(sr);
-
-                    let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
-                    let lhov = Self::point_in_rect(self.hover_mx, self.hover_my, lr);
-                    let on = self.auto_loot_enabled;
-                    self.draw_ui_box(
-                        lr,
-                        if on || lhov {
-                            [0.26, 0.20, 0.10, 0.96]
-                        } else {
-                            [0.12, 0.10, 0.08, 0.90]
-                        },
-                        if on || lhov {
-                            [0.94, 0.78, 0.38, 0.96]
-                        } else {
-                            [0.54, 0.46, 0.30, 0.76]
-                        },
-                        sc,
-                    );
-                    self.draw_overlay_text_centered(
-                        3,
-                        lr[0] + lr[2] * 0.5,
-                        lr[1] + 3.5,
-                        if on { [1.0, 0.92, 0.56, 1.0] } else { [0.84, 0.78, 0.62, 0.94] },
-                        sc,
-                        if on { "Loot*" } else { "Loot" },
-                    );
-                    self.bag_loot_rect = Some(lr);
-                } else if title.ends_with("'s Shop") {
+                let title_ty = self.text_vcenter_y(1, iy + 10.0);
+                if title.ends_with("'s Shop") {
                     let jr = [ix + iw - 54.0, iy + 2.0, 50.0, 16.0];
-                    let jhov = Self::point_in_rect(self.hover_mx, self.hover_my, jr);
-                    self.draw_ui_box(
-                        jr,
-                        if jhov { [0.28, 0.20, 0.10, 0.96] } else { [0.14, 0.11, 0.08, 0.90] },
-                        if jhov { [0.96, 0.78, 0.38, 0.96] } else { [0.64, 0.52, 0.30, 0.80] },
+                    let max_tw = (jr[0] - (ix + 6.0) - 4.0).max(40.0);
+                    let mut disp = title.to_string();
+                    if self.measure_ttf_text(1, &disp) > max_tw {
+                        while disp.len() > 4
+                            && self.measure_ttf_text(1, &format!("{disp}..")) > max_tw
+                        {
+                            disp.pop();
+                        }
+                        disp.push_str("..");
+                    }
+                    self.draw_overlay_text(
+                        1,
+                        ix + 6.0,
+                        title_ty,
+                        [0.98, 0.89, 0.64, 1.0],
                         sc,
+                        &disp,
                     );
-                    self.draw_overlay_text_centered(
-                        3,
-                        jr[0] + jr[2] * 0.5,
-                        jr[1] + 3.5,
-                        if jhov { [1.0, 0.94, 0.68, 1.0] } else { [0.90, 0.82, 0.60, 0.96] },
-                        sc,
+                    self.draw_ornate_button(
+                        jr[0],
+                        jr[1],
+                        jr[2],
+                        jr[3],
+                        true,
+                        [0.86, 0.68, 0.34, 0.90],
+                        None,
                         "Sell Junk",
+                        sc,
                     );
                     self.shop_sell_junk_rect = Some(jr);
+                } else {
+                    self.draw_overlay_text_centered(
+                        1,
+                        lx + lw * 0.5,
+                        title_ty,
+                        [0.98, 0.89, 0.64, 1.0],
+                        sc,
+                        title,
+                    );
+                    if title == "Equipment & Bag" {
+                        let sr = [ix + iw - 42.0, iy + 2.0, 38.0, 16.0];
+                        self.draw_ornate_button(
+                            sr[0],
+                            sr[1],
+                            sr[2],
+                            sr[3],
+                            false,
+                            [0.64, 0.52, 0.32, 0.84],
+                            None,
+                            "Sort",
+                            sc,
+                        );
+                        self.bag_sort_rect = Some(sr);
+
+                        let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
+                        let on = self.auto_loot_enabled;
+                        self.draw_ornate_button(
+                            lr[0],
+                            lr[1],
+                            lr[2],
+                            lr[3],
+                            on,
+                            [0.78, 0.62, 0.32, 0.88],
+                            None,
+                            if on { "Loot*" } else { "Loot" },
+                            sc,
+                        );
+                        self.bag_loot_rect = Some(lr);
+                    }
                 }
             }
         }
@@ -583,7 +584,7 @@ impl WgpuRenderer {
         self.render_actions_drawer(sc);
 
         // 1. Dark-Fantasy Floating Combat, Loot & Event Popups
-        let active_popups: Vec<(PopupKind, String, f32, f32, [f32; 4])> = self
+        let active_popups: Vec<(PopupKind, String, f32, f32, [f32; 4], bool)> = self
             .popups
             .iter_mut()
             .filter_map(|p| {
@@ -596,76 +597,75 @@ impl WgpuRenderer {
                     return None;
                 }
                 let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
-                // Smooth cubic ease-out float arc instead of linear robotic drift
+                // Punchy initial impact burst followed by smooth cubic float arc
                 let ease = 1.0 - (1.0 - t).powi(3);
-                let rise = if p.kind == PopupKind::Banner { 18.0 } else { 32.0 };
-                let py = p.y - ease * rise;
-                let fade_in = (t / 0.12).clamp(0.0, 1.0);
+                let pop_kick = if p.kind != PopupKind::Banner && t < 0.14 {
+                    (t / 0.14 * std::f32::consts::PI).sin() * 5.0
+                } else {
+                    0.0
+                };
+                let rise = if p.kind == PopupKind::Banner { 16.0 } else { 40.0 };
+                let py = p.y - ease * rise - pop_kick;
+                let fade_in = (t / 0.08).clamp(0.0, 1.0);
                 let fade_out =
                     if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
                 let alpha = fade_in * fade_out;
-                Some((
-                    p.kind,
-                    p.text.clone(),
-                    p.x,
-                    py,
-                    [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0, alpha],
-                ))
+                // Brief warm-white flash during the first 150ms of damage/heal hits so impacts pop
+                let flash = if matches!(p.kind, PopupKind::Damage | PopupKind::Heal) && t < 0.14 {
+                    (1.0 - t / 0.14) * 0.48
+                } else {
+                    0.0
+                };
+                let pr = (p.r as f32 / 255.0 + flash).min(1.0);
+                let pg = (p.g as f32 / 255.0 + flash).min(1.0);
+                let pb = (p.b as f32 / 255.0 + flash).min(1.0);
+                // Promote heavy damage/heal numbers (>= 15) to bold display serif
+                let heavy_hit = matches!(p.kind, PopupKind::Damage | PopupKind::Heal)
+                    && p.text
+                        .trim_start_matches(['-', '+'])
+                        .split_whitespace()
+                        .next()
+                        .and_then(|n| n.parse::<i32>().ok())
+                        .is_some_and(|v| v >= 15);
+                Some((p.kind, p.text.clone(), p.x, py, [pr, pg, pb, alpha], heavy_hit))
             })
             .collect();
 
-        for (kind, txt, px, py, col) in active_popups {
+        for (kind, txt, px, py, col, heavy_hit) in active_popups {
             let a = col[3];
             if a <= 0.02 {
                 continue;
             }
             if kind == PopupKind::Banner {
-                // Forged smoked-obsidian announcement ribbon with antique-gold filigree rules
+                // Forged smoked-obsidian announcement ribbon framed with painted card bezel
                 let tw = self.measure_ttf_text(2, &txt);
-                let bw = (tw + 38.0).clamp(112.0, self.log_w as f32 - 32.0);
-                let bh = 24.0f32;
+                let bw = (tw + 44.0).clamp(124.0, self.log_w as f32 - 32.0);
+                let bh = 26.0f32;
                 let bx =
                     (px - bw * 0.5).clamp(12.0, (self.log_w as f32 - bw - 12.0).max(12.0)).floor();
                 let by =
                     (py - bh * 0.5).clamp(12.0, (self.log_h as f32 - bh - 12.0).max(12.0)).floor();
                 let gold_rule = [col[0] * 0.92, col[1] * 0.80, col[2] * 0.48, 0.85 * a];
-                self.draw_hud_fill(
-                    bx + 6.0,
-                    by + 1.0,
-                    bw - 12.0,
-                    bh,
-                    [0.02, 0.016, 0.014, 0.78 * a],
+                self.draw_ornate_frame(
+                    [bx, by, bw, bh],
+                    [0.03, 0.024, 0.020, 0.86 * a],
+                    [col[0] * 0.85, col[1] * 0.74, col[2] * 0.48, 0.88 * a],
                     sc,
                 );
-                self.draw_hud_fill(
-                    bx + 1.0,
-                    by + 3.0,
-                    5.0,
-                    bh - 6.0,
-                    [0.02, 0.016, 0.014, 0.45 * a],
-                    sc,
-                );
-                self.draw_hud_fill(
-                    bx + bw - 6.0,
-                    by + 3.0,
-                    5.0,
-                    bh - 6.0,
-                    [0.02, 0.016, 0.014, 0.45 * a],
-                    sc,
-                );
-                self.draw_hud_fill(bx + 10.0, by, bw - 20.0, 1.0, gold_rule, sc);
-                self.draw_hud_fill(bx + 10.0, by + bh - 1.0, bw - 20.0, 1.0, gold_rule, sc);
                 // Flanking gold diamonds
-                self.draw_hud_fill(bx + 7.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
-                self.draw_hud_fill(bx + bw - 10.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + 9.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + bw - 12.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
                 let tx = (bx + (bw - tw) * 0.5).floor();
-                self.draw_outlined_text(2, tx, by + 4.5, col, sc, &txt);
+                let ty = self.text_vcenter_y(2, by + bh * 0.5);
+                self.draw_outlined_text(2, tx, ty, col, sc, &txt);
             } else {
                 // Crisp dark-ink outlined medieval serif combat/loot numerals centered on anchor
-                let tw = self.measure_ttf_text(1, &txt);
+                let fidx = if heavy_hit { 2 } else { 1 };
+                let tw = self.measure_ttf_text(fidx, &txt);
                 let tx =
                     (px - tw * 0.5).clamp(8.0, (self.log_w as f32 - tw - 8.0).max(8.0)).floor();
-                self.draw_outlined_text(1, tx, py.floor(), col, sc, &txt);
+                let ty = self.text_vcenter_y(fidx, py);
+                self.draw_outlined_text(fidx, tx, ty, col, sc, &txt);
             }
         }
 

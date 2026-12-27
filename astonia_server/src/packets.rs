@@ -445,8 +445,9 @@ pub(crate) fn consume_client_commands(
                                         ch.gold = ch.gold.saturating_add(price);
                                         sess.enc.push_cprice(0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {price} gold.",
-                                            item.name
+                                            "\u{00B0}c2Sold {} for {}.",
+                                            item.name,
+                                            World::format_currency(price)
                                         ));
                                     }
                                 } else if let Some(ware) = npc.wares.get(slot).cloned() {
@@ -565,8 +566,9 @@ pub(crate) fn consume_client_commands(
                                         ch.gold = ch.gold.saturating_add(price);
                                         sess.enc.push_itemprice(slot as u8, 0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {price} gold.",
-                                            item.name
+                                            "\u{00B0}c2Sold {} for {}.",
+                                            item.name,
+                                            World::format_currency(price)
                                         ));
                                     }
                                 }

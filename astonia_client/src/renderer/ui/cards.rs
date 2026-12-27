@@ -397,30 +397,17 @@ impl WgpuRenderer {
         };
         self.draw_hud_fill(px + 13.0, py + 13.5, pw - 26.0, 23.0, [0.055, 0.048, 0.042, 0.90], sc);
         self.draw_hud_fill(px + 13.0, py + 36.5, pw - 26.0, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+        let title_ty = self.text_vcenter_y(2, py + 25.0);
         self.draw_overlay_text_centered(
             2,
             px + pw * 0.5 - 8.0,
-            py + 19.0,
+            title_ty,
             [0.98, 0.89, 0.62, 1.0],
             sc,
             &title,
         );
 
-        let close_hov = Self::point_in_rect(self.hover_mx, self.hover_my, lay.close_btn);
-        self.draw_ui_box(
-            lay.close_btn,
-            if close_hov { [0.36, 0.14, 0.14, 0.96] } else { [0.12, 0.08, 0.08, 0.88] },
-            [0.76, 0.52, 0.34, 0.88],
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            3,
-            lay.close_btn[0] + 9.0,
-            lay.close_btn[1] + 4.5,
-            [0.98, 0.90, 0.80, 1.0],
-            sc,
-            "X",
-        );
+        self.draw_close_button(lay.close_btn, sc);
 
         let ix = px + 22.0;
         let iw = pw - 44.0;
@@ -431,7 +418,9 @@ impl WgpuRenderer {
         match &card {
             InfoCard::Bank(b) => {
                 let half = (iw - 8.0) * 0.5;
-                self.draw_ui_box(
+                let lbl_ty = self.text_vcenter_y(3, py + 61.0);
+                let val_ty = self.text_vcenter_y(2, py + 79.0);
+                self.draw_ornate_frame(
                     [ix, py + 48.0, half, 46.0],
                     [0.032, 0.030, 0.028, 0.94],
                     [0.64, 0.52, 0.30, 0.80],
@@ -440,7 +429,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     3,
                     ix + half * 0.5,
-                    py + 55.0,
+                    lbl_ty,
                     lbl_col,
                     sc,
                     "VAULT BALANCE",
@@ -448,14 +437,14 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     2,
                     ix + half * 0.5,
-                    py + 69.0,
+                    val_ty,
                     gold_col,
                     sc,
                     &format_gold_coins(b.bank_gold),
                 );
 
                 let rx = ix + half + 8.0;
-                self.draw_ui_box(
+                self.draw_ornate_frame(
                     [rx, py + 48.0, half, 46.0],
                     [0.032, 0.030, 0.028, 0.94],
                     [0.46, 0.40, 0.32, 0.72],
@@ -464,7 +453,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     3,
                     rx + half * 0.5,
-                    py + 55.0,
+                    lbl_ty,
                     lbl_col,
                     sc,
                     "CARRYING",
@@ -472,7 +461,7 @@ impl WgpuRenderer {
                 self.draw_overlay_text_centered(
                     2,
                     rx + half * 0.5,
-                    py + 69.0,
+                    val_ty,
                     val_col,
                     sc,
                     &format_gold_coins(b.carried_gold),
@@ -527,22 +516,34 @@ impl WgpuRenderer {
                     &format!("{}/10  (+{} Stats)", c.jewels, c.jewels),
                 );
 
-                // Jewel progress bar
+                // Jewel progress bar (unified 3-sliced `ui_bar_frame.png`)
                 let bar_y = py + 100.0;
-                self.draw_ui_box(
-                    [ix, bar_y, iw, 8.0],
-                    [0.024, 0.026, 0.032, 0.92],
-                    [0.40, 0.54, 0.72, 0.72],
-                    sc,
-                );
+                self.draw_hud_fill(ix, bar_y, iw, 9.0, [0.024, 0.026, 0.032, 0.94], sc);
                 let frac = (c.jewels as f32 / 10.0).clamp(0.0, 1.0);
                 if frac > 0.01 {
                     self.draw_hud_fill(
-                        ix + 1.0,
-                        bar_y + 1.0,
-                        (iw - 2.0) * frac,
+                        ix + 1.5,
+                        bar_y + 1.5,
+                        (iw - 3.0) * frac,
                         6.0,
                         [0.34, 0.72, 0.96, 0.96],
+                        sc,
+                    );
+                }
+                if self.ui_bar_frame.is_some() {
+                    self.draw_bar_frame_three_slice(
+                        ix - 3.0,
+                        bar_y - 1.5,
+                        iw + 6.0,
+                        12.0,
+                        [0.90, 0.98, 1.12, 0.98],
+                        sc,
+                    );
+                } else {
+                    self.draw_ui_box(
+                        [ix, bar_y, iw, 9.0],
+                        [0.0, 0.0, 0.0, 0.0],
+                        [0.40, 0.54, 0.72, 0.72],
                         sc,
                     );
                 }

@@ -471,7 +471,7 @@ pub(crate) fn handle_command(
                     }
                 }
             }
-            "enhance" => {
+            "enhance" | "craft" => {
                 if let Some(ch) = sess.char_rec.as_mut() {
                     let mat_slot = ch.inventory.iter().enumerate().find_map(|(i, o)| {
                         o.as_ref().and_then(|it| (it.driver == 83 || it.driver == 61).then_some(i))
@@ -1131,6 +1131,24 @@ pub(crate) fn handle_command(
                     sess.enc
                         .push_text(&format!("\u{00B0}c2+{gain} Gold ({}x)", rates.gold_multiplier));
                 }
+            }
+            "col1" | "col2" | "col3" => {
+                let r = parts.get(1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(63);
+                let g = parts.get(2).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(31);
+                let b = parts.get(3).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(31);
+                let packed = ((r & 31) << 10) | ((g & 31) << 5) | (b & 31);
+                match verb.as_str() {
+                    "col1" => sess.c1 = packed,
+                    "col2" => sess.c2 = packed,
+                    _ => sess.c3 = packed,
+                }
+                if let Some(ch) = sess.char_rec.as_ref() {
+                    let level = ch.level.clamp(1, 255) as u8;
+                    let name = ch.name.clone();
+                    let clan = ch.clan_id;
+                    sess.enc.push_name(sess.cn, level, &name, sess.c1, sess.c2, sess.c3, clan, 0);
+                }
+                sess.enc.push_text(&format!("\u{00B0}c2Updated outfit dye ({verb})."));
             }
             _ => {
                 sess.enc.push_text(&format!("Unknown command '/{verb}'. Try /help."));

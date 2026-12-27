@@ -486,7 +486,7 @@ impl World {
         {
             return Some((
                 npc.name.clone(),
-                "Strike the gleaming silver and gold veins along the cavern walls! Train Miner in Aston to haul richer ore, and use /craft to forge bonuses onto your gear."
+                "Strike the gleaming silver and gold veins along the cavern walls! Train Miner in Aston to haul richer ore, and use /enhance to forge bonuses onto your gear."
                     .into(),
                 false,
             ));

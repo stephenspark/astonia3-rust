@@ -236,7 +236,7 @@ impl PngDiskCache {
     }
 }
 
-fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn load_rgba_png(path: &str) -> Option<(u32, u32, Vec<u8>)> {
     let file = File::open(path).ok()?;
     let mut decoder = png::Decoder::new(BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -336,7 +336,7 @@ impl SpriteShade {
 const HD_LIGHTMULTI: [i32; 16] = [0, 2, 4, 8, 16, 18, 20, 22, 24, 26, 27, 28, 29, 30, 31, 32];
 
 #[inline]
-fn hd_light_scale(light_idx: i8, gamma: i32) -> f32 {
+pub(crate) fn hd_light_scale(light_idx: i8, gamma: i32) -> f32 {
     let g = gamma.clamp(4, 16) as f32 / 8.0;
     let idx = light_idx.clamp(0, 15) as usize;
     if idx == 0 {

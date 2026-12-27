@@ -253,16 +253,27 @@ pub fn handle_mouse_button(button: u8, pressed: bool) {
 }
 
 fn cast_armed_spell_at_cursor(op: u8) {
+    use crate::gui::pick::get_near_char;
+    use crate::hd_unproject_world;
     use crate::net::protocol::{cmd_some_spell, CL_BALL, CL_BLESS, CL_FIREBALL, CL_HEAL};
     use crate::net::server_map::{MAPDX, MAPDY};
     use crate::net::{player_state, WORLD};
 
     let s = sel();
+    let inp = input();
+    let mut wmx = inp.mousex;
+    let mut wmy = inp.mousey;
+    unsafe {
+        hd_unproject_world(inp.mousex, inp.mousey, &mut wmx, &mut wmy);
+    }
+    // Pick any character directly under the cursor even when Ctrl (`vk_char`) isn't held,
+    // so armed Spell Bar casts (Heal/Bless on allies, Fireball/Ball on foes) work with a plain click!
+    let picked_chr = if s.chrsel != -1 { s.chrsel } else { get_near_char(wmx, wmy) };
     let center_mn = (MAPDX * MAPDY / 2) as i32;
     match op {
         CL_FIREBALL | CL_BALL => {
-            if s.chrsel != -1 {
-                let cn = WORLD.with_borrow(|w| w.map[s.chrsel as usize].cn as i32);
+            if picked_chr != -1 && picked_chr != center_mn {
+                let cn = WORLD.with_borrow(|w| w.map[picked_chr as usize].cn as i32);
                 if cn != 0 {
                     cmd_some_spell(op as i32, 0, 0, cn);
                     return;
@@ -275,8 +286,8 @@ fn cast_armed_spell_at_cursor(op: u8) {
             }
         }
         CL_BLESS | CL_HEAL => {
-            if s.chrsel != -1 && s.chrsel != center_mn {
-                let cn = WORLD.with_borrow(|w| w.map[s.chrsel as usize].cn as i32);
+            if picked_chr != -1 && picked_chr != center_mn {
+                let cn = WORLD.with_borrow(|w| w.map[picked_chr as usize].cn as i32);
                 if cn != 0 {
                     cmd_some_spell(op as i32, 0, 0, cn);
                     return;

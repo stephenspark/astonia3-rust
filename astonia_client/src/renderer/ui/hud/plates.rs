@@ -30,6 +30,52 @@ impl WgpuRenderer {
         (show_name, show_banner, show_hp || has_shield, show_mana, show_cast)
     }
 
+    /// Assign each active speech bubble to at most ONE matching visible unit plate.
+    /// When multiple enemies share the same name (e.g. several `"Skeleton"`s on screen),
+    /// only the single best-matching unit (locked target > actively fighting/damaged >
+    /// nearest to the player at screen center) displays the dialogue plaque.
+    pub(in crate::renderer) fn assign_speech_bubbles(
+        plates: &[WorldUnitPlate],
+        bubbles: &[SpeechBubble],
+        screen_cx: f32,
+        screen_cy: f32,
+    ) -> Vec<Option<usize>> {
+        let mut claimed = vec![false; plates.len()];
+        bubbles
+            .iter()
+            .map(|b| {
+                let best = plates
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, p)| {
+                        !claimed[i] && p.name.eq_ignore_ascii_case(b.speaker.as_str())
+                    })
+                    .min_by(|&(_, a), &(_, c)| {
+                        let rank = |p: &WorldUnitPlate| -> (u8, i64) {
+                            let tier = if p.is_locked {
+                                0
+                            } else if p.hp_pct > 0.01 && p.hp_pct < 0.99 || p.cast_pct > 0.01 {
+                                1
+                            } else if p.is_companion {
+                                2
+                            } else {
+                                3
+                            };
+                            let dx = p.lx - screen_cx;
+                            let dy = p.ly - screen_cy;
+                            (tier, ((dx * dx + dy * dy) * 100.0) as i64)
+                        };
+                        rank(a).cmp(&rank(c))
+                    })
+                    .map(|(i, _)| i);
+                if let Some(i) = best {
+                    claimed[i] = true;
+                }
+                best
+            })
+            .collect()
+    }
+
     pub(in crate::renderer) unsafe fn render_world_unit_plates(
         &mut self,
         sc: [u32; 4],
@@ -71,6 +117,14 @@ impl WgpuRenderer {
                 .cmp(&prio(&plates[b]))
                 .then_with(|| plates[a].name.cmp(&plates[b].name))
         });
+
+        // Assign each active speech bubble to AT MOST ONE matching unit on screen so that when
+        // one Skeleton/Bandit/Wolf shouts an aggro bark, every other mob sharing that name does
+        // not pop up the same dialogue bubble simultaneously.
+        let screen_cx = self.log_w as f32 * 0.5;
+        let screen_cy = self.log_h as f32 * 0.5;
+        let bubble_owners =
+            Self::assign_speech_bubbles(&plates, &active_bubbles, screen_cx, screen_cy);
 
         for idx in order {
             let p = &plates[idx];
@@ -215,7 +269,7 @@ impl WgpuRenderer {
                 let fw = (bar_w * p.mana_pct.clamp(0.0, 1.0)).max(1.0);
                 self.draw_hud_fill(bx, cy, fw, 2.5, [0.18, 0.52, 0.94, 0.96], sc);
                 self.draw_hud_fill(bx, cy, fw, 0.8, [0.58, 0.84, 1.0, 0.55], sc);
-                cy -= 1.0;
+                cy -= 3.5;
             }
             // 3. Forged Hammered-Iron & Tarnished-Bronze HP Bar + Integrated Left Level Crest
             if show_hp {
@@ -231,7 +285,7 @@ impl WgpuRenderer {
                     [0.54, 0.45, 0.30, 0.88]
                 };
 
-                // Grounding shadow
+                // Grounding shadow & recessed obsidian trough
                 self.draw_hud_fill(
                     bar_group_x - 1.0,
                     cy + 1.0,
@@ -240,31 +294,6 @@ impl WgpuRenderer {
                     [0.0, 0.0, 0.0, 0.50],
                     sc,
                 );
-                // Hammered dark-iron outer frame
-                self.draw_hud_fill(
-                    bx - 1.5,
-                    cy - 1.5,
-                    bar_w + 3.0,
-                    bar_h + 3.0,
-                    [0.045, 0.038, 0.034, 0.96],
-                    sc,
-                );
-                // Tarnished bronze inner top/bottom bevel lines
-                self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 1.0, rim_col, sc);
-                self.draw_hud_fill(
-                    bx - 1.0,
-                    cy + bar_h,
-                    bar_w + 2.0,
-                    1.0,
-                    [rim_col[0] * 0.55, rim_col[1] * 0.55, rim_col[2] * 0.55, 0.82],
-                    sc,
-                );
-                // Flanged iron end-cap rivet on right edge (and left edge when no level crest)
-                self.draw_hud_fill(bx + bar_w, cy - 1.5, 2.0, bar_h + 3.0, rim_col, sc);
-                if !show_crest {
-                    self.draw_hud_fill(bx - 2.0, cy - 1.5, 2.0, bar_h + 3.0, rim_col, sc);
-                }
-                // Recessed obsidian trough
                 self.draw_hud_fill(bx, cy, bar_w, bar_h, [0.055, 0.032, 0.030, 0.95], sc);
 
                 if p.hp_pct > 0.01 {
@@ -284,7 +313,6 @@ impl WgpuRenderer {
                     self.draw_hud_fill(bx, cy, fw, bar_h, deep, sc);
                     self.draw_hud_fill(bx, cy, fw, bar_h * 0.66, hp_col, sc);
                     self.draw_hud_fill(bx, cy, fw, 1.0, [1.0, 0.96, 0.90, 0.28], sc);
-                    // Subtle engraved quarter ticks on the HP bar
                     for q in [0.25f32, 0.50, 0.75] {
                         let tx = (bx + bar_w * q).floor();
                         self.draw_hud_fill(
@@ -302,17 +330,39 @@ impl WgpuRenderer {
                     self.draw_hud_fill(bx, cy, sw, 2.0, [0.64, 0.84, 1.0, 0.95], sc);
                     self.draw_hud_fill(bx, cy, sw, 0.9, [0.94, 0.98, 1.0, 1.0], sc);
                 }
+                if self.ui_bar_frame.is_some() {
+                    let ftint = if p.is_locked {
+                        [1.22, 1.08, 0.78, 1.0]
+                    } else if p.shield_pct > 0.01 {
+                        [0.86, 1.02, 1.20, 0.98]
+                    } else {
+                        [1.0, 0.96, 0.90, 0.98]
+                    };
+                    self.draw_bar_frame_three_slice(
+                        bx - 3.0,
+                        cy - 2.0,
+                        bar_w + 6.0,
+                        bar_h + 4.0,
+                        ftint,
+                        sc,
+                    );
+                } else {
+                    self.draw_hud_fill(bx - 1.0, cy - 1.0, bar_w + 2.0, 1.0, rim_col, sc);
+                    self.draw_hud_fill(bx - 1.0, cy + bar_h, bar_w + 2.0, 1.0, rim_col, sc);
+                }
 
-                // Integrated beveled dark-iron & bronze Level Crest docked left of the HP bar
+                // Integrated forged dark-iron & bronze Level Crest docked left of the HP bar
                 if show_crest {
                     let cr_x = bar_group_x - 1.0;
                     let cr_y = cy - 3.0;
                     let cr_w = crest_w + 1.0;
                     let cr_h = 11.0;
-                    self.draw_ui_box(
+                    self.draw_icon_socket(
                         [cr_x, cr_y, cr_w, cr_h],
-                        [0.055, 0.045, 0.038, 0.98],
-                        rim_col,
+                        None,
+                        0.0,
+                        [1.0, 1.0, 1.0, 1.0],
+                        Some(rim_col),
                         sc,
                     );
                     let lv_num = format!("{}", p.level);
@@ -422,8 +472,10 @@ impl WgpuRenderer {
             }
 
             // 5. Overhead Medieval Dialogue Plaque (companions & NPCs speaking in world)
-            if let Some(bubble) =
-                active_bubbles.iter().find(|b| b.speaker.eq_ignore_ascii_case(name_txt))
+            if let Some(bubble) = bubble_owners
+                .iter()
+                .enumerate()
+                .find_map(|(bi, &owner)| (owner == Some(idx)).then_some(&active_bubbles[bi]))
             {
                 let elapsed = now_ms.wrapping_sub(bubble.start_ms) as f32;
                 let dur = bubble.dur_ms.max(1) as f32;
@@ -575,27 +627,41 @@ impl WgpuRenderer {
                 y = (y - (h + 3.0)).max(4.0);
             }
             placed.push([x, y, w, h]);
-            // Medieval wrought-iron & tarnished-bronze plaque with tiny corner rivets
+            // Medieval wrought-iron & tarnished-bronze plaque (`ui_button_iron.png` 3-slice)
             self.draw_hud_fill(x + 1.0, y + 2.0, w, h, [0.0, 0.0, 0.0, 0.46], sc);
-            self.draw_ui_box(
-                [x, y, w, h],
-                bg,
-                [accent[0] * 0.72, accent[1] * 0.72, accent[2] * 0.72, 0.78],
-                sc,
-            );
-            self.draw_hud_fill(x + 2.0, y + h - 1.0, w - 4.0, 1.0, accent, sc);
-            // Tiny corner rivets
-            self.draw_hud_fill(x + 2.0, y + 2.0, 1.5, 1.5, accent, sc);
-            self.draw_hud_fill(x + w - 3.5, y + 2.0, 1.5, 1.5, accent, sc);
-            if lbl.kind == 5 {
-                self.draw_hud_fill(x + 2.0, y, w - 4.0, 1.0, accent, sc);
+            if self.ui_button_iron.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiButtonIron,
+                    x,
+                    y,
+                    w,
+                    h,
+                    32.0 / 384.0,
+                    32.0 / 138.0,
+                    [0.82, 0.80, 0.78, 0.95],
+                    sc,
+                );
+            } else {
+                self.draw_ui_box(
+                    [x, y, w, h],
+                    bg,
+                    [accent[0] * 0.72, accent[1] * 0.72, accent[2] * 0.72, 0.78],
+                    sc,
+                );
             }
-            self.draw_overlay_text(font_idx, x + 8.0, y + 3.0, name_col, sc, base_name);
+            self.draw_hud_fill(x + 3.0, y + h - 1.5, w - 6.0, 1.2, accent, sc);
+            if lbl.kind == 5 {
+                self.draw_hud_fill(x + 3.0, y + 0.5, w - 6.0, 1.2, accent, sc);
+            }
+            let lbl_cy = y + h * 0.5 - 0.5;
+            let name_ty = self.text_vcenter_y(font_idx, lbl_cy);
+            self.draw_overlay_text(font_idx, x + 8.0, name_ty, name_col, sc, base_name);
             if let Some(lv) = lv_part {
+                let lv_ty = self.text_vcenter_y(3, lbl_cy);
                 self.draw_overlay_text(
                     3,
                     x + 8.0 + base_w + 5.0,
-                    y + 4.0,
+                    lv_ty,
                     [0.88, 0.74, 0.44, 0.96],
                     sc,
                     lv,

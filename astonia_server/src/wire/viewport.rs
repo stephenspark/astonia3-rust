@@ -9,7 +9,7 @@ pub(super) struct ViewportCell {
     fsprite: u16,
     fsprite2: u16,
     isprite: u32,
-    flags: u32,
+    pub(super) flags: u32,
     pub(super) cn: u16,
     csprite: u32,
     action: u8,
@@ -40,6 +40,8 @@ pub struct VisibleChar {
     pub name: String,
     pub clan: u8,
     pub pk_status: u8,
+    pub rhand_equip: u8,
+    pub lhand_equip: u8,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -64,6 +66,7 @@ pub struct ClientViewport {
     active_char_cells: Vec<usize>,
     active_ef_cells: Vec<usize>,
     known_names: HashMap<u16, (u8, String, u8, u8)>,
+    known_equip: HashMap<u16, (u8, u8)>,
     sent_val: [[i16; V_MAX]; 2],
     sent_items: [(u32, u32); INVENTORYSIZE],
     sent_citem: (u32, u32),
@@ -102,6 +105,7 @@ impl ClientViewport {
             active_char_cells: Vec::new(),
             active_ef_cells: Vec::new(),
             known_names: HashMap::new(),
+            known_equip: HashMap::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
             sent_items: [(u32::MAX, u32::MAX); INVENTORYSIZE],
             sent_citem: (u32::MAX, u32::MAX),
@@ -146,6 +150,7 @@ impl ClientViewport {
         self.active_char_cells.clear();
         self.active_ef_cells.clear();
         self.known_names.clear();
+        self.known_equip.clear();
         if self.sent_ueffect != 0 {
             self.sent_ueffect = 0;
             enc.push_ueffect(0);
@@ -314,6 +319,13 @@ impl ClientViewport {
                     enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                     self.known_names.insert(vc.cn, name_key);
                 }
+                let eq_key = (vc.rhand_equip, vc.lhand_equip);
+                if self.known_equip.get(&vc.cn) != Some(&eq_key) {
+                    if eq_key != (0, 0) || self.known_equip.contains_key(&vc.cn) {
+                        enc.push_equip(vc.cn, eq_key.0, eq_key.1);
+                    }
+                    self.known_equip.insert(vc.cn, eq_key);
+                }
                 let c_changed = prev.cn != vc.cn
                     || prev.csprite != vc.sprite
                     || prev.action != vc.action
@@ -397,6 +409,12 @@ impl ClientViewport {
             }
         }
 
+        let fov = if no_fog_of_war {
+            None
+        } else {
+            Some(world.map.compute_fov(ox, oy, r, |tx, ty| world.tile_blocks_sight(tx, ty)))
+        };
+
         for dy in -r..=r {
             for dx in -r..=r {
                 if dx.abs() + dy.abs() > DIST as i32 {
@@ -410,9 +428,10 @@ impl ClientViewport {
                 let prev = self.cells[cell_idx];
 
                 let t = world.map.get(mx, my);
-                let visible = no_fog_of_war
-                    || (dx.abs() <= 1 && dy.abs() <= 1)
-                    || world.map.has_los(ox, oy, mx, my, |tx, ty| world.tile_blocks_sight(tx, ty));
+                let visible = match &fov {
+                    None => true,
+                    Some(grid) => grid.is_visible(dx, dy),
+                };
 
                 let (isprite, flags, ef0) = if !visible {
                     (0u32, 0u32, 0u32)
@@ -520,6 +539,13 @@ impl ClientViewport {
                     if self.known_names.get(&vc.cn) != Some(&name_key) {
                         enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                         self.known_names.insert(vc.cn, name_key);
+                    }
+                    let eq_key = (vc.rhand_equip, vc.lhand_equip);
+                    if self.known_equip.get(&vc.cn) != Some(&eq_key) {
+                        if eq_key != (0, 0) || self.known_equip.contains_key(&vc.cn) {
+                            enc.push_equip(vc.cn, eq_key.0, eq_key.1);
+                        }
+                        self.known_equip.insert(vc.cn, eq_key);
                     }
                     let c_changed = prev.cn != vc.cn
                         || prev.csprite != vc.sprite

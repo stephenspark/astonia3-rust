@@ -5,10 +5,12 @@ mod app;
 mod atlas;
 mod audio;
 mod autotest;
+pub mod char_sheet;
 mod font;
 mod font_data;
 mod log;
 mod login;
+pub mod model3d;
 mod sprite_loader;
 mod util;
 pub use app::run_client;
@@ -1004,6 +1006,34 @@ pub unsafe fn hd_draw_sprite(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn hd_draw_char_sheet(
+    hd_char: char_sheet::CharHdDraw,
+    scale: u8,
+    sink: i32,
+    grid: i32,
+    freeze: i32,
+    cx: i32,
+    cy: i32,
+    x_offset: i32,
+    y_offset: i32,
+    clipsx: i32,
+    clipsy: i32,
+    clipex: i32,
+    clipey: i32,
+    shade: crate::upscale::SpriteShade,
+) -> bool {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.draw_char_sheet(
+                hd_char, scale, sink, grid, freeze, cx, cy, x_offset, y_offset, clipsx, clipsy,
+                clipex, clipey, shade,
+            );
+        }
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn hd_fill_rect(
     sx: i32,
     sy: i32,
@@ -1301,6 +1331,25 @@ pub fn hd_login_sync_display(windowed: i32, widescreen: i32) {
     }
 }
 
+pub fn hd_login_set_shot_mode(mode: &str) {
+    if let Ok(mut st) = login_cell().lock() {
+        match mode {
+            "create" | "create-male" => {
+                st.mode = login::LoginMode::CreateCharacter;
+                st.create_gender = login::CharGender::Male;
+            }
+            "create-female" => {
+                st.mode = login::LoginMode::CreateCharacter;
+                st.create_gender = login::CharGender::Female;
+            }
+            "delete" => {
+                st.mode = login::LoginMode::DeleteCharacter;
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn hd_login_mouse(lx: i32, ly: i32, event: i32) {
     let (log_w, log_h) = if let Ok(guard) = ren_cell().lock() {
         if let Some(r) = guard.as_ref() {
@@ -1492,6 +1541,57 @@ pub fn hd_draw_ui_slot_well(
     if let Ok(mut guard) = ren_cell().lock() {
         if let Some(r) = guard.as_mut() {
             r.draw_ui_slot_well(cx, cy, size, selected, x_offset, y_offset);
+        }
+    }
+}
+
+pub fn hd_draw_ui_rect_plate(
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    highlighted: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_rect_plate(x0, y0, x1, y1, highlighted, x_offset, y_offset);
+        }
+    }
+}
+
+pub fn hd_draw_ui_hud_icon(
+    icon_idx: usize,
+    cx: i32,
+    cy: i32,
+    size: i32,
+    bright: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_hud_icon(icon_idx, cx, cy, size, bright, x_offset, y_offset);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn hd_draw_ui_forged_button(
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    label: &str,
+    danger: bool,
+    hovered: bool,
+    x_offset: i32,
+    y_offset: i32,
+) {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            r.draw_ui_forged_button(x0, y0, x1, y1, label, danger, hovered, x_offset, y_offset);
         }
     }
 }

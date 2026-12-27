@@ -129,10 +129,18 @@ pub fn sv_setitem(buf: &[u8]) -> Option<usize> {
 pub fn sv_setorigin(buf: &[u8]) -> Option<usize> {
     let ox = read_u16(buf, 1)?;
     let oy = read_u16(buf, 3)?;
+    let mut walked = false;
     with_player_state(|p| {
+        if p.originx != 0 || p.originy != 0 {
+            let d = (ox - p.originx).abs() + (oy - p.originy).abs();
+            walked = (1..=2).contains(&d);
+        }
         p.originx = ox;
         p.originy = oy;
     });
+    if walked {
+        crate::audio::play_footstep();
+    }
     Some(5)
 }
 
@@ -594,6 +602,19 @@ pub fn sv_companion(buf: &[u8]) -> Option<usize> {
     let slice = buf.get(..20)?;
     crate::hd_set_companion_packet(slice);
     Some(20)
+}
+
+pub fn sv_equip(buf: &[u8]) -> Option<usize> {
+    let cn = read_u16(buf, 1)? as usize;
+    let rhand = *buf.get(3)?;
+    let lhand = *buf.get(4)?;
+    if cn < 2048 {
+        WORLD.with_borrow_mut(|w| {
+            w.player[cn].rhand_equip = rhand;
+            w.player[cn].lhand_equip = lhand;
+        });
+    }
+    Some(5)
 }
 
 #[cfg(test)]

@@ -152,6 +152,7 @@ pub fn display() {
             10 => cmd_speed((player_state().pspeed + 1) % 3),
             18 => cmd_combat((player_state().pcombat + 1) % 3),
             11 => {
+                crate::audio::play_ui_click();
                 let mut opened = false;
                 crate::with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 1 { 0 } else { 1 };
@@ -165,6 +166,7 @@ pub fn display() {
                 }
             }
             12 => {
+                crate::audio::play_ui_click();
                 let mut opened = false;
                 crate::with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 2 { 0 } else { 2 };
@@ -179,6 +181,7 @@ pub fn display() {
             }
             13 => hd_smart_interact(),
             14 => {
+                crate::audio::play_ui_click();
                 crate::with_render_cfg(|c| c.show_overlay = if c.show_overlay == 0 { 1 } else { 0 })
             }
             15 => crate::with_render_cfg(|c| c.chat_focused = 1),
@@ -189,6 +192,7 @@ pub fn display() {
                 TARGET_LOCK.set(tl);
             }
             17 => {
+                crate::audio::play_ui_click();
                 let mut opened = false;
                 crate::with_render_cfg(|c| {
                     c.drawer_mode = if c.drawer_mode == 3 { 0 } else { 3 };
@@ -202,6 +206,7 @@ pub fn display() {
                 }
             }
             20 => {
+                crate::audio::play_ui_click();
                 let mut opened = false;
                 with_gui_panel(|p| {
                     p.display_help = if p.display_help == 0 { 1 } else { 0 };
@@ -378,13 +383,14 @@ pub fn display() {
             let vals = WORLD.with_borrow(|w| w.value);
             let fk = GUI_RT.with_borrow(|r| r.fkeyitem);
             let (con_cnt, con_name) = CON.with_borrow(|c| (c.cnt, c.name));
+            let max_ls = (vals[0][astonia_proto::V_MAGICSHIELD] * 2).max(1);
             hd_update_hud_state(
                 vitals().hp,
                 vals[0][V_HP].max(1),
                 vitals().mana,
                 vals[0][V_MANA].max(1),
                 vitals().lifeshield,
-                vals[0][V_HP].max(1),
+                max_ls,
                 vitals().endurance,
                 vals[0][V_ENDURANCE].max(1),
                 vitals().rage,
@@ -467,7 +473,7 @@ pub fn display() {
                     school: "Storm Evocation",
                     desc: "Launches a crackling sphere of lightning that arcs into nearby foes. Right-click to cast at your locked target.",
                     icon_idx: 4,
-                    cost: 2,
+                    cost: 3,
                     active: false,
                     accent: [0.44, 0.78, 1.0, 1.0],
                 },

@@ -946,6 +946,67 @@ struct AudioEngine {
     mix_freq: u32,
     next_mood_at: std::time::Instant,
     mood_rng: u32,
+    ui_click_buf: Arc<Vec<f32>>,
+    step_stone_buf: Arc<Vec<f32>>,
+    step_earth_buf: Arc<Vec<f32>>,
+    last_step_at: std::time::Instant,
+    step_parity: bool,
+}
+
+/// Apply subtle ±4.5% organic pitch variation to repeated combat, hit, door, pickup, and potion SFX
+/// so rapid exchanges sound natural rather than mechanical.
+pub(crate) fn pitch_jitter_factor(nr: i32, rng: &mut u32) -> f64 {
+    let vary = matches!(nr, 2 | 3 | 5..=9 | 14..=16 | 30 | 31 | 34 | 35 | 44..=46);
+    if !vary {
+        return 1.0;
+    }
+    let mut x = *rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *rng = x;
+    let u = ((x & 0xFFFF) as f64 / 65535.0) * 2.0 - 1.0; // -1.0..1.0
+    1.0 + u * 0.045
+}
+
+/// Synthesize a crisp 28ms warm wooden/brass tactile UI click at 22050 Hz.
+pub(crate) fn synth_ui_click() -> Vec<f32> {
+    const SR: f32 = 22050.0;
+    let n = (SR * 0.028) as usize;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / SR;
+        let env = (-t * 155.0).exp();
+        let body = (t * std::f32::consts::TAU * 620.0).sin() * 0.55;
+        let tick = (t * std::f32::consts::TAU * 1840.0).sin() * 0.30 * (-t * 320.0).exp();
+        out.push((body + tick) * env * 0.34);
+    }
+    out
+}
+
+/// Synthesize a damped 68ms medieval boot footstep at 22050 Hz (crisp stone tap vs earthy crunch).
+pub(crate) fn synth_footstep(indoor: bool) -> Vec<f32> {
+    const SR: f32 = 22050.0;
+    let n = (SR * 0.068) as usize;
+    let mut out = Vec::with_capacity(n);
+    let mut rng: u32 = if indoor { 0x91A3_55D1 } else { 0x4F27_C819 };
+    let mut lp = 0.0f32;
+    let alpha = if indoor { 0.30 } else { 0.19 };
+    let thud_hz = if indoor { 148.0 } else { 96.0 };
+    let decay = if indoor { 62.0 } else { 44.0 };
+    for i in 0..n {
+        let t = i as f32 / SR;
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        let white = ((rng & 0xFFFF) as f32 / 32768.0) - 1.0;
+        lp += (white - lp) * alpha;
+        let attack = (t / 0.004).min(1.0);
+        let env = attack * (-t * decay).exp();
+        let thud = (t * std::f32::consts::TAU * thud_hz).sin() * 0.50 * (-t * 70.0).exp();
+        out.push((lp * 0.72 + thud) * env * 0.28);
+    }
+    out
 }
 
 unsafe impl Send for AudioEngine {}
@@ -1239,13 +1300,19 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
     }
 
     if let Ok(mut guard) = audio_cell().lock() {
+        let now = std::time::Instant::now();
         *guard = Some(AudioEngine {
             _stream: Some(stream),
             mixer,
             cache,
             mix_freq,
-            next_mood_at: std::time::Instant::now() + std::time::Duration::from_secs(3),
+            next_mood_at: now + std::time::Duration::from_secs(3),
             mood_rng: 0xA357_91D3,
+            ui_click_buf: Arc::new(synth_ui_click()),
+            step_stone_buf: Arc::new(synth_footstep(true)),
+            step_earth_buf: Arc::new(synth_footstep(false)),
+            last_step_at: now - std::time::Duration::from_secs(1),
+            step_parity: false,
         });
     }
     0
@@ -1287,20 +1354,105 @@ pub fn play_pak_sound(nr: i32, vol: i32, p: i32) {
     gain_l *= occ_gain;
     gain_r *= occ_gain;
 
+    let jitter = pitch_jitter_factor(nr, &mut eng.mood_rng);
+    let step = (freq as f64 / eng.mix_freq as f64) * jitter;
+
     if let Ok(mut m) = eng.mixer.lock() {
-        for v in &mut m.voices {
+        let mut target_idx: Option<usize> = None;
+        let mut quietest_idx = 0usize;
+        let mut quietest_gain = f32::MAX;
+        for (i, v) in m.voices.iter().enumerate() {
             if !v.active {
-                v.nr = nr;
-                v.samples = samples;
-                v.pos = 0.0;
-                v.step = freq as f64 / eng.mix_freq as f64;
-                v.gain_l = gain_l;
-                v.gain_r = gain_r;
-                v.lpf_state = 0.0;
-                v.lpf_alpha = occ_lpf;
-                v.active = true;
+                target_idx = Some(i);
                 break;
             }
+            let g = v.gain_l + v.gain_r;
+            if g < quietest_gain {
+                quietest_gain = g;
+                quietest_idx = i;
+            }
+        }
+        let idx = target_idx.unwrap_or(quietest_idx);
+        let v = &mut m.voices[idx];
+        v.nr = nr;
+        v.samples = samples;
+        v.pos = 0.0;
+        v.step = step;
+        v.gain_l = gain_l;
+        v.gain_r = gain_r;
+        v.lpf_state = 0.0;
+        v.lpf_alpha = occ_lpf;
+        v.active = true;
+    };
+}
+
+/// Play a subtle tactile medieval UI click when activating HUD buttons, tabs, or drawers.
+pub fn play_ui_click() {
+    if APP.with_borrow(|app| app.enable_sound) == 0 {
+        return;
+    }
+    let Ok(mut guard) = audio_cell().lock() else {
+        return;
+    };
+    let Some(eng) = guard.as_mut() else {
+        return;
+    };
+    let jitter = pitch_jitter_factor(14, &mut eng.mood_rng);
+    let step = (22050.0 / eng.mix_freq as f64) * jitter;
+    let buf = Arc::clone(&eng.ui_click_buf);
+    if let Ok(mut m) = eng.mixer.lock() {
+        if let Some(v) = m.voices.iter_mut().find(|v| !v.active) {
+            v.nr = -1;
+            v.samples = buf;
+            v.pos = 0.0;
+            v.step = step;
+            v.gain_l = 0.32;
+            v.gain_r = 0.32;
+            v.lpf_state = 0.0;
+            v.lpf_alpha = 1.0;
+            v.active = true;
+        }
+    };
+}
+
+/// Play a subtle grounded boot footstep synced to player walking steps (throttled & alternating L/R).
+pub fn play_footstep() {
+    if APP.with_borrow(|app| app.enable_sound) == 0 {
+        return;
+    }
+    let Ok(mut guard) = audio_cell().lock() else {
+        return;
+    };
+    let Some(eng) = guard.as_mut() else {
+        return;
+    };
+    let now = std::time::Instant::now();
+    if now.duration_since(eng.last_step_at) < std::time::Duration::from_millis(290) {
+        return;
+    }
+    eng.last_step_at = now;
+    eng.step_parity = !eng.step_parity;
+    let jitter = pitch_jitter_factor(14, &mut eng.mood_rng);
+    let step = (22050.0 / eng.mix_freq as f64) * jitter;
+    let left_bias = if eng.step_parity { 1.08f32 } else { 0.92f32 };
+    let right_bias = if eng.step_parity { 0.92f32 } else { 1.08f32 };
+
+    if let Ok(mut m) = eng.mixer.lock() {
+        let buf = if m.is_indoor {
+            Arc::clone(&eng.step_stone_buf)
+        } else {
+            Arc::clone(&eng.step_earth_buf)
+        };
+        if let Some(v) = m.voices.iter_mut().find(|v| !v.active) {
+            v.nr = -2;
+            v.samples = buf;
+            v.pos = 0.0;
+            v.step = step;
+            v.gain_l = 0.24 * left_bias;
+            v.gain_r = 0.24 * right_bias;
+            v.lpf_state = 0.0;
+            v.lpf_alpha = 1.0;
+            v.active = true;
         }
     };
 }

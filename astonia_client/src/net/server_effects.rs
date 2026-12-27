@@ -19,6 +19,8 @@ pub struct CPlayer {
     pub c3: u16,
     pub clan: u8,
     pub pk_status: u8,
+    pub rhand_equip: u8,
+    pub lhand_equip: u8,
 }
 
 #[repr(C)]

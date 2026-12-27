@@ -3884,6 +3884,15 @@ mods = [{ key = "V_FLASH", value = 8 }]
 driver = 32
 arg = "0205010a000000000000"
 
+[items.fireball_orb5]
+name = "Orb of 5 Fire"
+description = "A glowing orb, used to enhance items."
+value = 500
+sprite = 51086
+flags = ["IF_TAKE", "IF_USE"]
+driver = 83
+arg = "2105"
+
 [items.flash_orb5]
 name = "Orb of 5 Flash"
 description = "A glowing orb, used to enhance items."

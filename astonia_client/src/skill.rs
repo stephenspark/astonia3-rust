@@ -187,8 +187,9 @@ pub fn raise_cost(v: i32, n: i32) -> i32 {
         return 1;
     }
     let idx = v as usize;
-    // Hack to determine if we are a seyan:
-    let seyan = WORLD.with_borrow(|w| w.value[0][V_ATTACK] != 0 && w.value[0][V_BLESS] != 0);
+    // Determine Seyan'Du status from BASE skills (`value[1]`), never gear-boosted `value[0]`,
+    // so Warriors equipping `+Bless` gear or Mages equipping `+Attack` gear aren't overcharged.
+    let seyan = WORLD.with_borrow(|w| w.value[1][V_ATTACK] != 0 && w.value[1][V_BLESS] != 0);
     let nr = n - skill[idx].start + 1 + 5;
     let base = nr.wrapping_mul(nr).wrapping_mul(nr).wrapping_mul(skill[idx].cost);
 

@@ -547,7 +547,7 @@ mod tests {
             loaded_items += cat.items.len();
             loaded_chars += cat.chars.len();
         }
-        assert_eq!(loaded_items, 4210);
+        assert_eq!(loaded_items, 4211);
         assert_eq!(loaded_chars, 1282);
     }
 

@@ -1888,6 +1888,41 @@ impl World {
             return WorldUseOutcome::Messages(vec![format!("\u{00B0}c2You picked a {nm}!")]);
         }
 
+        // Decorative wall torches (20043/20044, 20053/20054, 20063/20064, 20073/20074) and
+        // standing courtyard braziers (20025/20026, including `driver == 11` `nightlight` & `117`):
+        // toggle lit/unlit sprite and V_LIGHT emission.
+        if matches!(driver, 0 | 11 | 117) {
+            let toggle_info = self.items.get(&(x, y)).and_then(|wi| match wi.item.sprite {
+                20026 => Some((20025u32, false, "brazier")),
+                20025 => Some((20026u32, true, "brazier")),
+                20044 | 20054 | 20064 | 20074 => Some((wi.item.sprite - 1, false, "wall torch")),
+                20043 | 20053 | 20063 | 20073 => Some((wi.item.sprite + 1, true, "wall torch")),
+                _ => None,
+            });
+            if let Some((next_sprite, lighting, kind)) = toggle_info {
+                if let Some(wi) = self.items.get_mut(&(x, y)) {
+                    wi.item.sprite = next_sprite;
+                    let light_val: i16 = if lighting { 200 } else { 0 };
+                    let mut found = false;
+                    for (mi, mv) in wi.item.mods.iter_mut() {
+                        if *mi == astonia_proto::V_LIGHT as i16 {
+                            *mv = light_val;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if !found && lighting {
+                        wi.item.mods[0] = (astonia_proto::V_LIGHT as i16, light_val);
+                    }
+                }
+                return WorldUseOutcome::Messages(vec![if lighting {
+                    format!("You ignite the {kind}.")
+                } else {
+                    format!("You snuff out the {kind}.")
+                }]);
+            }
+        }
+
         // Toggleable puzzle torches (`driver == 17` Aston Palace, `driver == 199` Labyrinth)
         if driver == 17 || driver == 199 {
             let now_lit = {
@@ -1899,6 +1934,18 @@ impl World {
                 wi.item.drdata[0] = if lit { 1 } else { 0 };
                 wi.item.sprite =
                     if lit { wi.closed_sprite } else { wi.closed_sprite.saturating_add(1) };
+                let light_val: i16 = if lit { 200 } else { 0 };
+                let mut found = false;
+                for (mi, mv) in wi.item.mods.iter_mut() {
+                    if *mi == astonia_proto::V_LIGHT as i16 {
+                        *mv = light_val;
+                        found = true;
+                        break;
+                    }
+                }
+                if !found && lit {
+                    wi.item.mods[0] = (astonia_proto::V_LIGHT as i16, light_val);
+                }
                 lit
             };
             if now_lit {
@@ -2535,6 +2582,15 @@ impl World {
             let treasure_key = format!("treasure_{nr}");
             if let Some(tpl) = self.templates.items.get(&treasure_key) {
                 let inst = ItemInstance::from_template(tpl);
+                if (inst.flags & IF_MONEY) != 0 {
+                    let payout = inst.value.max(1).saturating_mul(rates.gold_multiplier);
+                    self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
+                    ch.gold = ch.gold.saturating_add(payout);
+                    return WorldUseOutcome::Messages(vec![format!(
+                        "\u{00B0}c2You found {} inside the chest!",
+                        Self::format_currency(payout)
+                    )]);
+                }
                 let name = inst.name.clone();
                 if let Some(slot) = Self::find_free_bag_slot(ch) {
                     self.chest_cooldowns.insert((ch.id, nr), tick + 5 * 60 * TICKS);
@@ -2558,7 +2614,8 @@ impl World {
             let gold = 25u32.saturating_mul(rates.gold_multiplier);
             ch.gold = ch.gold.saturating_add(gold);
             return WorldUseOutcome::Messages(vec![format!(
-                "\u{00B0}c2You found {gold} gold in the chest!"
+                "\u{00B0}c2You found {} in the chest!",
+                Self::format_currency(gold)
             )]);
         }
         // Random loot chests (driver == 34): drdata = [scale_lvl, tier]

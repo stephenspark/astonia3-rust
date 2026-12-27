@@ -294,7 +294,33 @@ impl World {
         let item_spawns = world.map.item_spawns.clone();
         for sp in item_spawns {
             if let Some(tpl) = world.templates.items.get(&sp.template) {
-                let inst = ItemInstance::from_template(tpl);
+                let mut inst = ItemInstance::from_template(tpl);
+                // Make decorative wall torches & standing braziers (`driver` 0, 11 `nightlight`,
+                // 117 `toylight`) interactive so players can ignite or snuff them out.
+                if matches!(inst.driver, 0 | 11 | 117)
+                    && matches!(
+                        inst.sprite,
+                        20025
+                            | 20026
+                            | 20043
+                            | 20044
+                            | 20053
+                            | 20054
+                            | 20063
+                            | 20064
+                            | 20073
+                            | 20074
+                    )
+                {
+                    inst.flags |= IF_USE;
+                    if inst.name.is_empty() {
+                        inst.name = if matches!(inst.sprite, 20025 | 20026) {
+                            "Brazier".into()
+                        } else {
+                            "Wall Torch".into()
+                        };
+                    }
+                }
                 let chest_nr = if inst.driver == 5 { inst.drdata.first().copied() } else { None };
                 world.items.insert(
                     (sp.x, sp.y),

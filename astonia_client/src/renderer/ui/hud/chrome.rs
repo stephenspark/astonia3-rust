@@ -98,10 +98,11 @@ impl WgpuRenderer {
                 sc,
             );
         }
+        let top_ty = self.text_vcenter_y(0, top_strip[1] + top_strip[3] * 0.5);
         self.draw_overlay_text_centered(
             0,
             top_strip[0] + 24.0,
-            top_strip[1] + 7.5,
+            top_ty,
             [0.98, 0.88, 0.62, 1.0],
             sc,
             &lv_lbl,
@@ -122,12 +123,15 @@ impl WgpuRenderer {
         };
         let qx = top_strip[0] + top_strip[2] - 48.0;
         let hx = qx - 42.0;
-        let max_top_w = (hx - (top_strip[0] + 50.0) - 8.0).max(80.0);
-        let mut top_txt =
-            format!("{}  |  {} {}  |  {}", zone_or_rank, phase, st.clock_text, gold_str);
-        if self.measure_ttf_text(0, &top_txt) > max_top_w {
+        let gold_w = self.measure_ttf_text(0, &gold_str);
+        let coin_sz = if self.hud_icons[HUD_ICON_GOLD_COIN].is_some() { 13.0 } else { 0.0 };
+        let gold_block_w = gold_w + if coin_sz > 0.0 { coin_sz + 4.0 } else { 0.0 };
+        let gold_right = hx - 10.0;
+        let max_left_w = (gold_right - gold_block_w - (top_strip[0] + 50.0) - 10.0).max(64.0);
+        let mut top_txt = format!("{}  |  {} {}", zone_or_rank, phase, st.clock_text);
+        if self.measure_ttf_text(0, &top_txt) > max_left_w {
             while top_txt.len() > 6
-                && self.measure_ttf_text(0, &format!("{top_txt}...")) > max_top_w
+                && self.measure_ttf_text(0, &format!("{top_txt}...")) > max_left_w
             {
                 top_txt.pop();
             }
@@ -136,11 +140,32 @@ impl WgpuRenderer {
         self.draw_overlay_text(
             0,
             top_strip[0] + 50.0,
-            top_strip[1] + 7.5,
+            top_ty,
             [0.90, 0.85, 0.74, 0.98],
             sc,
             &top_txt,
         );
+        // Painted gold sovereign coin emblem + tabular gold readout
+        if coin_sz > 0.0 {
+            let cx = (gold_right - gold_block_w).floor();
+            let cy = (top_strip[1] + (top_strip[3] - coin_sz) * 0.5).floor();
+            self.push_quad_px(
+                TexKey::HudIcon(HUD_ICON_GOLD_COIN),
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(cx),
+                self.map_raw_ly(cy),
+                self.map_raw_lx(cx + coin_sz),
+                self.map_raw_ly(cy + coin_sz),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [1.0, 0.98, 0.92, 1.0],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        }
+        self.draw_overlay_text_right(0, gold_right, top_ty, [0.98, 0.86, 0.46, 1.0], sc, &gold_str);
 
         // Compact understated [Help] and [Quest] buttons with comfortable border padding
         self.draw_ornate_button(
@@ -280,7 +305,8 @@ impl WgpuRenderer {
         } else {
             [0.62, 0.59, 0.54, 0.72 * chat_alpha]
         };
-        self.draw_overlay_text(0, chat_box[0] + 17.0, inp_y + 4.0, p_col, sc, &prompt);
+        let prompt_y = self.text_vcenter_y(0, inp_y + 9.0);
+        self.draw_overlay_text(0, chat_box[0] + 17.0, prompt_y, p_col, sc, &prompt);
 
         // 3. Slim Active Buff / Debuff Pills floating cleanly ABOVE the spell bar & cast bar
         let has_spell_bar = !self.spell_bar.is_empty();
@@ -297,6 +323,7 @@ impl WgpuRenderer {
             sec: i32,
             col: [f32; 4],
             border: [f32; 4],
+            icon: TexKey,
         }
         let buffs = [
             BuffSpec {
@@ -305,20 +332,23 @@ impl WgpuRenderer {
                 sec: st.bless_sec,
                 col: [0.90, 0.72, 0.30, 0.92],
                 border: [0.64, 0.52, 0.30, 0.78],
+                icon: TexKey::SpellIcon(0),
             },
             BuffSpec {
                 name: "Potion",
                 pct: st.potion_pct,
                 sec: st.potion_sec,
                 col: [0.34, 0.84, 0.52, 0.92],
-                border: [0.64, 0.52, 0.30, 0.78],
+                border: [0.36, 0.74, 0.48, 0.84],
+                icon: TexKey::BuffIcon(BUFF_ICON_POTION),
             },
             BuffSpec {
                 name: "Rage",
                 pct: (st.rage as f32 / 100.0).clamp(0.0, 1.0),
                 sec: st.rage,
                 col: [0.92, 0.36, 0.30, 0.92],
-                border: [0.64, 0.52, 0.30, 0.78],
+                border: [0.84, 0.36, 0.28, 0.86],
+                icon: TexKey::BuffIcon(BUFF_ICON_RAGE),
             },
             BuffSpec {
                 name: "Burn",
@@ -326,6 +356,7 @@ impl WgpuRenderer {
                 sec: st.burn_sec,
                 col: [0.98, 0.48, 0.16, 0.95],
                 border: [0.86, 0.34, 0.18, 0.88],
+                icon: TexKey::BuffIcon(BUFF_ICON_BURN),
             },
             BuffSpec {
                 name: "Poison",
@@ -333,6 +364,7 @@ impl WgpuRenderer {
                 sec: st.poison_sec,
                 col: [0.46, 0.92, 0.24, 0.95],
                 border: [0.36, 0.76, 0.22, 0.88],
+                icon: TexKey::BuffIcon(BUFF_ICON_POISON),
             },
             BuffSpec {
                 name: "Freeze",
@@ -340,12 +372,14 @@ impl WgpuRenderer {
                 sec: st.freeze_sec,
                 col: [0.44, 0.80, 0.98, 0.92],
                 border: [0.38, 0.72, 0.92, 0.88],
+                icon: TexKey::SpellIcon(6),
             },
         ];
         struct ActiveBuffPill {
             pct: f32,
             col: [f32; 4],
             border: [f32; 4],
+            icon: TexKey,
             bw: f32,
             txt: String,
         }
@@ -356,10 +390,10 @@ impl WgpuRenderer {
                 let txt = if b.name == "Rage" {
                     format!("Rage {}", b.sec)
                 } else {
-                    format!("{}  {}s", b.name, b.sec)
+                    format!("{} {}s", b.name, b.sec)
                 };
-                let bw = (self.measure_ttf_text(0, &txt) + 26.0).clamp(66.0, 108.0);
-                ActiveBuffPill { pct: b.pct, col: b.col, border: b.border, bw, txt }
+                let bw = (self.measure_ttf_text(0, &txt) + 34.0).clamp(74.0, 118.0);
+                ActiveBuffPill { pct: b.pct, col: b.col, border: b.border, icon: b.icon, bw, txt }
             })
             .collect();
         let legacy_modal_open =
@@ -369,32 +403,59 @@ impl WgpuRenderer {
             let total_bw: f32 = active_buffs.iter().map(|b| b.bw).sum::<f32>()
                 + 6.0 * (active_buffs.len().saturating_sub(1) as f32);
             let mut bx = (action_bar[0] + (action_bar[2] - total_bw) * 0.5).floor();
-            for ActiveBuffPill { pct, col, border, bw, txt } in active_buffs {
-                self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 20.0, [0.0, 0.0, 0.0, 0.48], sc);
-                self.draw_ui_box([bx, buff_y, bw, 20.0], [0.032, 0.028, 0.030, 0.92], border, sc);
-                // Category-tinted left pip emblem
-                self.draw_hud_fill(bx + 5.0, buff_y + 6.5, 5.0, 5.0, col, sc);
+            for ActiveBuffPill { pct, col, border, icon, bw, txt } in active_buffs {
+                self.draw_hud_fill(bx + 1.0, buff_y + 2.0, bw, 22.0, [0.0, 0.0, 0.0, 0.48], sc);
+                if self.ui_button_iron.is_some() {
+                    self.draw_horiz_three_slice(
+                        TexKey::UiButtonIron,
+                        bx,
+                        buff_y,
+                        bw,
+                        22.0,
+                        32.0 / 384.0,
+                        32.0 / 138.0,
+                        [0.86, 0.84, 0.82, 0.96],
+                        sc,
+                    );
+                } else {
+                    self.draw_ui_box(
+                        [bx, buff_y, bw, 22.0],
+                        [0.032, 0.028, 0.030, 0.92],
+                        border,
+                        sc,
+                    );
+                }
+                // Painted status/buff icon seated in a miniature wrought-iron socket
+                self.draw_icon_socket(
+                    [bx + 3.0, buff_y + 2.0, 17.0, 17.0],
+                    Some(icon),
+                    1.5,
+                    [1.04, 1.02, 0.98, 1.0],
+                    Some(border),
+                    sc,
+                );
                 // Duration bar along bottom edge
                 self.draw_hud_fill(
-                    bx + 1.0,
-                    buff_y + 18.0,
-                    bw - 2.0,
-                    1.5,
-                    [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.55],
+                    bx + 22.0,
+                    buff_y + 18.5,
+                    bw - 26.0,
+                    1.8,
+                    [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25, 0.65],
                     sc,
                 );
                 self.draw_hud_fill(
-                    bx + 1.0,
-                    buff_y + 18.0,
-                    (bw - 2.0) * pct.clamp(0.0, 1.0),
-                    1.5,
+                    bx + 22.0,
+                    buff_y + 18.5,
+                    (bw - 26.0) * pct.clamp(0.0, 1.0),
+                    1.8,
                     col,
                     sc,
                 );
+                let buff_ty = self.text_vcenter_y(0, buff_y + 9.5);
                 self.draw_overlay_text_centered(
                     0,
-                    bx + bw * 0.5 + 3.0,
-                    buff_y + 4.5,
+                    bx + 21.0 + (bw - 24.0) * 0.5,
+                    buff_ty,
                     [0.96, 0.92, 0.84, 0.98],
                     sc,
                     &txt,
@@ -550,10 +611,11 @@ impl WgpuRenderer {
                     sc,
                 );
             } else {
+                let dash_y = self.text_vcenter_y(0, r1_y + slot_h * 0.5 + 2.0);
                 self.draw_overlay_text_centered(
                     0,
                     px + slot_w * 0.5,
-                    r1_y + 11.5,
+                    dash_y,
                     [0.48, 0.44, 0.40, 0.65],
                     sc,
                     "-",
@@ -694,8 +756,28 @@ impl WgpuRenderer {
             sc,
         );
 
-        // Compact Bottom-Right Panel Nav Strip: Bag | Skills | Actions | Menu
+        // Compact Bottom-Right Panel Nav Strip framed in a forged carved-stone dock rail
         let nav = self.nav_strip_rect();
+        if self.ui_top_strip.is_some() {
+            self.draw_horiz_three_slice(
+                TexKey::UiTopStrip,
+                nav[0] - 12.0,
+                nav[1] - 6.0,
+                nav[2] + 24.0,
+                nav[3] + 12.0,
+                64.0 / 1024.0,
+                64.0 / 165.0,
+                [0.96, 0.94, 0.92, 0.98],
+                sc,
+            );
+        } else {
+            self.draw_ornate_frame(
+                [nav[0] - 5.0, nav[1] - 4.0, nav[2] + 10.0, nav[3] + 8.0],
+                [0.035, 0.032, 0.030, 0.90],
+                [0.54, 0.45, 0.30, 0.78],
+                sc,
+            );
+        }
         let gp = crate::gui::state::gui_panel();
         let hq = gp.display_help != 0 || gp.display_quest != 0;
         let bag_on = !hq && (crate::render_cfg().drawer_mode == 1 || st.con_cnt > 0);
@@ -810,10 +892,11 @@ impl WgpuRenderer {
                     [0.72, 0.58, 0.34, 0.88],
                     sc,
                 );
+                let tip_ty = self.text_vcenter_y(0, ty + 9.5);
                 self.draw_overlay_text_centered(
                     0,
                     tx + tw * 0.5,
-                    ty + 4.0,
+                    tip_ty,
                     [0.97, 0.91, 0.76, 1.0],
                     sc,
                     &txt,

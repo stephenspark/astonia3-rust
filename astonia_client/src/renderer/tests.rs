@@ -373,6 +373,32 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         ],
     });
 
+    let mesh3d_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("mesh3d_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    });
+
     device.push_error_scope(wgpu::ErrorFilter::Validation);
     let pipes = WgpuRenderer::build_pipelines(
         &device,
@@ -385,6 +411,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         &comp_bgl,
         &part_cs_bgl,
         &part_draw_bgl,
+        &mesh3d_bgl,
         wgpu::TextureFormat::Bgra8Unorm,
     );
 
@@ -833,4 +860,96 @@ fn walking_unit_plate_cancels_camera_subpixel_wobble() {
         }
     }
     crate::with_render_cfg(|c| c.subtick_alpha = 0.0);
+}
+
+#[test]
+fn embedded_hud_emblems_and_buff_icons_decode_as_128x128_rgba() {
+    let assets: &[(&str, &[u8], bool)] = &[
+        ("buff_potion", include_bytes!("../../../assets/ui/buff_potion.png"), false),
+        ("buff_rage", include_bytes!("../../../assets/ui/buff_rage.png"), false),
+        ("buff_burn", include_bytes!("../../../assets/ui/buff_burn.png"), false),
+        ("buff_poison", include_bytes!("../../../assets/ui/buff_poison.png"), false),
+        ("icon_quest_seal", include_bytes!("../../../assets/ui/icon_quest_seal.png"), true),
+        (
+            "icon_companion_crest",
+            include_bytes!("../../../assets/ui/icon_companion_crest.png"),
+            true,
+        ),
+        ("icon_gold_coin", include_bytes!("../../../assets/ui/icon_gold_coin.png"), true),
+        ("icon_compass", include_bytes!("../../../assets/ui/icon_compass.png"), true),
+    ];
+    for (name, bytes, expect_transparent_bg) in assets {
+        let (w, h, rgba) = WgpuRenderer::decode_embedded_png(bytes)
+            .unwrap_or_else(|| panic!("failed to decode {name}.png"));
+        assert_eq!((w, h), (128, 128), "{name}.png should be 128x128");
+        let opaque_px = rgba.as_chunks::<4>().0.iter().filter(|p| p[3] > 200).count();
+        assert!(
+            opaque_px > 2_000,
+            "{name}.png should have visible artwork ({opaque_px} opaque px)"
+        );
+        if *expect_transparent_bg {
+            let corner_alpha = rgba[3];
+            assert!(
+                corner_alpha < 16,
+                "{name}.png emblem should have transparent corners (got alpha={corner_alpha})"
+            );
+        }
+    }
+}
+
+#[test]
+fn ttf_atlas_measures_cap_height_metrics_for_optical_centering() {
+    for &(px, bold, lh) in
+        &[(34, false, 11.2f32), (34, true, 10.6), (42, true, 14.0), (28, true, 9.0)]
+    {
+        let data = crate::font::rasterize_ttf_atlas_face("Palatino", px, bold, lh);
+        assert!(
+            data.cap_h_logical > lh * 0.40 && data.cap_h_logical < lh * 0.95,
+            "cap_h_logical={} out of sane range for logical_h={lh}",
+            data.cap_h_logical
+        );
+        assert!(
+            data.cap_top_logical >= 0.0 && data.cap_top_logical < lh * 0.60,
+            "cap_top_logical={} out of sane range for logical_h={lh}",
+            data.cap_top_logical
+        );
+    }
+}
+
+#[test]
+fn embedded_female_class_portraits_decode_as_384x512_rgba() {
+    let portraits: &[(&str, &[u8])] = &[
+        (
+            "ui_class_warrior_female",
+            include_bytes!("../../../assets/ui/ui_class_warrior_female.png"),
+        ),
+        ("ui_class_mage_female", include_bytes!("../../../assets/ui/ui_class_mage_female.png")),
+    ];
+    for (name, bytes) in portraits {
+        let (w, h, rgba) = WgpuRenderer::decode_embedded_png(bytes)
+            .unwrap_or_else(|| panic!("failed to decode {name}.png"));
+        assert_eq!((w, h), (384, 512), "{name}.png should match 384x512 class card dimensions");
+        assert_eq!(rgba.len(), (w * h * 4) as usize);
+    }
+}
+
+#[test]
+fn entity_hit_flash_triggers_on_hp_drop_decays_and_ignores_corpses() {
+    let mut map = std::collections::HashMap::new();
+    // Initial observation never flashes
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 100, false, 1.0), 0.0);
+    // Steady HP or healing never flashes
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 100, false, 1.1), 0.0);
+    // HP drop triggers full-intensity hit-flash
+    let peak = super::update_entity_hit_flash(&mut map, 42, 78, false, 2.0);
+    assert!((peak - 1.0).abs() < 1e-4, "expected peak 1.0 flash on HP drop, got {peak}");
+    // Mid-window decays quadratically
+    let mid = super::update_entity_hit_flash(&mut map, 42, 78, false, 2.08);
+    assert!(mid > 0.15 && mid < 0.40, "expected ~0.25 quadratic mid-flash, got {mid}");
+    // Past 160ms decays cleanly to 0
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 78, false, 2.20), 0.0);
+    // Healing does not trigger flash
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 95, false, 2.5), 0.0);
+    // Static corpses never flash
+    assert_eq!(super::update_entity_hit_flash(&mut map, 42, 0, true, 3.0), 0.0);
 }

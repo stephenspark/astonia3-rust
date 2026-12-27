@@ -410,6 +410,25 @@ impl WgpuRenderer {
         }
     }
 
+    /// Returns the exact logical Y coordinate for `draw_overlay_text*` so that the measured
+    /// ink vertical midpoint of capital letters/digits lands dead-center on `center_y`.
+    /// Accounts for the `-1.5` baseline shift in `draw_ui_ttf_run`.
+    #[inline]
+    pub(super) fn text_vcenter_y(&self, font_idx: usize, center_y: f32) -> f32 {
+        let slot = &self.ttf_fonts[font_idx.min(3)];
+        let mid_offset = slot.cap_top_logical + slot.cap_h_logical * 0.5 - 1.5;
+        (center_y - mid_offset).round()
+    }
+
+    /// Returns the exact logical Y coordinate for `draw_login_text*` so that the measured
+    /// ink vertical midpoint of capital letters/digits lands dead-center on `center_y`.
+    #[inline]
+    pub(super) fn login_text_vcenter_y(&self, font_idx: usize, scale: f32, center_y: f32) -> f32 {
+        let slot = &self.login_fonts[font_idx.min(1)];
+        let mid_offset = (slot.cap_top_logical + slot.cap_h_logical * 0.5) * scale;
+        (center_y - mid_offset).round()
+    }
+
     pub(super) unsafe fn draw_overlay_text(
         &mut self,
         font_idx: usize,
@@ -594,8 +613,260 @@ impl WgpuRenderer {
         }
     }
 
-    /// Sleek smoked-obsidian & muted antique-bronze panel frame with soft shadow,
-    /// translucent vertical depth, 1px hairline border, and subtle 3px corner ticks.
+    /// True 3-slice renderer for `ui_bar_frame.png` (640x96) so pointed bronze end-caps
+    /// maintain identical proportions on wide Endurance bars, Cast bars, Companion bars, and sliders.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_bar_frame_three_slice(
+        &mut self,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        tint: [f32; 4],
+        sc: [u32; 4],
+    ) {
+        self.draw_horiz_three_slice(
+            TexKey::UiBarFrame,
+            lx,
+            ly,
+            lw,
+            lh,
+            68.0 / 640.0,
+            68.0 / 96.0,
+            tint,
+            sc,
+        );
+    }
+
+    /// True 9-slice renderer for `ui_card_bezel.png` (384x512) over a smoked-obsidian backdrop.
+    /// Keeps the forged wrought-iron rails & ornate bronze corner filigree crisp at every panel size.
+    pub(super) unsafe fn draw_card_bezel_nine_slice(
+        &mut self,
+        rect: [f32; 4],
+        bg: [f32; 4],
+        tint: [f32; 4],
+        sc: [u32; 4],
+    ) {
+        const TEX_W: f32 = 384.0;
+        const TEX_H: f32 = 512.0;
+        const SLICE: f32 = 72.0;
+        const BORDER_SCALE: f32 = 0.22;
+
+        let [lx, ly, lw, lh] = rect;
+        let a = bg[3].clamp(0.0, 1.0);
+        self.draw_hud_fill(lx + 1.5, ly + 3.0, lw, lh, [0.0, 0.0, 0.0, 0.46 * a], sc);
+        // Dark obsidian interior inset 2px so nothing pokes outside the carved iron rim
+        self.draw_frosted_box(
+            [lx + 2.0, ly + 2.0, (lw - 4.0).max(2.0), (lh - 4.0).max(2.0)],
+            bg,
+            [0.02, 0.018, 0.016, 0.55 * a],
+            sc,
+        );
+
+        let cw = (SLICE * BORDER_SCALE).min(lw * 0.44);
+        let ch = (SLICE * BORDER_SCALE).min(lh * 0.44);
+        let u1 = SLICE / TEX_W;
+        let u2 = (TEX_W - SLICE) / TEX_W;
+        let v1 = SLICE / TEX_H;
+        let v2 = (TEX_H - SLICE) / TEX_H;
+
+        let xs = [lx, lx + cw, lx + lw - cw, lx + lw];
+        let ys = [ly, ly + ch, ly + lh - ch, ly + lh];
+        let us = [0.0, u1, u2, 1.0];
+        let vs = [0.0, v1, v2, 1.0];
+
+        for row in 0..3 {
+            let py0 = self.map_raw_ly(ys[row]);
+            let py1 = self.map_raw_ly(ys[row + 1]);
+            if py1 <= py0 {
+                continue;
+            }
+            for col in 0..3 {
+                let px0 = self.map_raw_lx(xs[col]);
+                let px1 = self.map_raw_lx(xs[col + 1]);
+                if px1 <= px0 {
+                    continue;
+                }
+                self.push_quad_px(
+                    TexKey::UiCardBezel,
+                    BlendKind::Alpha,
+                    sc,
+                    px0,
+                    py0,
+                    px1,
+                    py1,
+                    us[col],
+                    vs[row],
+                    us[col + 1],
+                    vs[row + 1],
+                    tint,
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+            }
+        }
+    }
+
+    /// Unified forged crimson danger/destructive button (`ui_button_crimson.png` 3-slice).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn draw_crimson_button(
+        &mut self,
+        lx: f32,
+        ly: f32,
+        lw: f32,
+        lh: f32,
+        font_idx: usize,
+        label: &str,
+        sc: [u32; 4],
+    ) {
+        let hovered = self.hover_mx >= lx
+            && self.hover_mx <= lx + lw
+            && self.hover_my >= ly
+            && self.hover_my <= ly + lh;
+        if self.ui_button_crimson.is_some() {
+            let tint = if hovered { [1.18, 1.06, 1.04, 1.0] } else { [0.96, 0.94, 0.94, 0.98] };
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonCrimson,
+                lx,
+                ly,
+                lw,
+                lh,
+                38.0 / 512.0,
+                38.0 / 123.0,
+                tint,
+                sc,
+            );
+        } else {
+            self.draw_ui_box(
+                [lx, ly, lw, lh],
+                if hovered { [0.36, 0.12, 0.12, 0.96] } else { [0.24, 0.09, 0.10, 0.94] },
+                if hovered { [0.95, 0.48, 0.44, 0.98] } else { [0.76, 0.34, 0.34, 0.90] },
+                sc,
+            );
+        }
+        let ty = self.text_vcenter_y(font_idx, ly + lh * 0.5);
+        self.draw_overlay_text_centered(
+            font_idx,
+            lx + lw * 0.5,
+            ty,
+            if hovered { [1.0, 0.96, 0.92, 1.0] } else { [0.96, 0.88, 0.84, 0.98] },
+            sc,
+            label,
+        );
+    }
+
+    /// Unified forged medieval `[X]` close button rendered with `ui_slot_well.png` (and crimson hover).
+    pub(super) unsafe fn draw_close_button(&mut self, rect: [f32; 4], sc: [u32; 4]) {
+        let [bx, by, bw, bh] = rect;
+        let hov = Self::point_in_rect(self.hover_mx, self.hover_my, rect);
+        if self.ui_slot_well.is_some() {
+            let tint = if hov { [1.28, 0.62, 0.54, 1.0] } else { [0.94, 0.90, 0.84, 0.98] };
+            self.push_quad_px(
+                TexKey::UiSlotWell,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(bx),
+                self.map_raw_ly(by),
+                self.map_raw_lx(bx + bw),
+                self.map_raw_ly(by + bh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+            if hov {
+                self.draw_hud_fill(
+                    bx + 2.0,
+                    by + 2.0,
+                    (bw - 4.0).max(2.0),
+                    (bh - 4.0).max(2.0),
+                    [0.52, 0.12, 0.12, 0.58],
+                    sc,
+                );
+            }
+        } else {
+            self.draw_ui_box(
+                rect,
+                if hov { [0.36, 0.14, 0.14, 0.96] } else { [0.10, 0.08, 0.075, 0.88] },
+                if hov { [0.92, 0.54, 0.42, 0.96] } else { [0.56, 0.46, 0.30, 0.82] },
+                sc,
+            );
+        }
+        let xy = self.text_vcenter_y(3, by + bh * 0.5);
+        self.draw_overlay_text_centered(
+            3,
+            bx + bw * 0.5,
+            xy,
+            if hov { [1.0, 0.94, 0.88, 1.0] } else { [0.90, 0.82, 0.64, 0.98] },
+            sc,
+            "X",
+        );
+    }
+
+    /// Draw a painted icon seated cleanly inside a forged `ui_slot_well.png` iron socket.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn draw_icon_socket(
+        &mut self,
+        rect: [f32; 4],
+        tex: Option<TexKey>,
+        inset: f32,
+        icon_tint: [f32; 4],
+        border_accent: Option<[f32; 4]>,
+        sc: [u32; 4],
+    ) {
+        let [lx, ly, lw, lh] = rect;
+        if self.ui_slot_well.is_some() {
+            self.push_quad_px(
+                TexKey::UiSlotWell,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(lx),
+                self.map_raw_ly(ly),
+                self.map_raw_lx(lx + lw),
+                self.map_raw_ly(ly + lh),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                [0.98, 0.95, 0.90, 0.98],
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        } else {
+            self.draw_ui_box(rect, [0.05, 0.045, 0.04, 0.95], [0.54, 0.44, 0.28, 0.85], sc);
+        }
+        if let Some(tk) = tex {
+            let ix = lx + inset;
+            let iy = ly + inset;
+            let iw = (lw - inset * 2.0).max(4.0);
+            let ih = (lh - inset * 2.0).max(4.0);
+            self.push_quad_px(
+                tk,
+                BlendKind::Alpha,
+                sc,
+                self.map_raw_lx(ix),
+                self.map_raw_ly(iy),
+                self.map_raw_lx(ix + iw),
+                self.map_raw_ly(iy + ih),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                icon_tint,
+                [0.0, 0.0, 0.0, 0.0],
+            );
+        }
+        if let Some(bdr) = border_accent {
+            self.draw_hud_fill(lx, ly, lw, 1.0, bdr, sc);
+            self.draw_hud_fill(lx, ly + lh - 1.0, lw, 1.0, bdr, sc);
+            self.draw_hud_fill(lx, ly, 1.0, lh, bdr, sc);
+            self.draw_hud_fill(lx + lw - 1.0, ly, 1.0, lh, bdr, sc);
+        }
+    }
+
+    /// Sleek smoked-obsidian & muted antique-bronze panel frame.
+    /// Automatically uses the illustrated 9-slice `ui_card_bezel.png` when loaded so every
+    /// tooltip, dialogue plaque, quest tracker, and popover shares one forged-iron HUD language.
     pub(super) unsafe fn draw_ornate_frame(
         &mut self,
         rect: [f32; 4],
@@ -603,6 +874,17 @@ impl WgpuRenderer {
         accent: [f32; 4],
         sc: [u32; 4],
     ) {
+        if self.ui_card_bezel.is_some() && rect[2] >= 28.0 && rect[3] >= 22.0 {
+            let a = accent[3].clamp(0.0, 1.0);
+            let tint = [
+                (0.76 + accent[0] * 0.34).min(1.18),
+                (0.76 + accent[1] * 0.32).min(1.16),
+                (0.74 + accent[2] * 0.30).min(1.14),
+                (0.78 + 0.22 * a).min(1.0) * bg[3].clamp(0.25, 1.0).min(1.0),
+            ];
+            self.draw_card_bezel_nine_slice(rect, bg, tint, sc);
+            return;
+        }
         let [lx, ly, lw, lh] = rect;
         let a = bg[3].clamp(0.0, 1.0);
         // Soft ambient drop shadow
@@ -762,25 +1044,12 @@ impl WgpuRenderer {
 
         let txt_col =
             if active || hovered { [0.98, 0.94, 0.84, 1.0] } else { [0.82, 0.78, 0.72, 0.95] };
+        let ty = self.text_vcenter_y(0, ly + lh * 0.5);
         if let Some(pcol) = pip {
             self.draw_hud_fill(lx + 7.0, ly + lh * 0.5 - 2.0, 4.0, 4.0, pcol, sc);
-            self.draw_overlay_text_centered(
-                0,
-                lx + lw * 0.5 + 3.5,
-                ly + (lh - 10.0) * 0.5,
-                txt_col,
-                sc,
-                label,
-            );
+            self.draw_overlay_text_centered(0, lx + lw * 0.5 + 3.5, ty, txt_col, sc, label);
         } else {
-            self.draw_overlay_text_centered(
-                0,
-                lx + lw * 0.5,
-                ly + (lh - 10.0) * 0.5,
-                txt_col,
-                sc,
-                label,
-            );
+            self.draw_overlay_text_centered(0, lx + lw * 0.5, ty, txt_col, sc, label);
         }
     }
 
@@ -828,21 +1097,14 @@ impl WgpuRenderer {
         }
 
         if self.ui_bar_frame.is_some() {
-            // Illustrated antique-bronze & wrought-iron bezel cutout over the liquid bar
-            self.push_quad_px(
-                TexKey::UiBarFrame,
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(lx - 4.0),
-                self.map_raw_ly(ly - 2.0),
-                self.map_raw_lx(lx + lw + 4.0),
-                self.map_raw_ly(ly + lh + 2.0),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+            // 3-sliced antique-bronze & wrought-iron bezel cutout so pointed end-caps never stretch
+            self.draw_bar_frame_three_slice(
+                lx - 4.0,
+                ly - 2.0,
+                lw + 8.0,
+                lh + 4.0,
                 [1.0, 1.0, 1.0, 0.98],
-                [0.0, 0.0, 0.0, 0.0],
+                sc,
             );
         } else {
             self.draw_ui_box(
@@ -854,11 +1116,11 @@ impl WgpuRenderer {
         }
 
         let label_font = if lh <= 14.5 { 3 } else { 0 };
-        let label_h = if label_font == 3 { 8.0 } else { 9.5 };
+        let ty = self.text_vcenter_y(label_font, ly + lh * 0.5);
         self.draw_overlay_text_centered(
             label_font,
             lx + lw * 0.5,
-            ly + (lh - label_h) * 0.5,
+            ty,
             [0.98, 0.94, 0.86, 1.0],
             sc,
             label,
@@ -1095,9 +1357,11 @@ impl WgpuRenderer {
             );
         }
 
-        // Crisp single-shadow text centered cleanly inside the glass sphere (draw_overlay_text_centered adds its own shadow)
-        self.draw_overlay_text_centered(0, cx, cy - 11.0, [0.98, 0.90, 0.72, 0.98], sc, title);
-        self.draw_overlay_text_centered(0, cx, cy + 1.0, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
+        // Crisp single-shadow text optically centered inside the glass sphere
+        let t_y = self.text_vcenter_y(0, cy - 6.0);
+        let v_y = self.text_vcenter_y(0, cy + 6.5);
+        self.draw_overlay_text_centered(0, cx, t_y, [0.98, 0.90, 0.72, 0.98], sc, title);
+        self.draw_overlay_text_centered(0, cx, v_y, [1.0, 0.99, 0.95, 1.0], sc, val_lbl);
     }
 
     pub(super) unsafe fn draw_hud_fill(
@@ -1135,7 +1399,7 @@ impl WgpuRenderer {
         }
     }
 
-    pub(super) fn decode_embedded_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    pub(crate) fn decode_embedded_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
         let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
         dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
         let mut reader = dec.read_info().ok()?;

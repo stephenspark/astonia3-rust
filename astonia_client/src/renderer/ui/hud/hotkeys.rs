@@ -142,16 +142,26 @@ impl WgpuRenderer {
             let by = first[1] - 4.0;
             let bw = (last[0] + last[2] - first[0]) + 12.0;
             let bh = first[3] + 8.0;
-            self.draw_ornate_frame(
-                [bx, by, bw, bh],
-                [0.028, 0.024, 0.022, 0.92],
-                [0.64, 0.52, 0.32, 0.86],
-                sc,
-            );
-            // Tiny brass flange rivets on the left & right rails
-            let rcol = [0.84, 0.68, 0.38, 0.90];
-            self.draw_hud_fill(bx + 2.0, by + bh * 0.5 - 1.5, 2.0, 3.0, rcol, sc);
-            self.draw_hud_fill(bx + bw - 4.0, by + bh * 0.5 - 1.5, 2.0, 3.0, rcol, sc);
+            if self.ui_top_strip.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    bx - 9.0,
+                    by - 4.0,
+                    bw + 18.0,
+                    bh + 8.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    [0.96, 0.94, 0.92, 0.98],
+                    sc,
+                );
+            } else {
+                self.draw_ornate_frame(
+                    [bx, by, bw, bh],
+                    [0.028, 0.024, 0.022, 0.92],
+                    [0.64, 0.52, 0.32, 0.86],
+                    sc,
+                );
+            }
         }
 
         let hm = (self.hover_mx, self.hover_my);
@@ -267,10 +277,11 @@ impl WgpuRenderer {
 
             // 4. Micro keycap tag tucked top-left (`A1`..`A9`) over tiny smoked obsidian backing
             self.draw_hud_fill(r[0] + 1.5, r[1] + 1.5, 13.0, 8.5, [0.02, 0.018, 0.018, 0.76], sc);
+            let key_ty = self.text_vcenter_y(3, r[1] + 5.75);
             self.draw_overlay_text(
                 3,
                 r[0] + 2.2,
-                r[1] + 1.2,
+                key_ty,
                 [0.96, 0.85, 0.56, 0.96 * alpha_mul],
                 sc,
                 &slot.key_hint,
@@ -288,7 +299,8 @@ impl WgpuRenderer {
                 } else {
                     [0.98, 0.36, 0.34, 0.98]
                 };
-                self.draw_overlay_text_centered(3, cx + cw * 0.5, cy - 0.3, mcol, sc, &cost_s);
+                let cost_ty = self.text_vcenter_y(3, cy + 4.25);
+                self.draw_overlay_text_centered(3, cx + cw * 0.5, cost_ty, mcol, sc, &cost_s);
             }
 
             // 6. Active buff diamond glint top-right
@@ -318,17 +330,32 @@ impl WgpuRenderer {
             let hw = (self.measure_ttf_text(0, hint) + 22.0).min(self.log_w as f32 - 20.0);
             let hx = (cx - hw * 0.5).clamp(8.0, (self.log_w as f32 - hw - 8.0).max(8.0)).floor();
             let hy = (bar_top_y - 23.0).floor();
-            self.draw_hud_fill(hx + 1.0, hy + 2.0, hw, 19.0, [0.0, 0.0, 0.0, 0.54], sc);
-            self.draw_ornate_frame(
-                [hx, hy, hw, 19.0],
-                [0.055, 0.042, 0.026, 0.95],
-                [0.96, 0.78, 0.36, 0.94],
-                sc,
-            );
+            if self.ui_top_strip.is_some() {
+                self.draw_horiz_three_slice(
+                    TexKey::UiTopStrip,
+                    hx - 9.0,
+                    hy - 3.0,
+                    hw + 18.0,
+                    25.0,
+                    64.0 / 1024.0,
+                    64.0 / 165.0,
+                    [1.12, 1.02, 0.84, 0.98],
+                    sc,
+                );
+            } else {
+                self.draw_hud_fill(hx + 1.0, hy + 2.0, hw, 19.0, [0.0, 0.0, 0.0, 0.54], sc);
+                self.draw_ornate_frame(
+                    [hx, hy, hw, 19.0],
+                    [0.055, 0.042, 0.026, 0.95],
+                    [0.96, 0.78, 0.36, 0.94],
+                    sc,
+                );
+            }
+            let hint_ty = self.text_vcenter_y(0, hy + 9.5);
             self.draw_overlay_text_centered(
                 0,
                 hx + hw * 0.5,
-                hy + 4.0,
+                hint_ty,
                 [1.0, 0.94, 0.76, 1.0],
                 sc,
                 hint,
@@ -367,43 +394,22 @@ impl WgpuRenderer {
         let bx = if has_icon { x0 + icon_sz + 4.0 } else { x0 };
         let by = y0 + 1.0;
 
-        // Docked painted spell icon in tarnished-gold iron socket on the left
+        // Docked painted spell icon in tarnished-gold iron socket (`ui_slot_well.png`) on the left
         if has_icon {
             let idx = cast.icon_idx.unwrap_or(0);
             self.draw_hud_fill(x0 + 1.0, y0 + 2.0, icon_sz, icon_sz, [0.0, 0.0, 0.0, 0.56], sc);
-            self.draw_ui_box(
+            self.draw_icon_socket(
                 [x0, y0, icon_sz, icon_sz],
-                [0.04, 0.034, 0.030, 0.98],
-                [cast.accent[0], cast.accent[1], cast.accent[2], 0.94],
-                sc,
-            );
-            self.push_quad_px(
-                TexKey::SpellIcon(idx),
-                BlendKind::Alpha,
-                sc,
-                self.map_raw_lx(x0 + 2.0),
-                self.map_raw_ly(y0 + 2.0),
-                self.map_raw_lx(x0 + icon_sz - 2.0),
-                self.map_raw_ly(y0 + icon_sz - 2.0),
-                0.0,
-                0.0,
-                1.0,
-                1.0,
+                Some(TexKey::SpellIcon(idx)),
+                2.0,
                 [1.05, 1.02, 0.98, 1.0],
-                [0.0, 0.0, 0.0, 0.0],
+                Some([cast.accent[0], cast.accent[1], cast.accent[2], 0.94]),
+                sc,
             );
         }
 
-        // Forged iron & antique-bronze cast bar frame
+        // Forged iron & antique-bronze cast bar using the unified 3-sliced `ui_bar_frame.png`
         self.draw_hud_fill(bx + 1.0, by + 2.0, bar_w, bar_h, [0.0, 0.0, 0.0, 0.54], sc);
-        self.draw_ornate_frame(
-            [bx, by, bar_w, bar_h],
-            [0.042, 0.034, 0.028, 0.95],
-            [cast.accent[0] * 0.92, cast.accent[1] * 0.86, cast.accent[2] * 0.72, 0.95],
-            sc,
-        );
-
-        // Recessed inner trough & luminous jewel progress fill
         let tx = bx + 3.0;
         let ty = by + 3.0;
         let tw = bar_w - 6.0;
@@ -425,21 +431,33 @@ impl WgpuRenderer {
         );
         self.draw_hud_fill(tx, ty, fw, th * 0.28, bright, sc);
         self.draw_hud_fill(tx, ty, fw, 1.0, [1.0, 0.97, 0.88, 0.35], sc);
-        // Leading incandescent casting spark
         let spark_x = (tx + fw - 3.0).max(tx);
         self.draw_hud_fill(spark_x, ty - 0.5, 3.0, th + 1.0, [1.0, 0.96, 0.82, 0.96], sc);
+        if self.ui_bar_frame.is_some() {
+            self.draw_bar_frame_three_slice(
+                bx - 4.0,
+                by - 2.0,
+                bar_w + 8.0,
+                bar_h + 4.0,
+                [1.0, 0.98, 0.94, 0.99],
+                sc,
+            );
+        } else {
+            self.draw_ornate_frame(
+                [bx, by, bar_w, bar_h],
+                [0.0, 0.0, 0.0, 0.0],
+                [cast.accent[0] * 0.92, cast.accent[1] * 0.86, cast.accent[2] * 0.72, 0.95],
+                sc,
+            );
+        }
 
         // Medieval serif spell name (left) + tabular remaining time (right)
-        self.draw_outlined_text(
-            1,
-            tx + 6.0,
-            by + 4.5,
-            [1.0, 0.96, 0.84, 1.0],
-            sc,
-            &cast.spell_name,
-        );
+        let cast_cy = by + bar_h * 0.5;
+        let name_ty = self.text_vcenter_y(1, cast_cy);
+        let rem_ty = self.text_vcenter_y(3, cast_cy);
+        self.draw_outlined_text(1, tx + 6.0, name_ty, [1.0, 0.96, 0.84, 1.0], sc, &cast.spell_name);
         let rem_s = format!("{:.1}s", cast.remaining_sec.max(0.0));
-        self.draw_tabular_right(3, tx + tw - 5.0, by + 5.5, [0.98, 0.90, 0.66, 0.98], sc, &rem_s);
+        self.draw_tabular_right(3, tx + tw - 5.0, rem_ty, [0.98, 0.90, 0.66, 0.98], sc, &rem_s);
     }
 
     pub(in crate::renderer) fn format_hotkey_name(raw: &str) -> String {
@@ -466,6 +484,31 @@ impl WgpuRenderer {
         }
     }
 
+    fn hotkey_spell_visual(name: &str) -> (Option<usize>, [f32; 4]) {
+        let low = name.to_ascii_lowercase();
+        if low.contains("fire") {
+            (Some(3), [0.98, 0.44, 0.24, 0.96])
+        } else if low.contains("flash") {
+            (Some(5), [0.52, 0.84, 1.0, 0.96])
+        } else if low.contains("lightning") {
+            (Some(4), [0.46, 0.76, 1.0, 0.96])
+        } else if low.contains("freeze") {
+            (Some(6), [0.48, 0.90, 0.98, 0.96])
+        } else if low.contains("shield") {
+            (Some(2), [0.68, 0.56, 1.0, 0.96])
+        } else if low.contains("pulse") {
+            (Some(8), [0.76, 0.48, 0.98, 0.96])
+        } else if low.contains("heal") {
+            (Some(1), [0.36, 0.88, 0.54, 0.96])
+        } else if low.contains("bless") {
+            (Some(0), [0.96, 0.78, 0.34, 0.96])
+        } else if low.contains("warcry") {
+            (Some(7), [0.96, 0.36, 0.34, 0.96])
+        } else {
+            (None, [0.84, 0.70, 0.38, 0.86])
+        }
+    }
+
     pub(in crate::renderer) unsafe fn render_hotkey_bar(
         &mut self,
         sc: [u32; 4],
@@ -477,180 +520,283 @@ impl WgpuRenderer {
         if self.hud_state.hotkey_slots.is_empty() {
             return;
         }
-        let title = match self.hud_state.hotkey_title.as_str() {
-            "ALT  SPELLS" => "ALT | Spells".to_string(),
-            "CTRL  CHAR" => "CTRL | Target".to_string(),
-            "SHIFT  ITEMS" => "SHIFT | Items".to_string(),
-            other => other.to_string(),
+        let (mod_tag, subtitle, tag_accent) = match self.hud_state.hotkey_title.as_str() {
+            "ALT  SPELLS" => {
+                ("ALT", "Quick Cast  (Self / Ground)".to_string(), [0.96, 0.78, 0.36, 0.96])
+            }
+            "CTRL  CHAR" => {
+                ("CTRL", "Target Cast  (Hostile / Ally)".to_string(), [0.94, 0.38, 0.30, 0.96])
+            }
+            "SHIFT  ITEMS" => {
+                ("SHIFT", "Quick Items & Actions".to_string(), [0.46, 0.78, 0.98, 0.96])
+            }
+            other => ("MOD", other.to_string(), [0.88, 0.74, 0.44, 0.94]),
         };
-        let slots: Vec<(String, String, bool, f32, f32)> = self
+
+        struct ModCard {
+            key_label: String,
+            name: String,
+            active: bool,
+            icon_idx: Option<usize>,
+            accent: [f32; 4],
+        }
+        let cards: Vec<ModCard> = self
             .hud_state
             .hotkey_slots
             .iter()
             .map(|s| {
                 let nice = Self::format_hotkey_name(&s.name);
-                let kw = (self.measure_ttf_text(0, &s.key_label) + 8.0).max(18.0);
-                let nw = self.measure_ttf_text(0, &nice);
-                (s.key_label.clone(), nice, s.active, kw, nw)
+                let (icon_idx, accent) = Self::hotkey_spell_visual(&nice);
+                let key_clean = s.key_label.replace('/', " / ");
+                ModCard { key_label: key_clean, name: nice, active: s.active, icon_idx, accent }
             })
             .collect();
 
-        // Constrain strip cleanly to the open center lane between chat box and right nav strip
+        // Constrain panel cleanly to the open center lane between chat box and right nav strip
         let nav = self.nav_strip_rect();
-        let safe_left = chat_box[0] + chat_box[2] + 18.0;
-        let safe_right = (nav[0] - 18.0).max(safe_left + 320.0);
-        let max_ribbon_w = (safe_right - safe_left).clamp(320.0, 620.0);
-        let item_gap = 14.0f32;
-        let inner_pad_x = 14.0f32;
-        let max_row_w = max_ribbon_w - inner_pad_x * 2.0;
+        let safe_left = chat_box[0] + chat_box[2] + 16.0;
+        let safe_right = (nav[0] - 16.0).max(safe_left + 340.0);
+        let max_panel_w = (safe_right - safe_left).clamp(340.0, 640.0);
 
-        // Pack items cleanly across 1 or 2 balanced rows so nothing clips or overlaps the chat box
-        let total_w: f32 = slots.iter().map(|s| s.3 + 6.0 + s.4).sum::<f32>()
-            + item_gap * (slots.len().saturating_sub(1) as f32);
-        let split_idx = if total_w <= max_row_w || slots.len() <= 2 {
-            slots.len()
+        let pad_x = 12.0f32;
+        let gap_x = 6.0f32;
+        let gap_y = 6.0f32;
+        let tile_h = 30.0f32;
+        let header_h = 22.0f32;
+
+        // Uniform forged card width sized to fit the longest spell name cleanly without truncation
+        let widest_text = cards
+            .iter()
+            .map(|c| self.measure_ttf_text(1, &c.name).max(self.measure_ttf_text(3, &c.key_label)))
+            .fold(64.0f32, f32::max);
+        let ideal_tile_w = (34.0 + widest_text + 8.0).clamp(96.0, 112.0).ceil();
+        let max_cols = (((max_panel_w - pad_x * 2.0 + gap_x) / (ideal_tile_w + gap_x)).floor()
+            as usize)
+            .clamp(2, 5);
+        let cols_per_row = if cards.len() <= max_cols {
+            cards.len()
         } else {
-            // Balanced split closest to half the count
-            slots.len().div_ceil(2)
+            cards.len().div_ceil(2).min(max_cols)
         };
-        type HotkeySlotMeasured = (String, String, bool, f32, f32);
-        let rows: Vec<&[HotkeySlotMeasured]> = if split_idx < slots.len() {
-            vec![&slots[..split_idx], &slots[split_idx..]]
-        } else {
-            vec![&slots[..]]
-        };
+        let row_count = cards.len().div_ceil(cols_per_row.max(1));
+        let tile_w = ideal_tile_w
+            .min(
+                (max_panel_w - pad_x * 2.0 - gap_x * cols_per_row.saturating_sub(1) as f32)
+                    / cols_per_row.max(1) as f32,
+            )
+            .floor();
+        let grid_w = tile_w * cols_per_row as f32 + gap_x * cols_per_row.saturating_sub(1) as f32;
+        let panel_w = (grid_w + pad_x * 2.0).max(260.0).min(max_panel_w);
+        let panel_h = header_h
+            + 10.0
+            + row_count as f32 * tile_h
+            + row_count.saturating_sub(1) as f32 * gap_y
+            + 10.0;
 
-        let row_w = |r: &[HotkeySlotMeasured]| -> f32 {
-            r.iter().map(|s| s.3 + 6.0 + s.4).sum::<f32>()
-                + item_gap * (r.len().saturating_sub(1) as f32)
-        };
-        let widest_row = rows.iter().map(|r| row_w(r)).fold(0.0f32, f32::max);
-        let title_w = self.measure_ttf_text(0, &title);
-        let ribbon_w = (widest_row.max(title_w) + inner_pad_x * 2.0).min(max_ribbon_w);
-        let header_h = 16.0f32;
-        let row_h = 22.0f32;
-        let ribbon_h = header_h + rows.len() as f32 * row_h + 10.0;
-
-        // Center directly over the action bar (clamped inside the safe lane clear of chat)
         let ideal_cx = action_bar[0] + action_bar[2] * 0.5;
-        let ribbon_x = (ideal_cx - ribbon_w * 0.5)
-            .clamp(safe_left, (safe_right - ribbon_w).max(safe_left))
+        let px = (ideal_cx - panel_w * 0.5)
+            .clamp(safe_left, (safe_right - panel_w).max(safe_left))
             .floor();
         let bottom_anchor = if has_buffs {
-            buff_y - 7.0
+            buff_y - 8.0
         } else if self.player_cast.is_some() {
             if !self.spell_bar.is_empty() {
-                action_bar[1] - 90.0
+                action_bar[1] - 92.0
             } else {
-                action_bar[1] - 58.0
+                action_bar[1] - 60.0
             }
         } else if !self.spell_bar.is_empty() {
-            action_bar[1] - 60.0
+            action_bar[1] - 62.0
         } else {
-            // Clear the 17px top iron rail of ui_action_bar.png
             action_bar[1] - 24.0
         };
-        let ribbon_y = (bottom_anchor - ribbon_h).max(52.0).floor();
+        let py = (bottom_anchor - panel_h).max(52.0).floor();
 
-        // Single sleek translucent obsidian ribbon — zero nested heavy rectangles!
-        self.draw_hud_fill(
-            ribbon_x + 2.0,
-            ribbon_y + 3.0,
-            ribbon_w,
-            ribbon_h,
-            [0.0, 0.0, 0.0, 0.44],
-            sc,
-        );
-        self.draw_hud_fill(ribbon_x, ribbon_y, ribbon_w, ribbon_h, [0.024, 0.022, 0.026, 0.86], sc);
-        // Subtle antique-gold top & bottom hairline rules matching the forged-iron HUD language
-        self.draw_hud_fill(
-            ribbon_x + 8.0,
-            ribbon_y,
-            ribbon_w - 16.0,
-            1.0,
-            [0.76, 0.62, 0.34, 0.72],
-            sc,
-        );
-        self.draw_hud_fill(
-            ribbon_x + 8.0,
-            ribbon_y + ribbon_h - 1.0,
-            ribbon_w - 16.0,
-            1.0,
-            [0.62, 0.50, 0.28, 0.58],
+        // Ornate 9-sliced obsidian grimoire card frame + grounding shadow
+        self.draw_hud_fill(px + 2.0, py + 3.0, panel_w, panel_h, [0.0, 0.0, 0.0, 0.54], sc);
+        self.draw_ornate_frame(
+            [px, py, panel_w, panel_h],
+            [0.032, 0.028, 0.028, 0.95],
+            [tag_accent[0] * 0.82, tag_accent[1] * 0.78, tag_accent[2] * 0.68, 0.88],
             sc,
         );
 
-        // Quiet centered modifier caption
+        // Carved header bar with forged modifier key badge + clear mode subtitle
+        self.draw_hud_fill(
+            px + 5.0,
+            py + 4.0,
+            panel_w - 10.0,
+            header_h,
+            [0.052, 0.044, 0.038, 0.92],
+            sc,
+        );
+        self.draw_hud_fill(
+            px + 10.0,
+            py + 4.0 + header_h,
+            panel_w - 20.0,
+            1.0,
+            [tag_accent[0] * 0.76, tag_accent[1] * 0.68, tag_accent[2] * 0.52, 0.58],
+            sc,
+        );
+        let hdr_cy = py + 4.0 + header_h * 0.5;
+        let badge_w = (self.measure_ttf_text(3, mod_tag) + 14.0).max(34.0);
+        let badge_h = 15.0;
+        let badge_x = px + 11.0;
+        let badge_y = (hdr_cy - badge_h * 0.5).floor();
+        if self.ui_button_iron.is_some() {
+            self.draw_horiz_three_slice(
+                TexKey::UiButtonIron,
+                badge_x,
+                badge_y,
+                badge_w,
+                badge_h,
+                32.0 / 384.0,
+                32.0 / 138.0,
+                [1.16, 1.06, 0.88, 1.0],
+                sc,
+            );
+        } else {
+            self.draw_ui_box(
+                [badge_x, badge_y, badge_w, badge_h],
+                [0.14, 0.11, 0.08, 0.96],
+                tag_accent,
+                sc,
+            );
+        }
+        self.draw_hud_fill(
+            badge_x + 3.0,
+            badge_y + badge_h - 1.5,
+            badge_w - 6.0,
+            1.5,
+            tag_accent,
+            sc,
+        );
+        let badge_ty = self.text_vcenter_y(3, hdr_cy);
         self.draw_overlay_text_centered(
-            0,
-            ribbon_x + ribbon_w * 0.5,
-            ribbon_y + 4.5,
-            [0.86, 0.74, 0.48, 0.92],
+            3,
+            badge_x + badge_w * 0.5,
+            badge_ty,
+            [1.0, 0.93, 0.72, 1.0],
             sc,
-            &title,
+            mod_tag,
         );
-        self.draw_hud_fill(
-            ribbon_x + 18.0,
-            ribbon_y + header_h + 1.0,
-            ribbon_w - 36.0,
-            1.0,
-            [0.64, 0.54, 0.36, 0.22],
+        let sub_ty = self.text_vcenter_y(1, hdr_cy);
+        self.draw_overlay_text(
+            1,
+            badge_x + badge_w + 8.0,
+            sub_ty,
+            [0.96, 0.88, 0.66, 0.98],
             sc,
+            &subtitle,
         );
+        if panel_w >= 360.0 {
+            let hint_ty = self.text_vcenter_y(3, hdr_cy);
+            self.draw_overlay_text_right(
+                3,
+                px + panel_w - 12.0,
+                hint_ty,
+                [0.68, 0.63, 0.54, 0.88],
+                sc,
+                "Press key to cast",
+            );
+        }
 
-        for (ri, row) in rows.iter().enumerate() {
-            let rw = row_w(row);
-            let mut x = ribbon_x + ((ribbon_w - rw) * 0.5).floor();
-            let ry = ribbon_y + header_h + 4.0 + ri as f32 * row_h;
-            for (ci, (key_lbl, nice_name, active, kw, nw)) in row.iter().enumerate() {
-                if ci > 0 {
-                    // Whisper-thin vertical divider between entries
-                    self.draw_hud_fill(
-                        x - item_gap * 0.5,
-                        ry + 5.0,
-                        1.0,
-                        row_h - 10.0,
-                        [0.72, 0.60, 0.40, 0.22],
+        // Uniform forged spell-tile grid (centered per row)
+        let grid_y0 = py + 4.0 + header_h + 7.0;
+        for row_idx in 0..row_count {
+            let start = row_idx * cols_per_row;
+            let end = (start + cols_per_row).min(cards.len());
+            let row_slice = &cards[start..end];
+            let rw =
+                row_slice.len() as f32 * tile_w + row_slice.len().saturating_sub(1) as f32 * gap_x;
+            let mut tx = (px + (panel_w - rw) * 0.5).floor();
+            let ty = grid_y0 + row_idx as f32 * (tile_h + gap_y);
+
+            for card in row_slice {
+                // Forged iron card backing (`ui_button_iron.png` 3-slice)
+                if self.ui_button_iron.is_some() {
+                    let tint = if card.active {
+                        [1.20, 1.08, 0.84, 1.0]
+                    } else {
+                        [0.88, 0.86, 0.83, 0.98]
+                    };
+                    self.draw_horiz_three_slice(
+                        TexKey::UiButtonIron,
+                        tx,
+                        ty,
+                        tile_w,
+                        tile_h,
+                        32.0 / 384.0,
+                        32.0 / 138.0,
+                        tint,
+                        sc,
+                    );
+                } else {
+                    self.draw_ui_box(
+                        [tx, ty, tile_w, tile_h],
+                        if card.active {
+                            [0.16, 0.13, 0.08, 0.95]
+                        } else {
+                            [0.06, 0.055, 0.052, 0.94]
+                        },
+                        if card.active { [0.95, 0.78, 0.36, 0.95] } else { card.accent },
                         sc,
                     );
                 }
-                let entry_w = kw + 8.0 + nw;
-                if *active {
+                if card.active {
                     self.draw_hud_fill(
-                        x - 4.0,
-                        ry + 1.0,
-                        entry_w + 8.0,
-                        row_h - 2.0,
-                        [0.44, 0.34, 0.14, 0.55],
+                        tx + 4.0,
+                        ty + tile_h - 2.0,
+                        tile_w - 8.0,
+                        1.8,
+                        [0.96, 0.78, 0.34, 0.98],
                         sc,
                     );
                 }
-                let school_col: [f32; 4] = match nice_name.to_ascii_lowercase().as_str() {
-                    s if s.contains("fire") => [0.98, 0.42, 0.24, 0.96],
-                    s if s.contains("lightning") || s.contains("flash") => [0.46, 0.78, 1.0, 0.96],
-                    s if s.contains("freeze") => [0.48, 0.90, 0.98, 0.96],
-                    s if s.contains("shield") || s.contains("pulse") => [0.72, 0.56, 1.0, 0.96],
-                    s if s.contains("heal") => [0.36, 0.88, 0.54, 0.96],
-                    s if s.contains("bless") => [0.96, 0.78, 0.34, 0.96],
-                    s if s.contains("warcry") => [0.96, 0.34, 0.34, 0.96],
-                    _ => [0.82, 0.68, 0.38, 0.78],
-                };
-                // Minimal keycap chip with school-colored accent bar
-                self.draw_hud_fill(x, ry + 3.5, *kw, row_h - 7.0, [0.10, 0.088, 0.072, 0.92], sc);
-                self.draw_hud_fill(x, ry + row_h - 4.5, *kw, 1.5, school_col, sc);
-                self.draw_overlay_text_centered(
-                    0,
-                    x + kw * 0.5,
-                    ry + 6.0,
-                    [0.98, 0.88, 0.56, 1.0],
+
+                // Painted spell icon seated inside a crisp wrought-iron socket on the left
+                let icon_tex = card
+                    .icon_idx
+                    .and_then(|i| {
+                        self.spell_icons
+                            .get(i)
+                            .and_then(|o| o.as_ref())
+                            .map(|_| TexKey::SpellIcon(i))
+                    })
+                    .or_else(|| {
+                        self.hud_icons[HUD_ICON_QUEST_SEAL]
+                            .as_ref()
+                            .map(|_| TexKey::HudIcon(HUD_ICON_QUEST_SEAL))
+                    });
+                let sock_sz = 22.0;
+                let sock_x = tx + 4.0;
+                let sock_y = ty + (tile_h - sock_sz) * 0.5;
+                self.draw_icon_socket(
+                    [sock_x, sock_y, sock_sz, sock_sz],
+                    icon_tex,
+                    1.5,
+                    if card.active { [1.14, 1.08, 0.96, 1.0] } else { [1.0, 0.98, 0.96, 1.0] },
+                    Some([card.accent[0], card.accent[1], card.accent[2], 0.85]),
                     sc,
-                    key_lbl,
                 );
+
+                // Clean two-line hierarchy: Spell Name (top) + Keybind (bottom)
+                let text_x = sock_x + sock_sz + 6.0;
+                let name_ty = self.text_vcenter_y(1, ty + 10.0);
+                let key_ty = self.text_vcenter_y(3, ty + 21.5);
                 let name_col =
-                    if *active { [0.98, 0.92, 0.76, 1.0] } else { [0.92, 0.89, 0.84, 0.95] };
-                self.draw_hud_fill(x + kw + 3.5, ry + 7.5, 2.0, row_h - 15.0, school_col, sc);
-                self.draw_overlay_text(0, x + kw + 8.0, ry + 6.0, name_col, sc, nice_name);
-                x += entry_w + item_gap;
+                    if card.active { [1.0, 0.94, 0.76, 1.0] } else { [0.94, 0.90, 0.82, 0.98] };
+                self.draw_overlay_text(1, text_x, name_ty, name_col, sc, &card.name);
+                self.draw_overlay_text(
+                    3,
+                    text_x,
+                    key_ty,
+                    [0.92, 0.78, 0.46, 0.96],
+                    sc,
+                    &card.key_label,
+                );
+
+                tx += tile_w + gap_x;
             }
         }
     }
@@ -730,13 +876,15 @@ impl WgpuRenderer {
         } else {
             self.target_frame.name.clone()
         };
-        self.draw_overlay_text(1, x + 12.0, y + 6.5, name_col, sc, &title);
+        let hdr_cy = y + 12.5;
+        let title_ty = self.text_vcenter_y(1, hdr_cy);
+        self.draw_overlay_text(1, x + 12.0, title_ty, name_col, sc, &title);
 
         if self.target_frame.locked {
             let lx = x + w - 56.0;
             self.draw_ornate_button(
                 lx,
-                y + 4.5,
+                y + 5.0,
                 46.0,
                 15.0,
                 true,
@@ -749,7 +897,8 @@ impl WgpuRenderer {
             // Subtle borderless role tag tucked cleanly inside right edge
             let rw = self.measure_ttf_text(0, role_lbl);
             let role_col = [bdr[0], bdr[1], bdr[2], 0.88];
-            self.draw_overlay_text(0, x + w - rw - 12.0, y + 8.0, role_col, sc, role_lbl);
+            let role_ty = self.text_vcenter_y(0, hdr_cy);
+            self.draw_overlay_text(0, x + w - rw - 12.0, role_ty, role_col, sc, role_lbl);
         }
 
         let pct_str = format!("{}%", (self.target_frame.hp_pct * 100.0).round() as i32);

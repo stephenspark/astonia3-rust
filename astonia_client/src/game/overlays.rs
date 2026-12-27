@@ -92,10 +92,11 @@ pub struct CDl {
     pub call_x3: i32,
     pub sub_x: f32,
     pub sub_y: f32,
+    pub hd_char: crate::char_sheet::CharHdDraw,
 }
 
 const _: () = assert!(std::mem::size_of::<CDdfx>() == 40);
-const _: () = assert!(std::mem::size_of::<CDl>() == 88);
+const _: () = assert!(std::mem::size_of::<CDl>() == 120);
 
 #[derive(Copy, Clone)]
 struct Bubble {

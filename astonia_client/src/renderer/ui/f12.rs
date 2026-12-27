@@ -249,33 +249,20 @@ impl WgpuRenderer {
         // Header plate flush inside the exact inner gold pinstripe
         self.draw_hud_fill(ox + 13.0, oy + 13.5, pw - 26.0, 23.0, [0.055, 0.048, 0.042, 0.88], sc);
         self.draw_hud_fill(ox + 13.0, oy + 36.5, pw - 26.0, 1.0, [0.76, 0.61, 0.34, 0.72], sc);
+        let hdr_ty = self.text_vcenter_y(2, oy + 25.0);
         self.draw_overlay_text_centered(
             2,
             ox + pw * 0.5,
-            oy + 19.5,
+            hdr_ty,
             [0.98, 0.89, 0.62, 1.0],
             sc,
             "Astonia 3 Remaster Engine (F12)",
         );
-        // Header close [X] button
+        // Header close [X] button (unified forged socket)
         let close_r = self.f12_close_rect(ox, oy, pw);
-        let hov_close = Self::point_in_rect(self.hover_mx, self.hover_my, close_r);
-        self.draw_ui_box(
-            close_r,
-            if hov_close { [0.34, 0.12, 0.12, 0.96] } else { [0.14, 0.08, 0.08, 0.90] },
-            if hov_close { [0.95, 0.55, 0.45, 1.0] } else { [0.64, 0.48, 0.30, 0.85] },
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            0,
-            close_r[0] + close_r[2] * 0.5,
-            close_r[1] + 4.0,
-            [0.98, 0.90, 0.82, 1.0],
-            sc,
-            "X",
-        );
+        self.draw_close_button(close_r, sc);
 
-        // 4 Tab Buttons (visually distinct top-attached underline tabs vs recessed toggles)
+        // 4 Tab Buttons (forged iron 3-slice tabs with active antique-gold underline)
         let tab_names = ["1. Lighting", "2. VFX & Audio", "3. UI & Keys", "4. World Rates"];
         let tab_gap = 4.0;
         let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
@@ -283,34 +270,17 @@ impl WgpuRenderer {
         for (t, name) in tab_names.iter().enumerate() {
             let tx = inner_x + t as f32 * (tab_w + tab_gap);
             let active = self.tuning.f12_tab == t;
-            let hov = Self::point_in_rect(self.hover_mx, self.hover_my, [tx, tab_y, tab_w, tab_h]);
-            let tbg = if active {
-                [0.14, 0.11, 0.072, 0.96]
-            } else if hov {
-                [0.09, 0.08, 0.070, 0.88]
-            } else {
-                [0.04, 0.036, 0.034, 0.72]
-            };
-            let tbdr = if active { [0.82, 0.66, 0.36, 0.92] } else { [0.36, 0.32, 0.26, 0.45] };
-            self.draw_ui_box([tx, tab_y, tab_w, tab_h], tbg, tbdr, sc);
-            if active {
-                self.draw_hud_fill(
-                    tx + 1.0,
-                    tab_y + tab_h - 1.0,
-                    tab_w - 2.0,
-                    2.0,
-                    [0.96, 0.78, 0.34, 1.0],
-                    sc,
-                );
-            }
-            let tcol = if active {
-                [0.98, 0.90, 0.64, 1.0]
-            } else if hov {
-                [0.90, 0.86, 0.78, 1.0]
-            } else {
-                [0.68, 0.64, 0.58, 0.90]
-            };
-            self.draw_overlay_text_centered(0, tx + tab_w * 0.5, tab_y + 6.0, tcol, sc, name);
+            self.draw_ornate_button(
+                tx,
+                tab_y,
+                tab_w,
+                tab_h,
+                active,
+                if active { [0.88, 0.70, 0.36, 0.94] } else { [0.46, 0.40, 0.32, 0.68] },
+                None,
+                name,
+                sc,
+            );
         }
 
         let fx_str = match crate::render_cfg().shader_mode {
@@ -709,13 +679,9 @@ impl WgpuRenderer {
         for (idx, (name, frac, val_str)) in sliders.iter().enumerate() {
             let sy = slider_y0 + idx as f32 * slider_step;
             let f = frac.clamp(0.0, 1.0);
-            self.draw_overlay_text(0, inner_x, sy + 2.0, [0.90, 0.85, 0.74, 1.0], sc, name);
-            self.draw_ui_box(
-                [slider_x, sy + 4.0, slider_w, 8.0],
-                [0.045, 0.040, 0.036, 0.96],
-                [0.46, 0.38, 0.26, 0.85],
-                sc,
-            );
+            let sl_ty = self.text_vcenter_y(0, sy + 8.0);
+            self.draw_overlay_text(0, inner_x, sl_ty, [0.90, 0.85, 0.74, 1.0], sc, name);
+            self.draw_hud_fill(slider_x, sy + 4.0, slider_w, 8.0, [0.042, 0.038, 0.034, 0.96], sc);
             let fw = (slider_w * f).max(2.0);
             self.draw_hud_fill(
                 slider_x + 1.0,
@@ -733,19 +699,39 @@ impl WgpuRenderer {
                 [0.98, 0.86, 0.54, 0.78],
                 sc,
             );
-            let kx = slider_x + slider_w * f - 3.5;
-            self.draw_ui_box(
-                [kx, sy + 1.5, 7.0, 13.0],
-                [0.88, 0.74, 0.44, 1.0],
-                [0.24, 0.18, 0.10, 1.0],
+            if self.ui_bar_frame.is_some() {
+                self.draw_bar_frame_three_slice(
+                    slider_x - 3.0,
+                    sy + 2.5,
+                    slider_w + 6.0,
+                    11.0,
+                    [0.94, 0.92, 0.88, 0.96],
+                    sc,
+                );
+            } else {
+                self.draw_ui_box(
+                    [slider_x, sy + 4.0, slider_w, 8.0],
+                    [0.0, 0.0, 0.0, 0.0],
+                    [0.46, 0.38, 0.26, 0.85],
+                    sc,
+                );
+            }
+            let kx = slider_x + slider_w * f - 4.5;
+            self.draw_icon_socket(
+                [kx, sy + 1.5, 9.0, 13.0],
+                None,
+                0.0,
+                [1.0, 1.0, 1.0, 1.0],
+                Some([0.92, 0.76, 0.42, 0.96]),
                 sc,
             );
-            self.draw_hud_fill(kx + 1.5, sy + 2.5, 4.0, 2.0, [1.0, 0.94, 0.72, 0.82], sc);
+            self.draw_hud_fill(kx + 2.0, sy + 3.5, 5.0, 9.0, [0.84, 0.68, 0.36, 0.95], sc);
+            self.draw_hud_fill(kx + 2.5, sy + 4.0, 4.0, 2.0, [1.0, 0.94, 0.72, 0.85], sc);
             let val_w = self.measure_ttf_text(0, val_str);
             self.draw_overlay_text(
                 0,
                 inner_x + inner_w - val_w,
-                sy + 2.5,
+                sl_ty,
                 [0.96, 0.88, 0.64, 1.0],
                 sc,
                 val_str,
@@ -778,108 +764,34 @@ impl WgpuRenderer {
 
         // Bottom action buttons matching the dark-fantasy forged-iron / crimson suite
         let half_act = (inner_w - col_gap) * 0.5;
-        let hov_reload =
-            Self::point_in_rect(self.hover_mx, self.hover_my, [inner_x, act_y, half_act, act_h]);
-        let hov_reset = Self::point_in_rect(
-            self.hover_mx,
-            self.hover_my,
-            [inner_x + half_act + col_gap, act_y, half_act, act_h],
-        );
-        if self.ui_button_iron.is_some() {
-            let tint = if hov_reload { [1.14, 1.08, 0.96, 1.0] } else { [0.94, 0.90, 0.84, 1.0] };
-            self.draw_horiz_three_slice(
-                TexKey::UiButtonIron,
-                inner_x,
-                act_y,
-                half_act,
-                act_h,
-                32.0 / 384.0,
-                32.0 / 138.0,
-                tint,
-                sc,
-            );
-        } else {
-            self.draw_ui_box(
-                [inner_x, act_y, half_act, act_h],
-                [0.10, 0.09, 0.08, 0.94],
-                [0.58, 0.48, 0.32, 0.90],
-                sc,
-            );
-        }
-        self.draw_overlay_text_centered(
-            1,
-            inner_x + half_act * 0.5,
-            act_y + 6.5,
-            [0.94, 0.88, 0.76, 1.0],
-            sc,
-            "Reload Shaders [Ctrl+R]",
-        );
-
         let rx = inner_x + half_act + col_gap;
-        if self.ui_button_crimson.is_some() {
-            let tint = if hov_reset { [1.16, 1.06, 1.04, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-            self.draw_horiz_three_slice(
-                TexKey::UiButtonCrimson,
-                rx,
-                act_y,
-                half_act,
-                act_h,
-                38.0 / 512.0,
-                38.0 / 123.0,
-                tint,
-                sc,
-            );
-        } else {
-            self.draw_ui_box(
-                [rx, act_y, half_act, act_h],
-                [0.24, 0.10, 0.11, 0.94],
-                [0.76, 0.36, 0.36, 0.90],
-                sc,
-            );
-        }
-        self.draw_overlay_text_centered(
-            1,
-            rx + half_act * 0.5,
-            act_y + 6.5,
-            [0.98, 0.90, 0.86, 1.0],
+        self.draw_ornate_button(
+            inner_x,
+            act_y,
+            half_act,
+            act_h,
+            false,
+            [0.64, 0.52, 0.32, 0.88],
+            None,
+            "Reload Shaders [Ctrl+R]",
             sc,
-            "Reset Defaults",
         );
+        self.draw_crimson_button(rx, act_y, half_act, act_h, 1, "Reset Defaults", sc);
 
-        // Session footer row: Return to Login / Quit Game
+        // Session footer row: Return to Login / Quit Game (consistent forged iron & crimson assets!)
         let act_y2 = act_y + 30.0;
-        let hov_logout =
-            Self::point_in_rect(self.hover_mx, self.hover_my, [inner_x, act_y2, half_act, act_h]);
-        let hov_quit =
-            Self::point_in_rect(self.hover_mx, self.hover_my, [rx, act_y2, half_act, act_h]);
-        self.draw_ui_box(
-            [inner_x, act_y2, half_act, act_h],
-            if hov_logout { [0.16, 0.13, 0.09, 0.96] } else { [0.09, 0.08, 0.07, 0.94] },
-            if hov_logout { [0.88, 0.72, 0.40, 0.96] } else { [0.58, 0.48, 0.32, 0.88] },
-            sc,
-        );
-        self.draw_overlay_text_centered(
-            1,
-            inner_x + half_act * 0.5,
-            act_y2 + 6.5,
-            [0.96, 0.89, 0.72, 1.0],
-            sc,
+        self.draw_ornate_button(
+            inner_x,
+            act_y2,
+            half_act,
+            act_h,
+            false,
+            [0.72, 0.58, 0.34, 0.88],
+            None,
             "Logout to Login",
-        );
-        self.draw_ui_box(
-            [rx, act_y2, half_act, act_h],
-            if hov_quit { [0.34, 0.11, 0.12, 0.96] } else { [0.22, 0.08, 0.09, 0.94] },
-            if hov_quit { [0.95, 0.48, 0.44, 0.98] } else { [0.72, 0.32, 0.32, 0.90] },
             sc,
         );
-        self.draw_overlay_text_centered(
-            1,
-            rx + half_act * 0.5,
-            act_y2 + 6.5,
-            [0.98, 0.88, 0.84, 1.0],
-            sc,
-            "Quit Game",
-        );
+        self.draw_crimson_button(rx, act_y2, half_act, act_h, 1, "Quit Game", sc);
     }
 
     pub(super) fn disconnect_overlay_rects(&self) -> ([f32; 4], [f32; 4], [f32; 4], [f32; 4]) {
@@ -958,34 +870,21 @@ impl WgpuRenderer {
         for (rect, label, is_danger) in
             [(retry_r, "Retry", false), (login_r, "Back to Login", false), (quit_r, "Quit", true)]
         {
-            let hov = Self::point_in_rect(self.hover_mx, self.hover_my, rect);
-            let bg = if is_danger {
-                if hov {
-                    [0.36, 0.12, 0.12, 0.96]
-                } else {
-                    [0.24, 0.09, 0.10, 0.94]
-                }
-            } else if hov {
-                [0.18, 0.14, 0.10, 0.96]
+            if is_danger {
+                self.draw_crimson_button(rect[0], rect[1], rect[2], rect[3], 1, label, sc);
             } else {
-                [0.10, 0.09, 0.08, 0.94]
-            };
-            let bdr = if is_danger {
-                [0.86, 0.38, 0.36, 0.95]
-            } else if hov {
-                [0.94, 0.76, 0.40, 0.98]
-            } else {
-                [0.64, 0.52, 0.32, 0.88]
-            };
-            self.draw_ui_box(rect, bg, bdr, sc);
-            self.draw_overlay_text_centered(
-                1,
-                rect[0] + rect[2] * 0.5,
-                rect[1] + 8.0,
-                [0.98, 0.92, 0.82, 1.0],
-                sc,
-                label,
-            );
+                self.draw_ornate_button(
+                    rect[0],
+                    rect[1],
+                    rect[2],
+                    rect[3],
+                    false,
+                    [0.72, 0.58, 0.34, 0.90],
+                    None,
+                    label,
+                    sc,
+                );
+            }
         }
     }
 }

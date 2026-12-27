@@ -188,8 +188,9 @@ pub fn display_wear() {
         let conn_col = rgb565(56, 46, 32);
         let hdr_col = rgb565(198, 166, 108);
         let ghost_col = rgb565(120, 108, 86);
-        let chip_bg = rgb565(18, 16, 14);
         let chip_lbl = rgb565(168, 144, 98);
+        let (x_off, y_off) =
+            (crate::display::window::view().x_offset, crate::display::window::view().y_offset);
 
         // Section headers & crisp hairlines
         dd_drawtext(bx0 + 80, by0 + 39, hdr_col, DD_CENTER | DD_SMALL, c"EQUIPMENT".as_ptr());
@@ -211,38 +212,11 @@ pub fn display_wear() {
         dd_rect(col_l, r1, col_r, r1 + 1, conn_col);
         dd_rect(col_l, r2, col_r, r2 + 1, conn_col);
 
-        // Always-visible Junk button (modern footer)
+        // Always-visible Junk button (forged iron / crimson when holding an item)
         let [jx0, jy0, jx1, jy1] = crate::gui::layout::modern_junk_rect(bx0, by0);
         let hov_jnk = sel().butsel == BUT_JNK as i32;
         let holding = input().vk_item != 0;
-        let j_bdr = if hov_jnk && holding {
-            rgb565(224, 96, 82)
-        } else if hov_jnk {
-            rgb565(184, 128, 72)
-        } else if holding {
-            rgb565(156, 62, 54)
-        } else {
-            div_col
-        };
-        let j_bg = if hov_jnk && holding {
-            rgb565(72, 22, 20)
-        } else if hov_jnk {
-            rgb565(48, 30, 22)
-        } else {
-            rgb565(24, 18, 16)
-        };
-        let j_txt = if hov_jnk && holding {
-            rgb565(252, 168, 152)
-        } else if hov_jnk {
-            rgb565(232, 188, 124)
-        } else if holding {
-            rgb565(212, 118, 106)
-        } else {
-            rgb565(156, 134, 98)
-        };
-        dd_rect(jx0, jy0, jx1, jy1, j_bdr);
-        dd_rect(jx0 + 1, jy0 + 1, jx1 - 1, jy1 - 1, j_bg);
-        dd_drawtext((jx0 + jx1) / 2, jy0 + 6, j_txt, DD_CENTER | DD_SMALL, c"JUNK".as_ptr());
+        crate::hd_draw_ui_forged_button(jx0, jy0, jx1, jy1, "Junk", holding, hov_jnk, x_off, y_off);
 
         // Live ARM / WPN stat chips flanking FEET (Row 4)
         let (arm_val, wpn_val) = WORLD.with_borrow(|w| {
@@ -259,8 +233,7 @@ pub fn display_wear() {
         let wlen = 23 - ww.len();
         wpn_buf[wlen] = 0;
 
-        dd_rect(bx0 + 18, by0 + 199, bx0 + 58, by0 + 225, div_col);
-        dd_rect(bx0 + 19, by0 + 200, bx0 + 57, by0 + 224, chip_bg);
+        crate::hd_draw_ui_rect_plate(bx0 + 18, by0 + 199, bx0 + 58, by0 + 225, false, x_off, y_off);
         dd_drawtext(bx0 + 38, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"ARM".as_ptr());
         dd_drawtext(
             bx0 + 38,
@@ -270,8 +243,15 @@ pub fn display_wear() {
             arm_buf.as_ptr() as *const c_char,
         );
 
-        dd_rect(bx0 + 102, by0 + 199, bx0 + 142, by0 + 225, div_col);
-        dd_rect(bx0 + 103, by0 + 200, bx0 + 141, by0 + 224, chip_bg);
+        crate::hd_draw_ui_rect_plate(
+            bx0 + 102,
+            by0 + 199,
+            bx0 + 142,
+            by0 + 225,
+            false,
+            x_off,
+            y_off,
+        );
         dd_drawtext(bx0 + 122, by0 + 203, chip_lbl, DD_CENTER | DD_SMALL, c"WPN".as_ptr());
         dd_drawtext(
             bx0 + 122,
