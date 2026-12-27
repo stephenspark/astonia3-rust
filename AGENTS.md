@@ -65,7 +65,7 @@ Get-Content autotest.log
 
 - **Keep 0 compiler errors and 0 warnings** at every commit across `astonia_proto`, `astonia_server`, `astonia_client`, and `xtask` (`cargo xtask lint` enforces `-D warnings`, and `.agents/plugins/rust-analyzer/mcp_config.json` enables live `check.command=clippy`).
 - **Formatting & TOML:** Stable `rustfmt.toml` (`newline_style = "Auto"` preserves CRLF/LF) and `.taplo.toml` govern `.rs` and `.toml` (including `data/quests/*.toml`; `data/zones/**` is excluded so formatting stays fast). The one-time bulk reformat commit is recorded in `.git-blame-ignore-revs`.
-- **Dependency audit:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates.
+- **Dependency audit & updates:** `deny.toml` (v2 schema) governs `cargo xtask deny` across all 4 crates. It runs in `.github/workflows/ci.yml` on pushes/PRs and weekly on schedule (plus `workflow_dispatch`) in `.github/workflows/audit.yml`. `.github/dependabot.yml` tracks weekly grouped updates for `cargo`, `docker` (`Dockerfile`), and `github-actions`.
 - **Code search & navigation:**
   - Prefer the repo-scoped `rust-analyzer` MCP tools (`rust-analyzer_lsp`) for Rust semantic navigation, hover types/docs, definitions, references, rename previews, and diagnostics (calling `rust_analyzer_set_workspace` for the target crate first).
   - Use `rg` (ripgrep) instead of PowerShell `Select-String` for fast text searches across non-Rust files (`.wgsl`, `.toml`, `.md`, logs). Always pass an explicit path (e.g., `rg <pattern> .` or `rg <pattern> data/quests`) so `rg` never blocks waiting on stdin in non-interactive shells.
