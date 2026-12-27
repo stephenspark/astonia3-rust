@@ -380,7 +380,8 @@ pub fn sv_text(buf: &[u8]) -> Option<usize> {
             if tag == b'A' {
                 crate::hd_set_is_admin(line.get(2) == Some(&b'1'));
             } else if tag == b'L' {
-                crate::hd_set_auto_loot_enabled(line.get(2) == Some(&b'1'));
+                let mode = line.get(2).and_then(|&b| b.checked_sub(b'0')).unwrap_or(0).min(3);
+                crate::hd_set_auto_loot_mode(mode);
             } else if tag == b'B' || tag == b'C' || tag == b'S' {
                 let payload = std::str::from_utf8(line.get(2..).unwrap_or(&[])).unwrap_or("");
                 let parsed = match tag {
@@ -432,13 +433,20 @@ pub fn sv_text(buf: &[u8]) -> Option<usize> {
                     spawn_popup("CRITICAL!", 255, 230, 85, cx, cy - 16);
                 } else if clean.starts_with("Promoted!") {
                     spawn_popup("RANK PROMOTED!", 140, 240, 255, cx, cy - 24);
-                } else if clean.starts_with("Auto-Loot ENABLED") || clean.contains("Auto-Loot: ON")
+                } else if clean.contains("Auto-Loot: Rare") {
+                    crate::hd_set_auto_loot_mode(3);
+                } else if clean.contains("Auto-Loot: Valuables") {
+                    crate::hd_set_auto_loot_mode(2);
+                } else if clean.starts_with("Auto-Loot ENABLED")
+                    || clean.contains("Auto-Loot: All")
+                    || clean.contains("Auto-Loot: ON")
                 {
-                    crate::hd_set_auto_loot_enabled(true);
+                    crate::hd_set_auto_loot_mode(1);
                 } else if clean.starts_with("Auto-Loot DISABLED")
                     || clean.contains("Auto-Loot: OFF")
+                    || clean.contains("Auto-Loot: Off")
                 {
-                    crate::hd_set_auto_loot_enabled(false);
+                    crate::hd_set_auto_loot_mode(0);
                 }
                 if let Some((speaker, quote)) = parse_speech_line(&clean) {
                     crate::hd_push_speech_bubble(speaker, quote);

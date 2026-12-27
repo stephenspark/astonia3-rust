@@ -457,6 +457,10 @@ pub fn handle_key_down(vk: i32) -> bool {
         );
     }
 
+    if render_cfg().show_overlay != 0 && crate::hd_f12_rebind_key(vk) {
+        return true;
+    }
+
     if vk == VK_F5 {
         with_render_cfg(|c| c.shader_mode = (c.shader_mode + 2) % 3);
         return true;
@@ -573,15 +577,16 @@ pub fn handle_key_down(vk: i32) -> bool {
                 return true;
             }
         } else if render_cfg().chat_focused == 0 {
-            if vk == b'E' as i32 || vk == VK_SPACE {
+            let kb = render_cfg().keybinds;
+            if vk == kb.interact || (kb.interact == b'E' as i32 && vk == VK_SPACE) {
                 hd_smart_interact();
                 return true;
             }
-            if vk == b'G' as i32 {
+            if vk == kb.loot {
                 hd_quick_loot();
                 return true;
             }
-            if vk == b'I' as i32 {
+            if vk == kb.bag {
                 if sel().capbut != -1 {
                     with_sel(|s| s.capbut = -1);
                     with_input(|i| i.vk_lbut = 0);
@@ -600,7 +605,7 @@ pub fn handle_key_down(vk: i32) -> bool {
                 }
                 return true;
             }
-            if vk == b'K' as i32 {
+            if vk == kb.skills {
                 if sel().capbut != -1 {
                     with_sel(|s| s.capbut = -1);
                     with_input(|i| i.vk_lbut = 0);
@@ -619,7 +624,7 @@ pub fn handle_key_down(vk: i32) -> bool {
                 }
                 return true;
             }
-            if vk == b'C' as i32 {
+            if vk == kb.actions {
                 if sel().capbut != -1 {
                     with_sel(|s| s.capbut = -1);
                     with_input(|i| i.vk_lbut = 0);
@@ -638,24 +643,24 @@ pub fn handle_key_down(vk: i32) -> bool {
                 }
                 return true;
             }
-            if vk == b'M' as i32 {
+            if vk == kb.map {
                 crate::hd_toggle_zone_map();
                 return true;
             }
             let fkey = GUI_RT.with_borrow(|r| r.fkeyitem);
-            if vk == b'1' as i32 && fkey[0] != 0 {
+            if vk == kb.quick1 && fkey[0] != 0 {
                 exec_cmd(CMD_USE_FKEYITEM, 0);
                 return true;
             }
-            if vk == b'2' as i32 && fkey[1] != 0 {
+            if vk == kb.quick2 && fkey[1] != 0 {
                 exec_cmd(CMD_USE_FKEYITEM, 1);
                 return true;
             }
-            if vk == b'3' as i32 && fkey[2] != 0 {
+            if vk == kb.quick3 && fkey[2] != 0 {
                 exec_cmd(CMD_USE_FKEYITEM, 2);
                 return true;
             }
-            if vk == b'4' as i32 && fkey[3] != 0 {
+            if vk == kb.quick4 && fkey[3] != 0 {
                 exec_cmd(CMD_USE_FKEYITEM, 3);
                 return true;
             }

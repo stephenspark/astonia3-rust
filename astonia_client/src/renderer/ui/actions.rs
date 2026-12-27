@@ -590,14 +590,15 @@ impl WgpuRenderer {
         // Action Buttons
         for (r, spec) in &lay.buttons {
             let is_auto_loot = spec.cmd == "/autoloot";
-            let lit = spec.accent || (is_auto_loot && self.auto_loot_enabled);
+            let lit = spec.accent || (is_auto_loot && self.auto_loot_mode != 0);
             let hov = Self::point_in_rect(self.hover_mx, self.hover_my, *r);
             let label_owned;
             let label = if is_auto_loot {
-                label_owned = if self.auto_loot_enabled {
-                    "Auto-Loot: ON".to_string()
-                } else {
-                    "Auto-Loot: OFF".to_string()
+                label_owned = match self.auto_loot_mode {
+                    1 => "Auto-Loot: All".to_string(),
+                    2 => "Auto-Loot: Val".to_string(),
+                    3 => "Auto-Loot: Rare+".to_string(),
+                    _ => "Auto-Loot: Off".to_string(),
                 };
                 label_owned.as_str()
             } else {

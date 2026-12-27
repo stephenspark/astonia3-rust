@@ -660,7 +660,7 @@ pub unsafe fn set_cmd_states() {
                 s.takegold = 0;
                 s.lcmd = CMD_TAKE_GOLD;
             }
-            if inp.vk_item != 0 && bs == BUT_JNK {
+            if cs != 0 && bs == BUT_JNK {
                 s.lcmd = CMD_JUNK_ITEM;
             }
 

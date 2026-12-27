@@ -173,26 +173,37 @@ pub fn client_cmd(buf: *mut c_char) -> i32 {
             crate::log_addline!("dh={}", v);
             return 1;
         }
-        if starts_with(p, b"#col1")
-            || starts_with(p, b"#col2")
-            || starts_with(p, b"#col3")
-            || starts_with(p, b"/col1")
-            || starts_with(p, b"/col2")
-            || starts_with(p, b"/col3")
-        {
-            crate::hd_close_info_card();
-            crate::hd_close_zone_map();
-            POPUP_STATE.with_borrow_mut(|pop| {
-                pop.teleporter = 0;
-                pop.show_tutor = 0;
-                pop.show_color = 1;
-                pop.show_cur = 0;
-                let rc = WORLD.with_borrow(|w| w.map[MAPDX * MAPDY / 2].rc);
-                pop.show_color_c[0] = rc.c1 as i32;
-                pop.show_color_c[1] = rc.c2 as i32;
-                pop.show_color_c[2] = rc.c3 as i32;
-            });
-            return 1;
+        // Only intercept bare `/col1`..`/col3` (no arguments) to open the Color Toolbox on that
+        // dye channel; commands with RGB arguments (e.g. `/col1 31 10 5`) pass through to server.
+        let bare_col_tab = if starts_with(p, b"#col1") || starts_with(p, b"/col1") {
+            Some(0)
+        } else if starts_with(p, b"#col2") || starts_with(p, b"/col2") {
+            Some(1)
+        } else if starts_with(p, b"#col3") || starts_with(p, b"/col3") {
+            Some(2)
+        } else {
+            None
+        };
+        if let Some(tab) = bare_col_tab {
+            let mut rest = p.add(5);
+            while (*rest).is_ascii_whitespace() {
+                rest = rest.add(1);
+            }
+            if *rest == 0 {
+                crate::hd_close_info_card();
+                crate::hd_close_zone_map();
+                POPUP_STATE.with_borrow_mut(|pop| {
+                    pop.teleporter = 0;
+                    pop.show_tutor = 0;
+                    pop.show_color = 1;
+                    pop.show_cur = tab;
+                    let rc = WORLD.with_borrow(|w| w.map[MAPDX * MAPDY / 2].rc);
+                    pop.show_color_c[0] = rc.c1 as i32;
+                    pop.show_color_c[1] = rc.c2 as i32;
+                    pop.show_color_c[2] = rc.c3 as i32;
+                });
+                return 1;
+            }
         }
         if starts_with(p, b"#set ") || starts_with(p, b"/set ") {
             let mut ptr = p.add(5);

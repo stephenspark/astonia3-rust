@@ -104,8 +104,22 @@ impl WgpuRenderer {
             if rt_active { (0.95 * self.tuning.light_strength).clamp(0.0, 2.2) } else { 0.0 };
         self.rt_frame_idx = self.rt_frame_idx.wrapping_add(1);
 
-        // Upload 73x73 tile-space occluder & emissive grid when updated
-        if self.rt_grid_dirty {
+        // Apply dynamic point-light GI stamps only when the base map grid or stamp set changed,
+        // so unchanged interpolated frames skip full 121x121 GPU texture uploads.
+        if self.rt_grid_dirty || self.rt_dynamic_stamps != self.rt_dynamic_stamps_prev {
+            if !self.rt_grid_dirty {
+                for &(idx, _, _, _) in &self.rt_dynamic_stamps_prev {
+                    self.rt_grid_cpu[idx..idx + 3]
+                        .copy_from_slice(&self.rt_grid_base[idx..idx + 3]);
+                }
+            }
+            for &(idx, er, eg, eb) in &self.rt_dynamic_stamps {
+                self.rt_grid_cpu[idx] = self.rt_grid_cpu[idx].saturating_add(er);
+                self.rt_grid_cpu[idx + 1] = self.rt_grid_cpu[idx + 1].saturating_add(eg);
+                self.rt_grid_cpu[idx + 2] = self.rt_grid_cpu[idx + 2].saturating_add(eb);
+            }
+            self.rt_dynamic_stamps_prev.clear();
+            self.rt_dynamic_stamps_prev.extend_from_slice(&self.rt_dynamic_stamps);
             self.queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture: &self.rt_grid_tex,

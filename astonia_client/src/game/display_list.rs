@@ -12,7 +12,7 @@ use crate::display::window::{dd_cfg, view};
 use crate::gui::math::{MAP_SCROLL, mtos, set_mapadd, set_mapoff};
 use crate::{
     hd_add_distortion, hd_add_light, hd_draw_shadow, hd_minimap_clear, hd_minimap_dot,
-    hd_set_sprite_highlight, hd_update_rt_grid,
+    hd_set_sprite_highlight, hd_update_rt_grid, hd_update_rt_origin,
 };
 
 use crate::net::{WORLD, player_state};
@@ -104,6 +104,21 @@ thread_local! {
     pub static TARGET_LOCK: Cell<TargetLock> = const { Cell::new(TargetLock::new()) };
 }
 
+#[derive(Copy, Clone)]
+struct CachedFixtureLight {
+    gx: i32,
+    gy: i32,
+    dist2: i32,
+    rad: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    intensity: f32,
+    flicker: f32,
+    y_lift: i32,
+    lava_distort: bool,
+}
+
 /// Display list, sort buffer, quick-pick list, and hit-test grid.
 pub struct DlBuffers {
     pub dllist_vec: Vec<CDl>,
@@ -113,6 +128,8 @@ pub struct DlBuffers {
     pub quick_vec: Vec<CQuick>,
     pub maxquick: i32,
     rt_grid: [u8; MAP_CELLS * 4],
+    cached_map_gen: u64,
+    cached_fixtures: Vec<CachedFixtureLight>,
 }
 
 impl DlBuffers {
@@ -125,6 +142,8 @@ impl DlBuffers {
             quick_vec: Vec::new(),
             maxquick: 0,
             rt_grid: [0u8; MAP_CELLS * 4],
+            cached_map_gen: u64::MAX,
+            cached_fixtures: Vec::new(),
         }
     }
 }
@@ -438,23 +457,6 @@ pub fn draw_pixel(x: i32, y: i32, color: i32) {
 pub fn dl_play() {
     unsafe {
         let start = crate::util::ticks_ms();
-        let rt_grid = DL_BUF.with_borrow_mut(|buf| buf.rt_grid.as_mut_ptr());
-        let rt_grid = std::slice::from_raw_parts_mut(rt_grid, MAP_CELLS * 4);
-        // Collect visible on-screen point lights first, then sort nearest-to-player so distant
-        // northern/off-screen wall torches never steal light slots from nearby braziers.
-        #[derive(Copy, Clone)]
-        struct PendingLight {
-            dist2: i32,
-            sx: f32,
-            sy: f32,
-            rad: f32,
-            r: f32,
-            g: f32,
-            b: f32,
-            intensity: f32,
-            flicker: f32,
-            lava_distort: bool,
-        }
         #[derive(Copy, Clone)]
         struct FixtureSpec {
             r: f32,
@@ -476,7 +478,6 @@ pub fn dl_play() {
             y_lift,
             lava_distort,
         };
-        let mut pending_lights: Vec<PendingLight> = Vec::with_capacity(64);
         let vw = view();
         let zoom = crate::render_cfg().zoom.max(0.5);
         let half_w = (vw.XRES as f32 * 0.5) / zoom + 220.0;
@@ -484,208 +485,243 @@ pub fn dl_play() {
         let piv_x = (vw.XRES as f32 * 0.5) - vw.x_offset as f32;
         let piv_y = 270.0 - vw.y_offset as f32 * 0.5;
 
-        hd_minimap_clear();
-        WORLD.with_borrow(|w| {
-            let map_cells = &w.map;
-            for gy in 0..MAPDY {
-                for gx in 0..MAPDX {
-                    let mn = gx + gy * MAPDX;
-                    let idx = mn * 4;
-                    let cell = &map_cells[mn];
-                    let vis = (cell.flags & CMF_VISIBLE) != 0;
-                    let raw_l = cell.flags & CMF_LIGHT;
-                    let rl = cell.rlight as i32;
-                    let occ: u8 = if !vis || raw_l == 15 { 255 } else { 0 };
-                    let mut er = 0u8;
-                    let mut eg = 0u8;
-                    let mut eb = 0u8;
+        // Only rescan the 121x121 map grid, rebuild minimap dots, and upload the RT/occlusion
+        // grid when `map_generation()` actually changed (server ticks / scroll shifts / resets).
+        let cur_gen = crate::net::server_map::map_generation();
+        let map_changed = DL_BUF.with_borrow(|buf| buf.cached_map_gen != cur_gen);
+        let ms = MAP_SCROLL.get();
 
-                    if vis {
-                        let gs = cell.gsprite as i32;
-                        let ispr = cell.isprite as i32;
-                        let ris = cell.ri.sprite as i32;
+        if map_changed {
+            let rt_grid = DL_BUF.with_borrow_mut(|buf| {
+                buf.cached_map_gen = cur_gen;
+                buf.cached_fixtures.clear();
+                buf.rt_grid.as_mut_ptr()
+            });
+            let rt_grid = std::slice::from_raw_parts_mut(rt_grid, MAP_CELLS * 4);
+            let mut scanned_fixtures: Vec<CachedFixtureLight> = Vec::with_capacity(64);
 
-                        if occ == 0 {
-                            if cell.csprite != 0 && !(gx == MAPDX / 2 && gy == MAPDY / 2) {
-                                let dot_kind =
-                                    if cell.action >= 4 && cell.action <= 15 { 2 } else { 1 };
-                                hd_minimap_dot(gx as i32, gy as i32, dot_kind);
-                            } else if cell.isprite != 0 && (cell.flags & CMF_TAKE) != 0 {
-                                hd_minimap_dot(gx as i32, gy as i32, 3);
-                            } else if cell.isprite != 0
-                                && (ris == 50491 || ris == 50492 || ris == 50493)
-                            {
-                                hd_minimap_dot(gx as i32, gy as i32, 4);
+            hd_minimap_clear();
+            WORLD.with_borrow(|w| {
+                let map_cells = &w.map;
+                for gy in 0..MAPDY {
+                    for gx in 0..MAPDX {
+                        let mn = gx + gy * MAPDX;
+                        let idx = mn * 4;
+                        let cell = &map_cells[mn];
+                        let vis = (cell.flags & CMF_VISIBLE) != 0;
+                        let raw_l = cell.flags & CMF_LIGHT;
+                        let rl = cell.rlight as i32;
+                        let occ: u8 = if !vis || raw_l == 15 { 255 } else { 0 };
+                        let mut er = 0u8;
+                        let mut eg = 0u8;
+                        let mut eb = 0u8;
+
+                        if vis {
+                            let gs = cell.gsprite as i32;
+                            let ispr = cell.isprite as i32;
+                            let ris = cell.ri.sprite as i32;
+
+                            if occ == 0 {
+                                if cell.csprite != 0 && !(gx == MAPDX / 2 && gy == MAPDY / 2) {
+                                    let dot_kind =
+                                        if cell.action >= 4 && cell.action <= 15 { 2 } else { 1 };
+                                    hd_minimap_dot(gx as i32, gy as i32, dot_kind);
+                                } else if cell.isprite != 0 && (cell.flags & CMF_TAKE) != 0 {
+                                    hd_minimap_dot(gx as i32, gy as i32, 3);
+                                } else if cell.isprite != 0
+                                    && (ris == 50491 || ris == 50492 || ris == 50493)
+                                {
+                                    hd_minimap_dot(gx as i32, gy as i32, 4);
+                                }
                             }
-                        }
 
-                        let is_lit_fixture = |s: i32| {
-                            (20026..=20033).contains(&s)
-                                || (20044..=20051).contains(&s)
-                                || (20054..=20061).contains(&s)
-                                || (20064..=20071).contains(&s)
-                                || (20074..=20081).contains(&s)
-                                || (20521..=20528).contains(&s)
-                                || (20530..=20537).contains(&s)
-                                || (20754..=20756).contains(&s)
-                                || (59494..=59497).contains(&s)
-                                || (59515..=59518).contains(&s)
-                                || (59730..=59737).contains(&s)
-                                || s == 20111
-                        };
+                            let is_lit_fixture = |s: i32| {
+                                (20026..=20033).contains(&s)
+                                    || (20044..=20051).contains(&s)
+                                    || (20054..=20061).contains(&s)
+                                    || (20064..=20071).contains(&s)
+                                    || (20074..=20081).contains(&s)
+                                    || (20521..=20528).contains(&s)
+                                    || (20530..=20537).contains(&s)
+                                    || (20754..=20756).contains(&s)
+                                    || (59494..=59497).contains(&s)
+                                    || (59515..=59518).contains(&s)
+                                    || (59730..=59737).contains(&s)
+                                    || s == 20111
+                            };
 
-                        // Note: evaluate visible item lights even when `occ == 255` (`raw_l == 15`)
-                        // because wall-mounted torches and braziers on sight-blocking wall/pillar
-                        // tiles still emit real firelight into adjacent tiles!
-                        let mut fixture_light: Option<FixtureSpec> = None;
-                        if cell.isprite != 0 && (ris == 50491 || ispr == 50491) {
-                            er = 255;
-                            eg = 60;
-                            eb = 45;
-                            fixture_light =
-                                Some(fspec(1.0, 0.24, 0.18, 150.0, 0.68, 0.25, 16, false));
-                        } else if cell.isprite != 0 && (ris == 50492 || ispr == 50492) {
-                            er = 60;
-                            eg = 255;
-                            eb = 90;
-                            fixture_light =
-                                Some(fspec(0.24, 1.0, 0.35, 150.0, 0.68, 0.25, 16, false));
-                        } else if cell.isprite != 0 && (ris == 50493 || ispr == 50493) {
-                            er = 70;
-                            eg = 155;
-                            eb = 255;
-                            fixture_light =
-                                Some(fspec(0.27, 0.61, 1.0, 150.0, 0.68, 0.25, 16, false));
-                        } else if cell.isprite != 0 && (is_lit_fixture(ris) || is_lit_fixture(ispr))
-                        {
-                            // Lit wall torches & fire braziers: match magical flame tints if present
-                            if (59494..=59497).contains(&ispr) {
-                                er = 68;
-                                eg = 245;
-                                eb = 104;
-                                fixture_light =
-                                    Some(fspec(0.30, 0.96, 0.42, 160.0, 0.68, 0.14, 22, false));
-                            } else if (59515..=59518).contains(&ispr) {
+                            let mut fixture_light: Option<FixtureSpec> = None;
+                            if cell.isprite != 0 && (ris == 50491 || ispr == 50491) {
                                 er = 255;
-                                eg = 72;
-                                eb = 40;
+                                eg = 60;
+                                eb = 45;
                                 fixture_light =
-                                    Some(fspec(1.0, 0.30, 0.16, 160.0, 0.70, 0.14, 22, false));
-                            } else if (59730..=59737).contains(&ispr) {
-                                er = 72;
+                                    Some(fspec(1.0, 0.24, 0.18, 150.0, 0.68, 0.25, 16, false));
+                            } else if cell.isprite != 0 && (ris == 50492 || ispr == 50492) {
+                                er = 60;
+                                eg = 255;
+                                eb = 90;
+                                fixture_light =
+                                    Some(fspec(0.24, 1.0, 0.35, 150.0, 0.68, 0.25, 16, false));
+                            } else if cell.isprite != 0 && (ris == 50493 || ispr == 50493) {
+                                er = 70;
                                 eg = 155;
                                 eb = 255;
                                 fixture_light =
-                                    Some(fspec(0.32, 0.64, 1.0, 160.0, 0.68, 0.12, 22, false));
-                            } else {
-                                er = 255;
-                                eg = 158;
-                                eb = 64;
+                                    Some(fspec(0.27, 0.61, 1.0, 150.0, 0.68, 0.25, 16, false));
+                            } else if cell.isprite != 0
+                                && (is_lit_fixture(ris) || is_lit_fixture(ispr))
+                            {
+                                if (59494..=59497).contains(&ispr) {
+                                    er = 68;
+                                    eg = 245;
+                                    eb = 104;
+                                    fixture_light =
+                                        Some(fspec(0.30, 0.96, 0.42, 160.0, 0.68, 0.14, 22, false));
+                                } else if (59515..=59518).contains(&ispr) {
+                                    er = 255;
+                                    eg = 72;
+                                    eb = 40;
+                                    fixture_light =
+                                        Some(fspec(1.0, 0.30, 0.16, 160.0, 0.70, 0.14, 22, false));
+                                } else if (59730..=59737).contains(&ispr) {
+                                    er = 72;
+                                    eg = 155;
+                                    eb = 255;
+                                    fixture_light =
+                                        Some(fspec(0.32, 0.64, 1.0, 160.0, 0.68, 0.12, 22, false));
+                                } else {
+                                    er = 255;
+                                    eg = 158;
+                                    eb = 64;
+                                    fixture_light =
+                                        Some(fspec(1.0, 0.58, 0.22, 165.0, 0.70, 0.15, 22, false));
+                                }
+                            } else if cell.isprite != 0 && (ris == 21340 || ispr == 21340) {
+                                er = 64;
+                                eg = 148;
+                                eb = 255;
                                 fixture_light =
-                                    Some(fspec(1.0, 0.58, 0.22, 165.0, 0.70, 0.15, 22, false));
-                            }
-                        } else if cell.isprite != 0 && (ris == 21340 || ispr == 21340) {
-                            // Arcane sapphire Teleporter Orb Shrine
-                            er = 64;
-                            eg = 148;
-                            eb = 255;
-                            fixture_light =
-                                Some(fspec(0.28, 0.60, 1.0, 185.0, 0.68, 0.22, 26, false));
-                        } else if occ == 0
-                            && ((14353..=14368).contains(&gs) || (12163..=12166).contains(&gs))
-                        {
-                            er = 255;
-                            eg = 100;
-                            eb = 22;
-                            if (gx + gy) % 3 == 0 {
-                                fixture_light =
-                                    Some(fspec(1.0, 0.38, 0.08, 120.0, 0.40, 0.35, 6, true));
-                            }
-                        } else if occ == 0
-                            && rl >= 11
-                            && gx > 1
-                            && gx < MAPDX - 2
-                            && gy > 1
-                            && gy < MAPDY - 2
-                        {
-                            let n1 = map_cells[mn - 1].rlight as i32;
-                            let n2 = map_cells[mn + 1].rlight as i32;
-                            let n3 = map_cells[mn - MAPDX].rlight as i32;
-                            let n4 = map_cells[mn + MAPDX].rlight as i32;
-                            let nsum = n1 + n2 + n3 + n4;
-                            if rl >= n1 && rl >= n2 && rl >= n3 && rl >= n4 && (rl * 4 - nsum) >= 5
+                                    Some(fspec(0.28, 0.60, 1.0, 185.0, 0.68, 0.22, 26, false));
+                            } else if occ == 0
+                                && ((14353..=14368).contains(&gs) || (12163..=12166).contains(&gs))
                             {
                                 er = 255;
-                                eg = 172;
-                                eb = 78;
-                                fixture_light =
-                                    Some(fspec(1.0, 0.66, 0.28, 145.0, 0.52, 0.20, 14, false));
+                                eg = 100;
+                                eb = 22;
+                                if (gx + gy) % 3 == 0 {
+                                    fixture_light =
+                                        Some(fspec(1.0, 0.38, 0.08, 120.0, 0.40, 0.35, 6, true));
+                                }
+                            } else if occ == 0
+                                && rl >= 11
+                                && gx > 1
+                                && gx < MAPDX - 2
+                                && gy > 1
+                                && gy < MAPDY - 2
+                            {
+                                let n1 = map_cells[mn - 1].rlight as i32;
+                                let n2 = map_cells[mn + 1].rlight as i32;
+                                let n3 = map_cells[mn - MAPDX].rlight as i32;
+                                let n4 = map_cells[mn + MAPDX].rlight as i32;
+                                let nsum = n1 + n2 + n3 + n4;
+                                if rl >= n1
+                                    && rl >= n2
+                                    && rl >= n3
+                                    && rl >= n4
+                                    && (rl * 4 - nsum) >= 5
+                                {
+                                    er = 255;
+                                    eg = 172;
+                                    eb = 78;
+                                    fixture_light =
+                                        Some(fspec(1.0, 0.66, 0.28, 145.0, 0.52, 0.20, 14, false));
+                                }
                             }
-                        }
 
-                        if let Some(fs) = fixture_light {
-                            let dx = gx as i32 - (MAPDX as i32) / 2;
-                            let dy = gy as i32 - (MAPDY as i32) / 2;
-                            if dx.abs() <= 36 && dy.abs() <= 36 {
-                                let mut sx = 0i32;
-                                let mut sy = 0i32;
-                                mtos(gx as i32, gy as i32, &mut sx, &mut sy);
-                                let lsx = sx as f32;
-                                let lsy = (sy - fs.y_lift) as f32;
-                                if (lsx - piv_x).abs() <= half_w && (lsy - piv_y).abs() <= half_h {
-                                    pending_lights.push(PendingLight {
+                            if let Some(fs) = fixture_light {
+                                let dx = gx as i32 - (MAPDX as i32) / 2;
+                                let dy = gy as i32 - (MAPDY as i32) / 2;
+                                if dx.abs() <= 36 && dy.abs() <= 36 {
+                                    scanned_fixtures.push(CachedFixtureLight {
+                                        gx: gx as i32,
+                                        gy: gy as i32,
                                         dist2: dx * dx + dy * dy,
-                                        sx: lsx,
-                                        sy: lsy,
                                         rad: fs.rad,
                                         r: fs.r,
                                         g: fs.g,
                                         b: fs.b,
                                         intensity: fs.intensity,
                                         flicker: fs.flicker,
+                                        y_lift: fs.y_lift,
                                         lava_distort: fs.lava_distort,
                                     });
                                 }
                             }
                         }
-                    }
 
-                    rt_grid[idx] = er;
-                    rt_grid[idx + 1] = eg;
-                    rt_grid[idx + 2] = eb;
-                    rt_grid[idx + 3] = occ;
+                        rt_grid[idx] = er;
+                        rt_grid[idx + 1] = eg;
+                        rt_grid[idx + 2] = eb;
+                        rt_grid[idx + 3] = occ;
+                    }
+                }
+            });
+
+            scanned_fixtures.sort_unstable_by_key(|l| l.dist2);
+            DL_BUF.with_borrow_mut(|buf| {
+                buf.cached_fixtures = scanned_fixtures;
+            });
+
+            hd_update_rt_grid(
+                rt_grid.as_ptr(),
+                MAPDX as i32,
+                MAPDY as i32,
+                (ms.mapoffx + ms.mapaddx) as f32,
+                (ms.mapoffy + ms.mapaddy) as f32,
+                player_state().originx,
+                player_state().originy,
+            );
+        } else {
+            hd_update_rt_origin(
+                (ms.mapoffx + ms.mapaddx) as f32,
+                (ms.mapoffy + ms.mapaddy) as f32,
+                player_state().originx,
+                player_state().originy,
+            );
+        }
+
+        // Emit screen-space dynamic lights from the cached nearest-first fixture list (O(fixtures), not O(14,641)).
+        let mut emitted = 0usize;
+        DL_BUF.with_borrow(|buf| {
+            for fl in &buf.cached_fixtures {
+                if emitted >= 48 {
+                    break;
+                }
+                let mut sx = 0i32;
+                let mut sy = 0i32;
+                mtos(fl.gx, fl.gy, &mut sx, &mut sy);
+                let lsx = sx as f32;
+                let lsy = (sy - fl.y_lift) as f32;
+                if (lsx - piv_x).abs() <= half_w && (lsy - piv_y).abs() <= half_h {
+                    hd_add_light(
+                        lsx,
+                        lsy,
+                        vw.x_offset,
+                        fl.rad,
+                        fl.r,
+                        fl.g,
+                        fl.b,
+                        fl.intensity,
+                        fl.flicker,
+                    );
+                    if fl.lava_distort {
+                        hd_add_distortion(lsx, lsy - 4.0, vw.x_offset, 62.0, 0.90, 1);
+                    }
+                    emitted += 1;
                 }
             }
         });
-
-        pending_lights.sort_unstable_by_key(|l| l.dist2);
-        for pl in pending_lights.into_iter().take(48) {
-            hd_add_light(
-                pl.sx,
-                pl.sy,
-                vw.x_offset,
-                pl.rad,
-                pl.r,
-                pl.g,
-                pl.b,
-                pl.intensity,
-                pl.flicker,
-            );
-            if pl.lava_distort {
-                hd_add_distortion(pl.sx, pl.sy - 4.0, vw.x_offset, 62.0, 0.90, 1);
-            }
-        }
-
-        let ms = MAP_SCROLL.get();
-        hd_update_rt_grid(
-            rt_grid.as_ptr(),
-            MAPDX as i32,
-            MAPDY as i32,
-            (ms.mapoffx + ms.mapaddx) as f32,
-            (ms.mapoffy + ms.mapaddy) as f32,
-            player_state().originx,
-            player_state().originy,
-        );
 
         hd_add_light(
             400.0,

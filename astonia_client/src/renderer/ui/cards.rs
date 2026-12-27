@@ -47,7 +47,7 @@ pub struct StatsCardData {
     pub prof_v: i32,
     pub companion: String,
     pub rest_point: String,
-    pub auto_loot: bool,
+    pub auto_loot: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -122,7 +122,7 @@ pub fn parse_stats_card(payload: &str) -> Option<StatsCardData> {
         prof_v: p[16].parse().unwrap_or(0),
         companion: p[17].to_string(),
         rest_point: p[18].to_string(),
-        auto_loot: p.get(19).is_some_and(|v| v.trim() == "1"),
+        auto_loot: p.get(19).and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(0).min(3),
     })
 }
 
@@ -646,7 +646,15 @@ impl WgpuRenderer {
                             s.companion.clone()
                         },
                     ),
-                    ("Auto-Loot", if s.auto_loot { "ON".into() } else { "OFF".into() }),
+                    (
+                        "Auto-Loot",
+                        match s.auto_loot {
+                            1 => "All".into(),
+                            2 => "Valuables".into(),
+                            3 => "Rare+".into(),
+                            _ => "Off".into(),
+                        },
+                    ),
                 ];
                 for (i, (k, v)) in right_rows.iter().enumerate() {
                     let ry = py + 70.0 + i as f32 * 21.0;

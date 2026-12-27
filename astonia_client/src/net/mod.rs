@@ -11,7 +11,7 @@ pub mod server_state;
 use crate::app::APP;
 use crate::gui::state::with_gui_panel;
 use std::cell::RefCell;
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -416,9 +416,11 @@ pub fn with_vitals<R>(f: impl FnOnce(&mut PlayerVitals) -> R) -> R {
 // Internal Rust TCP & zlib state
 // -------------------------------------------------------------------------
 
+type ConnectOutcome = Result<(TcpStream, EncryptedChannel, i32), String>;
+
 struct NetState {
     stream: Option<TcpStream>,
-    connect_rx: Option<Receiver<io::Result<TcpStream>>>,
+    connect_rx: Option<Receiver<ConnectOutcome>>,
     channel: Option<EncryptedChannel>,
     enc_outbuf: Vec<u8>,
     decompress: Option<Decompress>,
@@ -601,6 +603,7 @@ pub fn bzero_client(part: i32) {
             }
             w.may_teleport.fill(0);
         });
+        crate::net::server_map::bump_map_generation();
         crate::questlog::reset();
         with_vitals(|v| {
             v.hp = 0;
@@ -684,16 +687,14 @@ pub fn close_client() -> i32 {
     0
 }
 
-fn build_login_info(stream: &TcpStream) -> [u8; 12] {
+fn build_login_info_with_unique(stream: &TcpStream, unique: u32) -> [u8; 12] {
     let mut buf = [0u8; 12];
     let local_ip = stream.local_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
     let peer_ip = stream.peer_addr().map(ipv4_to_nbo_u32).unwrap_or(0);
-    load_unique();
-    let u = NET.with_borrow(|n| n.unique);
 
     buf[0..4].copy_from_slice(&local_ip.to_ne_bytes());
     buf[4..8].copy_from_slice(&peer_ip.to_ne_bytes());
-    buf[8..12].copy_from_slice(&u.to_le_bytes());
+    buf[8..12].copy_from_slice(&unique.to_le_bytes());
     buf
 }
 
@@ -759,13 +760,68 @@ pub fn poll_network() -> i32 {
             SocketAddr::V4(SocketAddrV4::new(ip, port))
         };
 
-        // Spawn background TCP connect so the winit UI/render thread never blocks on network I/O.
-        let (tx, rx) = mpsc::channel();
+        // Prepare login credentials & unique ID on the main thread, then run TCP connect,
+        // optional SOCKS4 negotiation, X25519+ChaCha20-Poly1305 handshake, and initial
+        // encrypted login write on a background worker thread so the UI/render loop never blocks.
+        load_unique();
+        let unique = NET.with_borrow(|n| n.unique);
+        let (uname, pw) = {
+            let ps = player_state();
+            (ps.username, ps.password)
+        };
+        let vendor = APP.with_borrow(|app| app.vendor);
+
+        let (tx, rx) = mpsc::channel::<ConnectOutcome>();
         if thread::Builder::new()
             .name("tcp-connect".into())
             .spawn(move || {
-                let res = TcpStream::connect_timeout(&connect_addr, Duration::from_millis(750));
-                let _ = tx.send(res);
+                let outcome = (|| -> ConnectOutcome {
+                    let mut stream =
+                        TcpStream::connect_timeout(&connect_addr, Duration::from_millis(750))
+                            .map_err(|e| format!("connect failed ({e})"))?;
+                    let _ = stream.set_nodelay(true);
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+
+                    let mut sock_done = 0i32;
+                    if sock_server != 0 {
+                        let mut pkt = [0u8; 96];
+                        pkt[0] = 4;
+                        pkt[1] = 1;
+                        pkt[2..4].copy_from_slice(&port.to_be_bytes());
+                        pkt[4..8].copy_from_slice(&target_ip.to_be_bytes());
+                        let ulen = cstr_slice_len(&sock_user).min(79);
+                        pkt[8..8 + ulen].copy_from_slice(&sock_user[..ulen]);
+                        pkt[8 + ulen] = 0;
+                        stream
+                            .write_all(&pkt[..8 + ulen + 1])
+                            .map_err(|e| format!("SOCKS4 request failed ({e})"))?;
+                        let mut reply = [0u8; 8];
+                        stream
+                            .read_exact(&mut reply)
+                            .map_err(|e| format!("SOCKS4 reply failed ({e})"))?;
+                        sock_done = 8;
+                    }
+
+                    let mut chan = EncryptedChannel::client_handshake_blocking(&mut stream)
+                        .map_err(|e| format!("encrypted handshake failed ({e})"))?;
+
+                    let info = build_login_info_with_unique(&stream, unique);
+                    let mut login_pkt = [0u8; 72];
+                    login_pkt[0..40].copy_from_slice(&uname);
+                    login_pkt[40..56].copy_from_slice(&pw);
+                    login_pkt[56..60].copy_from_slice(&(vendor as u32).to_le_bytes());
+                    login_pkt[60..72].copy_from_slice(&info);
+
+                    chan.write_frame_blocking(&mut stream, &login_pkt)
+                        .map_err(|e| format!("failed sending encrypted login ({e})"))?;
+
+                    let _ = stream.set_read_timeout(None);
+                    let _ = stream.set_write_timeout(None);
+                    let _ = stream.set_nonblocking(true);
+                    Ok((stream, chan, sock_done))
+                })();
+                let _ = tx.send(outcome);
             })
             .is_ok()
         {
@@ -782,7 +838,7 @@ pub fn poll_network() -> i32 {
         return -1;
     }
 
-    // State 1: poll non-blocking background TCP connect completion
+    // State 1: poll non-blocking background TCP connect + encrypted handshake completion
     if NET.with_borrow(|n| n.sockstate) == 1 {
         let poll = {
             let mut st = NET_LOCK.lock().unwrap();
@@ -794,27 +850,27 @@ pub fn poll_network() -> i32 {
                 Some(Err(TryRecvError::Empty)) => return 0,
                 Some(Err(TryRecvError::Disconnected)) | None => {
                     st.connect_rx = None;
-                    Some(Err(io::Error::new(
-                        ErrorKind::BrokenPipe,
-                        "connect worker exited unexpectedly",
-                    )))
+                    Some(Err("connect worker exited unexpectedly".into()))
                 }
             }
         };
         match poll {
-            Some(Ok(stream)) => {
-                let _ = stream.set_nodelay(true);
-                let _ = stream.set_nonblocking(true);
+            Some(Ok((stream, chan, sock_done))) => {
                 if let Ok(mut st) = NET_LOCK.lock() {
                     st.stream = Some(stream);
+                    st.channel = Some(chan);
+                    st.decompress = Some(Decompress::new(true));
+                    st.enc_outbuf.clear();
                 }
                 NET.with_borrow_mut(|n| {
                     n.sock = 1;
-                    n.sockstate = 2;
+                    n.zsinit = 1;
+                    n.sock_done = sock_done;
+                    n.sockstate = 3;
                 });
             }
             Some(Err(e)) => {
-                let msg = format!("connect failed ({e})\0");
+                let msg = format!("{e}\0");
                 crate::log::note_str(&msg);
                 NET.with_borrow_mut(|n| {
                     n.sockstate = 0;
@@ -823,93 +879,6 @@ pub fn poll_network() -> i32 {
                 return -1;
             }
             None => return 0,
-        }
-    }
-
-    // State 2: initialize zlib decompressor, run X25519+ChaCha20-Poly1305 handshake, and send encrypted login
-    if NET.with_borrow(|n| n.sockstate) == 2 {
-        let mut st = NET_LOCK.lock().unwrap();
-        st.decompress = Some(Decompress::new(true));
-        st.enc_outbuf.clear();
-        NET.with_borrow_mut(|n| n.zsinit = 1);
-
-        if let Some(stream) = st.stream.as_mut() {
-            let (sock_server, target_port, target_server, sock_user) =
-                NET.with_borrow(|n| (n.sock_server, n.target_port, n.target_server, n.sock_user));
-            let _ = stream.set_nonblocking(false);
-            let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-            let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
-
-            if sock_server != 0 {
-                let mut pkt = [0u8; 96];
-                pkt[0] = 4;
-                pkt[1] = 1;
-                pkt[2..4].copy_from_slice(&(target_port as u16).to_be_bytes());
-                pkt[4..8].copy_from_slice(&(target_server as u32).to_be_bytes());
-                let ulen = cstr_slice_len(&sock_user).min(79);
-                pkt[8..8 + ulen].copy_from_slice(&sock_user[..ulen]);
-                pkt[8 + ulen] = 0;
-                if stream.write_all(&pkt[..8 + ulen + 1]).is_err() {
-                    NET.with_borrow_mut(|n| {
-                        n.sockstate = 0;
-                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
-                    });
-                    return -1;
-                }
-                let mut reply = [0u8; 8];
-                if stream.read_exact(&mut reply).is_err() {
-                    NET.with_borrow_mut(|n| {
-                        n.sockstate = 0;
-                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
-                    });
-                    return -1;
-                }
-                NET.with_borrow_mut(|n| n.sock_done = 8);
-            }
-
-            let mut chan = match EncryptedChannel::client_handshake_blocking(stream) {
-                Ok(c) => c,
-                Err(e) => {
-                    let msg = format!("encrypted handshake failed ({e})\0");
-                    crate::log::note_str(&msg);
-                    NET.with_borrow_mut(|n| {
-                        n.sockstate = 0;
-                        n.socktime = crate::util::ticks_ms().wrapping_add(5000);
-                    });
-                    return -1;
-                }
-            };
-
-            let (uname, pw) = {
-                let ps = player_state();
-                (ps.username, ps.password)
-            };
-            let vendor = APP.with_borrow(|app| app.vendor);
-            let info = build_login_info(stream);
-            let mut login_pkt = [0u8; 72];
-            login_pkt[0..40].copy_from_slice(&uname);
-            login_pkt[40..56].copy_from_slice(&pw);
-            login_pkt[56..60].copy_from_slice(&(vendor as u32).to_le_bytes());
-            login_pkt[60..72].copy_from_slice(&info);
-
-            if let Err(e) = chan.write_frame_blocking(stream, &login_pkt) {
-                let msg = format!("failed sending encrypted login ({e})\0");
-                crate::log::note_str(&msg);
-                NET.with_borrow_mut(|n| {
-                    n.sockstate = 0;
-                    n.socktime = crate::util::ticks_ms().wrapping_add(5000);
-                });
-                return -1;
-            }
-            let _ = stream.set_read_timeout(None);
-            let _ = stream.set_write_timeout(None);
-            let _ = stream.set_nonblocking(true);
-            st.channel = Some(chan);
-            NET.with_borrow_mut(|n| n.sockstate = 3);
-        } else {
-            let _ = crate::log_fail!("stream missing in sockstate 2");
-            NET.with_borrow_mut(|n| n.sockstate = -5);
-            return -1;
         }
     }
 
