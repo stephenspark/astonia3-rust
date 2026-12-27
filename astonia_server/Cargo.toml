@@ -12,7 +12,7 @@ getrandom = "0.4"
 rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 subtle = "2"
-toml = "0.8"
+toml = "1.2"
 
 [lints]
 workspace = true
