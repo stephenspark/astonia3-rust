@@ -41,6 +41,7 @@ cargo xtask server                     # Builds and starts pure-Rust server via 
 - **Close `Astonia3.exe` before running `cargo xtask build`**, or the final copy will fail with a file-in-use error.
 - Client unit tests run in parallel by default (module state lives in `thread_local!` `Cell`/`RefCell` wrappers rather than `static mut`).
 - On Windows, `build.rs` locates `rc.exe` and SDK include dirs directly under `Windows Kits\10`, so `cargo xtask` no longer needs `vcvars64.bat`.
+- **Cross-platform CI:** Every pull request and push to `main` runs `cargo check --workspace --all-targets` on `windows-latest` and `macos-latest` (alongside the Linux `ci` and `docker` jobs); run `cargo xtask check` locally for the equivalent fast workspace check. Full cross-platform builds and tests remain available via `workflow_dispatch`.
 
 ## QA & Verification Workflow
 

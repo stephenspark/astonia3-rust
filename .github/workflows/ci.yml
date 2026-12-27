@@ -132,6 +132,35 @@ jobs:
           echo "$logs" | grep -q "Loaded .* TOML quest"
           echo "$logs" | grep -q "Listening on 0.0.0.0:5556"
 
+  cross-platform-check:
+    name: Check (${{ matrix.runner }})
+    if: github.event_name != 'workflow_dispatch'
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - windows-latest
+          - macos-latest
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Check workspace
+        run: cargo check --workspace --all-targets
+
   cross-platform:
     name: ${{ matrix.runner }} (${{ inputs.profile }})
     if: github.event_name == 'workflow_dispatch'
