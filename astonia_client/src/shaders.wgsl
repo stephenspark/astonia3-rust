@@ -1476,6 +1476,7 @@ struct Mesh3DVertexOut {
     @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>,
     @location(3) @interpolate(flat) draw_id: u32,
+    @location(4) char_h: f32,
 };
 
 struct Mesh3DDraw {
@@ -1546,6 +1547,7 @@ fn vs_mesh3d(in: Mesh3DVertexIn, @builtin(instance_index) draw_id: u32) -> Mesh3
     out.uv = in.uv;
     out.color = in.color;
     out.draw_id = draw_id;
+    out.char_h = rz;
     return out;
 }
 
@@ -1605,25 +1607,34 @@ fn fs_mesh3d(in: Mesh3DVertexOut) -> @location(0) vec4<f32> {
     let diff_albedo = albedo * (1.0 - metallic * 0.78);
     let f0 = mix(vec3<f32>(0.045), albedo, metallic);
 
-    // 1. Dark-fantasy 3-point key + moonlit rim + hemisphere ambient
-    let l_key = normalize(vec3<f32>(-0.55, -0.58, 0.62));
-    let l_rim = normalize(vec3<f32>(0.65, 0.42, 0.60));
-    let l_fill = normalize(vec3<f32>(0.42, -0.78, 0.32));
+    // 1. Dark-fantasy 3-point key + moonlit rim + hemisphere ambient + ground contact AO
+    let l_key = normalize(vec3<f32>(-0.56, -0.56, 0.62));
+    let l_rim = normalize(vec3<f32>(0.68, 0.44, 0.58));
+    let l_fill = normalize(vec3<f32>(0.42, -0.78, 0.30));
 
     let ndl_key = max(dot(n, l_key), 0.0);
     let ndl_fill = max(dot(n, l_fill), 0.0);
-    let fresnel_rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
+    let fresnel_rim = pow(1.0 - max(dot(n, v), 0.0), 2.8);
 
-    let sky_col = vec3<f32>(0.34, 0.39, 0.48) * scene.ambient_tint.rgb;
-    let gnd_col = vec3<f32>(0.20, 0.17, 0.15);
-    let hemi = mix(gnd_col, sky_col, n.z * 0.5 + 0.5);
+    // Ground-proximity contact AO & subtle heroic top-light gradient anchor 3D figures to painterly floors
+    let ground_ao = mix(0.68, 1.0, smoothstep(0.0, 0.42, in.char_h));
+    let height_grad = mix(0.88, 1.07, smoothstep(0.18, 1.65, in.char_h));
+    let vert_shade = ground_ao * height_grad;
 
-    var rgb = diff_albedo * hemi
-        + diff_albedo * vec3<f32>(1.0, 0.94, 0.84) * (ndl_key * 1.35)
-        + diff_albedo * vec3<f32>(0.82, 0.87, 0.98) * (ndl_fill * 0.42)
-        + ggx_spec(n, v, l_key, rough, f0) * vec3<f32>(1.0, 0.95, 0.88) * 1.50
-        + ggx_spec(n, v, l_rim, max(rough * 0.85, 0.15), f0) * vec3<f32>(0.70, 0.84, 1.0) * 1.05
-        + (albedo * 0.40 + vec3<f32>(0.20, 0.27, 0.38)) * fresnel_rim * 0.62;
+    let sky_col = vec3<f32>(0.32, 0.38, 0.48) * scene.ambient_tint.rgb;
+    let gnd_col = vec3<f32>(0.15, 0.13, 0.11);
+    let hemi = mix(gnd_col, sky_col, n.z * 0.5 + 0.5) * vert_shade;
+
+    // Subtle forged-metal environment bounce so steel armor/weapons read crisply at game zoom
+    let metal_env = f0 * metallic * mix(vec3<f32>(0.16, 0.14, 0.13), vec3<f32>(0.48, 0.54, 0.64), n.z * 0.5 + 0.5) * 0.42;
+
+    var rgb = (diff_albedo * hemi
+        + diff_albedo * vec3<f32>(1.0, 0.93, 0.82) * (ndl_key * 1.48 * vert_shade)
+        + diff_albedo * vec3<f32>(0.78, 0.85, 0.98) * (ndl_fill * 0.38 * vert_shade)
+        + metal_env
+        + ggx_spec(n, v, l_key, rough, f0) * vec3<f32>(1.0, 0.95, 0.86) * 1.78
+        + ggx_spec(n, v, l_rim, max(rough * 0.82, 0.14), f0) * vec3<f32>(0.72, 0.86, 1.0) * 1.22
+        + (albedo * 0.42 + vec3<f32>(0.22, 0.30, 0.44)) * fresnel_rim * (0.68 * ground_ao));
 
     // 2. Astonia Live World Lighting (24h Sun/Moon Shadows + Dynamic Point Lights + RT-GI)
     let frag_px = in.clip_pos.xy;

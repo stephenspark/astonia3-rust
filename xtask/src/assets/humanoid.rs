@@ -676,28 +676,29 @@ fn pose_grounded_idle(b: &mut PoseState, t: f32, style: Style) {
     let w = (t * TAU).sin();
     let w2 = (t * TAU).cos();
     let w_half = (t * TAU + 0.6).sin();
-    let sway_x = 0.012 * w2;
+    let sway_x = 0.011 * w2;
 
-    b.set_loc("pelvis", sway_x, 0.0, 0.008 * w);
+    b.set_loc("pelvis", sway_x, 0.0, 0.007 * w);
     match style {
         Style::Civilian => {
-            b.set_rot("pelvis", deg(1.5), deg(-1.5 * w2), deg(-5.0 + 1.8 * w2));
-            b.set_rot("spine", deg(3.0 + 2.4 * w), deg(1.8 * w2), deg(5.0 - 2.2 * w2));
-            b.set_rot("head", deg(-2.0 - 1.5 * w), deg(-w2), deg(3.0 + 8.5 * w_half));
-            b.set_rot("upper_arm.R", deg(6.0 + 2.5 * w), deg(10.0), deg(-6.0));
-            b.set_rot("forearm.R", deg(-18.0 - 2.5 * w), 0.0, 0.0);
-            b.set_rot("upper_arm.L", deg(5.0 - 2.2 * w), deg(-10.0), deg(6.0));
-            b.set_rot("forearm.L", deg(-16.0 + 2.5 * w), 0.0, 0.0);
+            b.set_rot("pelvis", deg(1.5), deg(-1.4 * w2), deg(-5.5 + 1.8 * w2));
+            b.set_rot("spine", deg(3.0 + 2.6 * w), deg(1.8 * w2), deg(5.5 - 2.2 * w2));
+            b.set_rot("head", deg(-2.0 - 1.6 * w), deg(-w2), deg(3.5 + 7.5 * w_half));
+            b.set_rot("upper_arm.R", deg(6.0 + 2.5 * w), deg(11.0), deg(-7.0));
+            b.set_rot("forearm.R", deg(-19.0 - 2.5 * w), 0.0, 0.0);
+            b.set_rot("upper_arm.L", deg(5.0 - 2.2 * w), deg(-11.0), deg(7.0));
+            b.set_rot("forearm.L", deg(-17.0 + 2.5 * w), 0.0, 0.0);
         }
         Style::Caster => {
-            b.set_rot("pelvis", deg(2.0), deg(-1.2 * w2), deg(-8.0));
-            b.set_rot("spine", deg(3.5 + 3.0 * w), deg(1.5 * w2), deg(8.0 + 2.4 * w2));
-            b.set_rot("head", deg(-2.5 - 2.0 * w), deg(-w2), deg(2.0 + 6.5 * w_half));
-            b.set_rot("upper_arm.R", deg(-18.0 + 3.0 * w), deg(12.0), deg(-8.0));
-            b.set_rot("forearm.R", deg(-32.0 - 3.5 * w), deg(-6.0), 0.0);
-            b.set_rot("weapon.R", deg(-10.0 + 2.5 * w2), 0.0, 0.0);
-            b.set_rot("upper_arm.L", deg(-22.0 - 3.5 * w), deg(-12.0), deg(8.0));
-            b.set_rot("forearm.L", deg(-40.0 + 4.5 * w), deg(8.0), 0.0);
+            // Poised arcane stance: chest open, staff angled ready, off-hand subtly channeling
+            b.set_rot("pelvis", deg(2.2), deg(-1.3 * w2), deg(-10.0));
+            b.set_rot("spine", deg(3.2 + 3.2 * w), deg(1.6 * w2), deg(10.0 + 2.6 * w2));
+            b.set_rot("head", deg(-2.2 - 2.0 * w), deg(-1.2 * w2), deg(2.5 + 6.0 * w_half));
+            b.set_rot("upper_arm.R", deg(-22.0 + 3.2 * w), deg(14.0), deg(-10.0));
+            b.set_rot("forearm.R", deg(-36.0 - 3.6 * w), deg(-7.0), 0.0);
+            b.set_rot("weapon.R", deg(-12.0 + 2.8 * w2), 0.0, 0.0);
+            b.set_rot("upper_arm.L", deg(-28.0 - 3.8 * w), deg(-15.0), deg(11.0));
+            b.set_rot("forearm.L", deg(-46.0 + 4.8 * w), deg(10.0), 0.0);
         }
         Style::Zombie => {
             b.set_rot("pelvis", deg(4.0), deg(4.0 * w2), deg(4.0 * w));
@@ -709,23 +710,24 @@ fn pose_grounded_idle(b: &mut PoseState, t: f32, style: Style) {
             b.set_rot("forearm.L", deg(-28.0 - 7.0 * w2), 0.0, 0.0);
         }
         Style::Martial => {
-            b.set_rot("pelvis", deg(2.5), deg(-1.5 * w2), deg(-11.0));
-            b.set_rot("spine", deg(5.0 + 3.2 * w), deg(1.6 * w2), deg(11.0 + 2.2 * w2));
-            b.set_rot("head", deg(-3.5 - 2.2 * w), deg(-w2), deg(2.0 + 7.0 * w_half));
-            b.set_rot("upper_arm.R", deg(-18.0 + 3.8 * w), deg(18.0 + 1.5 * w2), deg(-14.0));
-            b.set_rot("forearm.R", deg(-34.0 - 4.0 * w), deg(-10.0), 0.0);
-            b.set_rot("weapon.R", deg(-16.0 + 3.0 * w2), deg(-6.0), 0.0);
-            b.set_rot("upper_arm.L", deg(-24.0 - 2.8 * w), deg(-12.0), deg(14.0));
-            b.set_rot("forearm.L", deg(-38.0 + 3.2 * w), deg(12.0), deg(12.0));
+            // Heroic combat-ready silhouette: angled shoulders, weapon hand poised, shield guard up
+            b.set_rot("pelvis", deg(2.8), deg(-1.6 * w2), deg(-14.0));
+            b.set_rot("spine", deg(5.2 + 3.4 * w), deg(1.8 * w2), deg(14.0 + 2.4 * w2));
+            b.set_rot("head", deg(-3.2 - 2.2 * w), deg(-1.2 * w2), deg(2.0 + 6.5 * w_half));
+            b.set_rot("upper_arm.R", deg(-20.0 + 4.0 * w), deg(20.0 + 1.6 * w2), deg(-15.0));
+            b.set_rot("forearm.R", deg(-38.0 - 4.2 * w), deg(-11.0), 0.0);
+            b.set_rot("weapon.R", deg(-18.0 + 3.2 * w2), deg(-6.0), 0.0);
+            b.set_rot("upper_arm.L", deg(-28.0 - 3.0 * w), deg(-14.0), deg(16.0));
+            b.set_rot("forearm.L", deg(-42.0 + 3.4 * w), deg(13.0), deg(14.0));
         }
     }
 
-    b.set_rot("thigh.R", deg(-8.0), deg(-5.0), 0.0);
-    b.set_rot("shin.R", deg(12.0), 0.0, 0.0);
+    b.set_rot("thigh.R", deg(-9.0), deg(-5.5), 0.0);
+    b.set_rot("shin.R", deg(13.0), 0.0, 0.0);
     b.set_rot("foot.R", deg(-4.0), 0.0, 0.0);
-    b.set_rot("thigh.L", deg(7.0), deg(5.0), 0.0);
-    b.set_rot("shin.L", deg(9.0), 0.0, 0.0);
-    b.set_rot("foot.L", deg(-16.0), 0.0, 0.0);
+    b.set_rot("thigh.L", deg(8.0), deg(5.5), 0.0);
+    b.set_rot("shin.L", deg(10.0), 0.0, 0.0);
+    b.set_rot("foot.L", deg(-18.0), 0.0, 0.0);
 }
 
 fn pose_grounded_walk(b: &mut PoseState, t: f32, style: Style) {
@@ -771,99 +773,117 @@ fn pose_grounded_walk(b: &mut PoseState, t: f32, style: Style) {
 }
 
 fn pose_attack(b: &mut PoseState, t: f32) {
-    let (twist, lean, arm_x, arm_y, fore_x, wpn_x, sh_x, step_l, lunge_y) = if t < 0.30 {
-        let u = t / 0.30;
+    // Crisp 3-beat melee strike: weighty coil (0..0.28) -> explosive snap slash (0.28..0.48) -> follow-through recovery
+    let (twist, lean, arm_x, arm_y, fore_x, wpn_x, sh_x, step_l, lunge_y) = if t < 0.28 {
+        let u = t / 0.28;
         let e = u * u * (3.0 - 2.0 * u);
         (
-            -52.0 * e,
-            -14.0 * e,
-            -18.0 - 128.0 * e,
-            14.0 - 34.0 * e,
-            -34.0 - 28.0 * e,
-            -14.0 - 30.0 * e,
-            -24.0 + 20.0 * e,
-            -14.0 * e,
-            0.04 * e,
+            -58.0 * e,
+            -16.0 * e,
+            -20.0 - 134.0 * e,
+            16.0 - 38.0 * e,
+            -36.0 - 30.0 * e,
+            -16.0 - 34.0 * e,
+            -26.0 + 24.0 * e,
+            -16.0 * e,
+            0.05 * e,
         )
-    } else if t < 0.52 {
-        let u = (t - 0.30) / 0.22;
+    } else if t < 0.48 {
+        let u = (t - 0.28) / 0.20;
         let e = 1.0 - (1.0 - u).powi(4);
         (
-            -52.0 + 112.0 * e,
-            -14.0 + 38.0 * e,
-            -146.0 + 166.0 * e,
-            -20.0 + 62.0 * e,
-            -62.0 + 50.0 * e,
-            -44.0 + 90.0 * e,
-            -4.0 - 46.0 * e,
-            -14.0 + 38.0 * e,
-            0.04 - 0.14 * e,
+            -58.0 + 124.0 * e,
+            -16.0 + 42.0 * e,
+            -154.0 + 180.0 * e,
+            -22.0 + 68.0 * e,
+            -66.0 + 54.0 * e,
+            -50.0 + 102.0 * e,
+            -2.0 - 52.0 * e,
+            -16.0 + 44.0 * e,
+            0.05 - 0.17 * e,
         )
     } else {
-        let u = (t - 0.52) / 0.48;
+        let u = (t - 0.48) / 0.52;
         let e = u * u * (3.0 - 2.0 * u);
         (
-            60.0 * (1.0 - e),
-            24.0 * (1.0 - e) + 5.0 * e,
-            20.0 * (1.0 - e) - 18.0 * e,
-            42.0 * (1.0 - e) + 18.0 * e,
-            -12.0 * (1.0 - e) - 34.0 * e,
-            46.0 * (1.0 - e) - 16.0 * e,
-            -50.0 * (1.0 - e) - 24.0 * e,
-            24.0 * (1.0 - e),
-            -0.10 * (1.0 - e),
+            66.0 * (1.0 - e),
+            26.0 * (1.0 - e) + 5.2 * e,
+            26.0 * (1.0 - e) - 20.0 * e,
+            46.0 * (1.0 - e) + 20.0 * e,
+            -12.0 * (1.0 - e) - 38.0 * e,
+            52.0 * (1.0 - e) - 18.0 * e,
+            -54.0 * (1.0 - e) - 28.0 * e,
+            28.0 * (1.0 - e),
+            -0.12 * (1.0 - e),
         )
     };
 
-    b.set_loc("pelvis", 0.0, lunge_y, -0.055 * (t * PI).sin());
-    b.set_rot("pelvis", deg(3.0 + lean * 0.25), 0.0, deg(twist * 0.38));
-    b.set_rot("spine", deg(lean), 0.0, deg(twist * 0.62));
-    b.set_rot("head", deg(-lean * 0.45), 0.0, deg(-twist * 0.48));
-    b.set_rot("upper_arm.R", deg(arm_x), deg(arm_y), deg(-12.0));
+    b.set_loc("pelvis", 0.0, lunge_y, -0.062 * (t * PI).sin());
+    b.set_rot("pelvis", deg(3.2 + lean * 0.26), 0.0, deg(twist * 0.40));
+    b.set_rot("spine", deg(lean), 0.0, deg(twist * 0.64));
+    b.set_rot("head", deg(-lean * 0.42), 0.0, deg(-twist * 0.50));
+    b.set_rot("upper_arm.R", deg(arm_x), deg(arm_y), deg(-14.0));
     b.set_rot("forearm.R", deg(fore_x), 0.0, 0.0);
     b.set_rot("weapon.R", deg(wpn_x), 0.0, 0.0);
-    b.set_rot("upper_arm.L", deg(sh_x), deg(-14.0), deg(14.0));
-    b.set_rot("forearm.L", deg(-42.0), deg(14.0), deg(16.0));
+    b.set_rot("upper_arm.L", deg(sh_x), deg(-15.0), deg(16.0));
+    b.set_rot("forearm.L", deg(-44.0), deg(14.0), deg(16.0));
 
-    b.set_rot("thigh.L", deg(-step_l), deg(5.0), 0.0);
-    b.set_rot("shin.L", deg((step_l * 1.45).max(8.0)), 0.0, 0.0);
+    b.set_rot("thigh.L", deg(-step_l), deg(5.5), 0.0);
+    b.set_rot("shin.L", deg((step_l * 1.48).max(8.0)), 0.0, 0.0);
     b.set_rot("foot.L", deg(-(step_l * 0.45).min(12.0)), 0.0, 0.0);
-    b.set_rot("thigh.R", deg(step_l * 0.65), deg(-5.0), 0.0);
-    b.set_rot("shin.R", deg(14.0), 0.0, 0.0);
+    b.set_rot("thigh.R", deg(step_l * 0.68), deg(-5.5), 0.0);
+    b.set_rot("shin.R", deg(15.0), 0.0, 0.0);
 }
 
 fn pose_cast(b: &mut PoseState, t: f32) {
-    let (lean, arm_x, sh_x, spread, fore) = if t < 0.46 {
-        let u = t / 0.46;
-        let e = u * u * (3.0 - 2.0 * u);
-        (-18.0 * e, -20.0 - 104.0 * e, -24.0 - 94.0 * e, 32.0 * e, -26.0 - 18.0 * e)
-    } else if t < 0.70 {
-        let u = (t - 0.46) / 0.24;
-        let e = 1.0 - (1.0 - u).powi(4);
-        (-18.0 + 40.0 * e, -124.0 + 56.0 * e, -118.0 + 48.0 * e, 32.0 * (1.0 - e), -44.0 + 34.0 * e)
-    } else {
-        let u = (t - 0.70) / 0.30;
+    // Dramatic arcane gather (raise & spread) -> crisp forward release thrust -> poised settle
+    let (lean, arm_x, sh_x, spread, fore, wpn_x) = if t < 0.44 {
+        let u = t / 0.44;
         let e = u * u * (3.0 - 2.0 * u);
         (
-            22.0 * (1.0 - e) + 3.5 * e,
-            -68.0 * (1.0 - e) - 18.0 * e,
-            -70.0 * (1.0 - e) - 22.0 * e,
+            -20.0 * e,
+            -22.0 - 112.0 * e,
+            -28.0 - 100.0 * e,
+            36.0 * e,
+            -28.0 - 20.0 * e,
+            -12.0 - 24.0 * e,
+        )
+    } else if t < 0.68 {
+        let u = (t - 0.44) / 0.24;
+        let e = 1.0 - (1.0 - u).powi(4);
+        (
+            -20.0 + 44.0 * e,
+            -134.0 + 68.0 * e,
+            -128.0 + 60.0 * e,
+            36.0 * (1.0 - e),
+            -48.0 + 40.0 * e,
+            -36.0 + 66.0 * e,
+        )
+    } else {
+        let u = (t - 0.68) / 0.32;
+        let e = u * u * (3.0 - 2.0 * u);
+        (
+            24.0 * (1.0 - e) + 3.2 * e,
+            -66.0 * (1.0 - e) - 22.0 * e,
+            -68.0 * (1.0 - e) - 28.0 * e,
             0.0,
-            -10.0 * (1.0 - e) - 32.0 * e,
+            -8.0 * (1.0 - e) - 36.0 * e,
+            30.0 * (1.0 - e) - 12.0 * e,
         )
     };
 
-    b.set_loc("pelvis", 0.0, -0.05 * (t * PI).sin(), -0.025 * (t * PI).sin());
+    b.set_loc("pelvis", 0.0, -0.06 * (t * PI).sin(), -0.028 * (t * PI).sin());
     b.set_rot("spine", deg(lean), 0.0, 0.0);
     b.set_rot("head", deg(lean * 0.55), 0.0, 0.0);
     b.set_rot("upper_arm.R", deg(arm_x), deg(14.0 + spread), deg(-12.0));
     b.set_rot("forearm.R", deg(fore), 0.0, 0.0);
-    b.set_rot("upper_arm.L", deg(sh_x), deg(-14.0 - spread), deg(12.0));
-    b.set_rot("forearm.L", deg(fore), deg(8.0), deg(8.0));
-    b.set_rot("thigh.R", deg(-10.0), deg(-5.0), 0.0);
-    b.set_rot("shin.R", deg(14.0), 0.0, 0.0);
-    b.set_rot("thigh.L", deg(8.0), deg(5.0), 0.0);
-    b.set_rot("shin.L", deg(10.0), 0.0, 0.0);
+    b.set_rot("weapon.R", deg(wpn_x), 0.0, 0.0);
+    b.set_rot("upper_arm.L", deg(sh_x), deg(-15.0 - spread), deg(12.0));
+    b.set_rot("forearm.L", deg(fore), deg(10.0), deg(10.0));
+    b.set_rot("thigh.R", deg(-11.0), deg(-5.5), 0.0);
+    b.set_rot("shin.R", deg(15.0), 0.0, 0.0);
+    b.set_rot("thigh.L", deg(9.0), deg(5.5), 0.0);
+    b.set_rot("shin.L", deg(11.0), 0.0, 0.0);
 }
 
 fn pose_death(b: &mut PoseState, t: f32) {
@@ -1074,35 +1094,59 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
             mb.add_part(bm_pel, mats.primary, pel_bi, true);
         }
         "mage_robe" => {
+            // Deep-fluted arcane robe skirt with flowing folds + sculpted front/back tabard panels
             bm_pel.add_loft(
                 &[
-                    (0.0, 0.0, 0.07 * s, 0.32 * s, 0.30 * s),
-                    (0.0, 0.0, 0.28 * s, 0.27 * s, 0.25 * s),
-                    (0.0, 0.0, 0.56 * s, 0.22 * s, 0.19 * s),
+                    (0.0, 0.0, 0.06 * s, 0.34 * s, 0.32 * s),
+                    (0.0, 0.0, 0.26 * s, 0.28 * s, 0.26 * s),
+                    (0.0, 0.0, 0.56 * s, 0.225 * s, 0.195 * s),
                     (0.0, 0.0, 0.84 * s, 0.185 * slim * s, 0.145 * s),
                     (0.0, 0.0, 0.99 * s, 0.165 * slim * s, 0.130 * s),
                 ],
-                18,
+                20,
                 true,
                 true,
-                7,
-                0.065,
+                8,
+                0.085,
                 0.0,
             );
             mb.add_part(bm_pel, mats.secondary, pel_bi, true);
+
+            // Layered front & back arcane stole/sash hanging from the belt
+            let mut bm_stole = RawMesh::new();
+            bm_stole.add_box(
+                v3(0.0, -0.22 * s, 0.54 * s),
+                v3(0.145 * slim * s, 0.028 * s, 0.78 * s),
+                (0.15, 0.0, 0.0),
+            );
+            bm_stole.add_box(
+                v3(0.0, 0.21 * s, 0.56 * s),
+                v3(0.165 * slim * s, 0.028 * s, 0.74 * s),
+                (-0.14, 0.0, 0.0),
+            );
+            mb.add_part(bm_stole, mats.primary, pel_bi, true);
+
+            // Embroidered antique-gold hem band & vertical stole borders
             let mut bm_trim = RawMesh::new();
             bm_trim.add_loft(
                 &[
-                    (0.0, 0.0, 0.06 * s, 0.332 * s, 0.312 * s),
-                    (0.0, 0.0, 0.12 * s, 0.316 * s, 0.296 * s),
+                    (0.0, 0.0, 0.055 * s, 0.352 * s, 0.332 * s),
+                    (0.0, 0.0, 0.125 * s, 0.332 * s, 0.312 * s),
                 ],
-                18,
+                20,
                 true,
                 true,
-                7,
-                0.06,
+                8,
+                0.08,
                 0.0,
             );
+            for sx in [-1.0f32, 1.0] {
+                bm_trim.add_box(
+                    v3(sx * 0.072 * slim * s, -0.232 * s, 0.54 * s),
+                    v3(0.018 * s, 0.022 * s, 0.76 * s),
+                    (0.15, 0.0, 0.0),
+                );
+            }
             mb.add_part(bm_trim, mats.accent, pel_bi, true);
         }
         "robe" | "gown" | "ghost" | "archmage_staff" => {
@@ -1192,15 +1236,36 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
         }
         "warrior_armor" => {
             mb.add_part(bm_pel, mats.secondary, pel_bi, true);
+            // Layered armored tassets + central war-tabard for bold combat silhouette
+            let mut bm_tab = RawMesh::new();
+            bm_tab.add_box(
+                v3(0.0, -0.152 * s, 0.74 * s),
+                v3(0.145 * slim * s, 0.026 * s, 0.38 * s),
+                (0.10, 0.0, 0.0),
+            );
+            bm_tab.add_box(
+                v3(0.0, 0.146 * s, 0.76 * s),
+                v3(0.165 * slim * s, 0.026 * s, 0.34 * s),
+                (-0.10, 0.0, 0.0),
+            );
+            mb.add_part(bm_tab, mats.primary, pel_bi, true);
+
             let mut bm_ts = RawMesh::new();
+            let mut bm_ts_trim = RawMesh::new();
             for sx in [-1.0f32, 1.0] {
                 bm_ts.add_box(
-                    v3(sx * 0.15 * slim * s, -0.06 * s, 0.80 * s),
-                    v3(0.11 * s, 0.15 * s, 0.26 * s),
-                    (0.04, sx * 0.16, 0.0),
+                    v3(sx * 0.155 * slim * s, -0.055 * s, 0.81 * s),
+                    v3(0.118 * s, 0.16 * s, 0.27 * s),
+                    (0.04, sx * 0.18, 0.0),
+                );
+                bm_ts_trim.add_box(
+                    v3(sx * 0.168 * slim * s, -0.058 * s, 0.69 * s),
+                    v3(0.122 * s, 0.166 * s, 0.032 * s),
+                    (0.04, sx * 0.18, 0.0),
                 );
             }
             mb.add_part(bm_ts, mats.metal, pel_bi, true);
+            mb.add_part(bm_ts_trim, mats.accent, pel_bi, true);
         }
         _ => {
             let pel_mat = if outfit == "fitted_lady" { mats.tertiary } else { mats.secondary };
@@ -1329,8 +1394,8 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
             let mut bm_tr = RawMesh::new();
             bm_tr.add_loft(
                 &[
-                    (0.0, h_fwd - 0.012 * s, 1.48 * s, 0.172 * s, 0.146 * s),
-                    (0.0, h_fwd - 0.010 * s, 1.51 * s, 0.150 * s, 0.128 * s),
+                    (0.0, h_fwd - 0.012 * s, 1.48 * s, 0.174 * s, 0.148 * s),
+                    (0.0, h_fwd - 0.010 * s, 1.515 * s, 0.152 * s, 0.130 * s),
                 ],
                 14,
                 true,
@@ -1339,40 +1404,105 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
                 0.0,
                 0.0,
             );
+            // Gold pauldron rim bands & central cuirass breastplate crest
+            for sx in [-1.0f32, 1.0] {
+                bm_tr.add_ellipsoid(
+                    v3(sx * (sh_x + 0.015 * s), h_fwd, 1.435 * s),
+                    v3(0.142 * s, 0.154 * s, 0.026 * s),
+                    12,
+                    6,
+                    (0.0, sx * 0.34, 0.0),
+                );
+            }
+            bm_tr.add_box(
+                v3(0.0, h_fwd - 0.168 * s, 1.33 * s),
+                v3(0.032 * s, 0.028 * s, 0.24 * s),
+                (0.06, 0.0, 0.0),
+            );
             mb.add_part(bm_tr, mats.accent, spine_bi, true);
         }
         "mage_robe" => {
-            bm_tor.add_cone(
-                v3(0.0, h_fwd * 0.5, 1.27 * s),
-                0.16 * slim * s,
-                chest_w,
-                0.44 * s,
-                14,
-                (0.0, 0.0, 0.0),
+            // Sculpted layered mage robe bodice with flared shoulder mantle & antique-gold clasp
+            bm_tor.add_loft(
+                &[
+                    (0.0, h_fwd * 0.2, 1.02 * s, 0.158 * slim * s, 0.124 * s),
+                    (0.0, h_fwd * 0.5, 1.19 * s, 0.168 * slim * s, 0.136 * s),
+                    (0.0, h_fwd * 0.8, 1.37 * s, chest_w * 1.04, 0.150 * s),
+                    (0.0, h_fwd, 1.49 * s, 0.136 * slim * s, 0.114 * s),
+                ],
+                16,
+                true,
+                true,
+                0,
+                0.0,
+                if spec.female { 0.014 * s } else { 0.018 * s },
             );
-            bm_tor.add_ellipsoid(
-                v3(0.0, h_fwd - 0.01 * s, 1.41 * s),
-                v3(chest_w * 1.04, 0.14 * s, 0.115 * s),
-                12,
-                8,
-                (0.0, 0.0, 0.0),
-            );
+            if spec.female {
+                for sx in [-1.0f32, 1.0] {
+                    bm_tor.add_ellipsoid(
+                        v3(sx * 0.062 * s, h_fwd - 0.095 * s, 1.32 * s),
+                        v3(0.062 * s, 0.060 * s, 0.056 * s),
+                        10,
+                        7,
+                        (0.0, 0.0, 0.0),
+                    );
+                }
+            }
             mb.add_part(bm_tor, mats.secondary, spine_bi, true);
+
+            // Layered arcane vest & draped shoulder mantle / hood-collar
             let mut bm_v = RawMesh::new();
             bm_v.add_box(
-                v3(0.0, h_fwd - 0.125 * s, 1.27 * s),
-                v3(0.16 * slim * s, 0.045 * s, 0.38 * s),
+                v3(0.0, h_fwd - 0.132 * s, 1.26 * s),
+                v3(0.155 * slim * s, 0.042 * s, 0.40 * s),
                 (0.06, 0.0, 0.0),
             );
-            bm_v.add_cone(
-                v3(0.0, h_fwd - 0.02 * s, 1.47 * s),
-                0.20 * slim * s,
-                0.125 * s,
-                0.095 * s,
-                14,
+            bm_v.add_loft(
+                &[
+                    (0.0, h_fwd + 0.01 * s, 1.36 * s, 0.275 * slim * s, 0.215 * s),
+                    (0.0, h_fwd, 1.46 * s, 0.235 * slim * s, 0.185 * s),
+                    (0.0, h_fwd - 0.01 * s, 1.53 * s, 0.135 * s, 0.120 * s),
+                ],
+                16,
+                true,
+                true,
+                6,
+                0.055,
+                0.0,
+            );
+            for sx in [-1.0f32, 1.0] {
+                bm_v.add_ellipsoid(
+                    v3(sx * 0.22 * slim * s, h_fwd, 1.44 * s),
+                    v3(0.105 * s, 0.125 * s, 0.072 * s),
+                    12,
+                    8,
+                    (0.0, sx * 0.30, 0.0),
+                );
+            }
+            mb.add_part(bm_v, mats.primary, spine_bi, true);
+
+            // Antique-gold mantle trim & arcane brooch clasp
+            let mut bm_mt = RawMesh::new();
+            bm_mt.add_loft(
+                &[
+                    (0.0, h_fwd + 0.01 * s, 1.35 * s, 0.284 * slim * s, 0.224 * s),
+                    (0.0, h_fwd + 0.005 * s, 1.38 * s, 0.270 * slim * s, 0.212 * s),
+                ],
+                16,
+                true,
+                true,
+                6,
+                0.055,
+                0.0,
+            );
+            bm_mt.add_ellipsoid(
+                v3(0.0, h_fwd - 0.156 * s, 1.42 * s),
+                v3(0.036 * s, 0.020 * s, 0.036 * s),
+                10,
+                7,
                 (0.0, 0.0, 0.0),
             );
-            mb.add_part(bm_v, mats.primary, spine_bi, true);
+            mb.add_part(bm_mt, mats.accent, spine_bi, true);
         }
         "open_elder_robe" => {
             bm_tor.add_cone(
@@ -1685,6 +1815,25 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
                         10,
                         7,
                         (0.0, 0.0, 0.0),
+                    );
+                }
+            }
+            if outfit == "plate" {
+                let sh_x = 0.235 * slim * s;
+                for sx in [-1.0f32, 1.0] {
+                    bm_tor.add_ellipsoid(
+                        v3(sx * sh_x, h_fwd, 1.46 * s),
+                        v3(0.125 * s, 0.138 * s, 0.092 * s),
+                        12,
+                        8,
+                        (0.0, sx * 0.28, 0.0),
+                    );
+                    bm_tor.add_ellipsoid(
+                        v3(sx * (sh_x + 0.028 * s), h_fwd, 1.38 * s),
+                        v3(0.102 * s, 0.114 * s, 0.056 * s),
+                        10,
+                        6,
+                        (0.0, sx * 0.42, 0.0),
                     );
                 }
             }
@@ -2186,12 +2335,24 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
         mb.add_part(bm_ua, ua_mat, rig.bone_idx(&format!("upper_arm.{tag}")), true);
 
         let mut bm_fa = RawMesh::new();
-        let r_wr = (if matches!(outfit, "mage_robe" | "open_elder_robe") { 0.060 } else { 0.038 })
+        let r_wr = (if matches!(outfit, "mage_robe" | "open_elder_robe") { 0.068 } else { 0.038 })
             * slim.min(1.12)
             * s;
         bm_fa.add_limb(p1, p2, r_elb * 0.92, r_wr, 10);
         let fa_bi = rig.bone_idx(&format!("forearm.{tag}"));
         mb.add_part(bm_fa, fa_mat, fa_bi, true);
+
+        // Embroidered gold arcane bell-cuffs for mage robes / elbow couters for armored knights
+        if outfit == "mage_robe" {
+            let mut bm_cuff = RawMesh::new();
+            let cuff_a = p1.lerp(p2, 0.78);
+            bm_cuff.add_limb(cuff_a, p2, r_wr * 0.98, r_wr * 1.12, 10);
+            mb.add_part(bm_cuff, mats.accent, fa_bi, true);
+        } else if is_armored_hand {
+            let mut bm_couter = RawMesh::new();
+            bm_couter.add_ellipsoid(p1, v3(0.062 * s, 0.062 * s, 0.052 * s), 8, 6, (0.0, 0.0, 0.0));
+            mb.add_part(bm_couter, mats.accent, fa_bi, true);
+        }
 
         let mut bm_h = RawMesh::new();
         bm_h.add_sculpted_hand(p2, sx, s, is_armored_hand);
@@ -2228,7 +2389,20 @@ pub fn build_humanoid(spec: &HumanoidSpec) -> BuiltCharacter {
 
         let mut bm_sh = RawMesh::new();
         bm_sh.add_limb(knee, ankle, 0.058 * slim.min(1.12) * s, 0.046 * s, 10);
-        mb.add_part(bm_sh, sh_mat, rig.bone_idx(&format!("shin.{tag}")), true);
+        let sh_bi = rig.bone_idx(&format!("shin.{tag}"));
+        mb.add_part(bm_sh, sh_mat, sh_bi, true);
+
+        if matches!(outfit, "plate" | "warrior_armor") {
+            let mut bm_kn = RawMesh::new();
+            bm_kn.add_ellipsoid(
+                knee + v3(0.0, -0.045 * s, 0.01 * s),
+                v3(0.062 * s, 0.048 * s, 0.064 * s),
+                8,
+                6,
+                (0.0, 0.0, 0.0),
+            );
+            mb.add_part(bm_kn, mats.metal, sh_bi, true);
+        }
 
         let mut bm_ft = RawMesh::new();
         bm_ft.add_sculpted_boot(ankle, toe, s, matches!(outfit, "plate" | "warrior_armor"));
