@@ -354,9 +354,9 @@ fn orbs_metals_alchemy_and_shrines_work() {
         drdata: vec![2, 100, 0, 0, 0],
         ..ItemInstance::default()
     };
-    assert!(World::enhance_item_with_metal_prof(&mut sword, &gold_bar, 0)
-        .unwrap()
-        .contains("Gilded"));
+    assert!(
+        World::enhance_item_with_metal_prof(&mut sword, &gold_bar, 0).unwrap().contains("Gilded")
+    );
     assert_eq!(sword.mods[0].1, 18); // 10 + 8
 
     // Alchemy brewing with Alchemist tier scaling
@@ -1293,33 +1293,25 @@ fn seyan_promotion_unlocks_hybrid_skills_gear_and_raise_cost() {
         needs_class: 2,
         ..ItemInstance::default()
     };
-    assert!(can_equip(
-        &warrior_helm,
-        astonia_proto::WN_HEAD,
-        &ch.inventory,
-        &ch.base_values,
-        ch.level,
-        3
-    )
-    .is_ok());
-    assert!(can_equip(
-        &mage_hat,
-        astonia_proto::WN_HEAD,
-        &ch.inventory,
-        &ch.base_values,
-        ch.level,
-        3
-    )
-    .is_ok());
-    assert!(can_equip(
-        &mage_hat,
-        astonia_proto::WN_HEAD,
-        &ch.inventory,
-        &ch.base_values,
-        ch.level,
-        1
-    )
-    .is_err());
+    assert!(
+        can_equip(
+            &warrior_helm,
+            astonia_proto::WN_HEAD,
+            &ch.inventory,
+            &ch.base_values,
+            ch.level,
+            3
+        )
+        .is_ok()
+    );
+    assert!(
+        can_equip(&mage_hat, astonia_proto::WN_HEAD, &ch.inventory, &ch.base_values, ch.level, 3)
+            .is_ok()
+    );
+    assert!(
+        can_equip(&mage_hat, astonia_proto::WN_HEAD, &ch.inventory, &ch.base_values, ch.level, 1)
+            .is_err()
+    );
 
     // Seyan'Du can cast both Fireball and Warcry
     let mut bless = None;

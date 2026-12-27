@@ -2,11 +2,11 @@
 //! Direct ABI-compatible port of the corresponding sections in `Astonia_3_Client/moac/gui.c`.
 
 use crate::display::window::view;
-use crate::gui::state::{gui_panel, input, with_gui_panel, with_input, GUI_BUFS};
+use crate::gui::state::{GUI_BUFS, gui_panel, input, with_gui_panel, with_input};
 
-use crate::net::{vitals, CON, WORLD};
+use crate::net::{CON, WORLD, vitals};
 use crate::skill::{skill, skilldesc};
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 
 use crate::gui::math::{mtos, stom};
 use crate::skill::raise_cost;

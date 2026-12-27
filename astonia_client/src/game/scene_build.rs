@@ -3,9 +3,9 @@
 //! and `display_game_map` from `Astonia_3_Client/moac/game.c`.
 
 use crate::display::window::{dd_cfg, view};
-use crate::gui::math::{mtos, stom, MAP_SCROLL};
-use crate::gui::state::{gui_cfg, sel, GUI_RT};
-use crate::net::{player_state, SYNC, WORLD};
+use crate::gui::math::{MAP_SCROLL, mtos, stom};
+use crate::gui::state::{GUI_RT, gui_cfg, sel};
+use crate::net::{SYNC, WORLD, player_state};
 use crate::{
     hd_add_distortion, hd_add_light, hd_draw_magic_ring, hd_draw_world_label, hd_set_target_frame,
     hd_spawn_particles, hd_trigger_shake,
@@ -14,11 +14,12 @@ use std::f64::consts::PI;
 use std::ffi::c_char;
 
 use crate::game::display_list::{
-    dl_autogrid, dl_call_bless, dl_call_potion, dl_call_pulse, dl_call_pulseback, dl_call_rain2,
-    dl_call_shadow, dl_call_strike, dl_next_set, dl_play, quick_grid_raw, DL_STATS, TARGET_LOCK,
+    DL_STATS, TARGET_LOCK, dl_autogrid, dl_call_bless, dl_call_potion, dl_call_pulse,
+    dl_call_pulseback, dl_call_rain2, dl_call_shadow, dl_call_strike, dl_next_set, dl_play,
+    quick_grid_raw,
 };
 use crate::game::map::{get_sink, hd_is_friendly_char};
-use crate::game::overlays::{add_bubble, display_game_act, show_bubbles, trans_x, trans_y, CDdfx};
+use crate::game::overlays::{CDdfx, add_bubble, display_game_act, show_bubbles, trans_x, trans_y};
 use crate::net::protocol::is_char_ceffect;
 use crate::net::server_map::{CComplexSprite, CMap};
 use crate::sprite::{get_lay_sprite, get_offset_sprite};

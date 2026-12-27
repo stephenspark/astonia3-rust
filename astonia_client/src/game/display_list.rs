@@ -9,18 +9,18 @@ use crate::display::text::{
     dd_draw_rain, dd_drawtext, dd_pixel,
 };
 use crate::display::window::{dd_cfg, view};
-use crate::gui::math::{mtos, set_mapadd, set_mapoff, MAP_SCROLL};
+use crate::gui::math::{MAP_SCROLL, mtos, set_mapadd, set_mapoff};
 use crate::{
     hd_add_distortion, hd_add_light, hd_draw_shadow, hd_minimap_clear, hd_minimap_dot,
     hd_set_sprite_highlight, hd_update_rt_grid,
 };
 
-use crate::net::{player_state, WORLD};
+use crate::net::{WORLD, player_state};
 use std::ffi::{c_char, c_void};
 use std::io::Write;
 use std::ptr;
 
-use crate::game::map::{quick_qcmp, CQuick};
+use crate::game::map::{CQuick, quick_qcmp};
 use crate::game::overlays::CDl;
 
 const DIST: i32 = crate::net::server_map::DIST as i32;

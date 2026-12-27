@@ -1,10 +1,10 @@
 //! Master 77-archetype 3D character roster (`export_all_chars.py` port).
 
 use super::creatures::{
-    build_arachnid, build_dragon, build_floating_orb, build_monster_biped, build_quadruped,
-    ArachnidSpec, MonsterBipedSpec, OrbSpec, QuadrupedSpec,
+    ArachnidSpec, MonsterBipedSpec, OrbSpec, QuadrupedSpec, build_arachnid, build_dragon,
+    build_floating_orb, build_monster_biped, build_quadruped,
 };
-use super::humanoid::{build_humanoid, Beard, Build, BuiltCharacter, HumanoidSpec, Style};
+use super::humanoid::{Beard, Build, BuiltCharacter, HumanoidSpec, Style, build_humanoid};
 use super::skeleton::build_skeleton;
 
 pub enum CharJobKind {

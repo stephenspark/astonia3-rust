@@ -193,11 +193,7 @@ pub fn raise_cost(v: i32, n: i32) -> i32 {
     let nr = n - skill[idx].start + 1 + 5;
     let base = nr.wrapping_mul(nr).wrapping_mul(nr).wrapping_mul(skill[idx].cost);
 
-    if seyan {
-        (base.wrapping_mul(4) / 30).max(1)
-    } else {
-        (base / 10).max(1)
-    }
+    if seyan { (base.wrapping_mul(4) / 30).max(1) } else { (base / 10).max(1) }
 }
 
 #[cfg(test)]

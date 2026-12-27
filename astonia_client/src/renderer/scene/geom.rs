@@ -136,13 +136,13 @@ impl WgpuRenderer {
 
         if let Some(last) = self.batches.last_mut()
             && last.tex_key == tex_key
-                && last.blend == blend
-                && last.scissor == scissor
-                && last.start_vert + last.vert_count == start
-            {
-                last.vert_count += 6;
-                return;
-            }
+            && last.blend == blend
+            && last.scissor == scissor
+            && last.start_vert + last.vert_count == start
+        {
+            last.vert_count += 6;
+            return;
+        }
         self.batches.push(DrawBatch { tex_key, blend, scissor, start_vert: start, vert_count: 6 });
     }
 
@@ -999,13 +999,13 @@ impl WgpuRenderer {
 
         if let Some(last) = self.batches.last_mut()
             && last.tex_key == TexKey::White
-                && last.blend == BlendKind::Alpha
-                && last.scissor == sc
-                && last.start_vert + last.vert_count == start
-            {
-                last.vert_count += 6;
-                return;
-            }
+            && last.blend == BlendKind::Alpha
+            && last.scissor == sc
+            && last.start_vert + last.vert_count == start
+        {
+            last.vert_count += 6;
+            return;
+        }
         self.batches.push(DrawBatch {
             tex_key: TexKey::White,
             blend: BlendKind::Alpha,

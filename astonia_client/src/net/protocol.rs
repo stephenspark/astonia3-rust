@@ -2,7 +2,7 @@
 //! Direct ABI-compatible port of the command builders in `Astonia_3_Client/moac/client.c`.
 
 use crate::net::{NET, SYNC};
-use std::ffi::{c_char, c_void, CString};
+use std::ffi::{CString, c_char, c_void};
 
 // Client -> Server opcodes (must match `Astonia_3_Client/moac/client.h`)
 pub const CL_MOVE: u8 = 2;

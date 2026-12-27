@@ -7,7 +7,7 @@
 use std::f32::consts::{PI, TAU};
 
 use super::glb::{ExportAnimClip, ExportBone, ExportPrimitive, MaterialSpec};
-use super::math::{deg, v3, Mat4, Vec3};
+use super::math::{Mat4, Vec3, deg, v3};
 use super::mesh::{ModelBuilder, RawMesh};
 use super::rig::{PoseState, RigBuilder};
 

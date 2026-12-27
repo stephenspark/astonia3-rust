@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
-use super::glb::{write_glb, MaterialSpec};
-use super::math::{deg, v3, Mat4};
+use super::glb::{MaterialSpec, write_glb};
+use super::math::{Mat4, deg, v3};
 use super::mesh::{ModelBuilder, RawMesh};
 
 struct ItemMats {

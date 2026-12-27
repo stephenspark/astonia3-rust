@@ -11,14 +11,14 @@ pub(super) use std::collections::{HashMap, HashSet, VecDeque};
 pub(super) use std::path::PathBuf;
 
 pub(super) use astonia_proto::{
-    WorldRates, IF_DOOR, IF_MONEY, IF_MOVEBLOCK, IF_TAKE, V_ATTACK, V_BLESS, V_FIREBALL, V_FLASH,
-    V_HEAL, V_HP, V_MAGICSHIELD, V_MANA, V_PARRY, V_SWORD, V_TACTICS,
+    IF_DOOR, IF_MONEY, IF_MOVEBLOCK, IF_TAKE, V_ATTACK, V_BLESS, V_FIREBALL, V_FLASH, V_HEAL, V_HP,
+    V_MAGICSHIELD, V_MANA, V_PARRY, V_SWORD, V_TACTICS, WorldRates,
 };
 
 pub(super) use crate::db::{CharacterRecord, QuestState, SqliteStore, Store};
-pub(super) use crate::items::{default_class_skills, starter_inventory, ItemInstance};
+pub(super) use crate::items::{ItemInstance, default_class_skills, starter_inventory};
 pub(super) use crate::quests::{QuestCatalog, QuestOutcome};
-pub(super) use crate::world::{SpellCast, World, WorldUseOutcome, SPAWN_X, SPAWN_Y};
+pub(super) use crate::world::{SPAWN_X, SPAWN_Y, SpellCast, World, WorldUseOutcome};
 pub(super) use crate::zones::ZoneManager;
 
 pub(super) fn repo_root() -> PathBuf {
@@ -126,9 +126,10 @@ pub(super) fn take_item_for_give(ch: &mut CharacterRecord, want_key: &str, want_
         if ch.inventory[slot].as_ref().map(matches).unwrap_or(false) {
             let item = ch.inventory[slot].take().unwrap();
             if let Some(prev) = ch.citem.replace(item)
-                && let Some(free) = World::find_free_bag_slot(ch) {
-                    ch.inventory[free] = Some(prev);
-                }
+                && let Some(free) = World::find_free_bag_slot(ch)
+            {
+                ch.inventory[free] = Some(prev);
+            }
             return true;
         }
     }
@@ -322,9 +323,10 @@ pub(super) fn say_quest(
             for k in start_items {
                 if !player_has_item(&agent.ch, k, 0)
                     && let Some(tpl) = world.templates.items.get(k)
-                        && let Some(slot) = World::find_free_bag_slot(&agent.ch) {
-                            agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
-                        }
+                    && let Some(slot) = World::find_free_bag_slot(&agent.ch)
+                {
+                    agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+                }
             }
         }
         QuestOutcome::Completed {
@@ -343,9 +345,10 @@ pub(super) fn say_quest(
             agent.ch.gold = agent.ch.gold.saturating_add(*gold_awarded);
             for k in reward_items {
                 if let Some(tpl) = world.templates.items.get(k)
-                    && let Some(slot) = World::find_free_bag_slot(&agent.ch) {
-                        agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
-                    }
+                    && let Some(slot) = World::find_free_bag_slot(&agent.ch)
+                {
+                    agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+                }
             }
             World::recalc_char_stats(&mut agent.ch, rates, 0);
             raise_affordable_skills(&mut agent.ch, rates);
@@ -392,9 +395,10 @@ pub(super) fn give_quest_item(
     agent.ch.gold = agent.ch.gold.saturating_add(gold_awarded);
     for k in reward_items {
         if let Some(tpl) = world.templates.items.get(&k)
-            && let Some(slot) = World::find_free_bag_slot(&agent.ch) {
-                agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
-            }
+            && let Some(slot) = World::find_free_bag_slot(&agent.ch)
+        {
+            agent.ch.inventory[slot] = Some(ItemInstance::from_template(tpl));
+        }
     }
     World::recalc_char_stats(&mut agent.ch, rates, 0);
     raise_affordable_skills(&mut agent.ch, rates);
@@ -422,9 +426,10 @@ pub(super) fn hunt_item_from_npc(
     for (cn, nx, ny) in candidates {
         // Respawn NPC if it was killed in an earlier step and hasn't come back yet.
         if let Some(idx) = world.npc_idx_by_cn(cn)
-            && !world.npcs[idx].is_alive() {
-                continue;
-            }
+            && !world.npcs[idx].is_alive()
+        {
+            continue;
+        }
         if walk_with_portals(agent, world, (nx, ny), 1, quests, rates) {
             for _ in 0..3 {
                 if !world.npc_by_cn(cn).map(|n| n.is_alive()).unwrap_or(false) {

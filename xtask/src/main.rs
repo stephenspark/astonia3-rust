@@ -93,7 +93,9 @@ fn cmd_fmt(root: &Path, extra: &[String]) -> bool {
             return false;
         }
     } else {
-        println!("note: `taplo` not found on PATH — skipping TOML formatting (install via `cargo install taplo-cli --locked`)");
+        println!(
+            "note: `taplo` not found on PATH — skipping TOML formatting (install via `cargo install taplo-cli --locked`)"
+        );
     }
     true
 }
@@ -122,7 +124,9 @@ fn cmd_lint(root: &Path) -> bool {
             return false;
         }
     } else {
-        println!("note: `taplo` not found on PATH — skipping TOML validation (install via `cargo install taplo-cli --locked`)");
+        println!(
+            "note: `taplo` not found on PATH — skipping TOML validation (install via `cargo install taplo-cli --locked`)"
+        );
     }
     true
 }
@@ -298,7 +302,9 @@ fn print_help() {
     println!("  test-server                Run astonia_proto and astonia_server unit tests");
     println!("  verify [--release]         Run fmt --check, lint, server tests, and client tests");
     println!("  play [args...]             Launch Astonia3");
-    println!("  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)");
+    println!(
+        "  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)"
+    );
     println!("  export-chars [--only ids]  Export all 77 real-time 3D character GLBs (pure Rust)");
     println!("  export-items               Export all 11 rigid 3D equipment prop GLBs (pure Rust)");
     println!(
@@ -342,9 +348,5 @@ fn main() -> ExitCode {
             false
         }
     };
-    if ok {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

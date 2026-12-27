@@ -266,9 +266,10 @@ impl WgpuRenderer {
             return true;
         }
         if let Some(pop) = r.popover
-            && Self::point_in_rect(lx, ly, pop) {
-                return true;
-            }
+            && Self::point_in_rect(lx, ly, pop)
+        {
+            return true;
+        }
         false
     }
 

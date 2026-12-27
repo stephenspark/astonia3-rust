@@ -113,11 +113,7 @@ pub fn dd_clear_text() {
 #[inline]
 unsafe fn active_textfont() -> *mut DdFont {
     let tf = TEXT_STATE.with_borrow(|ts| ts.textfont);
-    if tf.is_null() {
-        fonta.as_ptr() as *mut DdFont
-    } else {
-        tf
-    }
+    if tf.is_null() { fonta.as_ptr() as *mut DdFont } else { tf }
 }
 
 #[inline]

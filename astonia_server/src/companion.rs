@@ -4,11 +4,11 @@
 use std::collections::VecDeque;
 
 use astonia_proto::{
-    dir_from_delta, ticks_from_legacy, WorldRates, AC_ATTACK1, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
-    AC_WALK, AC_WARCRY, CEF_EXPLODE, CEF_FREEZE, CEF_HEAL, CEF_WARCRY, COMPANION_PKT_LEN,
-    COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE, COMP_STATE_ALIVE,
-    COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN, COMP_TYPE_WARRIOR,
-    SV_COMPANION, TICKS,
+    AC_ATTACK1, AC_FREEZE, AC_HEAL_SELF, AC_IDLE, AC_WALK, AC_WARCRY, CEF_EXPLODE, CEF_FREEZE,
+    CEF_HEAL, CEF_WARCRY, COMP_STANCE_AGGRESSIVE, COMP_STANCE_DEFENSIVE, COMP_STANCE_PASSIVE,
+    COMP_STATE_ALIVE, COMP_STATE_DISMISSED, COMP_STATE_RALLYING, COMP_TYPE_MAGE, COMP_TYPE_SEYAN,
+    COMP_TYPE_WARRIOR, COMPANION_PKT_LEN, SV_COMPANION, TICKS, WorldRates, dir_from_delta,
+    ticks_from_legacy,
 };
 
 use crate::db::CharacterRecord;
@@ -127,12 +127,12 @@ impl CompanionState {
         };
         if self.cached_goal == Some(goal)
             && let Some(&(nx, ny)) = self.cached_path.front()
-                && (nx - self.x).abs().max((ny - self.y).abs()) <= 1
-                    && !world.map.is_blocked(nx, ny)
-                    && !blocked(nx, ny)
-                {
-                    return self.cached_path.pop_front();
-                }
+            && (nx - self.x).abs().max((ny - self.y).abs()) <= 1
+            && !world.map.is_blocked(nx, ny)
+            && !blocked(nx, ny)
+        {
+            return self.cached_path.pop_front();
+        }
         self.cached_path.clear();
         self.cached_goal = Some(goal);
         if let Some(mut path) = world.map.find_path((self.x, self.y), goal, 1, 120, blocked) {
@@ -688,19 +688,20 @@ impl CompanionState {
 
         // Follow owner if further than 2 tiles
         if dist_owner > 2
-            && let Some((nx, ny)) = self.next_step_cached(world, owner, (owner.x, owner.y)) {
-                if world.can_auto_open_door(owner, nx, ny) {
-                    world.open_door_at(nx, ny, tick);
-                }
-                self.dir = dir_from_delta(nx - self.x, ny - self.y);
-                self.walk_dest = Some((nx, ny));
-                let d = ticks_from_legacy(6);
-                self.action = AC_WALK;
-                self.duration = d as u8;
-                self.step = 0;
-                self.action_end_tick = tick + d;
-                self.cooldown_until_tick = tick + ticks_from_legacy(7);
+            && let Some((nx, ny)) = self.next_step_cached(world, owner, (owner.x, owner.y))
+        {
+            if world.can_auto_open_door(owner, nx, ny) {
+                world.open_door_at(nx, ny, tick);
             }
+            self.dir = dir_from_delta(nx - self.x, ny - self.y);
+            self.walk_dest = Some((nx, ny));
+            let d = ticks_from_legacy(6);
+            self.action = AC_WALK;
+            self.duration = d as u8;
+            self.step = 0;
+            self.action_end_tick = tick + d;
+            self.cooldown_until_tick = tick + ticks_from_legacy(7);
+        }
 
         // Ambient exploration / idle dialogue when walking or resting beside owner
         if self.last_ambient_tick == 0 {

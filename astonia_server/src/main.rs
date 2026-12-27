@@ -27,25 +27,25 @@ use std::sync::mpsc::{self, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use astonia_proto::crypto::{HandshakeState, HANDSHAKE_LEN};
+use astonia_proto::crypto::{HANDSHAKE_LEN, HandshakeState};
 use astonia_proto::{
-    read_cstr, ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_FLAG_FEMALE,
-    CREATE_FLAG_MAGE, CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_NODROP, IF_QUEST,
-    MAX_PASSWORD, MAX_USERNAME, PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE, PAC_USE, TICKS,
+    ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_FLAG_FEMALE, CREATE_FLAG_MAGE,
+    CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_NODROP, IF_QUEST, MAX_PASSWORD, MAX_USERNAME,
+    PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE, PAC_USE, TICKS, read_cstr,
 };
 use db::{SqliteStore, Store};
 use quests::QuestCatalog;
 use security::{
-    allocate_free_cn, IpRateLimiter, ACCT_WRITE_LIMIT, ACCT_WRITE_WINDOW, AUTH_FAIL_LIMIT,
-    AUTH_FAIL_WINDOW, MAX_CLIENT_INBUF, MAX_CONNS_PER_IP, MAX_PREAUTH_CONNECTIONS,
-    MAX_TOTAL_CONNECTIONS, PREAUTH_TIMEOUT,
+    ACCT_WRITE_LIMIT, ACCT_WRITE_WINDOW, AUTH_FAIL_LIMIT, AUTH_FAIL_WINDOW, IpRateLimiter,
+    MAX_CLIENT_INBUF, MAX_CONNS_PER_IP, MAX_PREAUTH_CONNECTIONS, MAX_TOTAL_CONNECTIONS,
+    PREAUTH_TIMEOUT, allocate_free_cn,
 };
 use wire::{
-    sound_vol_pan, ClientViewport, ViewportParams, VisibleChar, SFX_AGGRO, SFX_CHIME,
-    SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE, SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE,
-    SFX_WARCRY,
+    ClientViewport, SFX_AGGRO, SFX_CHIME, SFX_DEATH_FEMALE, SFX_DEATH_MALE, SFX_EXPLODE,
+    SFX_FREEZE, SFX_HURT_FEMALE, SFX_HURT_MALE, SFX_WARCRY, ViewportParams, VisibleChar,
+    sound_vol_pan,
 };
-use world::{PlayerIntent, World, SPAWN_X, SPAWN_Y};
+use world::{PlayerIntent, SPAWN_X, SPAWN_Y, World};
 use zones::ZoneManager;
 
 use packets::{consume_client_commands, step_player_intent};
@@ -610,11 +610,12 @@ fn main() {
                         // Avoid spawning directly on top of another online player in the same zone.
                         let occ = active_positions.entry(ch.area_id).or_default();
                         if occ.contains(&(ch.x, ch.y))
-                            && let Some(world) = zones.zone(ch.area_id) {
-                                let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
-                                ch.x = fx;
-                                ch.y = fy;
-                            }
+                            && let Some(world) = zones.zone(ch.area_id)
+                        {
+                            let (fx, fy) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
+                            ch.x = fx;
+                            ch.y = fy;
+                        }
                         occ.push((ch.x, ch.y));
                         sess.auto_loot = ch.auto_loot;
                         if ch.companion_kind > 0 {
@@ -703,11 +704,11 @@ fn main() {
                     if sess.auto_loot
                         && let (Some(ch), Some(world)) =
                             (sess.char_rec.as_mut(), zones.zone_mut(area_id))
-                        {
-                            for m in world.auto_loot_nearby(ch, 8) {
-                                sess.enc.push_text(&m);
-                            }
+                    {
+                        for m in world.auto_loot_nearby(ch, 8) {
+                            sess.enc.push_text(&m);
                         }
+                    }
                 }
             }
 
@@ -730,11 +731,12 @@ fn main() {
                 if let Some(ch) = sess.char_rec.as_mut() {
                     let occ = seen_by_zone.entry(ch.area_id).or_default();
                     if occ.contains(&(ch.x, ch.y))
-                        && let Some(world) = zones.zone(ch.area_id) {
-                            let (nx, ny) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
-                            ch.x = nx;
-                            ch.y = ny;
-                        }
+                        && let Some(world) = zones.zone(ch.area_id)
+                    {
+                        let (nx, ny) = world.find_open_tile_avoiding(ch.x, ch.y, occ);
+                        ch.x = nx;
+                        ch.y = ny;
+                    }
                     occ.push((ch.x, ch.y));
                 }
             }
@@ -815,75 +817,76 @@ fn main() {
                     let from_idx = sessions.iter().position(|s| s.cn == from_cn);
                     let to_idx = sessions.iter().position(|s| s.cn == target_cn);
                     if let (Some(fi), Some(ti)) = (from_idx, to_idx)
-                        && fi != ti {
-                            let in_range = match (
-                                sessions[fi].char_rec.as_ref(),
-                                sessions[ti].char_rec.as_ref(),
-                            ) {
-                                (Some(fc), Some(tc)) => {
-                                    fc.area_id == tc.area_id
-                                        && (fc.x - tc.x).abs().max((fc.y - tc.y).abs()) <= 3
-                                }
-                                _ => false,
-                            };
-                            if !in_range {
-                                sessions[fi]
-                                    .enc
-                                    .push_text("\u{00B0}c3Move closer to hand over an item.");
-                                continue;
+                        && fi != ti
+                    {
+                        let in_range = match (
+                            sessions[fi].char_rec.as_ref(),
+                            sessions[ti].char_rec.as_ref(),
+                        ) {
+                            (Some(fc), Some(tc)) => {
+                                fc.area_id == tc.area_id
+                                    && (fc.x - tc.x).abs().max((fc.y - tc.y).abs()) <= 3
                             }
-                            let item_opt = sessions[fi].char_rec.as_mut().and_then(|c| {
-                                if c.citem
-                                    .as_ref()
-                                    .map(|i| (i.flags & (IF_QUEST | IF_NODROP)) != 0)
-                                    .unwrap_or(false)
-                                {
-                                    None
-                                } else {
-                                    c.citem.take()
-                                }
-                            });
-                            if let Some(item) = item_opt {
-                                let nm = item.name.clone();
-                                let gave = if let Some(tc) = sessions[ti].char_rec.as_mut() {
-                                    if let Some(slot) = World::find_free_bag_slot(tc) {
-                                        tc.inventory[slot] = Some(item.clone());
-                                        true
-                                    } else {
-                                        false
-                                    }
+                            _ => false,
+                        };
+                        if !in_range {
+                            sessions[fi]
+                                .enc
+                                .push_text("\u{00B0}c3Move closer to hand over an item.");
+                            continue;
+                        }
+                        let item_opt = sessions[fi].char_rec.as_mut().and_then(|c| {
+                            if c.citem
+                                .as_ref()
+                                .map(|i| (i.flags & (IF_QUEST | IF_NODROP)) != 0)
+                                .unwrap_or(false)
+                            {
+                                None
+                            } else {
+                                c.citem.take()
+                            }
+                        });
+                        if let Some(item) = item_opt {
+                            let nm = item.name.clone();
+                            let gave = if let Some(tc) = sessions[ti].char_rec.as_mut() {
+                                if let Some(slot) = World::find_free_bag_slot(tc) {
+                                    tc.inventory[slot] = Some(item.clone());
+                                    true
                                 } else {
                                     false
-                                };
-                                if gave {
-                                    if let Some(fc) = sessions[fi].char_rec.as_ref() {
-                                        let _ = store.save_character(fc);
-                                    }
-                                    if let Some(tc) = sessions[ti].char_rec.as_ref() {
-                                        let _ = store.save_character(tc);
-                                    }
-                                    let fname = sessions[fi]
-                                        .char_rec
-                                        .as_ref()
-                                        .map(|c| c.name.clone())
-                                        .unwrap_or_default();
-                                    let tname = sessions[ti]
-                                        .char_rec
-                                        .as_ref()
-                                        .map(|c| c.name.clone())
-                                        .unwrap_or_default();
-                                    sessions[fi].enc.push_text(&format!("Gave {nm} to {tname}."));
-                                    sessions[ti].enc.push_text(&format!(
-                                        "\u{00B0}c2Received {nm} from {fname}."
-                                    ));
-                                } else if let Some(fc) = sessions[fi].char_rec.as_mut() {
-                                    fc.citem = Some(item);
-                                    sessions[fi]
-                                        .enc
-                                        .push_text("\u{00B0}c3That player's backpack is full.");
                                 }
+                            } else {
+                                false
+                            };
+                            if gave {
+                                if let Some(fc) = sessions[fi].char_rec.as_ref() {
+                                    let _ = store.save_character(fc);
+                                }
+                                if let Some(tc) = sessions[ti].char_rec.as_ref() {
+                                    let _ = store.save_character(tc);
+                                }
+                                let fname = sessions[fi]
+                                    .char_rec
+                                    .as_ref()
+                                    .map(|c| c.name.clone())
+                                    .unwrap_or_default();
+                                let tname = sessions[ti]
+                                    .char_rec
+                                    .as_ref()
+                                    .map(|c| c.name.clone())
+                                    .unwrap_or_default();
+                                sessions[fi].enc.push_text(&format!("Gave {nm} to {tname}."));
+                                sessions[ti]
+                                    .enc
+                                    .push_text(&format!("\u{00B0}c2Received {nm} from {fname}."));
+                            } else if let Some(fc) = sessions[fi].char_rec.as_mut() {
+                                fc.citem = Some(item);
+                                sessions[fi]
+                                    .enc
+                                    .push_text("\u{00B0}c3That player's backpack is full.");
                             }
                         }
+                    }
                 }
                 SocialEvent::HealPlayer { caster_cn, target_cn, heal_power } => {
                     let ci = sessions.iter().position(|s| s.cn == caster_cn);
@@ -1361,79 +1364,78 @@ fn main() {
                     let ti = sessions.iter().position(|s| s.cn == target_cn);
                     if let (Some(ai), Some(ti)) = (ai, ti)
                         && sessions[ai].duel_opponent == Some(target_cn)
-                            && sessions[ti].duel_opponent == Some(attacker_cn)
-                        {
-                            let in_melee_range = match (
-                                sessions[ai].char_rec.as_ref(),
-                                sessions[ti].char_rec.as_ref(),
-                            ) {
-                                (Some(ac), Some(tc)) => {
-                                    ac.area_id == tc.area_id
-                                        && (ac.x - tc.x).abs().max((ac.y - tc.y).abs()) <= 2
-                                }
-                                _ => false,
-                            };
-                            if !in_melee_range {
-                                sessions[ai].enc.push_text(
-                                    "\u{00B0}c3Move closer to strike your duel opponent.",
-                                );
-                                continue;
+                        && sessions[ti].duel_opponent == Some(attacker_cn)
+                    {
+                        let in_melee_range = match (
+                            sessions[ai].char_rec.as_ref(),
+                            sessions[ti].char_rec.as_ref(),
+                        ) {
+                            (Some(ac), Some(tc)) => {
+                                ac.area_id == tc.area_id
+                                    && (ac.x - tc.x).abs().max((ac.y - tc.y).abs()) <= 2
                             }
-                            sessions[ai].combat_cooldown = astonia_proto::ticks_from_legacy(18);
-                            sessions[ai].action = astonia_proto::AC_ATTACK1;
-                            sessions[ai].duration = astonia_proto::ticks_from_legacy(10) as u8;
-                            sessions[ai].step = 0;
-                            sessions[ai].enc.push_sound(crate::wire::SFX_HIT, -200, 0);
-                            let aname = sessions[ai]
-                                .char_rec
-                                .as_ref()
-                                .map(|c| c.name.clone())
-                                .unwrap_or_default();
-                            let tname = sessions[ti]
-                                .char_rec
-                                .as_ref()
-                                .map(|c| c.name.clone())
-                                .unwrap_or_default();
-                            let (dealt, finished) = if let Some(tc) = sessions[ti].char_rec.as_mut()
-                            {
-                                let d = World::apply_npc_attack(tc, raw_dmg);
-                                if tc.hp <= 1 {
-                                    tc.hp = tc.max_hp;
-                                    tc.mana = tc.max_mana;
-                                    tc.endurance = tc.max_endurance;
-                                    (d, true)
-                                } else {
-                                    (d, false)
-                                }
+                            _ => false,
+                        };
+                        if !in_melee_range {
+                            sessions[ai]
+                                .enc
+                                .push_text("\u{00B0}c3Move closer to strike your duel opponent.");
+                            continue;
+                        }
+                        sessions[ai].combat_cooldown = astonia_proto::ticks_from_legacy(18);
+                        sessions[ai].action = astonia_proto::AC_ATTACK1;
+                        sessions[ai].duration = astonia_proto::ticks_from_legacy(10) as u8;
+                        sessions[ai].step = 0;
+                        sessions[ai].enc.push_sound(crate::wire::SFX_HIT, -200, 0);
+                        let aname = sessions[ai]
+                            .char_rec
+                            .as_ref()
+                            .map(|c| c.name.clone())
+                            .unwrap_or_default();
+                        let tname = sessions[ti]
+                            .char_rec
+                            .as_ref()
+                            .map(|c| c.name.clone())
+                            .unwrap_or_default();
+                        let (dealt, finished) = if let Some(tc) = sessions[ti].char_rec.as_mut() {
+                            let d = World::apply_npc_attack(tc, raw_dmg);
+                            if tc.hp <= 1 {
+                                tc.hp = tc.max_hp;
+                                tc.mana = tc.max_mana;
+                                tc.endurance = tc.max_endurance;
+                                (d, true)
                             } else {
-                                (0, false)
-                            };
+                                (d, false)
+                            }
+                        } else {
+                            (0, false)
+                        };
+                        sessions[ai].enc.push_text(&format!(
+                            "\u{00B0}c5[Duel] You strike {tname} for {dealt} damage."
+                        ));
+                        sessions[ti].enc.push_text(&format!(
+                            "\u{00B0}c3[Duel] {aname} strikes you for {dealt} damage!"
+                        ));
+                        if finished {
+                            sessions[ai].duel_opponent = None;
+                            sessions[ti].duel_opponent = None;
+                            if let Some(ac) = sessions[ai].char_rec.as_mut() {
+                                ac.hp = ac.max_hp;
+                                ac.mana = ac.max_mana;
+                                ac.endurance = ac.max_endurance;
+                                ac.mil_exp =
+                                    ac.mil_exp.saturating_add(100 * rates.military_multiplier);
+                            }
+                            sessions[ai].enc.push_sound(SFX_CHIME, -150, 0);
                             sessions[ai].enc.push_text(&format!(
-                                "\u{00B0}c5[Duel] You strike {tname} for {dealt} damage."
-                            ));
-                            sessions[ti].enc.push_text(&format!(
-                                "\u{00B0}c3[Duel] {aname} strikes you for {dealt} damage!"
-                            ));
-                            if finished {
-                                sessions[ai].duel_opponent = None;
-                                sessions[ti].duel_opponent = None;
-                                if let Some(ac) = sessions[ai].char_rec.as_mut() {
-                                    ac.hp = ac.max_hp;
-                                    ac.mana = ac.max_mana;
-                                    ac.endurance = ac.max_endurance;
-                                    ac.mil_exp =
-                                        ac.mil_exp.saturating_add(100 * rates.military_multiplier);
-                                }
-                                sessions[ai].enc.push_sound(SFX_CHIME, -150, 0);
-                                sessions[ai].enc.push_text(&format!(
                                     "\u{00B0}c2[Duel] Victory over {tname}! (+{} Military EXP, vitals restored.)",
                                     100 * rates.military_multiplier
                                 ));
-                                sessions[ti].enc.push_text(&format!(
-                                    "\u{00B0}c5[Duel] {aname} wins the match! Vitals restored."
-                                ));
-                            }
+                            sessions[ti].enc.push_text(&format!(
+                                "\u{00B0}c5[Duel] {aname} wins the match! Vitals restored."
+                            ));
                         }
+                    }
                 }
                 SocialEvent::ClanKicked { char_id } => {
                     for sess in sessions.iter_mut() {
@@ -1517,10 +1519,11 @@ fn main() {
         for zid in &loaded_ids {
             if !occupied_zones.contains(zid) {
                 if tick.is_multiple_of(TICKS * 10)
-                    && let Some(world) = zones.zone_mut(*zid) {
-                        world.tick_effects(tick);
-                        world.tick_world_items(tick);
-                    }
+                    && let Some(world) = zones.zone_mut(*zid)
+                {
+                    world.tick_effects(tick);
+                    world.tick_world_items(tick);
+                }
                 continue;
             }
             if let Some(world) = zones.zone_mut(*zid) {
@@ -1529,9 +1532,11 @@ fn main() {
                 let mut door_occ: Vec<(u16, i32, i32)> = plist.to_vec();
                 for s in &sessions {
                     if let Some(comp) = s.companion.as_ref()
-                        && comp.is_alive() && comp.area_id == *zid {
-                            door_occ.push((comp.cn, comp.x, comp.y));
-                        }
+                        && comp.is_alive()
+                        && comp.area_id == *zid
+                    {
+                        door_occ.push((comp.cn, comp.x, comp.y));
+                    }
                 }
                 let closed_doors = world.tick_world_items_with_occupied(tick, &door_occ);
                 let plist_stealth =
@@ -1540,15 +1545,15 @@ fn main() {
                 for s in &sessions {
                     if let Some(comp) = s.companion.as_ref()
                         && comp.is_alive()
-                            && comp.area_id == *zid
-                            && comp.stance != astonia_proto::COMP_STANCE_PASSIVE
-                            && matches!(
-                                comp.kind,
-                                astonia_proto::COMP_TYPE_WARRIOR | astonia_proto::COMP_TYPE_SEYAN
-                            )
-                        {
-                            npc_targets.push((comp.cn, comp.x, comp.y, 0));
-                        }
+                        && comp.area_id == *zid
+                        && comp.stance != astonia_proto::COMP_STANCE_PASSIVE
+                        && matches!(
+                            comp.kind,
+                            astonia_proto::COMP_TYPE_WARRIOR | astonia_proto::COMP_TYPE_SEYAN
+                        )
+                    {
+                        npc_targets.push((comp.cn, comp.x, comp.y, 0));
+                    }
                 }
                 let npc_attacks = world.tick_npcs_with_stealth(tick, &npc_targets);
                 let aggro_sfx = world.take_aggro_sounds();
@@ -1557,18 +1562,20 @@ fn main() {
                     for sess in sessions.iter_mut() {
                         if let Some(ch) = sess.char_rec.as_ref()
                             && ch.area_id == *zid
-                                && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, dx, dy) {
-                                    sess.enc.push_sound(crate::wire::SFX_DOOR_CLOSE, vol, pan);
-                                }
+                            && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, dx, dy)
+                        {
+                            sess.enc.push_sound(crate::wire::SFX_DOOR_CLOSE, vol, pan);
+                        }
                     }
                 }
                 for (ax, ay) in aggro_sfx {
                     for sess in sessions.iter_mut() {
                         if let Some(ch) = sess.char_rec.as_ref()
                             && ch.area_id == *zid
-                                && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, ax, ay) {
-                                    sess.enc.push_sound(SFX_AGGRO, (vol - 180).max(-3200), pan);
-                                }
+                            && let Some((vol, pan)) = sound_vol_pan(ch.x, ch.y, ax, ay)
+                        {
+                            sess.enc.push_sound(SFX_AGGRO, (vol - 180).max(-3200), pan);
+                        }
                     }
                 }
                 for sp in npc_speech {
@@ -1576,10 +1583,10 @@ fn main() {
                     for sess in sessions.iter_mut() {
                         if let Some(ch) = sess.char_rec.as_ref()
                             && ch.area_id == *zid
-                                && (ch.x - sp.x).abs().max((ch.y - sp.y).abs()) <= 10
-                            {
-                                sess.enc.push_text(&line);
-                            }
+                            && (ch.x - sp.x).abs().max((ch.y - sp.y).abs()) <= 10
+                        {
+                            sess.enc.push_text(&line);
+                        }
                     }
                 }
                 for ev in npc_attacks {
@@ -1588,106 +1595,106 @@ fn main() {
                             s.companion
                                 .as_ref()
                                 .is_some_and(|c| c.cn == ev.player_cn && c.is_alive())
-                        })
-                            && let Some(comp) = sess.companion.as_mut() {
-                                let mut rem = (ev.dmg * 3 / 4).max(1);
-                                if comp.shield > 0 {
-                                    let absorbed = rem.min(comp.shield);
-                                    comp.shield -= absorbed;
-                                    rem -= absorbed;
-                                }
-                                comp.hp = (comp.hp - rem).max(0);
-                                if comp.hp == 0 {
-                                    comp.rally_until_tick = Some(tick + 15 * TICKS);
-                                    comp.action = astonia_proto::AC_IDLE;
-                                    comp.walk_dest = None;
-                                    sess.enc.push_text(&format!(
-                                        "\u{00B0}c3{} was overwhelmed by {} and will rally in 15s!",
-                                        comp.display_name(),
-                                        ev.npc_name
-                                    ));
-                                }
+                        }) && let Some(comp) = sess.companion.as_mut()
+                        {
+                            let mut rem = (ev.dmg * 3 / 4).max(1);
+                            if comp.shield > 0 {
+                                let absorbed = rem.min(comp.shield);
+                                comp.shield -= absorbed;
+                                rem -= absorbed;
                             }
+                            comp.hp = (comp.hp - rem).max(0);
+                            if comp.hp == 0 {
+                                comp.rally_until_tick = Some(tick + 15 * TICKS);
+                                comp.action = astonia_proto::AC_IDLE;
+                                comp.walk_dest = None;
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c3{} was overwhelmed by {} and will rally in 15s!",
+                                    comp.display_name(),
+                                    ev.npc_name
+                                ));
+                            }
+                        }
                         continue;
                     }
                     if let Some(sess) = sessions.iter_mut().find(|s| s.cn == ev.player_cn)
-                        && let Some(ch) = sess.char_rec.as_mut() {
-                            // Classic auto-retaliate in melee: when idle and attacked at melee
-                            // range (even on a parry), automatically strike back without
-                            // overriding active movement or explicit target selection.
-                            if ev.is_melee && ch.hp > 0 && sess.intent == PlayerIntent::Idle {
-                                sess.intent = PlayerIntent::AttackNpc(ev.npc_cn);
-                            }
-                            let Some(dmg_dealt) = world.resolve_npc_attack(ch, &ev) else {
-                                sess.enc.push_sound(crate::wire::SFX_PARRY, -220, 0);
-                                sess.enc.push_text(&format!(
-                                    "\u{00B0}c2You parry {}'s attack!",
-                                    ev.npc_name
-                                ));
-                                continue;
-                            };
+                        && let Some(ch) = sess.char_rec.as_mut()
+                    {
+                        // Classic auto-retaliate in melee: when idle and attacked at melee
+                        // range (even on a parry), automatically strike back without
+                        // overriding active movement or explicit target selection.
+                        if ev.is_melee && ch.hp > 0 && sess.intent == PlayerIntent::Idle {
+                            sess.intent = PlayerIntent::AttackNpc(ev.npc_cn);
+                        }
+                        let Some(dmg_dealt) = world.resolve_npc_attack(ch, &ev) else {
+                            sess.enc.push_sound(crate::wire::SFX_PARRY, -220, 0);
                             sess.enc.push_text(&format!(
-                                "\u{00B0}c3{} hits you for {} damage.",
-                                ev.npc_name, dmg_dealt
+                                "\u{00B0}c2You parry {}'s attack!",
+                                ev.npc_name
                             ));
-                            let is_female = ch.is_female;
-                            let hurt_sid = if is_female { SFX_HURT_FEMALE } else { SFX_HURT_MALE };
-                            sess.enc.push_sound(hurt_sid, -220, 0);
-                            if ch.hp > 0 {
-                                let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
-                                if ev.inflict_poison && imm < ev.dmg * 4 {
-                                    let pdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 3)).max(1);
-                                    let dur = 8 * TICKS;
-                                    if sess.poison.is_none() {
-                                        sess.enc.push_text(
+                            continue;
+                        };
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c3{} hits you for {} damage.",
+                            ev.npc_name, dmg_dealt
+                        ));
+                        let is_female = ch.is_female;
+                        let hurt_sid = if is_female { SFX_HURT_FEMALE } else { SFX_HURT_MALE };
+                        sess.enc.push_sound(hurt_sid, -220, 0);
+                        if ch.hp > 0 {
+                            let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
+                            if ev.inflict_poison && imm < ev.dmg * 4 {
+                                let pdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 3)).max(1);
+                                let dur = 8 * TICKS;
+                                if sess.poison.is_none() {
+                                    sess.enc.push_text(
                                             "\u{00B0}c3You have been poisoned! Drink a Cure Poison potion or seek a healer.",
                                         );
-                                    }
-                                    sess.poison =
-                                        Some((tick + dur, tick + TICKS + TICKS / 2, pdmg));
-                                    world.spawn_char_effect(
-                                        astonia_proto::CEF_CURSE,
-                                        &[sess.cn as i32, tick as i32, (tick + dur) as i32, pdmg],
-                                        tick + dur,
-                                    );
                                 }
-                                if ev.inflict_burn && imm < ev.dmg * 5 {
-                                    let bdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 2)).max(1);
-                                    let dur = 5 * TICKS;
-                                    if sess.burn.is_none() {
-                                        sess.enc.push_text("\u{00B0}c3You are set ablaze!");
-                                    }
-                                    sess.burn = Some((tick + dur, tick + TICKS, bdmg));
-                                    world.spawn_char_effect(
-                                        astonia_proto::CEF_BURN,
-                                        &[sess.cn as i32, tick as i32],
-                                        tick + dur,
-                                    );
-                                }
-                                if ev.inflict_freeze && imm < ev.dmg * 6 {
-                                    sess.frozen_until_tick = tick + 2 * TICKS;
-                                    sess.enc.push_sound(SFX_FREEZE, -180, 0);
-                                    sess.enc.push_text(&format!(
-                                        "\u{00B0}c3{} freezes you in place!",
-                                        ev.npc_name
-                                    ));
-                                }
-                                if ev.inflict_stun && imm < ev.dmg * 6 {
-                                    sess.frozen_until_tick = tick + 2 * TICKS;
-                                    sess.enc.push_sound(SFX_WARCRY, -180, 0);
-                                    sess.enc.push_text(&format!(
-                                        "\u{00B0}c3{}'s Warcry stuns you!",
-                                        ev.npc_name
-                                    ));
-                                }
+                                sess.poison = Some((tick + dur, tick + TICKS + TICKS / 2, pdmg));
+                                world.spawn_char_effect(
+                                    astonia_proto::CEF_CURSE,
+                                    &[sess.cn as i32, tick as i32, (tick + dur) as i32, pdmg],
+                                    tick + dur,
+                                );
                             }
-                            if ch.hp <= 0 {
-                                sess.intent = PlayerIntent::Idle;
-                                let death_sid =
-                                    if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
-                                pending_respawns.push((sess.cn, death_sid));
+                            if ev.inflict_burn && imm < ev.dmg * 5 {
+                                let bdmg = ((ev.dmg / 2).max(1) * 100 / (100 + imm * 2)).max(1);
+                                let dur = 5 * TICKS;
+                                if sess.burn.is_none() {
+                                    sess.enc.push_text("\u{00B0}c3You are set ablaze!");
+                                }
+                                sess.burn = Some((tick + dur, tick + TICKS, bdmg));
+                                world.spawn_char_effect(
+                                    astonia_proto::CEF_BURN,
+                                    &[sess.cn as i32, tick as i32],
+                                    tick + dur,
+                                );
+                            }
+                            if ev.inflict_freeze && imm < ev.dmg * 6 {
+                                sess.frozen_until_tick = tick + 2 * TICKS;
+                                sess.enc.push_sound(SFX_FREEZE, -180, 0);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c3{} freezes you in place!",
+                                    ev.npc_name
+                                ));
+                            }
+                            if ev.inflict_stun && imm < ev.dmg * 6 {
+                                sess.frozen_until_tick = tick + 2 * TICKS;
+                                sess.enc.push_sound(SFX_WARCRY, -180, 0);
+                                sess.enc.push_text(&format!(
+                                    "\u{00B0}c3{}'s Warcry stuns you!",
+                                    ev.npc_name
+                                ));
                             }
                         }
+                        if ch.hp <= 0 {
+                            sess.intent = PlayerIntent::Idle;
+                            let death_sid =
+                                if is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
+                            pending_respawns.push((sess.cn, death_sid));
+                        }
+                    }
                 }
                 // Tick player Poison & Burn DoTs.
                 for sess in sessions.iter_mut() {
@@ -1847,34 +1854,32 @@ fn main() {
                     let trap_hits = world.tick_balltraps(tick, plist);
                     for (player_cn, dmg) in trap_hits {
                         if let Some(sess) = sessions.iter_mut().find(|s| s.cn == player_cn)
-                            && let Some(ch) = sess.char_rec.as_mut() {
-                                if ch.hp <= 0 {
-                                    continue;
-                                }
-                                let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
-                                let eff_dmg = ((dmg * 100) / (100 + imm * 2)).max(1);
-                                let mut rem = eff_dmg;
-                                if ch.lifeshield > 0 {
-                                    let absorb = ch.lifeshield.min(rem);
-                                    ch.lifeshield -= absorb;
-                                    rem -= absorb;
-                                }
-                                if rem > 0 {
-                                    ch.hp = (ch.hp - rem).max(0);
-                                }
-                                sess.enc.push_text(&format!(
-                                    "\u{00B0}c3A magical ball trap blasts you for {eff_dmg} damage!"
-                                ));
-                                sess.enc.push_sound(SFX_EXPLODE, -150, 0);
-                                if ch.hp <= 0 {
-                                    let death_sid = if ch.is_female {
-                                        SFX_DEATH_FEMALE
-                                    } else {
-                                        SFX_DEATH_MALE
-                                    };
-                                    pending_respawns.push((sess.cn, death_sid));
-                                }
+                            && let Some(ch) = sess.char_rec.as_mut()
+                        {
+                            if ch.hp <= 0 {
+                                continue;
                             }
+                            let imm = ch.eff_values[astonia_proto::V_IMMUNITY].max(0) as i32;
+                            let eff_dmg = ((dmg * 100) / (100 + imm * 2)).max(1);
+                            let mut rem = eff_dmg;
+                            if ch.lifeshield > 0 {
+                                let absorb = ch.lifeshield.min(rem);
+                                ch.lifeshield -= absorb;
+                                rem -= absorb;
+                            }
+                            if rem > 0 {
+                                ch.hp = (ch.hp - rem).max(0);
+                            }
+                            sess.enc.push_text(&format!(
+                                "\u{00B0}c3A magical ball trap blasts you for {eff_dmg} damage!"
+                            ));
+                            sess.enc.push_sound(SFX_EXPLODE, -150, 0);
+                            if ch.hp <= 0 {
+                                let death_sid =
+                                    if ch.is_female { SFX_DEATH_FEMALE } else { SFX_DEATH_MALE };
+                                pending_respawns.push((sess.cn, death_sid));
+                            }
+                        }
                     }
                 }
             }
@@ -1886,9 +1891,10 @@ fn main() {
             }
             let opp_cn = sessions.iter().find(|s| s.cn == pcn).and_then(|s| s.duel_opponent);
             if let Some(ocn) = opp_cn
-                && let Some(o) = sessions.iter_mut().find(|s| s.cn == ocn) {
-                    o.duel_opponent = None;
-                }
+                && let Some(o) = sessions.iter_mut().find(|s| s.cn == ocn)
+            {
+                o.duel_opponent = None;
+            }
             if let Some(sess) = sessions.iter_mut().find(|s| s.cn == pcn) {
                 respawn_player_at_rest(sess, &mut zones, &store, death_sid);
             }
@@ -1933,36 +1939,37 @@ fn main() {
                 });
             }
             if let Some(comp) = s.companion.as_ref()
-                && comp.is_alive() {
-                    let (rhand_equip, lhand_equip) = match comp.kind {
-                        astonia_proto::COMP_TYPE_MAGE => {
-                            (astonia_proto::EQUIP_STAFF, astonia_proto::EQUIP_ORB)
-                        }
-                        astonia_proto::COMP_TYPE_SEYAN => {
-                            (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_ORB)
-                        }
-                        _ => (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_SHIELD),
-                    };
-                    vis_by_zone.entry(comp.area_id).or_default().push(VisibleChar {
-                        cn: comp.cn,
-                        x: comp.x,
-                        y: comp.y,
-                        sprite: comp.sprite(),
-                        action: comp.action,
-                        duration: comp.duration,
-                        step: comp.step,
-                        dir: comp.dir,
-                        hp_pct: comp.hp_pct(),
-                        mana_pct: comp.mana_pct(),
-                        shield_pct: comp.shield_pct(),
-                        level: comp.level.clamp(1, 255) as u8,
-                        name: comp.display_name().to_string(),
-                        clan: 0,
-                        pk_status: 6,
-                        rhand_equip,
-                        lhand_equip,
-                    });
-                }
+                && comp.is_alive()
+            {
+                let (rhand_equip, lhand_equip) = match comp.kind {
+                    astonia_proto::COMP_TYPE_MAGE => {
+                        (astonia_proto::EQUIP_STAFF, astonia_proto::EQUIP_ORB)
+                    }
+                    astonia_proto::COMP_TYPE_SEYAN => {
+                        (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_ORB)
+                    }
+                    _ => (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_SHIELD),
+                };
+                vis_by_zone.entry(comp.area_id).or_default().push(VisibleChar {
+                    cn: comp.cn,
+                    x: comp.x,
+                    y: comp.y,
+                    sprite: comp.sprite(),
+                    action: comp.action,
+                    duration: comp.duration,
+                    step: comp.step,
+                    dir: comp.dir,
+                    hp_pct: comp.hp_pct(),
+                    mana_pct: comp.mana_pct(),
+                    shield_pct: comp.shield_pct(),
+                    level: comp.level.clamp(1, 255) as u8,
+                    name: comp.display_name().to_string(),
+                    clan: 0,
+                    pk_status: 6,
+                    rhand_equip,
+                    lhand_equip,
+                });
+            }
         }
         for zid in &occupied_zones {
             if let Some(world) = zones.zone(*zid) {

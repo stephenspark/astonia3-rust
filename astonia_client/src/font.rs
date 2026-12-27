@@ -1,7 +1,7 @@
 //! Cross-platform antialiased TrueType glyph atlases via pure-Rust `fontdue`
 //! and legacy font metric helpers.
 
-pub use crate::font_data::{fonta, fontb, fontc, DdFont};
+pub use crate::font_data::{DdFont, fonta, fontb, fontc};
 
 pub const TTF_CELL_W: u32 = 48;
 pub const TTF_CELL_H: u32 = 52;
@@ -28,11 +28,7 @@ pub unsafe fn metric_font_ptr(font_idx: usize) -> *const DdFont {
 }
 
 pub unsafe fn char_dim(font_idx: usize, ch: u8) -> i32 {
-    if ch < 128 {
-        (*metric_font_ptr(font_idx).add(ch as usize)).dim as i32
-    } else {
-        0
-    }
+    if ch < 128 { (*metric_font_ptr(font_idx).add(ch as usize)).dim as i32 } else { 0 }
 }
 
 #[derive(Copy, Clone, Default)]

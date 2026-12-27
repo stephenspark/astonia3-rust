@@ -5,7 +5,7 @@ use crate::audio::{play_pak_sound, sound_set_area_music};
 use crate::gui::popups::POPUP_STATE;
 use crate::gui::state::with_gui_panel;
 use crate::net::{
-    bzero_client, vitals, with_player_state, with_vitals, CON, LOOK, NET, SYNC, WORLD,
+    CON, LOOK, NET, SYNC, WORLD, bzero_client, vitals, with_player_state, with_vitals,
 };
 use crate::questlog::{CQuest, CShrinePpd};
 use crate::skill::{P_MAX, V_MAX, V_PROFBASE};

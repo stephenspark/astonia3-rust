@@ -4,16 +4,16 @@
 use crate::app::APP;
 use crate::display::window::with_dd_cfg;
 use crate::gui::state::{
-    gui_cfg, gui_panel, sel, weatab, with_gui_cfg, with_gui_panel, GUI_BUFS, GUI_RT,
+    GUI_BUFS, GUI_RT, gui_cfg, gui_panel, sel, weatab, with_gui_cfg, with_gui_panel,
 };
-use crate::net::{player_state, WORLD};
+use crate::net::{WORLD, player_state};
 use crate::sprite_loader::GFX_CFG;
 use std::ffi::c_char;
 
 use crate::display::cache::{dd_exit_cache, dd_init_cache, dd_reset_cache};
 use crate::gui::cmd::cmd_add_text;
 use crate::gui::pick::{cmd_look_skill, set_conoff, set_invoff, set_skloff};
-use crate::gui::popups::{cmd_color, POPUP_STATE};
+use crate::gui::popups::{POPUP_STATE, cmd_color};
 use crate::net::protocol::{
     cmd_combat, cmd_con, cmd_con_fast, cmd_drop, cmd_drop_gold, cmd_fastsell, cmd_give,
     cmd_junk_item, cmd_kill, cmd_look_char, cmd_look_con, cmd_look_inv, cmd_look_item,

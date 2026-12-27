@@ -2,8 +2,8 @@
 //! `svl_ceffect`, `find_ceffect`, `find_cn_ceffect`).
 //! Direct ABI-compatible port of the player-name and effect section in `Astonia_3_Client/moac/client.c`.
 
-use crate::net::protocol::is_char_ceffect;
 use crate::net::WORLD;
+use crate::net::protocol::is_char_ceffect;
 
 const MAXCHARS: usize = 2048;
 const MAXEF: usize = 64;

@@ -13,17 +13,17 @@ use crate::gui::state::with_gui_panel;
 use std::cell::RefCell;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Mutex;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use astonia_proto::crypto::EncryptedChannel;
 use flate2::{Decompress, FlushDecompress, Status};
 
-use crate::net::server_dispatch::{prefetch, CQueueSlot};
+use crate::net::server_dispatch::{CQueueSlot, prefetch};
 use crate::net::server_effects::{CCeffectSlot, CPlayer};
-use crate::net::server_map::{auto_tick, CMap};
+use crate::net::server_map::{CMap, auto_tick};
 use crate::questlog::{CQuest, CShrinePpd};
 use crate::skill::V_MAX;
 
@@ -1099,17 +1099,19 @@ pub fn poll_network() -> i32 {
     // sending `SV_EXIT`, so `do_tick()` processes the exit reason before closing).
     NET.with_borrow(|n| {
         let total = n.inused as usize;
-        SYNC.with_borrow_mut(|s| loop {
-            let cur = s.lastticksize as usize;
-            if total > cur && (n.inbuf[cur] & 0x40) != 0 {
-                s.lastticksize += 1 + (n.inbuf[cur] & 0x3F) as i32;
-            } else if total >= cur + 2 {
-                let hdr = u16::from_be_bytes([n.inbuf[cur], n.inbuf[cur + 1]]);
-                s.lastticksize += 2 + (hdr & 0x3FFF) as i32;
-            } else {
-                break;
+        SYNC.with_borrow_mut(|s| {
+            loop {
+                let cur = s.lastticksize as usize;
+                if total > cur && (n.inbuf[cur] & 0x40) != 0 {
+                    s.lastticksize += 1 + (n.inbuf[cur] & 0x3F) as i32;
+                } else if total >= cur + 2 {
+                    let hdr = u16::from_be_bytes([n.inbuf[cur], n.inbuf[cur + 1]]);
+                    s.lastticksize += 2 + (hdr & 0x3FFF) as i32;
+                } else {
+                    break;
+                }
+                s.lasttick += 1;
             }
-            s.lasttick += 1;
         });
     });
 

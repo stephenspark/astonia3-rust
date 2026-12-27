@@ -370,22 +370,14 @@ impl WgpuRenderer {
             let digit_w = (b'0'..=b'9')
                 .map(|d| {
                     let g = slot.glyphs[d as usize];
-                    if g.valid {
-                        g.adv_x * fscale
-                    } else {
-                        6.0
-                    }
+                    if g.valid { g.adv_x * fscale } else { 6.0 }
                 })
                 .fold(0.0f32, f32::max);
             text.bytes()
                 .map(|b: u8| {
                     let g_adv = if (32..127).contains(&b) {
                         let g = slot.glyphs[b as usize];
-                        if g.valid {
-                            g.adv_x * fscale
-                        } else {
-                            digit_w * 0.6
-                        }
+                        if g.valid { g.adv_x * fscale } else { digit_w * 0.6 }
                     } else {
                         0.0
                     };
@@ -963,11 +955,7 @@ impl WgpuRenderer {
             && self.hover_my >= ly
             && self.hover_my <= ly + lh;
         let bg = if active {
-            if hovered {
-                [0.18, 0.145, 0.095, 0.96]
-            } else {
-                [0.14, 0.115, 0.08, 0.94]
-            }
+            if hovered { [0.18, 0.145, 0.095, 0.96] } else { [0.14, 0.115, 0.08, 0.94] }
         } else if hovered {
             [0.14, 0.125, 0.11, 0.94]
         } else {
@@ -988,11 +976,7 @@ impl WgpuRenderer {
 
         if self.ui_button_iron.is_some() {
             let tint = if active {
-                if hovered {
-                    [1.26, 1.14, 0.90, 1.0]
-                } else {
-                    [1.14, 1.02, 0.80, 1.0]
-                }
+                if hovered { [1.26, 1.14, 0.90, 1.0] } else { [1.14, 1.02, 0.80, 1.0] }
             } else if hovered {
                 [1.14, 1.08, 0.98, 1.0]
             } else {
