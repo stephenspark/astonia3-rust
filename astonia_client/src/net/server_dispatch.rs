@@ -9,10 +9,10 @@ use crate::net::server_map::{
 };
 use crate::net::server_state::{
     sv_act, sv_companion, sv_concnt, sv_conname, sv_container, sv_contype, sv_cprice, sv_cycles,
-    sv_endurance, sv_exit, sv_exp, sv_exp_used, sv_fightmode, sv_gold, sv_itemprice, sv_lifeshield,
-    sv_logindone, sv_lookinv, sv_mil_exp, sv_mirror, sv_price, sv_prof, sv_questlog, sv_realtime,
-    sv_server, sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin, sv_setrage, sv_settick,
-    sv_setval, sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate,
+    sv_endurance, sv_equip, sv_exit, sv_exp, sv_exp_used, sv_fightmode, sv_gold, sv_itemprice,
+    sv_lifeshield, sv_logindone, sv_lookinv, sv_mil_exp, sv_mirror, sv_price, sv_prof, sv_questlog,
+    sv_realtime, sv_server, sv_setcitem, sv_sethp, sv_setitem, sv_setmana, sv_setorigin,
+    sv_setrage, sv_settick, sv_setval, sv_special, sv_speedmode, sv_teleport, sv_text, sv_tickrate,
 };
 use crate::net::{sv_unique, NET, SYNC, WORLD};
 use crate::questlog::CShrinePpd;
@@ -69,6 +69,7 @@ const SV_MIL_EXP: u8 = 51;
 const SV_QUESTLOG: u8 = 52;
 const SV_COMPANION: u8 = 53;
 const SV_TICKRATE: u8 = 54;
+const SV_EQUIP: u8 = 55;
 
 const SV_MAP01: u8 = 64;
 const SV_MAP10: u8 = 128;
@@ -190,6 +191,7 @@ pub fn process(mut rem: &[u8]) -> bool {
                 SV_QUESTLOG => sv_questlog(rem),
                 SV_COMPANION => sv_companion(rem),
                 SV_TICKRATE => sv_tickrate(rem),
+                SV_EQUIP => sv_equip(rem),
                 _ => {
                     crate::log_note!("process: unknown opcode {}", op as i32);
                     None
@@ -297,6 +299,7 @@ pub fn prefetch(mut rem: &[u8]) -> bool {
                     SV_QUESTLOG => fixed_len(rem, QUESTLOG_LEN),
                     SV_COMPANION => fixed_len(rem, COMPANION_LEN),
                     SV_TICKRATE => fixed_len(rem, 2),
+                    SV_EQUIP => fixed_len(rem, 5),
 
                     _ => {
                         crate::log_note!("got illegal command {}", op as i32);

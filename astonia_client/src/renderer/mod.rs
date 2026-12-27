@@ -141,11 +141,36 @@ enum BlendKind {
     Refract,
 }
 
+#[repr(C)]
+#[derive(Copy, Clone, Pod, Zeroable)]
+struct Mesh3DDrawGpu {
+    foot_ppm: [f32; 4],
+    yaw_depth_joint: [f32; 4],
+    base_tint: [f32; 4],
+    emissive_sink: [f32; 4],
+    pbr_flags: [f32; 4],
+}
+
+struct Mesh3DCall {
+    model_slot: usize,
+    first_draw_idx: u32,
+    scissor: [u32; 4],
+}
+
+struct GpuModel3D {
+    asset: crate::model3d::Model3DAsset,
+    vbuf: wgpu::Buffer,
+    ibuf: wgpu::Buffer,
+    textures: Vec<GpuTex>,
+}
+
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum TexKey {
     White,
     Atlas(usize),
     Sprite(usize),
+    CharSheet(usize),
+    Mesh3D(usize),
     TtfFont(usize),
     LoginFont(usize),
     LoginBg,
@@ -255,6 +280,8 @@ struct OffscreenTargets {
     mip_sizes: [(u32, u32); 4],
     hdr_tex: wgpu::Texture,
     hdr_view: wgpu::TextureView,
+    _hdr_depth_tex: wgpu::Texture,
+    hdr_depth_view: wgpu::TextureView,
     world_snap_tex: wgpu::Texture,
     world_snap_view: wgpu::TextureView,
     _bloom_tex: [wgpu::Texture; 4],
@@ -283,6 +310,10 @@ struct Pipelines {
     alpha: wgpu::RenderPipeline,
     opaque: wgpu::RenderPipeline,
     additive: wgpu::RenderPipeline,
+    world_alpha: wgpu::RenderPipeline,
+    world_opaque: wgpu::RenderPipeline,
+    world_additive: wgpu::RenderPipeline,
+    mesh3d: wgpu::RenderPipeline,
     water_reflect: wgpu::RenderPipeline,
     volumetric_fog: wgpu::RenderPipeline,
     world_post: wgpu::RenderPipeline,
@@ -494,6 +525,7 @@ pub struct WgpuRenderer {
     comp_bgl: wgpu::BindGroupLayout,
     part_cs_bgl: wgpu::BindGroupLayout,
     part_draw_bgl: wgpu::BindGroupLayout,
+    mesh3d_bgl: wgpu::BindGroupLayout,
 
     sampler_linear: wgpu::Sampler,
     sampler_nearest: wgpu::Sampler,
@@ -547,6 +579,24 @@ pub struct WgpuRenderer {
     atlas: SpriteAtlas,
     sprites: Vec<SpriteSlot>,
     png_cache: PngDiskCache,
+    char_sheets: crate::char_sheet::CharSheetCache,
+    char_sheet_tex: Vec<GpuTex>,
+    models3d_scanned: bool,
+    model3d_paths: std::collections::HashMap<i32, std::path::PathBuf>,
+    models3d: std::collections::HashMap<i32, Option<usize>>,
+    item_models3d: std::collections::HashMap<u8, Option<usize>>,
+    gpu_models3d: Vec<GpuModel3D>,
+    model3d_loader: crate::model3d::Model3DAsyncLoader,
+    entity_anim: crate::model3d::EntityAnimTracker,
+    mesh3d_draw_buf: wgpu::Buffer,
+    mesh3d_draw_cap: usize,
+    mesh3d_joint_buf: wgpu::Buffer,
+    mesh3d_joint_cap: usize,
+    bg_mesh3d: wgpu::BindGroup,
+    mesh3d_draws: Vec<Mesh3DDrawGpu>,
+    mesh3d_joints: Vec<crate::model3d::Mat4>,
+    mesh3d_calls: Vec<Mesh3DCall>,
+    mesh3d_char_count: u32,
     ttf_fonts: [TtfSlot; 4],
     login_fonts: [TtfSlot; 2],
     login_bg: Option<GpuTex>,

@@ -373,6 +373,32 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         ],
     });
 
+    let mesh3d_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("mesh3d_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    });
+
     device.push_error_scope(wgpu::ErrorFilter::Validation);
     let pipes = WgpuRenderer::build_pipelines(
         &device,
@@ -385,6 +411,7 @@ fn validate_all_wgsl_pipelines_and_uniform_layouts_inner() {
         &comp_bgl,
         &part_cs_bgl,
         &part_draw_bgl,
+        &mesh3d_bgl,
         wgpu::TextureFormat::Bgra8Unorm,
     );
 

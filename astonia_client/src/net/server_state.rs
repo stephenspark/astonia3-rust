@@ -596,6 +596,19 @@ pub fn sv_companion(buf: &[u8]) -> Option<usize> {
     Some(20)
 }
 
+pub fn sv_equip(buf: &[u8]) -> Option<usize> {
+    let cn = read_u16(buf, 1)? as usize;
+    let rhand = *buf.get(3)?;
+    let lhand = *buf.get(4)?;
+    if cn < 2048 {
+        WORLD.with_borrow_mut(|w| {
+            w.player[cn].rhand_equip = rhand;
+            w.player[cn].lhand_equip = lhand;
+        });
+    }
+    Some(5)
+}
+
 #[cfg(test)]
 #[path = "server_state_tests.rs"]
 mod tests;

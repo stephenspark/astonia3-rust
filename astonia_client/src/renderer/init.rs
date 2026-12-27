@@ -437,6 +437,32 @@ impl WgpuRenderer {
             ],
         });
 
+        let mesh3d_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("mesh3d_bgl"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        });
+
         let pipes = Self::build_pipelines(
             &device,
             include_str!("../shaders.wgsl"),
@@ -448,6 +474,7 @@ impl WgpuRenderer {
             &comp_bgl,
             &part_cs_bgl,
             &part_draw_bgl,
+            &mesh3d_bgl,
             swap_format,
         );
 
@@ -618,6 +645,29 @@ impl WgpuRenderer {
             mapped_at_creation: false,
         });
 
+        let mesh3d_draw_cap = 512usize;
+        let mesh3d_draw_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("mesh3d_draw_buf"),
+            size: (mesh3d_draw_cap * std::mem::size_of::<Mesh3DDrawGpu>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mesh3d_joint_cap = 64 * crate::model3d::MAX_JOINTS_PER_CHAR;
+        let mesh3d_joint_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("mesh3d_joint_buf"),
+            size: (mesh3d_joint_cap * std::mem::size_of::<crate::model3d::Mat4>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bg_mesh3d = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("bg_mesh3d"),
+            layout: &mesh3d_bgl,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: mesh3d_draw_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: mesh3d_joint_buf.as_entire_binding() },
+            ],
+        });
+
         let mut sprites = Vec::with_capacity(max_sc);
         for _ in 0..max_sc {
             sprites.push(SpriteSlot::default());
@@ -646,6 +696,7 @@ impl WgpuRenderer {
             comp_bgl,
             part_cs_bgl,
             part_draw_bgl,
+            mesh3d_bgl,
             sampler_linear,
             sampler_nearest,
             pipes,
@@ -690,6 +741,24 @@ impl WgpuRenderer {
             atlas: SpriteAtlas::new(),
             sprites,
             png_cache: PngDiskCache::new(),
+            char_sheets: crate::char_sheet::CharSheetCache::new(),
+            char_sheet_tex: Vec::new(),
+            models3d_scanned: false,
+            model3d_paths: std::collections::HashMap::new(),
+            models3d: std::collections::HashMap::new(),
+            item_models3d: std::collections::HashMap::new(),
+            gpu_models3d: Vec::new(),
+            model3d_loader: crate::model3d::Model3DAsyncLoader::new(),
+            entity_anim: crate::model3d::EntityAnimTracker::default(),
+            mesh3d_draw_buf,
+            mesh3d_draw_cap,
+            mesh3d_joint_buf,
+            mesh3d_joint_cap,
+            bg_mesh3d,
+            mesh3d_draws: Vec::with_capacity(256),
+            mesh3d_joints: Vec::with_capacity(1024),
+            mesh3d_calls: Vec::with_capacity(64),
+            mesh3d_char_count: 0,
             ttf_fonts: std::array::from_fn(|_| TtfSlot::default()),
             login_fonts: std::array::from_fn(|_| TtfSlot::default()),
             login_bg: None,
@@ -858,6 +927,7 @@ impl WgpuRenderer {
         comp_bgl: &wgpu::BindGroupLayout,
         part_cs_bgl: &wgpu::BindGroupLayout,
         part_draw_bgl: &wgpu::BindGroupLayout,
+        mesh3d_bgl: &wgpu::BindGroupLayout,
         swap_format: wgpu::TextureFormat,
     ) -> Pipelines {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -928,55 +998,115 @@ impl WgpuRenderer {
             push_constant_ranges: &[],
         });
 
-        let make_quad_pipe = |label: &str, frag: &str, blend: Option<wgpu::BlendState>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&quad_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_quad"),
-                    buffers: &[QuadVertex::layout()],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(frag),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: hdr_format,
-                        blend,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    ..Default::default()
-                },
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview: None,
-                cache: None,
-            })
-        };
+        let make_quad_pipe =
+            |label: &str, frag: &str, blend: Option<wgpu::BlendState>, with_depth: bool| {
+                let depth_stencil = if with_depth {
+                    Some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        depth_write_enabled: false,
+                        depth_compare: wgpu::CompareFunction::Always,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    })
+                } else {
+                    None
+                };
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&quad_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_quad"),
+                        buffers: &[QuadVertex::layout()],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some(frag),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        ..Default::default()
+                    },
+                    depth_stencil,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview: None,
+                    cache: None,
+                })
+            };
 
-        let alpha = make_quad_pipe("quad_alpha", "fs_quad", Some(wgpu::BlendState::ALPHA_BLENDING));
-        let opaque = make_quad_pipe("quad_opaque", "fs_quad", None);
-        let additive = make_quad_pipe(
-            "quad_additive",
+        let additive_blend = Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::SrcAlpha,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        });
+        let alpha =
+            make_quad_pipe("quad_alpha", "fs_quad", Some(wgpu::BlendState::ALPHA_BLENDING), false);
+        let opaque = make_quad_pipe("quad_opaque", "fs_quad", None, false);
+        let additive = make_quad_pipe("quad_additive", "fs_quad", additive_blend, false);
+        let world_alpha = make_quad_pipe(
+            "world_quad_alpha",
             "fs_quad",
-            Some(wgpu::BlendState {
-                color: wgpu::BlendComponent {
-                    src_factor: wgpu::BlendFactor::SrcAlpha,
-                    dst_factor: wgpu::BlendFactor::One,
-                    operation: wgpu::BlendOperation::Add,
-                },
-                alpha: wgpu::BlendComponent::OVER,
-            }),
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            true,
         );
+        let world_opaque = make_quad_pipe("world_quad_opaque", "fs_quad", None, true);
+        let world_additive = make_quad_pipe("world_quad_additive", "fs_quad", additive_blend, true);
+
+        let mesh3d_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("mesh3d_layout"),
+            bind_group_layouts: &[tex_bgl, scene_bgl, mesh3d_bgl],
+            push_constant_ranges: &[],
+        });
+        let mesh3d = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("mesh3d_skinned_pbr"),
+            layout: Some(&mesh3d_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_mesh3d"),
+                buffers: &[crate::model3d::Mesh3DVertex::layout()],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_mesh3d"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: hdr_format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: true,
+                depth_compare: wgpu::CompareFunction::LessEqual,
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview: None,
+            cache: None,
+        });
         let water_reflect = make_quad_pipe(
             "water_reflect",
             "fs_water_reflect",
             Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
         );
 
         let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1078,6 +1208,10 @@ impl WgpuRenderer {
             alpha,
             opaque,
             additive,
+            world_alpha,
+            world_opaque,
+            world_additive,
+            mesh3d,
             water_reflect,
             volumetric_fog,
             world_post,
@@ -1088,8 +1222,17 @@ impl WgpuRenderer {
         }
     }
 
-    /// Hot-reload shaders.wgsl from disk at runtime (Ctrl+R) without crashing on WGSL typos!
+    /// Hot-reload shaders.wgsl, HD character sheets, and 3D GLB models from disk at runtime (Ctrl+R)!
     pub fn reload_shaders(&mut self) -> bool {
+        self.char_sheets.reset();
+        self.char_sheet_tex.clear();
+        self.models3d_scanned = false;
+        self.model3d_paths.clear();
+        self.models3d.clear();
+        self.item_models3d.clear();
+        self.gpu_models3d.clear();
+        self.model3d_loader.reset();
+        self.entity_anim.clear();
         let candidates = [
             "../../astonia_client/src/shaders.wgsl",
             "astonia_client/src/shaders.wgsl",
@@ -1121,6 +1264,7 @@ impl WgpuRenderer {
             &self.comp_bgl,
             &self.part_cs_bgl,
             &self.part_draw_bgl,
+            &self.mesh3d_bgl,
             self.config.format,
         );
         let err = pollster::block_on(self.device.pop_error_scope());
@@ -1165,6 +1309,7 @@ impl WgpuRenderer {
             &self.comp_bgl,
             &self.part_cs_bgl,
             &self.part_draw_bgl,
+            &self.mesh3d_bgl,
             self.config.format,
         );
     }
@@ -1212,6 +1357,17 @@ impl WgpuRenderer {
         };
 
         let (hdr_tex, hdr_view) = make_hdr("hdr_scene", w, h, wgpu::TextureUsages::COPY_SRC);
+        let hdr_depth_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("hdr_depth"),
+            size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let hdr_depth_view = hdr_depth_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let (world_snap_tex, world_snap_view) =
             make_hdr("world_snap", w, h, wgpu::TextureUsages::COPY_DST);
 
@@ -1332,6 +1488,8 @@ impl WgpuRenderer {
             mip_sizes,
             hdr_tex,
             hdr_view,
+            _hdr_depth_tex: hdr_depth_tex,
+            hdr_depth_view,
             world_snap_tex,
             world_snap_view,
             _bloom_tex: [bm0, bm1, bm2, bm3],

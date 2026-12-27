@@ -30,6 +30,52 @@ impl WgpuRenderer {
         (show_name, show_banner, show_hp || has_shield, show_mana, show_cast)
     }
 
+    /// Assign each active speech bubble to at most ONE matching visible unit plate.
+    /// When multiple enemies share the same name (e.g. several `"Skeleton"`s on screen),
+    /// only the single best-matching unit (locked target > actively fighting/damaged >
+    /// nearest to the player at screen center) displays the dialogue plaque.
+    pub(in crate::renderer) fn assign_speech_bubbles(
+        plates: &[WorldUnitPlate],
+        bubbles: &[SpeechBubble],
+        screen_cx: f32,
+        screen_cy: f32,
+    ) -> Vec<Option<usize>> {
+        let mut claimed = vec![false; plates.len()];
+        bubbles
+            .iter()
+            .map(|b| {
+                let best = plates
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, p)| {
+                        !claimed[i] && p.name.eq_ignore_ascii_case(b.speaker.as_str())
+                    })
+                    .min_by(|&(_, a), &(_, c)| {
+                        let rank = |p: &WorldUnitPlate| -> (u8, i64) {
+                            let tier = if p.is_locked {
+                                0
+                            } else if p.hp_pct > 0.01 && p.hp_pct < 0.99 || p.cast_pct > 0.01 {
+                                1
+                            } else if p.is_companion {
+                                2
+                            } else {
+                                3
+                            };
+                            let dx = p.lx - screen_cx;
+                            let dy = p.ly - screen_cy;
+                            (tier, ((dx * dx + dy * dy) * 100.0) as i64)
+                        };
+                        rank(a).cmp(&rank(c))
+                    })
+                    .map(|(i, _)| i);
+                if let Some(i) = best {
+                    claimed[i] = true;
+                }
+                best
+            })
+            .collect()
+    }
+
     pub(in crate::renderer) unsafe fn render_world_unit_plates(
         &mut self,
         sc: [u32; 4],
@@ -71,6 +117,14 @@ impl WgpuRenderer {
                 .cmp(&prio(&plates[b]))
                 .then_with(|| plates[a].name.cmp(&plates[b].name))
         });
+
+        // Assign each active speech bubble to AT MOST ONE matching unit on screen so that when
+        // one Skeleton/Bandit/Wolf shouts an aggro bark, every other mob sharing that name does
+        // not pop up the same dialogue bubble simultaneously.
+        let screen_cx = self.log_w as f32 * 0.5;
+        let screen_cy = self.log_h as f32 * 0.5;
+        let bubble_owners =
+            Self::assign_speech_bubbles(&plates, &active_bubbles, screen_cx, screen_cy);
 
         for idx in order {
             let p = &plates[idx];
@@ -422,8 +476,10 @@ impl WgpuRenderer {
             }
 
             // 5. Overhead Medieval Dialogue Plaque (companions & NPCs speaking in world)
-            if let Some(bubble) =
-                active_bubbles.iter().find(|b| b.speaker.eq_ignore_ascii_case(name_txt))
+            if let Some(bubble) = bubble_owners
+                .iter()
+                .enumerate()
+                .find_map(|(bi, &owner)| (owner == Some(idx)).then_some(&active_bubbles[bi]))
             {
                 let elapsed = now_ms.wrapping_sub(bubble.start_ms) as f32;
                 let dur = bubble.dur_ms.max(1) as f32;

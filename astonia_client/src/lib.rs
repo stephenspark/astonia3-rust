@@ -5,10 +5,12 @@ mod app;
 mod atlas;
 mod audio;
 mod autotest;
+pub mod char_sheet;
 mod font;
 mod font_data;
 mod log;
 mod login;
+pub mod model3d;
 mod sprite_loader;
 mod util;
 pub use app::run_client;
@@ -1001,6 +1003,34 @@ pub unsafe fn hd_draw_sprite(
             }
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn hd_draw_char_sheet(
+    hd_char: char_sheet::CharHdDraw,
+    scale: u8,
+    sink: i32,
+    grid: i32,
+    freeze: i32,
+    cx: i32,
+    cy: i32,
+    x_offset: i32,
+    y_offset: i32,
+    clipsx: i32,
+    clipsy: i32,
+    clipex: i32,
+    clipey: i32,
+    shade: crate::upscale::SpriteShade,
+) -> bool {
+    if let Ok(mut guard) = ren_cell().lock() {
+        if let Some(r) = guard.as_mut() {
+            return r.draw_char_sheet(
+                hd_char, scale, sink, grid, freeze, cx, cy, x_offset, y_offset, clipsx, clipsy,
+                clipex, clipey, shade,
+            );
+        }
+    }
+    false
 }
 
 #[allow(clippy::too_many_arguments)]

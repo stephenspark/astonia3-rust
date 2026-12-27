@@ -3216,3 +3216,73 @@ fn chaos_qa_fixes_currency_spawn_avoidance_and_quest_wall_los() {
     assert_ne!(p2, (16, 10));
     assert!(!world.map.is_blocked(p2.0, p2.1));
 }
+
+#[test]
+fn decorative_wall_torches_and_braziers_toggle_on_and_off_with_light() {
+    let mut world = test_world();
+    let rates = WorldRates::default();
+    let mut ch = make_test_char(1, 5);
+    World::recalc_char_stats(&mut ch, &rates, 0);
+
+    // Lit decorative wall torch (`driver == 0`, sprite 20044) + lit brazier (sprite 20026)
+    world.items.insert(
+        (10, 10),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "mr_walltorch_on_ds".into(),
+                name: "Wall Torch".into(),
+                sprite: 20044,
+                flags: IF_MOVEBLOCK | IF_USE,
+                driver: 0,
+                mods: [(astonia_proto::V_LIGHT as i16, 200), (0, 0), (0, 0), (0, 0), (0, 0)],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20044,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.items.insert(
+        (12, 10),
+        WorldItem {
+            item: ItemInstance {
+                template_key: "nightlight".into(),
+                name: "Brazier".into(),
+                sprite: 20026,
+                flags: IF_MOVEBLOCK | IF_USE,
+                driver: 11,
+                mods: [(astonia_proto::V_LIGHT as i16, 200), (0, 0), (0, 0), (0, 0), (0, 0)],
+                ..ItemInstance::default()
+            },
+            is_door_open: false,
+            closed_sprite: 20026,
+            decay_at_tick: None,
+            chest_nr: None,
+            auto_close_at_tick: None,
+            respawn_at_tick: None,
+        },
+    );
+    world.rebuild_light_sources();
+    assert_eq!(world.light_sources.len(), 2);
+
+    // Snuff out wall torch -> sprite 20043 and removes its light source
+    let off = world.use_world_item(&mut ch, 10, 10, &rates, 10);
+    assert!(matches!(off, WorldUseOutcome::Messages(m) if m[0].contains("snuff out")));
+    assert_eq!(world.items.get(&(10, 10)).unwrap().item.sprite, 20043);
+    assert_eq!(world.light_sources.len(), 1);
+
+    // Re-ignite wall torch -> sprite 20044 and restores its light source
+    let on = world.use_world_item(&mut ch, 10, 10, &rates, 20);
+    assert!(matches!(on, WorldUseOutcome::Messages(m) if m[0].contains("ignite")));
+    assert_eq!(world.items.get(&(10, 10)).unwrap().item.sprite, 20044);
+    assert_eq!(world.light_sources.len(), 2);
+
+    // Extinguish brazier -> sprite 20025 and removes its light source
+    let boff = world.use_world_item(&mut ch, 12, 10, &rates, 30);
+    assert!(matches!(boff, WorldUseOutcome::Messages(m) if m[0].contains("snuff out")));
+    assert_eq!(world.items.get(&(12, 10)).unwrap().item.sprite, 20025);
+    assert_eq!(world.light_sources.len(), 1);
+}

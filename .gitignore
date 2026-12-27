@@ -17,3 +17,5 @@
 /assets/explored/
 tools/realesrgan/
 /game/
+__pycache__/
+*.pyc

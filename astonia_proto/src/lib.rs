@@ -134,6 +134,61 @@ pub const SV_MIL_EXP: u8 = 51;
 pub const SV_QUESTLOG: u8 = 52;
 pub const SV_COMPANION: u8 = 53;
 pub const SV_TICKRATE: u8 = 54;
+/// Equipped right/left hand 3D visual kinds for any character (`[SV_EQUIP, cn_lo, cn_hi, rhand, lhand]`, 5 bytes).
+pub const SV_EQUIP: u8 = 55;
+
+// Modular 3D hand-socket equipment visual kinds (used by SV_EQUIP and assets/models/items/<id>/model.glb)
+pub const EQUIP_NONE: u8 = 0;
+pub const EQUIP_DAGGER: u8 = 1;
+pub const EQUIP_SWORD: u8 = 2;
+pub const EQUIP_TWOHAND: u8 = 3;
+pub const EQUIP_AXE: u8 = 4;
+pub const EQUIP_STAFF: u8 = 5;
+pub const EQUIP_TORCH_UNLIT: u8 = 6;
+pub const EQUIP_TORCH_LIT: u8 = 7;
+pub const EQUIP_SHIELD: u8 = 8;
+pub const EQUIP_ORB: u8 = 9;
+pub const EQUIP_TORCH_GREEN: u8 = 10;
+pub const EQUIP_TORCH_BLUE: u8 = 11;
+
+/// Map an equipped right-hand or left-hand item (`flags`, `sprite`) into a compact `EQUIP_*`
+/// 3D socket visual ID. Works both server-side (with full `IF_*` flags) and client-side (from
+/// sprite ID alone when `flags == 0`).
+pub const fn classify_hand_equip(flags: u64, sprite: u32, is_offhand: bool) -> u8 {
+    if sprite == 0 && flags == 0 {
+        return EQUIP_NONE;
+    }
+    match sprite {
+        50022 => return EQUIP_TORCH_LIT,
+        59798 => return EQUIP_TORCH_GREEN,
+        59800 => return EQUIP_TORCH_BLUE,
+        50023 | 50024 | 59799 | 59801 => return EQUIP_TORCH_UNLIT,
+        _ => {}
+    }
+    if !is_offhand {
+        if (flags & IF_STAFF) != 0 || (sprite >= 10230 && sprite <= 10259) {
+            EQUIP_STAFF
+        } else if (flags & IF_TWOHAND) != 0 || (sprite >= 10260 && sprite <= 10289) {
+            EQUIP_TWOHAND
+        } else if (flags & IF_AXE) != 0 {
+            EQUIP_AXE
+        } else if (flags & IF_DAGGER) != 0 || (sprite >= 10170 && sprite <= 10199) {
+            EQUIP_DAGGER
+        } else if (flags & (IF_SWORD | IF_WEAPON)) != 0 || sprite != 0 {
+            EQUIP_SWORD
+        } else {
+            EQUIP_NONE
+        }
+    } else if sprite != 0 {
+        if (flags & IF_STAFF) != 0 {
+            EQUIP_ORB
+        } else {
+            EQUIP_SHIELD
+        }
+    } else {
+        EQUIP_NONE
+    }
+}
 
 // SV_MAP header bits
 pub const SV_MAPTHIS: u8 = 0;
@@ -767,8 +822,18 @@ mod tests {
         assert!(find_prof_by_name("nope").is_none());
         assert_eq!(TICKS, 60);
         assert_eq!(SV_TICKRATE, 54);
+        assert_eq!(SV_EQUIP, 55);
         assert_eq!(ticks_from_legacy(24), 60);
         assert_eq!(ticks_from_legacy(6), 15);
         assert_eq!(ticks_from_legacy(0), 0);
+        assert_eq!(classify_hand_equip(0, 0, false), EQUIP_NONE);
+        assert_eq!(classify_hand_equip(IF_DAGGER, 10170, false), EQUIP_DAGGER);
+        assert_eq!(classify_hand_equip(IF_SWORD, 10200, false), EQUIP_SWORD);
+        assert_eq!(classify_hand_equip(IF_TWOHAND, 10280, false), EQUIP_TWOHAND);
+        assert_eq!(classify_hand_equip(IF_STAFF, 10250, false), EQUIP_STAFF);
+        assert_eq!(classify_hand_equip(0, 50022, true), EQUIP_TORCH_LIT);
+        assert_eq!(classify_hand_equip(0, 50023, true), EQUIP_TORCH_UNLIT);
+        assert_eq!(classify_hand_equip(0, 59798, true), EQUIP_TORCH_GREEN);
+        assert_eq!(classify_hand_equip(0, 59800, true), EQUIP_TORCH_BLUE);
     }
 }

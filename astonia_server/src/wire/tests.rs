@@ -165,6 +165,8 @@ fn viewport_fast_path_skips_unchanged_static_scan_and_tracks_char_moves() {
         name: "Hero".into(),
         clan: 0,
         pk_status: 0,
+        rhand_equip: astonia_proto::EQUIP_SWORD,
+        lhand_equip: astonia_proto::EQUIP_TORCH_LIT,
     };
 
     // Initial full sync emits tiles and character.

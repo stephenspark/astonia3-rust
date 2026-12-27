@@ -99,8 +99,18 @@ const ZERO_MAP: CMap = CMap {
     sec_line: 0,
 };
 
-const ZERO_PLAYER: CPlayer =
-    CPlayer { name: [0; 80], csprite: 0, level: 0, c1: 0, c2: 0, c3: 0, clan: 0, pk_status: 0 };
+const ZERO_PLAYER: CPlayer = CPlayer {
+    name: [0; 80],
+    csprite: 0,
+    level: 0,
+    c1: 0,
+    c2: 0,
+    c3: 0,
+    clan: 0,
+    pk_status: 0,
+    rhand_equip: 0,
+    lhand_equip: 0,
+};
 
 // -------------------------------------------------------------------------
 // Exported client globals (ABI-identical to original `client.c`)

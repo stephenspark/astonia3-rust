@@ -580,6 +580,10 @@ impl WgpuRenderer {
         self.batches.clear();
         self.water_verts.clear();
         self.water_batches.clear();
+        self.mesh3d_draws.clear();
+        self.mesh3d_joints.clear();
+        self.mesh3d_calls.clear();
+        self.mesh3d_char_count = 0;
         self.world_labels.clear();
         self.world_unit_plates.clear();
         self.world_batch_end = 0;

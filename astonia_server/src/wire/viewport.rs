@@ -40,6 +40,8 @@ pub struct VisibleChar {
     pub name: String,
     pub clan: u8,
     pub pk_status: u8,
+    pub rhand_equip: u8,
+    pub lhand_equip: u8,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -64,6 +66,7 @@ pub struct ClientViewport {
     active_char_cells: Vec<usize>,
     active_ef_cells: Vec<usize>,
     known_names: HashMap<u16, (u8, String, u8, u8)>,
+    known_equip: HashMap<u16, (u8, u8)>,
     sent_val: [[i16; V_MAX]; 2],
     sent_items: [(u32, u32); INVENTORYSIZE],
     sent_citem: (u32, u32),
@@ -102,6 +105,7 @@ impl ClientViewport {
             active_char_cells: Vec::new(),
             active_ef_cells: Vec::new(),
             known_names: HashMap::new(),
+            known_equip: HashMap::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
             sent_items: [(u32::MAX, u32::MAX); INVENTORYSIZE],
             sent_citem: (u32::MAX, u32::MAX),
@@ -146,6 +150,7 @@ impl ClientViewport {
         self.active_char_cells.clear();
         self.active_ef_cells.clear();
         self.known_names.clear();
+        self.known_equip.clear();
         if self.sent_ueffect != 0 {
             self.sent_ueffect = 0;
             enc.push_ueffect(0);
@@ -313,6 +318,13 @@ impl ClientViewport {
                 if self.known_names.get(&vc.cn) != Some(&name_key) {
                     enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                     self.known_names.insert(vc.cn, name_key);
+                }
+                let eq_key = (vc.rhand_equip, vc.lhand_equip);
+                if self.known_equip.get(&vc.cn) != Some(&eq_key) {
+                    if eq_key != (0, 0) || self.known_equip.contains_key(&vc.cn) {
+                        enc.push_equip(vc.cn, eq_key.0, eq_key.1);
+                    }
+                    self.known_equip.insert(vc.cn, eq_key);
                 }
                 let c_changed = prev.cn != vc.cn
                     || prev.csprite != vc.sprite
@@ -520,6 +532,13 @@ impl ClientViewport {
                     if self.known_names.get(&vc.cn) != Some(&name_key) {
                         enc.push_name(vc.cn, vc.level, &vc.name, 0, 0, 0, vc.clan, vc.pk_status);
                         self.known_names.insert(vc.cn, name_key);
+                    }
+                    let eq_key = (vc.rhand_equip, vc.lhand_equip);
+                    if self.known_equip.get(&vc.cn) != Some(&eq_key) {
+                        if eq_key != (0, 0) || self.known_equip.contains_key(&vc.cn) {
+                            enc.push_equip(vc.cn, eq_key.0, eq_key.1);
+                        }
+                        self.known_equip.insert(vc.cn, eq_key);
                     }
                     let c_changed = prev.cn != vc.cn
                         || prev.csprite != vc.sprite

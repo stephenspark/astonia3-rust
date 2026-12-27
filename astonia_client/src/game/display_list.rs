@@ -448,7 +448,49 @@ pub fn dl_play() {
         let start = crate::util::ticks_ms();
         let rt_grid = DL_BUF.with_borrow_mut(|buf| buf.rt_grid.as_mut_ptr());
         let rt_grid = std::slice::from_raw_parts_mut(rt_grid, MAP_CELLS * 4);
-        let mut map_torches = 0i32;
+        // Collect visible on-screen point lights first, then sort nearest-to-player so distant
+        // northern/off-screen wall torches never steal light slots from nearby braziers.
+        #[derive(Copy, Clone)]
+        struct PendingLight {
+            dist2: i32,
+            sx: f32,
+            sy: f32,
+            rad: f32,
+            r: f32,
+            g: f32,
+            b: f32,
+            intensity: f32,
+            flicker: f32,
+            lava_distort: bool,
+        }
+        #[derive(Copy, Clone)]
+        struct FixtureSpec {
+            r: f32,
+            g: f32,
+            b: f32,
+            rad: f32,
+            intensity: f32,
+            flicker: f32,
+            y_lift: i32,
+            lava_distort: bool,
+        }
+        let fspec = |r, g, b, rad, intensity, flicker, y_lift, lava_distort| FixtureSpec {
+            r,
+            g,
+            b,
+            rad,
+            intensity,
+            flicker,
+            y_lift,
+            lava_distort,
+        };
+        let mut pending_lights: Vec<PendingLight> = Vec::with_capacity(64);
+        let vw = view();
+        let zoom = crate::render_cfg().zoom.max(0.5);
+        let half_w = (vw.XRES as f32 * 0.5) / zoom + 220.0;
+        let half_h = (vw.YRES as f32 * 0.5) / zoom + 220.0;
+        let piv_x = (vw.XRES as f32 * 0.5) - vw.x_offset as f32;
+        let piv_y = 270.0 - vw.y_offset as f32 * 0.5;
 
         hd_minimap_clear();
         WORLD.with_borrow(|w| {
@@ -466,39 +508,111 @@ pub fn dl_play() {
                     let mut eg = 0u8;
                     let mut eb = 0u8;
 
-                    if vis && occ == 0 {
+                    if vis {
                         let gs = cell.gsprite as i32;
+                        let ispr = cell.isprite as i32;
                         let ris = cell.ri.sprite as i32;
 
-                        if cell.csprite != 0 && !(gx == MAPDX / 2 && gy == MAPDY / 2) {
-                            let dot_kind =
-                                if cell.action >= 4 && cell.action <= 15 { 2 } else { 1 };
-                            hd_minimap_dot(gx as i32, gy as i32, dot_kind);
-                        } else if cell.isprite != 0 && (cell.flags & CMF_TAKE) != 0 {
-                            hd_minimap_dot(gx as i32, gy as i32, 3);
-                        } else if cell.isprite != 0
-                            && (ris == 50491 || ris == 50492 || ris == 50493)
-                        {
-                            hd_minimap_dot(gx as i32, gy as i32, 4);
+                        if occ == 0 {
+                            if cell.csprite != 0 && !(gx == MAPDX / 2 && gy == MAPDY / 2) {
+                                let dot_kind =
+                                    if cell.action >= 4 && cell.action <= 15 { 2 } else { 1 };
+                                hd_minimap_dot(gx as i32, gy as i32, dot_kind);
+                            } else if cell.isprite != 0 && (cell.flags & CMF_TAKE) != 0 {
+                                hd_minimap_dot(gx as i32, gy as i32, 3);
+                            } else if cell.isprite != 0
+                                && (ris == 50491 || ris == 50492 || ris == 50493)
+                            {
+                                hd_minimap_dot(gx as i32, gy as i32, 4);
+                            }
                         }
 
-                        if cell.isprite != 0 && ris == 50491 {
+                        let is_lit_fixture = |s: i32| {
+                            (20026..=20033).contains(&s)
+                                || (20044..=20051).contains(&s)
+                                || (20054..=20061).contains(&s)
+                                || (20064..=20071).contains(&s)
+                                || (20074..=20081).contains(&s)
+                                || (59494..=59497).contains(&s)
+                                || (59515..=59518).contains(&s)
+                                || (59730..=59737).contains(&s)
+                                || s == 20111
+                        };
+
+                        // Note: evaluate visible item lights even when `occ == 255` (`raw_l == 15`)
+                        // because wall-mounted torches and braziers on sight-blocking wall/pillar
+                        // tiles still emit real firelight into adjacent tiles!
+                        let mut fixture_light: Option<FixtureSpec> = None;
+                        if cell.isprite != 0 && (ris == 50491 || ispr == 50491) {
                             er = 255;
                             eg = 60;
                             eb = 45;
-                        } else if cell.isprite != 0 && ris == 50492 {
+                            fixture_light =
+                                Some(fspec(1.0, 0.24, 0.18, 150.0, 0.68, 0.25, 16, false));
+                        } else if cell.isprite != 0 && (ris == 50492 || ispr == 50492) {
                             er = 60;
                             eg = 255;
                             eb = 90;
-                        } else if cell.isprite != 0 && ris == 50493 {
+                            fixture_light =
+                                Some(fspec(0.24, 1.0, 0.35, 150.0, 0.68, 0.25, 16, false));
+                        } else if cell.isprite != 0 && (ris == 50493 || ispr == 50493) {
                             er = 70;
                             eg = 155;
                             eb = 255;
-                        } else if (14353..=14368).contains(&gs) || (12163..=12166).contains(&gs) {
+                            fixture_light =
+                                Some(fspec(0.27, 0.61, 1.0, 150.0, 0.68, 0.25, 16, false));
+                        } else if cell.isprite != 0 && (is_lit_fixture(ris) || is_lit_fixture(ispr))
+                        {
+                            // Lit wall torches & fire braziers: match magical flame tints if present
+                            if (59494..=59497).contains(&ispr) {
+                                er = 68;
+                                eg = 245;
+                                eb = 104;
+                                fixture_light =
+                                    Some(fspec(0.30, 0.96, 0.42, 160.0, 0.68, 0.14, 22, false));
+                            } else if (59515..=59518).contains(&ispr) {
+                                er = 255;
+                                eg = 72;
+                                eb = 40;
+                                fixture_light =
+                                    Some(fspec(1.0, 0.30, 0.16, 160.0, 0.70, 0.14, 22, false));
+                            } else if (59730..=59737).contains(&ispr) {
+                                er = 72;
+                                eg = 155;
+                                eb = 255;
+                                fixture_light =
+                                    Some(fspec(0.32, 0.64, 1.0, 160.0, 0.68, 0.12, 22, false));
+                            } else {
+                                er = 255;
+                                eg = 158;
+                                eb = 64;
+                                fixture_light =
+                                    Some(fspec(1.0, 0.58, 0.22, 165.0, 0.70, 0.15, 22, false));
+                            }
+                        } else if cell.isprite != 0 && (ris == 21340 || ispr == 21340) {
+                            // Arcane sapphire Teleporter Orb Shrine
+                            er = 64;
+                            eg = 148;
+                            eb = 255;
+                            fixture_light =
+                                Some(fspec(0.28, 0.60, 1.0, 185.0, 0.68, 0.22, 26, false));
+                        } else if occ == 0
+                            && ((14353..=14368).contains(&gs) || (12163..=12166).contains(&gs))
+                        {
                             er = 255;
                             eg = 100;
                             eb = 22;
-                        } else if rl >= 11 && gx > 1 && gx < MAPDX - 2 && gy > 1 && gy < MAPDY - 2 {
+                            if (gx + gy) % 3 == 0 {
+                                fixture_light =
+                                    Some(fspec(1.0, 0.38, 0.08, 120.0, 0.40, 0.35, 6, true));
+                            }
+                        } else if occ == 0
+                            && rl >= 11
+                            && gx > 1
+                            && gx < MAPDX - 2
+                            && gy > 1
+                            && gy < MAPDY - 2
+                        {
                             let n1 = map_cells[mn - 1].rlight as i32;
                             let n2 = map_cells[mn + 1].rlight as i32;
                             let n3 = map_cells[mn - MAPDX].rlight as i32;
@@ -509,77 +623,34 @@ pub fn dl_play() {
                                 er = 255;
                                 eg = 172;
                                 eb = 78;
-                                if map_torches < 22
-                                    && (gx as i32 - (MAPDX as i32) / 2).abs() <= 18
-                                    && (gy as i32 - (MAPDY as i32) / 2).abs() <= 18
-                                {
-                                    let mut sx = 0i32;
-                                    let mut sy = 0i32;
-                                    mtos(gx as i32, gy as i32, &mut sx, &mut sy);
-                                    hd_add_light(
-                                        sx as f32,
-                                        (sy - 14) as f32,
-                                        view().x_offset,
-                                        145.0,
-                                        1.0,
-                                        0.66,
-                                        0.28,
-                                        0.52,
-                                        0.75,
-                                    );
-                                    map_torches += 1;
-                                }
+                                fixture_light =
+                                    Some(fspec(1.0, 0.66, 0.28, 145.0, 0.52, 0.20, 14, false));
                             }
                         }
 
-                        if (er | eg | eb) != 0
-                            && map_torches < 26
-                            && (gx as i32 - (MAPDX as i32) / 2).abs() <= 18
-                            && (gy as i32 - (MAPDY as i32) / 2).abs() <= 18
-                        {
-                            if cell.isprite != 0 && (ris == 50491 || ris == 50492 || ris == 50493) {
+                        if let Some(fs) = fixture_light {
+                            let dx = gx as i32 - (MAPDX as i32) / 2;
+                            let dy = gy as i32 - (MAPDY as i32) / 2;
+                            if dx.abs() <= 36 && dy.abs() <= 36 {
                                 let mut sx = 0i32;
                                 let mut sy = 0i32;
                                 mtos(gx as i32, gy as i32, &mut sx, &mut sy);
-                                hd_add_light(
-                                    sx as f32,
-                                    (sy - 16) as f32,
-                                    view().x_offset,
-                                    150.0,
-                                    er as f32 / 255.0,
-                                    eg as f32 / 255.0,
-                                    eb as f32 / 255.0,
-                                    0.68,
-                                    0.35,
-                                );
-                                map_torches += 1;
-                            } else if ((14353..=14368).contains(&gs)
-                                || (12163..=12166).contains(&gs))
-                                && ((gx + gy) % 3 == 0)
-                            {
-                                let mut sx = 0i32;
-                                let mut sy = 0i32;
-                                mtos(gx as i32, gy as i32, &mut sx, &mut sy);
-                                hd_add_light(
-                                    sx as f32,
-                                    (sy - 6) as f32,
-                                    view().x_offset,
-                                    120.0,
-                                    1.0,
-                                    0.38,
-                                    0.08,
-                                    0.40,
-                                    0.85,
-                                );
-                                hd_add_distortion(
-                                    sx as f32,
-                                    (sy - 10) as f32,
-                                    view().x_offset,
-                                    62.0,
-                                    0.90,
-                                    1,
-                                );
-                                map_torches += 1;
+                                let lsx = sx as f32;
+                                let lsy = (sy - fs.y_lift) as f32;
+                                if (lsx - piv_x).abs() <= half_w && (lsy - piv_y).abs() <= half_h {
+                                    pending_lights.push(PendingLight {
+                                        dist2: dx * dx + dy * dy,
+                                        sx: lsx,
+                                        sy: lsy,
+                                        rad: fs.rad,
+                                        r: fs.r,
+                                        g: fs.g,
+                                        b: fs.b,
+                                        intensity: fs.intensity,
+                                        flicker: fs.flicker,
+                                        lava_distort: fs.lava_distort,
+                                    });
+                                }
                             }
                         }
                     }
@@ -591,6 +662,24 @@ pub fn dl_play() {
                 }
             }
         });
+
+        pending_lights.sort_unstable_by_key(|l| l.dist2);
+        for pl in pending_lights.into_iter().take(48) {
+            hd_add_light(
+                pl.sx,
+                pl.sy,
+                vw.x_offset,
+                pl.rad,
+                pl.r,
+                pl.g,
+                pl.b,
+                pl.intensity,
+                pl.flicker,
+            );
+            if pl.lava_distort {
+                hd_add_distortion(pl.sx, pl.sy - 4.0, vw.x_offset, 62.0, 0.90, 1);
+            }
+        }
 
         let ms = MAP_SCROLL.get();
         hd_update_rt_grid(
@@ -663,7 +752,43 @@ pub fn dl_play() {
                 crate::with_render_cfg(|c| c.underwater_flag = uw);
                 hd_set_sprite_highlight((*item).highlight as i32);
                 crate::hd_set_next_sprite_subpixel((*item).sub_x, (*item).sub_y);
-                dd_copysprite_fx(&mut (*item).ddfx, (*item).x, (*item).y - (*item).h);
+                let drawn_hd = if (*item).hd_char.archetype > 0 {
+                    let fx = &(*item).ddfx;
+                    let shade = crate::upscale::SpriteShade {
+                        ml: fx.ml,
+                        ll: fx.ll,
+                        rl: fx.rl,
+                        ul: fx.ul,
+                        dl: fx.dl,
+                        cr: fx.cr,
+                        cg: fx.cg,
+                        cb: fx.cb,
+                        clight: fx.clight,
+                        sat: fx.sat,
+                        gamma: dd_cfg().gamma,
+                    };
+                    crate::hd_draw_char_sheet(
+                        (*item).hd_char,
+                        fx.scale,
+                        fx.sink as i32,
+                        fx.grid as i32,
+                        fx.freeze as i32,
+                        (*item).x,
+                        (*item).y + (*item).h,
+                        view().x_offset,
+                        view().y_offset,
+                        dd_cfg().clipsx,
+                        dd_cfg().clipsy,
+                        dd_cfg().clipex,
+                        dd_cfg().clipey,
+                        shade,
+                    )
+                } else {
+                    false
+                };
+                if !drawn_hd {
+                    dd_copysprite_fx(&mut (*item).ddfx, (*item).x, (*item).y - (*item).h);
+                }
                 crate::with_render_cfg(|c| c.underwater_flag = 0);
             } else {
                 match (*item).call {

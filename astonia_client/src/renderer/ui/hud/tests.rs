@@ -84,3 +84,42 @@ fn cast_bar_maps_protocol_ac_actions_and_ignores_melee_or_death() {
     assert!(classify_cast_action(7).is_none()); // AC_USE
     assert!(classify_cast_action(50).is_none()); // AC_DIE
 }
+
+#[test]
+fn speech_bubble_claims_only_one_matching_enemy_nearest_or_engaged() {
+    let mut far_idle = plate(false, false, [1.0, 0.0, 0.0, 0.0], [false, false, false]);
+    far_idle.name = "Skeleton".into();
+    far_idle.lx = 120.0;
+    far_idle.ly = 100.0;
+
+    let mut near_idle = plate(false, false, [1.0, 0.0, 0.0, 0.0], [false, false, false]);
+    near_idle.name = "Skeleton".into();
+    near_idle.lx = 500.0;
+    near_idle.ly = 300.0;
+
+    let mut damaged_mid = plate(false, false, [0.6, 0.0, 0.0, 0.0], [false, false, false]);
+    damaged_mid.name = "Skeleton".into();
+    damaged_mid.lx = 360.0;
+    damaged_mid.ly = 240.0;
+
+    let bubbles = vec![SpeechBubble {
+        speaker: "Skeleton".into(),
+        text: "Your bones will join ours!".into(),
+        start_ms: 0,
+        dur_ms: 5000,
+    }];
+
+    // Damaged/engaged Skeleton wins over idle Skeletons, and ONLY ONE Skeleton gets the bubble.
+    let owners = WgpuRenderer::assign_speech_bubbles(
+        &[far_idle.clone(), near_idle.clone(), damaged_mid],
+        &bubbles,
+        512.0,
+        300.0,
+    );
+    assert_eq!(owners, vec![Some(2)]);
+
+    // When all matching Skeletons are full HP, the one closest to the player at screen center wins.
+    let owners_nearest =
+        WgpuRenderer::assign_speech_bubbles(&[far_idle, near_idle], &bubbles, 512.0, 300.0);
+    assert_eq!(owners_nearest, vec![Some(1)]);
+}

@@ -1917,6 +1917,14 @@ fn main() {
                 } else {
                     0
                 };
+                let rhand_equip = c.inventory[astonia_proto::WN_RHAND]
+                    .as_ref()
+                    .map(|it| astonia_proto::classify_hand_equip(it.flags, it.sprite, false))
+                    .unwrap_or(astonia_proto::EQUIP_NONE);
+                let lhand_equip = c.inventory[astonia_proto::WN_LHAND]
+                    .as_ref()
+                    .map(|it| astonia_proto::classify_hand_equip(it.flags, it.sprite, true))
+                    .unwrap_or(astonia_proto::EQUIP_NONE);
                 vis_by_zone.entry(c.area_id).or_default().push(VisibleChar {
                     cn: s.cn,
                     x: c.x,
@@ -1933,10 +1941,21 @@ fn main() {
                     name: c.name.clone(),
                     clan: c.clan_id,
                     pk_status: if s.duel_opponent.is_some() { 0 } else { 6 },
+                    rhand_equip,
+                    lhand_equip,
                 });
             }
             if let Some(comp) = s.companion.as_ref() {
                 if comp.is_alive() {
+                    let (rhand_equip, lhand_equip) = match comp.kind {
+                        astonia_proto::COMP_TYPE_MAGE => {
+                            (astonia_proto::EQUIP_STAFF, astonia_proto::EQUIP_ORB)
+                        }
+                        astonia_proto::COMP_TYPE_SEYAN => {
+                            (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_ORB)
+                        }
+                        _ => (astonia_proto::EQUIP_SWORD, astonia_proto::EQUIP_SHIELD),
+                    };
                     vis_by_zone.entry(comp.area_id).or_default().push(VisibleChar {
                         cn: comp.cn,
                         x: comp.x,
@@ -1953,6 +1972,8 @@ fn main() {
                         name: comp.display_name().to_string(),
                         clan: 0,
                         pk_status: 6,
+                        rhand_equip,
+                        lhand_equip,
                     });
                 }
             }
@@ -1980,6 +2001,8 @@ fn main() {
                         name: npc.name.clone(),
                         clan: 0,
                         pk_status: npc.pk_status(),
+                        rhand_equip: astonia_proto::EQUIP_NONE,
+                        lhand_equip: astonia_proto::EQUIP_NONE,
                     });
                 }
             }

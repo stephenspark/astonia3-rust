@@ -1111,24 +1111,68 @@ pub fn display_game_map() {
                         apply_complex_sprite(&mut (*dl).ddfx, &cell.ri);
                         apply_env_tint(&mut (*dl).ddfx, cell.flags);
 
-                        let csink = cell.sink as i32;
-                        if (cell.flags & CMF_TAKE) != 0 {
-                            (*dl).ddfx.sink = csink.min(12) as i8;
-                            let dy = (csink / 2).min(6);
-                            (*dl).y += dy;
-                            (*dl).h -= dy;
-                        } else if (cell.flags & CMF_USE) != 0 {
-                            (*dl).ddfx.sink = csink.min(20) as i8;
-                            let dy = (csink / 2).min(10);
-                            (*dl).y += dy;
-                            (*dl).h -= dy;
+                        // Slain enemy corpses (`100_000 + npc_sprite * 1000 + 328..=367`):
+                        // render the real 3D character/mob `.glb` frozen at the final fallen
+                        // frame of its `Death` clip (action 50) instead of a 2D corpse sprite!
+                        // Keep `layer = GME_LAY` so walls/trees/props BEHIND the corpse never
+                        // overdraw and hide it, while `y = scry - 2` ensures living units on
+                        // the same tile still stand cleanly on top of the fallen body.
+                        let mut is_3d_corpse = false;
+                        if cell.isprite >= 100_000 {
+                            let rel = (cell.isprite - 100_000) % 1000;
+                            if (328..=367).contains(&rel) {
+                                let raw_cspr = ((cell.isprite - 100_000) / 1000) as i32;
+                                let mut c_out = crate::sprite::CharSpriteOut::default();
+                                let base_nr =
+                                    crate::sprite::trans_charno(raw_cspr, Some(&mut c_out));
+                                if base_nr > 0 {
+                                    let quad = ((rel - 328) / 8).min(3) as u8;
+                                    let entity_id = 0x4000_0000
+                                        | (((it_wx as u32) & 0x7FFF) << 15)
+                                        | ((it_wy as u32) & 0x7FFF);
+                                    (*dl).layer = GME_LAY;
+                                    (*dl).y = scry - 2;
+                                    (*dl).h = 2;
+                                    (*dl).hd_char = crate::char_sheet::CharHdDraw {
+                                        raw_cspr,
+                                        archetype: base_nr,
+                                        entity_id,
+                                        dir: quad * 2,
+                                        action: 50,
+                                        step: 100,
+                                        duration: 100,
+                                        seed: (entity_id & 0xFFFF) as u16,
+                                        c1: c_out.c1 as u16,
+                                        c2: c_out.c2 as u16,
+                                        c3: c_out.c3 as u16,
+                                        rhand_equip: 0,
+                                        lhand_equip: 0,
+                                    };
+                                    is_3d_corpse = true;
+                                }
+                            }
                         }
 
-                        let mut xoff = 0i32;
-                        let mut yoff = 0i32;
-                        if get_offset_sprite(cell.isprite as i32, &mut xoff, &mut yoff) != 0 {
-                            (*dl).x += xoff;
-                            (*dl).y += yoff;
+                        if !is_3d_corpse {
+                            let csink = cell.sink as i32;
+                            if (cell.flags & CMF_TAKE) != 0 {
+                                (*dl).ddfx.sink = csink.min(12) as i8;
+                                let dy = (csink / 2).min(6);
+                                (*dl).y += dy;
+                                (*dl).h -= dy;
+                            } else if (cell.flags & CMF_USE) != 0 {
+                                (*dl).ddfx.sink = csink.min(20) as i8;
+                                let dy = (csink / 2).min(10);
+                                (*dl).y += dy;
+                                (*dl).h -= dy;
+                            }
+
+                            let mut xoff = 0i32;
+                            let mut yoff = 0i32;
+                            if get_offset_sprite(cell.isprite as i32, &mut xoff, &mut yoff) != 0 {
+                                (*dl).x += xoff;
+                                (*dl).y += yoff;
+                            }
                         }
                         let mut st = DL_STATS.get();
                         st.isprite_cnt += 1;
@@ -1195,6 +1239,48 @@ pub fn display_game_map() {
                         (*dl).y += sink / 2;
                         (*dl).h = -sink / 2;
                         apply_complex_sprite(&mut (*dl).ddfx, &cell.rc);
+
+                        let raw_cspr = if gui_cfg().playersprite_override != 0 && is_self {
+                            gui_cfg().playersprite_override
+                        } else {
+                            cell.csprite as i32
+                        };
+                        let base_nr = crate::sprite::trans_charno(raw_cspr, None);
+                        let (mut rhand_equip, mut lhand_equip) = if (mcn as usize) < 2048 {
+                            WORLD.with_borrow(|w| {
+                                let p = &w.player[mcn as usize];
+                                (p.rhand_equip, p.lhand_equip)
+                            })
+                        } else {
+                            (0, 0)
+                        };
+                        if is_self && rhand_equip == 0 && lhand_equip == 0 {
+                            let (l_spr, r_spr) = WORLD.with_borrow(|w| (w.item[8], w.item[9]));
+                            rhand_equip =
+                                astonia_proto::classify_hand_equip(0, r_spr as u32, false);
+                            lhand_equip = astonia_proto::classify_hand_equip(0, l_spr as u32, true);
+                        }
+                        (*dl).hd_char = crate::char_sheet::CharHdDraw {
+                            raw_cspr,
+                            archetype: base_nr,
+                            entity_id: if mcn != 0 { mcn } else { 0x8000_0000 | (mn as u32) },
+                            dir: (cell.dir as i32 - 1).clamp(0, 7) as u8,
+                            action: cell.action,
+                            step: cell.step as u16,
+                            duration: cell.duration as u16,
+                            // Stable per-entity phase seed independent of viewport cell index `mn`
+                            // so walking/scrolling never jerks idle animations!
+                            seed: if mcn != 0 {
+                                mcn.wrapping_mul(2654435761 >> 16) as u16
+                            } else {
+                                0
+                            },
+                            c1: cell.rc.c1,
+                            c2: cell.rc.c2,
+                            c3: cell.rc.c3,
+                            rhand_equip,
+                            lhand_equip,
+                        };
 
                         if is_self {
                             let mut tl = TARGET_LOCK.get();
