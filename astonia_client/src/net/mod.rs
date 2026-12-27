@@ -19,6 +19,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use astonia_proto::crypto::EncryptedChannel;
+use astonia_proto::{INVENTORYSIZE, MAP_CELLS, MAXEF, MAXQUEST};
 use flate2::{Decompress, FlushDecompress, Status};
 
 use crate::net::server_dispatch::{prefetch, CQueueSlot};
@@ -27,15 +28,8 @@ use crate::net::server_map::{auto_tick, CMap};
 use crate::questlog::{CQuest, CShrinePpd};
 use crate::skill::V_MAX;
 
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
-const MAP_CELLS: usize = MAPDX * MAPDY;
 const MAXCHARS: usize = 2048;
-const MAXEF: usize = 64;
-const INVENTORYSIZE: usize = 110;
 const CONTAINERSIZE: usize = 110;
-const MAXQUEST: usize = 100;
 const MAXSHRINE: usize = 256;
 const Q_SIZE: usize = 16;
 const MAX_INBUF: usize = 0xFFFFF;

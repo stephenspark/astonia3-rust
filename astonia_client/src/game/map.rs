@@ -11,16 +11,10 @@ use std::ffi::c_char;
 
 use crate::net::server_map::{map_generation, CMap};
 use crate::sprite::{is_cut_sprite, is_door_sprite, trans_asprite, trans_csprite};
+use astonia_proto::{CMF_LIGHT, CMF_VISIBLE, MAPDX, MAPDY, MAP_CELLS};
 
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1; // 73
-const MAPDY: usize = DIST * 2 + 1; // 73
-const MAP_CELLS: usize = MAPDX * MAPDY;
 const CENTER_MN: usize = (MAPDX / 2) + (MAPDY / 2) * MAPDX;
 const MAXCHARS: usize = 2048;
-
-const CMF_LIGHT: u32 = 1 + 2 + 4 + 8;
-const CMF_VISIBLE: u32 = 16;
 
 const MMF_SIGHTBLOCK: i32 = 1 << 1;
 const MMF_DOOR: i32 = 1 << 2;

@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn skill_and_desc_tables_have_matching_length_and_names() {
+    assert_eq!(V_MAX, 63);
     assert_eq!(skill.len(), V_MAX);
     assert_eq!(skilldesc.len(), V_MAX);
     assert_eq!(skill[0].name.iter().position(|&b| b == 0).unwrap(), "Hitpoints".len());

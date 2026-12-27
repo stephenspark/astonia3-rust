@@ -32,15 +32,9 @@ use crate::net::protocol::{
     CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE, CL_WARCRY,
 };
 use crate::net::server_effects::find_cn_ceffect;
+use astonia_proto::{MAPDX, MAPDY, V_ENDURANCE, V_HP, V_MANA};
 
-const DIST: usize = crate::net::server_map::DIST;
-const MAPDX: usize = DIST * 2 + 1;
-const MAPDY: usize = DIST * 2 + 1;
 const MAXCHARS: usize = 2048;
-
-const V_HP: usize = 0;
-const V_ENDURANCE: usize = 1;
-const V_MANA: usize = 2;
 
 pub struct PerfState {
     unique24: i32,

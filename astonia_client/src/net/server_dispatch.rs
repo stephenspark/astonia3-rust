@@ -16,64 +16,16 @@ use crate::net::server_state::{
 };
 use crate::net::{sv_unique, NET, SYNC, WORLD};
 use crate::questlog::CShrinePpd;
-
-const SV_SCROLL_UP: u8 = 1;
-const SV_SCROLL_DOWN: u8 = 2;
-const SV_SCROLL_LEFT: u8 = 3;
-const SV_SCROLL_RIGHT: u8 = 4;
-const SV_SCROLL_LEFTUP: u8 = 5;
-const SV_SCROLL_RIGHTUP: u8 = 6;
-const SV_SCROLL_LEFTDOWN: u8 = 7;
-const SV_SCROLL_RIGHTDOWN: u8 = 8;
-const SV_TEXT: u8 = 9;
-const SV_SETVAL0: u8 = 10;
-const SV_SETVAL1: u8 = 11;
-const SV_SETHP: u8 = 12;
-const SV_SETMANA: u8 = 13;
-const SV_SETITEM: u8 = 14;
-const SV_SETORIGIN: u8 = 15;
-const SV_SETTICK: u8 = 16;
-const SV_SETCITEM: u8 = 17;
-const SV_ACT: u8 = 18;
-const SV_EXIT: u8 = 19;
-const SV_NAME: u8 = 20;
-const SV_SERVER: u8 = 21;
-const SV_CONTAINER: u8 = 22;
-const SV_CONCNT: u8 = 23;
-const SV_ENDURANCE: u8 = 24;
-const SV_LIFESHIELD: u8 = 25;
-const SV_EXP: u8 = 26;
-const SV_EXP_USED: u8 = 27;
-const SV_PRICE: u8 = 28;
-const SV_CPRICE: u8 = 29;
-const SV_GOLD: u8 = 30;
-const SV_LOOKINV: u8 = 31;
-const SV_ITEMPRICE: u8 = 32;
-const SV_CYCLES: u8 = 33;
-const SV_CEFFECT: u8 = 34;
-const SV_UEFFECT: u8 = 35;
-const SV_REALTIME: u8 = 36;
-const SV_SPEEDMODE: u8 = 37;
-const SV_FIGHTMODE: u8 = 38;
-const SV_CONTYPE: u8 = 39;
-const SV_CONNAME: u8 = 40;
-const SV_LOGINDONE: u8 = 43;
-const SV_SPECIAL: u8 = 44;
-const SV_TELEPORT: u8 = 45;
-const SV_SETRAGE: u8 = 46;
-const SV_MIRROR: u8 = 47;
-const SV_PROF: u8 = 48;
-const SV_PING: u8 = 49;
-const SV_UNIQUE: u8 = 50;
-const SV_MIL_EXP: u8 = 51;
-const SV_QUESTLOG: u8 = 52;
-const SV_COMPANION: u8 = 53;
-const SV_TICKRATE: u8 = 54;
-const SV_EQUIP: u8 = 55;
-
-const SV_MAP01: u8 = 64;
-const SV_MAP10: u8 = 128;
-const SV_MAP11: u8 = 64 + 128;
+use astonia_proto::{
+    SV_ACT, SV_CEFFECT, SV_COMPANION, SV_CONCNT, SV_CONNAME, SV_CONTAINER, SV_CONTYPE, SV_CPRICE,
+    SV_CYCLES, SV_ENDURANCE, SV_EQUIP, SV_EXIT, SV_EXP, SV_EXP_USED, SV_FIGHTMODE, SV_GOLD,
+    SV_ITEMPRICE, SV_LIFESHIELD, SV_LOGINDONE, SV_LOOKINV, SV_MAP01, SV_MAP10, SV_MAP11,
+    SV_MIL_EXP, SV_MIRROR, SV_NAME, SV_PING, SV_PRICE, SV_PROF, SV_QUESTLOG, SV_REALTIME,
+    SV_SCROLL_DOWN, SV_SCROLL_LEFT, SV_SCROLL_LEFTDOWN, SV_SCROLL_LEFTUP, SV_SCROLL_RIGHT,
+    SV_SCROLL_RIGHTDOWN, SV_SCROLL_RIGHTUP, SV_SCROLL_UP, SV_SERVER, SV_SETCITEM, SV_SETHP,
+    SV_SETITEM, SV_SETMANA, SV_SETORIGIN, SV_SETRAGE, SV_SETTICK, SV_SETVAL0, SV_SETVAL1,
+    SV_SPECIAL, SV_SPEEDMODE, SV_TELEPORT, SV_TEXT, SV_TICKRATE, SV_UEFFECT, SV_UNIQUE,
+};
 
 const QUESTLOG_LEN: usize = 101 + std::mem::size_of::<CShrinePpd>();
 const COMPANION_LEN: usize = 20;

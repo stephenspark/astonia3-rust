@@ -2,12 +2,10 @@
 //! and viewport scroll helpers (`sv_scroll_*`).
 //! Direct ABI-compatible port of the map section in `Astonia_3_Client/moac/client.c`.
 
+use astonia_proto::{SV_MAPNEXT, SV_MAPOFF, SV_MAPTHIS};
 use std::cell::Cell;
 
-pub const DIST: usize = 60;
-pub const MAPDX: usize = DIST * 2 + 1; // 121
-pub const MAPDY: usize = DIST * 2 + 1; // 121
-pub const MAP_CELLS: usize = MAPDX * MAPDY; // 14641
+pub use astonia_proto::{DIST, MAPDX, MAPDY, MAP_CELLS};
 
 thread_local! {
     static MAP_GEN: Cell<u64> = const { Cell::new(1) };
@@ -22,10 +20,6 @@ pub fn map_generation() -> u64 {
 pub fn bump_map_generation() {
     MAP_GEN.set(MAP_GEN.get().wrapping_add(1));
 }
-
-const SV_MAPTHIS: u8 = 0;
-const SV_MAPNEXT: u8 = 16;
-const SV_MAPOFF: u8 = 32;
 
 #[repr(C)]
 #[derive(Copy, Clone)]

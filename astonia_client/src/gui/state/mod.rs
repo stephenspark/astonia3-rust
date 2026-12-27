@@ -31,19 +31,19 @@ use crate::gui::pick::{
 };
 use crate::gui::popups::{get_color, get_teleport, POPUP_STATE};
 use crate::net::{player_state, vitals, with_player_state, CON, NET, SYNC, WORLD};
+use astonia_proto::{
+    CL_BALL, CL_BLESS, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_HEAL, CL_MAGICSHIELD, CL_PULSE,
+    CL_WARCRY, V_BLESS, V_FIREBALL, V_FLASH, V_FREEZE, V_HEAL, V_MAGICSHIELD, V_PULSE, V_WARCRY,
+};
 
 // Constants matching `gui.c` / `gui.h` / `client.h` / `sprite.h`
-pub const MAPDX: usize = crate::net::server_map::MAPDX;
-pub const MAPDY: usize = crate::net::server_map::MAPDY;
-pub const INVENTORYSIZE: usize = 110;
+pub use astonia_proto::{CMF_TAKE, CMF_USE, INVENTORYSIZE, MAPDX, MAPDY};
 pub const INVDX: i32 = 4;
 pub const INVDY: i32 = 4;
 pub const CONDX: i32 = 4;
 pub const CONDY: i32 = 4;
 pub const VERSION: u32 = 0x030100;
 
-pub const CMF_TAKE: u32 = 32;
-pub const CMF_USE: u32 = 64;
 pub const SPR_GOLD_BEG: u32 = 100;
 pub const SPR_GOLD_END: u32 = 109;
 
@@ -172,25 +172,6 @@ pub const TGT_MAP: i32 = 1;
 pub const TGT_CHR: i32 = 3;
 pub const TGT_SLF: i32 = 4;
 
-const CL_BLESS: i32 = 10;
-const CL_FIREBALL: i32 = 11;
-const CL_HEAL: i32 = 12;
-const CL_MAGICSHIELD: i32 = 13;
-const CL_FREEZE: i32 = 14;
-const CL_FLASH: i32 = 17;
-const CL_BALL: i32 = 18;
-const CL_WARCRY: i32 = 19;
-const CL_PULSE: i32 = 38;
-
-const V_PULSE: i32 = 11;
-const V_WARCRY: i32 = 20;
-const V_BLESS: i32 = 28;
-const V_HEAL: i32 = 29;
-const V_FREEZE: i32 = 30;
-const V_MAGICSHIELD: i32 = 31;
-const V_FLASH: i32 = 32;
-const V_FIREBALL: i32 = 33;
-
 const VK_BACK: i32 = 0x08;
 const VK_ESCAPE: i32 = 0x1B;
 const VK_PRIOR: i32 = 0x21;
@@ -230,8 +211,8 @@ const fn make_keytab(
     vk: [i32; 3],
     name: &[u8],
     tgt: i32,
-    cl_spell: i32,
-    skill: i32,
+    cl_spell: u8,
+    skill: usize,
 ) -> CKeyTab {
     let [vki, vkc, vks] = vk;
     CKeyTab {
@@ -242,8 +223,8 @@ const fn make_keytab(
         vk_spell: vks,
         name: name40(name),
         tgt,
-        cl_spell,
-        skill,
+        cl_spell: cl_spell as i32,
+        skill: skill as i32,
         usetime: 0,
     }
 }

@@ -2,47 +2,17 @@
 //! Direct ABI-compatible port of the command builders in `Astonia_3_Client/moac/client.c`.
 
 use crate::net::{NET, SYNC};
+use astonia_proto::CLIENT_INFO_SIZE;
 use std::ffi::{c_char, c_void, CString};
 
-// Client -> Server opcodes (must match `Astonia_3_Client/moac/client.h`)
-pub const CL_MOVE: u8 = 2;
-pub const CL_SWAP: u8 = 3;
-pub const CL_TAKE: u8 = 4;
-pub const CL_DROP: u8 = 5;
-pub const CL_KILL: u8 = 6;
-pub const CL_CONTAINER: u8 = 7;
-pub const CL_TEXT: u8 = 8;
-pub const CL_USE: u8 = 9;
-pub const CL_BLESS: u8 = 10;
-pub const CL_FIREBALL: u8 = 11;
-pub const CL_HEAL: u8 = 12;
-pub const CL_MAGICSHIELD: u8 = 13;
-pub const CL_FREEZE: u8 = 14;
-pub const CL_RAISE: u8 = 15;
-pub const CL_USE_INV: u8 = 16;
-pub const CL_FLASH: u8 = 17;
-pub const CL_BALL: u8 = 18;
-pub const CL_WARCRY: u8 = 19;
-pub const CL_LOOK_CONTAINER: u8 = 20;
-pub const CL_LOOK_MAP: u8 = 21;
-pub const CL_LOOK_INV: u8 = 22;
-pub const CL_LOOK_CHAR: u8 = 23;
-pub const CL_LOOK_ITEM: u8 = 24;
-pub const CL_GIVE: u8 = 25;
-pub const CL_SPEED: u8 = 26;
-pub const CL_STOP: u8 = 27;
-pub const CL_TAKE_GOLD: u8 = 28;
-pub const CL_DROP_GOLD: u8 = 29;
-pub const CL_JUNK_ITEM: u8 = 30;
-pub const CL_CLIENTINFO: u8 = 31;
-pub const CL_FIGHTMODE: u8 = 32;
-pub const CL_TICKER: u8 = 33;
-pub const CL_CONTAINER_FAST: u8 = 34;
-pub const CL_FASTSELL: u8 = 35;
-pub const CL_TELEPORT: u8 = 37;
-pub const CL_PULSE: u8 = 38;
-pub const CL_GETQUESTLOG: u8 = 40;
-pub const CL_REOPENQUEST: u8 = 41;
+// Client -> Server opcodes re-exported from `astonia_proto`
+pub use astonia_proto::{
+    CL_BALL, CL_BLESS, CL_CLIENTINFO, CL_CONTAINER, CL_CONTAINER_FAST, CL_DROP, CL_DROP_GOLD,
+    CL_FASTSELL, CL_FIGHTMODE, CL_FIREBALL, CL_FLASH, CL_FREEZE, CL_GETQUESTLOG, CL_GIVE, CL_HEAL,
+    CL_JUNK_ITEM, CL_KILL, CL_LOOK_CHAR, CL_LOOK_CONTAINER, CL_LOOK_INV, CL_LOOK_ITEM, CL_LOOK_MAP,
+    CL_MAGICSHIELD, CL_MOVE, CL_PULSE, CL_RAISE, CL_REOPENQUEST, CL_SPEED, CL_STOP, CL_SWAP,
+    CL_TAKE, CL_TAKE_GOLD, CL_TELEPORT, CL_TEXT, CL_TICKER, CL_USE, CL_USE_INV, CL_WARCRY,
+};
 
 const MAX_OUTBUF: usize = 0xFFFFF;
 
@@ -258,7 +228,6 @@ pub fn cl_client_info(ci: *const c_void) {
     if ci.is_null() {
         return;
     }
-    const CLIENT_INFO_SIZE: usize = 152;
     let mut buf = [0u8; 1 + CLIENT_INFO_SIZE];
     buf[0] = CL_CLIENTINFO;
     unsafe {
@@ -272,7 +241,7 @@ pub fn exp2level(val: i32) -> i32 {
     if val < 1 {
         return 1;
     }
-    ((val as f64).sqrt().sqrt() as i32).max(1)
+    astonia_proto::exp2level(val as u32)
 }
 
 /// To reach level X you need Y exp.

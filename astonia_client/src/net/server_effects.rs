@@ -4,9 +4,9 @@
 
 use crate::net::protocol::is_char_ceffect;
 use crate::net::WORLD;
+use astonia_proto::MAXEF;
 
 const MAXCHARS: usize = 2048;
-const MAXEF: usize = 64;
 
 #[repr(C)]
 #[derive(Copy, Clone)]

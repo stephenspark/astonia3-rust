@@ -22,13 +22,11 @@ use crate::game::overlays::{add_bubble, display_game_act, show_bubbles, trans_x,
 use crate::net::protocol::is_char_ceffect;
 use crate::net::server_map::{CComplexSprite, CMap};
 use crate::sprite::{get_lay_sprite, get_offset_sprite};
+use astonia_proto::{
+    CMF_INFRA, CMF_TAKE, CMF_UNDERWATER, CMF_USE, CMF_VISIBLE, DIST, MAPDX, MAPDY, MAP_CELLS, MAXEF,
+};
 
-const DIST: i32 = crate::net::server_map::DIST as i32;
-const MAPDX: usize = crate::net::server_map::MAPDX;
-const MAPDY: usize = crate::net::server_map::MAPDY;
-const MAP_CELLS: usize = crate::net::server_map::MAP_CELLS;
 const MAXCHARS: usize = 2048;
-const MAXEF: usize = 64;
 
 const SPR_FFIELD: i32 = 10;
 const SPR_FIELD: i32 = 12;
@@ -43,12 +41,6 @@ const GME_LAY2: i32 = 111;
 const DDFX_BRIGHT: i32 = 0;
 const DDFX_NLIGHT: i32 = 15;
 const DDFX_MAX_FREEZE: i32 = 8;
-
-const CMF_VISIBLE: u32 = 16;
-const CMF_TAKE: u32 = 32;
-const CMF_USE: u32 = 64;
-const CMF_INFRA: u32 = 128;
-const CMF_UNDERWATER: u32 = 256;
 
 const MMF_SIGHTBLOCK: i32 = 1 << 1;
 const MMF_STRAIGHT_T: i32 = 1 << 5;
@@ -265,8 +257,8 @@ pub fn display_game_spells() {
                             }
                             3 => {
                                 // strike: [2]=cn, [3]=x, [4]=y
-                                let mapx = ef[3] - player_state().originx + DIST;
-                                let mapy = ef[4] - player_state().originy + DIST;
+                                let mapx = ef[3] - player_state().originx + DIST as i32;
+                                let mapy = ef[4] - player_state().originy + DIST as i32;
                                 let mna = mapmn(mapx, mapy);
                                 let mut x1 = 0i32;
                                 let mut y1 = 0i32;
@@ -602,8 +594,8 @@ pub fn display_game_spells() {
                             }
                             22 => {
                                 // pulseback: [2]=cn, [3]=x, [4]=y
-                                let mapx = ef[3] - player_state().originx + DIST;
-                                let mapy = ef[4] - player_state().originy + DIST;
+                                let mapx = ef[3] - player_state().originx + DIST as i32;
+                                let mapy = ef[4] - player_state().originy + DIST as i32;
                                 let mna = mapmn(mapx, mapy);
                                 let mut x1 = 0i32;
                                 let mut y1 = 0i32;

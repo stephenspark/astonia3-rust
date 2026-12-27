@@ -13,10 +13,10 @@ use std::ffi::{c_char, CStr};
 use crate::game::map::{display_pents, get_sink};
 use crate::net::server_map::CMap;
 use crate::sprite::get_chr_height;
+use astonia_proto::{
+    DIST, MAPDX, MAPDY, PAC_DROP, PAC_IDLE, PAC_KILL, PAC_MOVE, PAC_TAKE, PAC_USE,
+};
 
-const DIST: i32 = crate::net::server_map::DIST as i32;
-const MAPDX: usize = (DIST as usize) * 2 + 1;
-const MAPDY: usize = (DIST as usize) * 2 + 1;
 const MAXBUB: usize = 100;
 const FDY: i32 = 20;
 
@@ -27,23 +27,17 @@ const DD_CENTER: i32 = 1;
 const DD_SMALL: i32 = 8;
 const DD_FRAME: i32 = 16;
 
-const PAC_IDLE: i32 = 0;
-const PAC_MOVE: i32 = 1;
-const PAC_TAKE: i32 = 2;
-const PAC_DROP: i32 = 3;
-const PAC_KILL: i32 = 4;
-const PAC_USE: i32 = 5;
-const PAC_BLESS: i32 = 6;
-const PAC_HEAL: i32 = 7;
-const PAC_FREEZE: i32 = 8;
-const PAC_FIREBALL: i32 = 9;
-const PAC_BALL: i32 = 10;
-const PAC_MAGICSHIELD: i32 = 11;
-const PAC_FLASH: i32 = 12;
-const PAC_WARCRY: i32 = 13;
-const PAC_LOOK_MAP: i32 = 14;
-const PAC_GIVE: i32 = 15;
-const PAC_BERSERK: i32 = 16;
+const PAC_BLESS: u16 = 6;
+const PAC_HEAL: u16 = 7;
+const PAC_FREEZE: u16 = 8;
+const PAC_FIREBALL: u16 = 9;
+const PAC_BALL: u16 = 10;
+const PAC_MAGICSHIELD: u16 = 11;
+const PAC_FLASH: u16 = 12;
+const PAC_WARCRY: u16 = 13;
+const PAC_LOOK_MAP: u16 = 14;
+const PAC_GIVE: u16 = 15;
+const PAC_BERSERK: u16 = 16;
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -224,8 +218,8 @@ pub fn trans_x(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
         y += (dy as f32 * rc.subtick_alpha) as i32;
     }
 
-    x -= (player_state().originx - DIST) * 1024;
-    y -= (player_state().originy - DIST) * 1024;
+    x -= (player_state().originx - DIST as i32) * 1024;
+    y -= (player_state().originy - DIST as i32) * 1024;
 
     let ms = MAP_SCROLL.get();
     (x - y) * 20 / 1024 + ms.mapoffx + ms.mapaddx
@@ -257,8 +251,8 @@ pub fn trans_y(frx: i32, fry: i32, tox: i32, toy: i32, step: i32, start: i32) ->
         y += (dy as f32 * rc.subtick_alpha) as i32;
     }
 
-    x -= (player_state().originx - DIST) * 1024;
-    y -= (player_state().originy - DIST) * 1024;
+    x -= (player_state().originx - DIST as i32) * 1024;
+    y -= (player_state().originy - DIST as i32) * 1024;
 
     let ms = MAP_SCROLL.get();
     (x + y) * 10 / 1024 + ms.mapoffy + ms.mapaddy - FDY / 2
@@ -407,20 +401,20 @@ pub fn display_game_names() {
 
 pub fn display_game_act() {
     let ps = player_state();
-    let (acttyp, actstr): (i32, Option<&std::ffi::CStr>) = match ps.act {
-        PAC_MOVE => (0, Some(c"")),
-        PAC_FIREBALL => (1, Some(c"fireball")),
-        PAC_BALL => (1, Some(c"ball")),
-        PAC_LOOK_MAP => (1, Some(c"look")),
-        PAC_DROP => (1, Some(c"drop")),
-        PAC_TAKE => (2, Some(c"take")),
-        PAC_USE => (2, Some(c"use")),
-        PAC_KILL => (3, Some(c"attack")),
-        PAC_HEAL => (3, Some(c"heal")),
-        PAC_BLESS => (3, Some(c"bless")),
-        PAC_FREEZE => (3, Some(c"freeze")),
-        PAC_GIVE => (3, Some(c"give")),
-        PAC_IDLE | PAC_MAGICSHIELD | PAC_FLASH | PAC_WARCRY | PAC_BERSERK => (-1, None),
+    let (acttyp, actstr): (i32, Option<&std::ffi::CStr>) = match u16::try_from(ps.act) {
+        Ok(PAC_MOVE) => (0, Some(c"")),
+        Ok(PAC_FIREBALL) => (1, Some(c"fireball")),
+        Ok(PAC_BALL) => (1, Some(c"ball")),
+        Ok(PAC_LOOK_MAP) => (1, Some(c"look")),
+        Ok(PAC_DROP) => (1, Some(c"drop")),
+        Ok(PAC_TAKE) => (2, Some(c"take")),
+        Ok(PAC_USE) => (2, Some(c"use")),
+        Ok(PAC_KILL) => (3, Some(c"attack")),
+        Ok(PAC_HEAL) => (3, Some(c"heal")),
+        Ok(PAC_BLESS) => (3, Some(c"bless")),
+        Ok(PAC_FREEZE) => (3, Some(c"freeze")),
+        Ok(PAC_GIVE) => (3, Some(c"give")),
+        Ok(PAC_IDLE | PAC_MAGICSHIELD | PAC_FLASH | PAC_WARCRY | PAC_BERSERK) => (-1, None),
         _ => (-1, None),
     };
 

@@ -14,12 +14,9 @@ use std::time::{Duration, Instant};
 const LAUNCHER_INI_PATH: &str = "astonia_launcher.ini";
 const MAX_PROFILES: usize = 5;
 
-pub const ACCT_REQ_MAGIC: [u8; 2] = [0xA3, 0x01];
-pub const ACCT_RESP_MAGIC: [u8; 2] = [0xA3, 0xAC];
-pub const ACCT_OP_CREATE: u8 = 1;
-pub const ACCT_OP_DELETE: u8 = 2;
-pub const CREATE_PKT_LEN: usize = 140;
-pub const DELETE_PKT_LEN: usize = 60;
+pub use astonia_proto::{
+    ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, ACCT_RESP_MAGIC, CREATE_PKT_LEN, DELETE_PKT_LEN,
+};
 
 #[derive(Clone, Debug)]
 pub struct SavedProfile {
