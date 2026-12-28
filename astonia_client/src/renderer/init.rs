@@ -849,6 +849,7 @@ impl WgpuRenderer {
             cam_world_x: 0.0,
             cam_world_y: 0.0,
             world_batch_end: 0,
+            photo_overlay_batch_start: 0,
             frame_lights: Vec::with_capacity(MAX_POINT_LIGHTS),
             is_indoor: false,
             is_night: false,

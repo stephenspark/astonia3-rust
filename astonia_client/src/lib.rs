@@ -452,6 +452,15 @@ pub fn hd_toggle_photo_mode() {
     }
 }
 
+pub fn hd_exit_photo_mode() -> bool {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut()
+    {
+        return r.exit_photo_mode();
+    }
+    false
+}
+
 pub fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
     if let Ok(mut guard) = ren_cell().lock()
         && let Some(r) = guard.as_mut()

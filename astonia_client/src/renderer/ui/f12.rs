@@ -109,7 +109,12 @@ impl WgpuRenderer {
             (1, 4) => self.tuning.audio_occlusion = !self.tuning.audio_occlusion,
             (1, 5) => self.tuning.show_minimap = !self.tuning.show_minimap,
             (1, 6) => self.tuning.native_unit_bars = !self.tuning.native_unit_bars,
-            (1, 7) => self.tuning.photo_mode = !self.tuning.photo_mode,
+            (1, 7) => {
+                self.toggle_photo_mode();
+                if self.tuning.photo_mode {
+                    crate::with_render_cfg(|c| c.show_overlay = 0);
+                }
+            }
             // Tab 2: Controls & UI (4 toggles + View Scale slider + interactive Keybinds)
             (2, 0) => crate::with_render_cfg(|c| {
                 c.action_keys = if c.action_keys != 0 { 0 } else { 1 };

@@ -7,11 +7,13 @@
 /autotest.log
 /conflict.dat
 /unique.dat
+/known_servers.dat
 /astonia_launcher.ini
 /astonia_settings.ini
 *.db
 *.db-wal
 *.db-shm
+*.key
 /assets/gfx_raw/
 /assets/sfx_raw/
 /assets/explored/

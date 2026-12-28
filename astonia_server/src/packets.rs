@@ -1221,7 +1221,7 @@ pub(crate) fn step_player_intent(
                                 sess.enc.push_text(
                                     "\u{00B0}c3You are not in a clan. Use /clan create <name> or /clan join <name>.",
                                 );
-                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
                                 sess.enc.push_text(&format!(
                                     "\u{00B0}c5Clan Vault [{}]: \u{00B0}c0{} Gold, Jewels {}/10 (+{} stats). Use /clan deposit <n>, /clan withdraw <n>, or /clan upgrade.",
                                     info.name, info.vault_gold, info.jewels, info.jewels

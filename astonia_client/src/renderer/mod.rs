@@ -711,6 +711,7 @@ pub struct WgpuRenderer {
     cam_world_x: f32,
     cam_world_y: f32,
     world_batch_end: usize,
+    photo_overlay_batch_start: usize,
 
     // Dynamic world lights, environment, status, highlights, shockwaves & shake
     frame_lights: Vec<PointLightGpu>,

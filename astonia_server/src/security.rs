@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Maximum concurrent client TCP sessions (matches `PLAYER_CN_BASE..COMP_CN_BASE`).
@@ -90,6 +91,62 @@ impl IpRateLimiter {
     }
 }
 
+/// Server-wide persistent cooldown tracker keyed by account/character ID so disconnecting
+/// and reconnecting cannot bypass mail or clan creation rate limits.
+#[derive(Default)]
+pub struct CooldownTable {
+    last_used: HashMap<i64, Instant>,
+}
+
+impl CooldownTable {
+    pub fn is_on_cooldown(&self, key: i64, window: Duration, now: Instant) -> bool {
+        self.last_used.get(&key).is_some_and(|&last| now.saturating_duration_since(last) < window)
+    }
+
+    pub fn record(&mut self, key: i64, window: Duration, now: Instant) {
+        self.last_used.insert(key, now);
+        if self.last_used.len() > 2048 {
+            self.last_used.retain(|_, &mut last| now.saturating_duration_since(last) < window);
+        }
+    }
+}
+
+static MAIL_COOLDOWNS: OnceLock<Mutex<CooldownTable>> = OnceLock::new();
+static CLAN_CREATE_COOLDOWNS: OnceLock<Mutex<CooldownTable>> = OnceLock::new();
+
+#[inline]
+fn cooldown_key(account_id: i64, char_id: i64) -> i64 {
+    if account_id > 0 { account_id } else { char_id }
+}
+
+/// Returns `true` if this account/character is currently within `MAIL_SEND_COOLDOWN`.
+pub fn is_mail_on_cooldown(account_id: i64, char_id: i64) -> bool {
+    let tbl = MAIL_COOLDOWNS.get_or_init(|| Mutex::new(CooldownTable::default()));
+    let guard = tbl.lock().unwrap_or_else(|e| e.into_inner());
+    guard.is_on_cooldown(cooldown_key(account_id, char_id), MAIL_SEND_COOLDOWN, Instant::now())
+}
+
+/// Record a successful mail send for this account/character across reconnects.
+pub fn record_mail_sent(account_id: i64, char_id: i64) {
+    let tbl = MAIL_COOLDOWNS.get_or_init(|| Mutex::new(CooldownTable::default()));
+    let mut guard = tbl.lock().unwrap_or_else(|e| e.into_inner());
+    guard.record(cooldown_key(account_id, char_id), MAIL_SEND_COOLDOWN, Instant::now());
+}
+
+/// Returns `true` if this account/character is currently within `CLAN_CREATE_COOLDOWN`.
+pub fn is_clan_create_on_cooldown(account_id: i64, char_id: i64) -> bool {
+    let tbl = CLAN_CREATE_COOLDOWNS.get_or_init(|| Mutex::new(CooldownTable::default()));
+    let guard = tbl.lock().unwrap_or_else(|e| e.into_inner());
+    guard.is_on_cooldown(cooldown_key(account_id, char_id), CLAN_CREATE_COOLDOWN, Instant::now())
+}
+
+/// Record a successful clan creation for this account/character across reconnects.
+pub fn record_clan_created(account_id: i64, char_id: i64) {
+    let tbl = CLAN_CREATE_COOLDOWNS.get_or_init(|| Mutex::new(CooldownTable::default()));
+    let mut guard = tbl.lock().unwrap_or_else(|e| e.into_inner());
+    guard.record(cooldown_key(account_id, char_id), CLAN_CREATE_COOLDOWN, Instant::now());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +171,19 @@ mod tests {
         assert!(rl.is_limited(ip, t0 + Duration::from_secs(30)));
         assert!(!rl.is_limited(ip, t0 + Duration::from_secs(61)));
         assert!(rl.check_and_record(ip, t0 + Duration::from_secs(61)));
+    }
+
+    #[test]
+    fn persistent_cooldown_table_enforces_window_across_reconnects() {
+        let mut tbl = CooldownTable::default();
+        let t0 = Instant::now();
+        let window = Duration::from_secs(60);
+        assert!(!tbl.is_on_cooldown(42, window, t0));
+        tbl.record(42, window, t0);
+        // Immediate reconnect 2s later is still throttled.
+        assert!(tbl.is_on_cooldown(42, window, t0 + Duration::from_secs(2)));
+        assert!(!tbl.is_on_cooldown(99, window, t0 + Duration::from_secs(2)));
+        // After full window elapses, allowed again.
+        assert!(!tbl.is_on_cooldown(42, window, t0 + Duration::from_secs(61)));
     }
 }

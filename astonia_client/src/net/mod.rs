@@ -803,8 +803,16 @@ pub fn poll_network() -> i32 {
                         sock_done = 8;
                     }
 
-                    let mut chan = EncryptedChannel::client_handshake_blocking(&mut stream)
-                        .map_err(|e| format!("encrypted handshake failed ({e})"))?;
+                    let endpoint = format!("{}:{port}", u32_to_ipv4(target_ip));
+                    let policy = astonia_proto::crypto::ServerKeyPolicy::from_env_or_tofu(
+                        endpoint,
+                        std::path::PathBuf::from("known_servers.dat"),
+                    );
+                    let mut chan = EncryptedChannel::client_handshake_blocking_with_policy(
+                        &mut stream,
+                        &policy,
+                    )
+                    .map_err(|e| format!("encrypted handshake failed ({e})"))?;
 
                     let info = build_login_info_with_unique(&stream, unique);
                     let mut login_pkt = [0u8; 72];

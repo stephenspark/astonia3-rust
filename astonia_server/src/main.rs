@@ -27,7 +27,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use astonia_proto::crypto::{HANDSHAKE_LEN, HandshakeState};
+use astonia_proto::crypto::{HANDSHAKE_LEN, HandshakeState, ServerIdentityKey};
 use astonia_proto::{
     ACCT_OP_CREATE, ACCT_OP_DELETE, ACCT_REQ_MAGIC, CREATE_FLAG_FEMALE, CREATE_FLAG_MAGE,
     CREATE_PKT_LEN, DEFAULT_PORT, DELETE_PKT_LEN, IF_NODROP, IF_QUEST, MAX_PASSWORD, MAX_USERNAME,
@@ -377,7 +377,7 @@ impl AuthWorker {
                                             worker_store.get_char_clan_id(ch.id).unwrap_or(0);
                                         let clan_bonus = if ch.clan_id > 0 {
                                             worker_store
-                                                .get_clan_info(ch.clan_id as i64)
+                                                .get_clan_info(ch.clan_id)
                                                 .ok()
                                                 .flatten()
                                                 .map(|i| i.jewels as i16)
@@ -445,6 +445,15 @@ fn main() {
     println!("  quests : {}", cfg.quest_dir.display());
 
     let store = SqliteStore::open(&cfg.db_path).expect("failed to open SQLite database");
+    let identity_path = env::var("ASTONIA_IDENTITY_KEY")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cfg.db_path.with_extension("identity.key"));
+    let server_identity = ServerIdentityKey::load_or_create(&identity_path)
+        .expect("failed to load or create server Ed25519 identity key");
+    let server_identity_pub = server_identity.public_key_bytes();
+    println!("  pubkey : {} ({})", server_identity.public_key_hex(), identity_path.display());
     if !cfg.grant_admins.is_empty() {
         for name in &cfg.grant_admins {
             let ok = store.set_admin(name, true).unwrap_or(false);
@@ -627,20 +636,21 @@ fn main() {
                         dead.push(idx);
                         continue;
                     };
-                    let server_hello = hs.encode_hello();
+                    let server_hello = hs.encode_server_hello(&peer_pub, &server_identity);
                     if sess.queue_raw_bytes(&server_hello).is_err() {
                         dead.push(idx);
                         continue;
                     }
                     let extra = &tmp[take..read_n];
-                    let mut chan = match hs.finish(peer_pub, true) {
-                        Ok(c) => c,
-                        Err(e) => {
-                            eprintln!("[sec] handshake failed for {}: {e}", sess.peer_ip);
-                            dead.push(idx);
-                            continue;
-                        }
-                    };
+                    let mut chan =
+                        match hs.finish_authenticated(peer_pub, &server_identity_pub, true) {
+                            Ok(c) => c,
+                            Err(e) => {
+                                eprintln!("[sec] handshake failed for {}: {e}", sess.peer_ip);
+                                dead.push(idx);
+                                continue;
+                            }
+                        };
                     if !extra.is_empty() && chan.push_ciphertext(extra).is_err() {
                         dead.push(idx);
                         continue;
@@ -982,6 +992,10 @@ fn main() {
                     let ci = sessions.iter().position(|s| s.cn == caster_cn);
                     let ti = sessions.iter().position(|s| s.cn == target_cn);
                     if let (Some(ci), Some(ti)) = (ci, ti) {
+                        if sessions[ci].combat_cooldown > 0 || tick < sessions[ci].frozen_until_tick
+                        {
+                            continue;
+                        }
                         let valid = match (
                             sessions[ci].char_rec.as_ref(),
                             sessions[ti].char_rec.as_ref(),
@@ -1045,6 +1059,10 @@ fn main() {
                     let ci = sessions.iter().position(|s| s.cn == caster_cn);
                     let ti = sessions.iter().position(|s| s.cn == target_cn);
                     if let (Some(ci), Some(ti)) = (ci, ti) {
+                        if sessions[ci].combat_cooldown > 0 || tick < sessions[ci].frozen_until_tick
+                        {
+                            continue;
+                        }
                         let valid = match (
                             sessions[ci].char_rec.as_ref(),
                             sessions[ti].char_rec.as_ref(),
@@ -1456,6 +1474,10 @@ fn main() {
                         && sessions[ai].duel_opponent == Some(target_cn)
                         && sessions[ti].duel_opponent == Some(attacker_cn)
                     {
+                        if sessions[ai].combat_cooldown > 0 || tick < sessions[ai].frozen_until_tick
+                        {
+                            continue;
+                        }
                         let in_melee_range = match (
                             sessions[ai].char_rec.as_ref(),
                             sessions[ti].char_rec.as_ref(),
@@ -2027,7 +2049,7 @@ fn main() {
                     c1: s.c1,
                     c2: s.c2,
                     c3: s.c3,
-                    clan: c.clan_id,
+                    clan: if c.clan_id <= 0 { 0 } else { 1 + ((c.clan_id - 1) % 250) as u8 },
                     pk_status: if s.duel_opponent.is_some() { 0 } else { 6 },
                     rhand_equip,
                     lhand_equip,

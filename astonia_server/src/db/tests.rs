@@ -95,11 +95,11 @@ fn sqlite_auth_create_delete_and_rates() {
 
     let clan_id = store.create_clan(reloaded.id, "IronGuard").unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), clan_id);
-    assert_eq!(store.deposit_clan_vault(reloaded.id, clan_id as i64, 5000).unwrap(), 5000);
-    assert_eq!(store.withdraw_clan_vault(reloaded.id, clan_id as i64, 1000).unwrap(), 4000);
-    let (jewels, rem) = store.upgrade_clan_jewel(reloaded.id, clan_id as i64, 2500).unwrap();
+    assert_eq!(store.deposit_clan_vault(reloaded.id, clan_id, 5000).unwrap(), 5000);
+    assert_eq!(store.withdraw_clan_vault(reloaded.id, clan_id, 1000).unwrap(), 4000);
+    let (jewels, rem) = store.upgrade_clan_jewel(reloaded.id, clan_id, 2500).unwrap();
     assert_eq!((jewels, rem), (1, 1500));
-    let cinfo = store.get_clan_info(clan_id as i64).unwrap().unwrap();
+    let cinfo = store.get_clan_info(clan_id).unwrap().unwrap();
     assert_eq!(cinfo.name, "IronGuard");
     assert_eq!(cinfo.vault_gold, 1500);
     assert_eq!(cinfo.jewels, 1);
@@ -109,14 +109,14 @@ fn sqlite_auth_create_delete_and_rates() {
     let outsider_pw = random_test_password();
     let outsider = store.create_character("Outsider", &outsider_pw, "o@local", 1, false).unwrap();
     assert!(store.join_clan(outsider, "IronGuard").is_err());
-    assert!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).is_err());
-    store.invite_to_clan(reloaded.id, clan_id as i64, "Outsider").unwrap();
+    assert!(store.withdraw_clan_vault(outsider, clan_id, 100).is_err());
+    store.invite_to_clan(reloaded.id, clan_id, "Outsider").unwrap();
     assert_eq!(store.join_clan(outsider, "IronGuard").unwrap(), clan_id);
-    assert!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).is_err());
-    assert!(store.upgrade_clan_jewel(outsider, clan_id as i64, 100).is_err());
+    assert!(store.withdraw_clan_vault(outsider, clan_id, 100).is_err());
+    assert!(store.upgrade_clan_jewel(outsider, clan_id, 100).is_err());
     // Promoting to officer unlocks vault permissions.
-    store.set_clan_member_rank(reloaded.id, clan_id as i64, "Outsider", 2).unwrap();
-    assert_eq!(store.withdraw_clan_vault(outsider, clan_id as i64, 100).unwrap(), 1400);
+    store.set_clan_member_rank(reloaded.id, clan_id, "Outsider", 2).unwrap();
+    assert_eq!(store.withdraw_clan_vault(outsider, clan_id, 100).unwrap(), 1400);
     store.leave_clan(outsider).unwrap();
     store.leave_clan(reloaded.id).unwrap();
     assert_eq!(store.get_char_clan_id(reloaded.id).unwrap(), 0);
@@ -170,4 +170,34 @@ fn warrior_starts_with_zero_mana_and_persists_gender() {
     assert_eq!(mch.mana, 0);
     assert_eq!(mch.max_mana, 0);
     assert!(!mch.is_female);
+}
+
+#[test]
+fn clan_ids_above_250_do_not_collide_with_clan_250() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let pw = random_test_password();
+    let leader_250 = store.create_character("Leader250", &pw, "l250@local", 1, false).unwrap();
+    let leader_251 = store.create_character("Leader251", &pw, "l251@local", 1, false).unwrap();
+
+    // Advance SQLite autoincrement sequence so newly created clans receive IDs 250 and 251.
+    store
+        .conn
+        .execute(
+            "INSERT INTO clans (id, name, leader_id, created_at) VALUES (249, 'Seed249', ?1, 0)",
+            params![leader_250],
+        )
+        .unwrap();
+
+    let cid250 = store.create_clan(leader_250, "ClanTwoFifty").unwrap();
+    let cid251 = store.create_clan(leader_251, "ClanTwoFiftyOne").unwrap();
+    assert_eq!(cid250, 250);
+    assert_eq!(cid251, 251);
+    assert_eq!(store.get_char_clan_id(leader_250).unwrap(), 250);
+    assert_eq!(store.get_char_clan_id(leader_251).unwrap(), 251);
+
+    // Officer auth & vault operations must remain completely isolated between clan 250 and 251.
+    assert!(store.deposit_clan_vault(leader_251, cid250, 100).is_err());
+    assert_eq!(store.deposit_clan_vault(leader_251, cid251, 500).unwrap(), 500);
+    assert_eq!(store.get_clan_info(cid250).unwrap().unwrap().vault_gold, 0);
+    assert_eq!(store.get_clan_info(cid251).unwrap().unwrap().vault_gold, 500);
 }

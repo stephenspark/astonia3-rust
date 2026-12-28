@@ -694,6 +694,71 @@ impl WgpuRenderer {
         let now = crate::util::ticks_ms();
 
         if self.tuning.photo_mode {
+            // Mark where Photo-Mode-visible overlays begin so Pass 5 omits gameplay HUD/legacy
+            // panels while still rendering the exit hint banner, F12 settings, and disconnect modal.
+            self.photo_overlay_batch_start = self.batches.len();
+
+            // Render active Banner popups (such as the Photo Mode exit hint)
+            let banner_popups: Vec<(String, f32, f32, [f32; 4])> = self
+                .popups
+                .iter_mut()
+                .filter_map(|p| {
+                    if !p.active || p.kind != PopupKind::Banner {
+                        return None;
+                    }
+                    let elapsed = now.wrapping_sub(p.start_ms);
+                    if elapsed >= p.dur_ms {
+                        p.active = false;
+                        return None;
+                    }
+                    let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
+                    let ease = 1.0 - (1.0 - t).powi(3);
+                    let py = p.y - ease * 16.0;
+                    let fade_in = (t / 0.08).clamp(0.0, 1.0);
+                    let fade_out =
+                        if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
+                    let alpha = fade_in * fade_out;
+                    Some((
+                        p.text.clone(),
+                        p.x,
+                        py,
+                        [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0, alpha],
+                    ))
+                })
+                .collect();
+            for (txt, px, py, col) in banner_popups {
+                let a = col[3];
+                if a <= 0.02 {
+                    continue;
+                }
+                let tw = self.measure_ttf_text(2, &txt);
+                let bw = (tw + 44.0).clamp(124.0, self.log_w as f32 - 32.0);
+                let bh = 26.0f32;
+                let bx =
+                    (px - bw * 0.5).clamp(12.0, (self.log_w as f32 - bw - 12.0).max(12.0)).floor();
+                let by =
+                    (py - bh * 0.5).clamp(12.0, (self.log_h as f32 - bh - 12.0).max(12.0)).floor();
+                let gold_rule = [col[0] * 0.92, col[1] * 0.80, col[2] * 0.48, 0.85 * a];
+                self.draw_ornate_frame(
+                    [bx, by, bw, bh],
+                    [0.03, 0.024, 0.020, 0.86 * a],
+                    [col[0] * 0.85, col[1] * 0.74, col[2] * 0.48, 0.88 * a],
+                    sc,
+                );
+                self.draw_hud_fill(bx + 9.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + bw - 12.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                let tx = (bx + (bw - tw) * 0.5).floor();
+                let ty = self.text_vcenter_y(2, by + bh * 0.5);
+                self.draw_outlined_text(2, tx, ty, col, sc, &txt);
+            }
+
+            // Always render F12 settings & Disconnect recovery modal if active so clicks never hit invisible UI.
+            if crate::render_cfg().show_overlay != 0 {
+                self.render_f12_panel(sc);
+            }
+            if self.disconnect_overlay.is_some() {
+                self.render_disconnect_overlay(sc);
+            }
             return;
         }
 

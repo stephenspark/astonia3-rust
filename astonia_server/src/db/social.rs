@@ -30,7 +30,7 @@ impl SqliteStore {
         Ok(rank.unwrap_or(0) >= CLAN_RANK_OFFICER)
     }
 
-    pub fn create_clan(&self, leader_id: i64, name: &str) -> Result<u8, String> {
+    pub fn create_clan(&self, leader_id: i64, name: &str) -> Result<i64, String> {
         let nm = name.trim();
         if nm.len() < 3
             || nm.len() > 24
@@ -54,7 +54,7 @@ impl SqliteStore {
                 params![leader_id, cid, CLAN_RANK_LEADER],
             )
             .map_err(|e| e.to_string())?;
-        Ok(cid.clamp(1, 250) as u8)
+        Ok(cid)
     }
 
     pub fn invite_to_clan(
@@ -91,7 +91,7 @@ impl SqliteStore {
         Ok(canonical_name)
     }
 
-    pub fn join_clan(&self, char_id: i64, name: &str) -> Result<u8, String> {
+    pub fn join_clan(&self, char_id: i64, name: &str) -> Result<i64, String> {
         if self.get_char_clan_id(char_id)? != 0 {
             return Err("Leave your current clan before joining another.".into());
         }
@@ -130,7 +130,7 @@ impl SqliteStore {
                 params![char_id, cid],
             )
             .map_err(|e| e.to_string())?;
-        Ok(cid.clamp(1, 250) as u8)
+        Ok(cid)
     }
 
     pub fn set_clan_member_rank(
@@ -224,7 +224,7 @@ impl SqliteStore {
         Ok(())
     }
 
-    pub fn get_char_clan_id(&self, char_id: i64) -> Result<u8, String> {
+    pub fn get_char_clan_id(&self, char_id: i64) -> Result<i64, String> {
         let cid: Option<i64> = self
             .conn
             .query_row(
@@ -234,7 +234,7 @@ impl SqliteStore {
             )
             .optional()
             .map_err(|e| e.to_string())?;
-        Ok(cid.map(|v| v.clamp(0, 250) as u8).unwrap_or(0))
+        Ok(cid.unwrap_or(0).max(0))
     }
 
     pub fn get_clan_info(&self, clan_id: i64) -> Result<Option<ClanInfo>, String> {
@@ -281,7 +281,7 @@ impl SqliteStore {
         clan_id: i64,
         amount: u32,
     ) -> Result<u32, String> {
-        let in_clan = self.get_char_clan_id(actor_id)? as i64 == clan_id;
+        let in_clan = self.get_char_clan_id(actor_id)? == clan_id;
         if !in_clan {
             return Err("You are not a member of that clan.".into());
         }

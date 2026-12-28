@@ -161,7 +161,7 @@ pub struct CharacterRecord {
     pub prof: [u8; P_MAX],
     pub shrine_used: [u32; 8],
     pub shrine_continuity: u8,
-    pub clan_id: u8,
+    pub clan_id: i64,
     pub companion_kind: u8,
     pub companion_stance: u8,
     pub rest_area: u16,

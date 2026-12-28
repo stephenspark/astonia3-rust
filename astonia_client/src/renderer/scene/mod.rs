@@ -21,6 +21,7 @@ impl WgpuRenderer {
         self.world_x_offset = x_offset;
         self.world_y_offset = y_offset;
         self.world_batch_end = 0;
+        self.photo_overlay_batch_start = 0;
         self.frame_lights.clear();
         self.rt_dynamic_stamps.clear();
         self.frame_heat_zones.clear();
@@ -191,7 +192,23 @@ impl WgpuRenderer {
     pub fn toggle_photo_mode(&mut self) {
         self.tuning.photo_mode = !self.tuning.photo_mode;
         if self.tuning.photo_mode {
-            self.spawn_popup("Photo Mode ON (Ctrl+P to exit)", 140, 230, 255, self.log_w / 2, 46);
+            self.spawn_popup(
+                "Photo Mode ON (Ctrl+P or Esc to exit)",
+                140,
+                230,
+                255,
+                self.log_w / 2,
+                46,
+            );
+        }
+    }
+
+    pub fn exit_photo_mode(&mut self) -> bool {
+        if self.tuning.photo_mode {
+            self.tuning.photo_mode = false;
+            true
+        } else {
+            false
         }
     }
 
@@ -597,6 +614,7 @@ impl WgpuRenderer {
         self.world_labels.clear();
         self.world_unit_plates.clear();
         self.world_batch_end = 0;
+        self.photo_overlay_batch_start = 0;
         self.citem_batch_start = None;
         self.citem_batch_range = None;
         self.bag_sort_rect = None;

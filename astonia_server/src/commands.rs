@@ -1,13 +1,11 @@
 //! Slash command handler (/rates, /quests, /teleport, /depot, /bank, /clan, /mail, etc.).
 
 use std::path::PathBuf;
-use std::time::Instant;
 
 use crate::companion::CompanionState;
 use crate::db::{QuestState, SqliteStore, Store};
 use crate::items::ItemInstance;
 use crate::quests::{QuestCatalog, QuestOutcome};
-use crate::security::{CLAN_CREATE_COOLDOWN, MAIL_SEND_COOLDOWN};
 use crate::session::*;
 use crate::world::{PlayerIntent, World, open_depot_window};
 use crate::zones::{TELEPORT_NODES, ZoneManager, teleport_unlock_mask};
@@ -164,17 +162,16 @@ pub(crate) fn handle_command(
                 match sub.as_str() {
                     "create" if parts.len() >= 3 => {
                         let nm = parts[2..].join(" ");
-                        if let Some(last) = sess.last_clan_create_at
-                            && last.elapsed() < CLAN_CREATE_COOLDOWN
-                        {
-                            sess.enc
-                                .push_text("\u{00B0}c3Please wait before creating another clan.");
-                            return None;
-                        }
                         if let Some(ch) = sess.char_rec.as_mut() {
+                            if crate::security::is_clan_create_on_cooldown(ch.account_id, ch.id) {
+                                sess.enc.push_text(
+                                    "\u{00B0}c3Please wait before creating another clan.",
+                                );
+                                return None;
+                            }
                             match store.create_clan(ch.id, &nm) {
                                 Ok(cid) => {
-                                    sess.last_clan_create_at = Some(Instant::now());
+                                    crate::security::record_clan_created(ch.account_id, ch.id);
                                     ch.clan_id = cid;
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Founded clan '{nm}' (id={cid})!"
@@ -191,7 +188,7 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.invite_to_clan(ch.id, ch.clan_id as i64, target) {
+                                match store.invite_to_clan(ch.id, ch.clan_id, target) {
                                     Ok(canonical) => sess.enc.push_text(&format!(
                                         "\u{00B0}c2Invited {canonical} to your clan. They can now run /clan join <clan>."
                                     )),
@@ -206,7 +203,7 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.kick_clan_member(ch.id, ch.clan_id as i64, target) {
+                                match store.kick_clan_member(ch.id, ch.clan_id, target) {
                                     Ok((kicked_id, canonical)) => {
                                         social.push(SocialEvent::ClanKicked { char_id: kicked_id });
                                         sess.enc.push_text(&format!(
@@ -226,12 +223,9 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.set_clan_member_rank(
-                                    ch.id,
-                                    ch.clan_id as i64,
-                                    target,
-                                    new_rank,
-                                ) {
+                                match store
+                                    .set_clan_member_rank(ch.id, ch.clan_id, target, new_rank)
+                                {
                                     Ok(canonical) => {
                                         let label =
                                             if new_rank >= 2 { "Officer" } else { "Member" };
@@ -252,7 +246,7 @@ pub(crate) fn handle_command(
                                 Ok(cid) => {
                                     ch.clan_id = cid;
                                     let bonus = store
-                                        .get_clan_info(cid as i64)
+                                        .get_clan_info(cid)
                                         .ok()
                                         .flatten()
                                         .map(|i| i.jewels as i16)
@@ -295,7 +289,7 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Nothing to deposit.");
                                 } else {
-                                    match store.deposit_clan_vault(ch.id, ch.clan_id as i64, amt) {
+                                    match store.deposit_clan_vault(ch.id, ch.clan_id, amt) {
                                         Ok(bal) => {
                                             ch.gold -= amt;
                                             crate::db::save_character_async_or_sync(store, ch);
@@ -320,7 +314,7 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Amount must be positive.");
                                 } else {
-                                    match store.withdraw_clan_vault(ch.id, ch.clan_id as i64, amt) {
+                                    match store.withdraw_clan_vault(ch.id, ch.clan_id, amt) {
                                         Ok(bal) => {
                                             ch.gold = ch.gold.saturating_add(amt);
                                             crate::db::save_character_async_or_sync(store, ch);
@@ -349,8 +343,7 @@ pub(crate) fn handle_command(
                                 let clan_prof = ch.prof[astonia_proto::P_CLAN] as u32;
                                 let disc_pct = (clan_prof * 2).min(40);
                                 let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
-                                match store.upgrade_clan_jewel(ch.id, ch.clan_id as i64, jewel_cost)
-                                {
+                                match store.upgrade_clan_jewel(ch.id, ch.clan_id, jewel_cost) {
                                     Ok((jewels, rem_vault)) => {
                                         let clan_id = ch.clan_id;
                                         sess.clan_bonus = jewels as i16;
@@ -392,7 +385,7 @@ pub(crate) fn handle_command(
                             push_clan_card_sync(&mut sess.enc, store, ch);
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("You are not in a clan. Use /clan create <name> or /clan join <name>.");
-                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
                                 let members: Vec<String> =
                                     info.members.iter().map(|(n, _)| n.clone()).collect();
                                 sess.enc.push_text(&format!(
@@ -414,9 +407,9 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
                 match sub.as_str() {
                     "send" if parts.len() >= 4 => {
-                        if let Some(last) = sess.last_mail_at
-                            && last.elapsed() < MAIL_SEND_COOLDOWN
-                        {
+                        let (acct_id, char_id, from) =
+                            sess.char_rec.as_ref().map(|c| (c.account_id, c.id, c.name.clone()))?;
+                        if crate::security::is_mail_on_cooldown(acct_id, char_id) {
                             sess.enc.push_text(
                                 "\u{00B0}c3Please wait a few seconds before sending more mail.",
                             );
@@ -424,11 +417,9 @@ pub(crate) fn handle_command(
                         }
                         let to = parts[2];
                         let body = parts[3..].join(" ");
-                        let from =
-                            sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
                         match store.send_mail(&from, to, &body) {
                             Ok(()) => {
-                                sess.last_mail_at = Some(Instant::now());
+                                crate::security::record_mail_sent(acct_id, char_id);
                                 sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}."));
                             }
                             Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -1246,7 +1237,7 @@ pub(crate) fn handle_command(
                     crate::db::save_character_async_or_sync(store, ch);
                     let level = ch.level.clamp(1, 255) as u8;
                     let name = ch.name.clone();
-                    let clan = ch.clan_id;
+                    let clan = if ch.clan_id <= 0 { 0 } else { 1 + ((ch.clan_id - 1) % 250) as u8 };
                     let pk_status = if sess.duel_opponent.is_some() { 0 } else { 6 };
                     sess.enc.push_name(
                         sess.cn, level, &name, sess.c1, sess.c2, sess.c3, clan, pk_status,
@@ -1534,7 +1525,7 @@ pub(crate) fn push_clan_card_sync(
     let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
     if ch.clan_id == 0 {
         enc.push_text(&format!("#C0||0|0|{jewel_cost}|"));
-    } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+    } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
         let members: Vec<String> = info.members.iter().map(|(n, _)| n.replace('|', " ")).collect();
         enc.push_text(&format!(
             "#C1|{}|{}|{}|{}|{}",

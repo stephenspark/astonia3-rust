@@ -903,7 +903,14 @@ impl WgpuRenderer {
         }
 
         // Pass 5: Modern HUD + World Plates + GPU Minimap + Frosted-Glass F12 Panel
-        if has_world && !self.tuning.photo_mode && world_end < self.batches.len() {
+        // In Photo Mode, skip gameplay HUD/legacy panels but still render critical overlays
+        // (exit hint banner, F12 settings panel, and Disconnect modal) emitted after `photo_overlay_batch_start`.
+        let ui_start = if self.tuning.photo_mode {
+            self.photo_overlay_batch_start.max(world_end)
+        } else {
+            world_end
+        };
+        if has_world && ui_start < self.batches.len() {
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("hud_and_overlay"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -921,7 +928,7 @@ impl WgpuRenderer {
             let mut cur_blend: Option<BlendKind> = None;
 
             // Draw HUD, World Plates, Minimap, Popups, and Frosted-Glass F12 panel
-            for b in &self.batches[world_end..] {
+            for b in &self.batches[ui_start..] {
                 let Some(bg) = resolve_bg(b.tex_key) else {
                     continue;
                 };

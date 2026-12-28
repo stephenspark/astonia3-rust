@@ -38,6 +38,9 @@ pub fn gui_keyproc(mut wparam: i32) -> bool {
                 with_render_cfg(|c| c.show_overlay = 0);
                 return true;
             }
+            if crate::hd_exit_photo_mode() {
+                return true;
+            }
             if crate::hd_armed_spell().is_some() {
                 crate::hd_set_armed_spell(None);
                 return true;
