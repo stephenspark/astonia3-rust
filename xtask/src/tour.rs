@@ -7,7 +7,7 @@
 //! (and optional `--ab` Legacy vs HD) PNGs, and stitches a labeled `tour_sheet.png`.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -120,20 +120,92 @@ fn resolve_server_exe(root: &Path, dev: bool) -> Result<PathBuf, String> {
     Ok(exe)
 }
 
+const MAX_CTRL_LINE_BYTES: usize = 128 * 1024;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct CtrlState {
+    in_game: bool,
+    x: i32,
+    y: i32,
+    hd_hits: u64,
+    hd_pending: u64,
+    pak_fallbacks: Vec<i64>,
+}
+
+fn find_json_field_value<'a>(raw: &'a str, key: &str) -> Option<&'a str> {
+    let needle = format!("\"{key}\":");
+    let start = raw.find(&needle)? + needle.len();
+    Some(raw[start..].trim_start())
+}
+
+fn parse_bool_field(raw: &str, key: &str) -> Option<bool> {
+    let rest = find_json_field_value(raw, key)?;
+    if rest.starts_with("true") {
+        Some(true)
+    } else if rest.starts_with("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn parse_i64_field(raw: &str, key: &str) -> Option<i64> {
+    let rest = find_json_field_value(raw, key)?;
+    let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(rest.len());
+    rest[..end].parse::<i64>().ok()
+}
+
+fn parse_i64_array_field(raw: &str, key: &str) -> Option<Vec<i64>> {
+    let rest = find_json_field_value(raw, key)?.strip_prefix('[')?;
+    let end = rest.find(']')?;
+    let inner = rest[..end].trim();
+    if inner.is_empty() {
+        return Some(Vec::new());
+    }
+    let mut out = Vec::new();
+    for tok in inner.split(',') {
+        let v = tok.trim().parse::<i64>().ok()?;
+        out.push(v);
+    }
+    Some(out)
+}
+
+/// Strictly parse only the scalar/integer-list fields needed from the localhost autotest
+/// control channel without passing untrusted network bytes through a general deserializer.
+fn parse_ctrl_state(raw: &str) -> Result<CtrlState, String> {
+    let s = raw.trim();
+    if !(s.starts_with('{') && s.ends_with('}')) {
+        return Err(format!("malformed control reply (expected JSON object): {s}"));
+    }
+    Ok(CtrlState {
+        in_game: parse_bool_field(s, "in_game").unwrap_or(false),
+        x: parse_i64_field(s, "x").unwrap_or(0) as i32,
+        y: parse_i64_field(s, "y").unwrap_or(0) as i32,
+        hd_hits: parse_i64_field(s, "hd_hits").unwrap_or(0).max(0) as u64,
+        hd_pending: parse_i64_field(s, "hd_pending").unwrap_or(0).max(0) as u64,
+        pak_fallbacks: parse_i64_array_field(s, "pak_fallbacks").unwrap_or_default(),
+    })
+}
+
 fn send_ctrl(
     reader: &mut BufReader<TcpStream>,
     writer: &mut TcpStream,
     cmd: &str,
-) -> Result<serde_json::Value, String> {
+) -> Result<CtrlState, String> {
     writeln!(writer, "{cmd}").map_err(|e| format!("ctrl write '{cmd}': {e}"))?;
     writer.flush().map_err(|e| format!("ctrl flush '{cmd}': {e}"))?;
     let mut line = String::new();
-    let n = reader.read_line(&mut line).map_err(|e| format!("ctrl read '{cmd}': {e}"))?;
+    let n = reader
+        .take(MAX_CTRL_LINE_BYTES as u64)
+        .read_line(&mut line)
+        .map_err(|e| format!("ctrl read '{cmd}': {e}"))?;
     if n == 0 {
         return Err(format!("ctrl EOF after '{cmd}'"));
     }
-    serde_json::from_str(line.trim())
-        .map_err(|e| format!("ctrl json parse after '{cmd}': {e} (raw={})", line.trim()))
+    if n >= MAX_CTRL_LINE_BYTES && !line.ends_with('\n') {
+        return Err(format!("ctrl reply exceeded {MAX_CTRL_LINE_BYTES} bytes after '{cmd}'"));
+    }
+    parse_ctrl_state(&line)
 }
 
 fn wait_for_file(path: &Path, timeout: Duration) -> bool {
@@ -374,7 +446,7 @@ pub fn run_qa_tour(root: &Path, opts: &TourOptions) -> bool {
     let login_deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < login_deadline {
         if let Ok(st) = send_ctrl(&mut ctrl_r, &mut ctrl_w, "state")
-            && st.get("in_game").and_then(|v| v.as_bool()) == Some(true)
+            && st.in_game
         {
             in_game = true;
             break;
@@ -405,27 +477,17 @@ pub fn run_qa_tour(root: &Path, opts: &TourOptions) -> bool {
 
         // Wait until player arrives at target coords and async HD PNG decode finishes
         let arrive_deadline = Instant::now() + Duration::from_secs(8);
-        let mut settled_state: Option<serde_json::Value> = None;
+        let mut settled_state: Option<CtrlState> = None;
         while Instant::now() < arrive_deadline {
             thread::sleep(Duration::from_millis(120));
-            if let Ok(st) = send_ctrl(&mut ctrl_r, &mut ctrl_w, "state") {
-                let px = st.get("x").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-                let py = st.get("y").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-                let pending = st.get("hd_pending").and_then(|v| v.as_u64()).unwrap_or(0);
-                let hits = st.get("hd_hits").and_then(|v| v.as_u64()).unwrap_or(0);
-                let fb_len = st
-                    .get("pak_fallbacks")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.len())
-                    .unwrap_or(0);
-                if (px - stop.x).abs() <= 2
-                    && (py - stop.y).abs() <= 2
-                    && pending == 0
-                    && (hits > 0 || fb_len > 0)
-                {
-                    settled_state = Some(st);
-                    break;
-                }
+            if let Ok(st) = send_ctrl(&mut ctrl_r, &mut ctrl_w, "state")
+                && (st.x - stop.x).abs() <= 2
+                && (st.y - stop.y).abs() <= 2
+                && st.hd_pending == 0
+                && (st.hd_hits > 0 || !st.pak_fallbacks.is_empty())
+            {
+                settled_state = Some(st);
+                break;
             }
         }
         if settled_state.is_none() {
@@ -440,14 +502,9 @@ pub fn run_qa_tour(root: &Path, opts: &TourOptions) -> bool {
             thread::sleep(Duration::from_millis(350));
 
             // Re-poll state after lighting change to get exact on-screen fallback count
-            let st =
-                send_ctrl(&mut ctrl_r, &mut ctrl_w, "state").unwrap_or(serde_json::Value::Null);
-            let hd_hits = st.get("hd_hits").and_then(|v| v.as_u64()).unwrap_or(0);
-            let fallbacks: Vec<i64> = st
-                .get("pak_fallbacks")
-                .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
-                .unwrap_or_default();
+            let st = send_ctrl(&mut ctrl_r, &mut ctrl_w, "state").unwrap_or_default();
+            let hd_hits = st.hd_hits;
+            let fallbacks = st.pak_fallbacks;
 
             let fb_failed = fallbacks.len() > stop.max_pak_fallbacks;
             if fb_failed {
@@ -565,5 +622,28 @@ mod tests {
             );
             assert!(!s.times.is_empty(), "stop '{}' must list at least one time", s.name);
         }
+    }
+
+    #[test]
+    fn parse_ctrl_state_extracts_fields_without_general_deserializer() {
+        let sample = r#"{"in_game":true,"x":132,"y":124,"zoom":1.00,"hd_enabled":true,"hd_hits":7026,"hd_pending":0,"pak_fallbacks":[21087, 16243],"chat":[]}"#;
+        let st = parse_ctrl_state(sample).expect("valid state json");
+        assert!(st.in_game);
+        assert_eq!((st.x, st.y), (132, 124));
+        assert_eq!(st.hd_hits, 7026);
+        assert_eq!(st.hd_pending, 0);
+        assert_eq!(st.pak_fallbacks, vec![21087, 16243]);
+
+        let empty_fb =
+            r#"{"in_game":false,"x":0,"y":0,"hd_hits":0,"hd_pending":2,"pak_fallbacks":[]}"#;
+        let st2 = parse_ctrl_state(empty_fb).expect("empty fallbacks json");
+        assert!(!st2.in_game);
+        assert_eq!(st2.hd_pending, 2);
+        assert!(st2.pak_fallbacks.is_empty());
+
+        let ack = parse_ctrl_state(r#"{"ok":true,"queued":1}"#).expect("ack json");
+        assert!(!ack.in_game);
+
+        assert!(parse_ctrl_state("not json").is_err());
     }
 }
