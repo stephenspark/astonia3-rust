@@ -99,3 +99,32 @@ fn manual_look_for_consumes_inflight_hover_to_prevent_duplicate_chat() {
         "second manual look after consumption should send a fresh request"
     );
 }
+
+#[test]
+fn equip_slot_parsing_and_stat_deltas_work_for_comparisons() {
+    assert_eq!(parse_equip_slot_line("Slot: Weapon"), Some(8));
+    assert_eq!(parse_equip_slot_line("Slot: Two-Handed Weapon"), Some(8));
+    assert_eq!(parse_equip_slot_line("Slot: Off-Hand / Shield"), Some(7));
+    assert_eq!(parse_equip_slot_line("Slot: Helmet"), Some(0));
+    assert_eq!(parse_equip_slot_line("Slot: Necklace"), Some(1));
+    assert_eq!(parse_equip_slot_line("Slot: Armor"), Some(2));
+    assert_eq!(parse_equip_slot_line("Slot: Gloves"), Some(3));
+    assert_eq!(parse_equip_slot_line("Slot: Belt"), Some(4));
+    assert_eq!(parse_equip_slot_line("Slot: Leggings"), Some(5));
+    assert_eq!(parse_equip_slot_line("Slot: Boots"), Some(6));
+    assert_eq!(parse_equip_slot_line("Slot: Cloak"), Some(9));
+    assert_eq!(parse_equip_slot_line("Slot: Ring"), Some(10));
+    assert_eq!(parse_equip_slot_line("Unrelated line"), None);
+
+    let hovered = vec!["Armor +6.50".to_string(), "Sword +5".to_string(), "Speed +2".to_string()];
+    let equipped = vec!["Armor +4.00".to_string(), "Sword +5".to_string(), "Parry +3".to_string()];
+    let deltas = compute_stat_deltas(&hovered, &equipped);
+    assert_eq!(deltas.len(), 3);
+    assert_eq!(deltas[0].0, "Armor");
+    assert!((deltas[0].1 - 2.50).abs() < 0.01);
+    assert_eq!(format_stat_delta(&deltas[0].0, deltas[0].1), "Armor +2.50");
+    assert_eq!(deltas[1].0, "Speed");
+    assert_eq!(format_stat_delta(&deltas[1].0, deltas[1].1), "Speed +2");
+    assert_eq!(deltas[2].0, "Parry");
+    assert_eq!(format_stat_delta(&deltas[2].0, deltas[2].1), "Parry -3");
+}

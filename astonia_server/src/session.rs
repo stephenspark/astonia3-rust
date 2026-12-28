@@ -40,7 +40,7 @@ pub(crate) enum SocialEvent {
         msg: String,
     },
     ClanSay {
-        clan_id: u8,
+        clan_id: i64,
         speaker: String,
         msg: String,
     },
@@ -116,7 +116,7 @@ pub(crate) enum SocialEvent {
         char_id: i64,
     },
     ClanJewelUpdated {
-        clan_id: u8,
+        clan_id: i64,
         jewels: i16,
     },
     RatesChanged,
@@ -142,6 +142,11 @@ pub(crate) fn unix_now_u32() -> u32 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0)
 }
 
+/// Maximum queued outbound ciphertext bytes per session before dropping a stalled peer.
+const MAX_OUTBOUND_BUF: usize = 2 * 1024 * 1024;
+/// Maximum number of recently sold items retained per session for merchant buyback.
+pub(crate) const MAX_BUYBACK_ITEMS: usize = 20;
+
 pub(crate) enum SessionTransport {
     Handshaking { state: Option<HandshakeState>, buf: Vec<u8> },
     Encrypted(EncryptedChannel),
@@ -155,6 +160,12 @@ pub(crate) struct ClientSession {
     pub(crate) enc: FrameEncoder,
     pub(crate) vp: ClientViewport,
     pub(crate) inbuf: Vec<u8>,
+    pub(crate) outbound: Vec<u8>,
+    pub(crate) outbound_off: usize,
+    pub(crate) tx_wire_scratch: Vec<u8>,
+    pub(crate) tx_frame_scratch: Vec<u8>,
+    pub(crate) auth_pending: bool,
+    pub(crate) pending_close: bool,
     pub(crate) logged_in: bool,
     pub(crate) char_rec: Option<CharacterRecord>,
     pub(crate) cn: u16,
@@ -173,8 +184,6 @@ pub(crate) struct ClientSession {
     pub(crate) last_cmd_tick: u32,
     pub(crate) last_regen_tick: u32,
     pub(crate) last_save_tick: u32,
-    pub(crate) last_mail_at: Option<Instant>,
-    pub(crate) last_clan_create_at: Option<Instant>,
     pub(crate) bless: Option<(u32, i16)>,
     pub(crate) potion_buff: Option<(u32, i16)>,
     pub(crate) clan_bonus: i16,
@@ -182,7 +191,8 @@ pub(crate) struct ClientSession {
     pub(crate) burn: Option<(u32, u32, i32)>,
     pub(crate) frozen_until_tick: u32,
     pub(crate) underwater_until_tick: u32,
-    pub(crate) auto_loot: bool,
+    pub(crate) auto_loot: u8,
+    pub(crate) buyback: VecDeque<(ItemInstance, u32)>,
     pub(crate) party_leader: Option<u16>,
     pub(crate) party_invite_from: Option<u16>,
     pub(crate) duel_invite_from: Option<u16>,
@@ -220,6 +230,12 @@ impl ClientSession {
             enc: FrameEncoder::new(),
             vp: ClientViewport::new(),
             inbuf: Vec::with_capacity(512),
+            outbound: Vec::with_capacity(16_384),
+            outbound_off: 0,
+            tx_wire_scratch: Vec::with_capacity(16_384),
+            tx_frame_scratch: Vec::with_capacity(16_384),
+            auth_pending: false,
+            pending_close: false,
             logged_in: false,
             char_rec: None,
             cn,
@@ -238,8 +254,6 @@ impl ClientSession {
             last_cmd_tick: 0,
             last_regen_tick: 0,
             last_save_tick: 0,
-            last_mail_at: None,
-            last_clan_create_at: None,
             bless: None,
             potion_buff: None,
             clan_bonus: 0,
@@ -247,7 +261,8 @@ impl ClientSession {
             burn: None,
             frozen_until_tick: 0,
             underwater_until_tick: 0,
-            auto_loot: false,
+            auto_loot: 0,
+            buyback: VecDeque::with_capacity(MAX_BUYBACK_ITEMS),
             party_leader: None,
             party_invite_from: None,
             duel_invite_from: None,
@@ -269,36 +284,115 @@ impl ClientSession {
         matches!(self.transport, SessionTransport::Encrypted(_))
     }
 
-    /// Encrypt and write pending wire bytes to the TCP stream.
+    pub(crate) fn record_buyback(&mut self, item: ItemInstance, price: u32) {
+        if self.buyback.len() >= MAX_BUYBACK_ITEMS {
+            self.buyback.pop_back();
+        }
+        self.buyback.push_front((item, price));
+    }
+
+    /// Queue raw bytes into the per-session non-blocking send buffer and drain as much as the
+    /// kernel socket accepts right now without disconnecting on transient `WouldBlock`.
+    pub(crate) fn queue_raw_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if bytes.is_empty() {
+            return self.drain_outbound();
+        }
+        let unread = self.outbound.len().saturating_sub(self.outbound_off);
+        if unread.saturating_add(bytes.len()) > MAX_OUTBOUND_BUF {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "client outbound send buffer overflow",
+            ));
+        }
+        if self.outbound_off > 0 && unread == 0 {
+            self.outbound.clear();
+            self.outbound_off = 0;
+        }
+        self.outbound.extend_from_slice(bytes);
+        self.drain_outbound()
+    }
+
+    /// Drain queued outbound bytes to the non-blocking TCP socket. Stops cleanly on `WouldBlock`.
+    pub(crate) fn drain_outbound(&mut self) -> io::Result<()> {
+        while self.outbound_off < self.outbound.len() {
+            match self.stream.write(&self.outbound[self.outbound_off..]) {
+                Ok(0) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "client socket closed during write",
+                    ));
+                }
+                Ok(n) => {
+                    self.outbound_off += n;
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
+                Err(e) => return Err(e),
+            }
+        }
+        if self.outbound_off >= self.outbound.len() {
+            self.outbound.clear();
+            self.outbound_off = 0;
+        } else if self.outbound_off >= 65_536 {
+            self.outbound.drain(..self.outbound_off);
+            self.outbound_off = 0;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn has_outbound_pending(&self) -> bool {
+        self.outbound_off < self.outbound.len()
+    }
+
+    /// Encrypt pending wire bytes using reusable scratch buffers and queue + drain non-blockingly.
     pub(crate) fn flush_encrypted(&mut self, tick_heartbeat: bool) -> io::Result<()> {
+        if !self.is_encrypted() {
+            return self.drain_outbound();
+        }
+        if tick_heartbeat {
+            self.enc.encode_tick_into(&mut self.tx_wire_scratch)?;
+        } else {
+            self.enc.encode_pending_into(&mut self.tx_wire_scratch)?;
+        }
+        if self.tx_wire_scratch.is_empty() {
+            return self.drain_outbound();
+        }
         let SessionTransport::Encrypted(ref mut chan) = self.transport else {
             return Ok(());
         };
-        let wire = if tick_heartbeat {
-            self.enc.encode_tick_bytes()?
-        } else {
-            self.enc.encode_pending_bytes()?
-        };
-        if wire.is_empty() {
-            return Ok(());
+        chan.encrypt_frame_into(&self.tx_wire_scratch, &mut self.tx_frame_scratch)
+            .map_err(io::Error::other)?;
+        let unread = self.outbound.len().saturating_sub(self.outbound_off);
+        if unread.saturating_add(self.tx_frame_scratch.len()) > MAX_OUTBOUND_BUF {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "client outbound send buffer overflow",
+            ));
         }
-        let frame = chan.encrypt_frame(&wire).map_err(io::Error::other)?;
-        self.stream.write_all(&frame)
+        if self.outbound_off > 0 && unread == 0 {
+            self.outbound.clear();
+            self.outbound_off = 0;
+        }
+        self.outbound.extend_from_slice(&self.tx_frame_scratch);
+        self.drain_outbound()
     }
 
-    /// Encrypt and send an account API response frame.
+    /// Encrypt and queue an account API response frame.
     pub(crate) fn send_acct_reply(&mut self, ok: bool, msg: &str) {
         let SessionTransport::Encrypted(ref mut chan) = self.transport else {
             return;
         };
-        let mut resp = vec![ACCT_RESP_MAGIC[0], ACCT_RESP_MAGIC[1], if ok { 1 } else { 0 }];
+        self.tx_wire_scratch.clear();
+        self.tx_wire_scratch.push(ACCT_RESP_MAGIC[0]);
+        self.tx_wire_scratch.push(ACCT_RESP_MAGIC[1]);
+        self.tx_wire_scratch.push(if ok { 1 } else { 0 });
         let b = msg.as_bytes();
         let len = b.len().min(200);
-        resp.push(len as u8);
-        resp.extend_from_slice(&b[..len]);
-        if let Ok(frame) = chan.encrypt_frame(&resp) {
-            let _ = self.stream.write_all(&frame);
-            let _ = self.stream.flush();
+        self.tx_wire_scratch.push(len as u8);
+        self.tx_wire_scratch.extend_from_slice(&b[..len]);
+        if chan.encrypt_frame_into(&self.tx_wire_scratch, &mut self.tx_frame_scratch).is_ok() {
+            self.outbound.extend_from_slice(&self.tx_frame_scratch);
+            let _ = self.drain_outbound();
         }
     }
 
@@ -506,7 +600,7 @@ pub(crate) fn complete_quest_rewards(
             }
         }
     }
-    let _ = store.save_character(ch);
+    crate::db::save_character_async_or_sync(store, ch);
     sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
     let mut reward_line = format!(
         "\u{00B0}c2Quest complete! +{exp_awarded} EXP, +{}",
@@ -552,7 +646,7 @@ pub(crate) fn transition_player_zone(
         if let (Some(comp), Some(dst_world)) = (sess.companion.as_mut(), zones.zone(target_area)) {
             comp.reposition_for_zone(ch.area_id, ch.x, ch.y, dst_world);
         }
-        let _ = store.save_character(ch);
+        crate::db::save_character_async_or_sync(store, ch);
     }
     // Re-emit active character buff auras (Bless / Elixir) in the destination zone so HUD pills
     // and visual effects persist seamlessly across zone transitions.

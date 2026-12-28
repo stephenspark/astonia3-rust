@@ -340,6 +340,11 @@ impl QuestCatalog {
         None
     }
 
+    /// Fast non-allocating check for whether `npc_name` has any quest greeting.
+    pub fn has_npc_greeting(&self, npc_name: &str) -> bool {
+        self.quests.iter().any(|q| q.npc.eq_ignore_ascii_case(npc_name))
+    }
+
     /// Build a natural greeting hinting this quest NPC's first speech trigger keyword.
     pub fn greeting_for_npc(&self, npc_name: &str) -> Option<String> {
         let q = self.quests.iter().find(|q| q.npc.eq_ignore_ascii_case(npc_name))?;

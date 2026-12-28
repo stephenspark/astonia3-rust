@@ -4,16 +4,18 @@ use super::*;
 
 impl SqliteStore {
     /// Save `ch` only if no newer synchronous or queued save has superseded `expected_epoch`.
-    /// Prevents background `DbWorker` autosaves queued behind slow backups from overwriting
-    /// newer disconnect, zone-transition, or transaction saves.
+    /// Releases the epoch lock BEFORE executing SQLite I/O so the 60 Hz tick thread never blocks
+    /// on background disk writes.
     pub fn save_character_if_current(
         &self,
         ch: &CharacterRecord,
         expected_epoch: u64,
     ) -> Result<bool, String> {
-        let guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
-        let latest = guard.get(&ch.id).copied().unwrap_or(0);
-        if latest != expected_epoch {
+        let is_current = {
+            let guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
+            guard.get(&ch.id).copied().unwrap_or(0) == expected_epoch
+        };
+        if !is_current {
             return Ok(false);
         }
         self.write_character_row(ch)?;
@@ -62,8 +64,8 @@ impl SqliteStore {
                     area_id = ?19, bank_gold = ?20, depot_toml = ?21, prof_toml = ?22,
                     shrine_toml = ?23, companion_kind = ?24, companion_stance = ?25,
                     rest_area = ?26, rest_x = ?27, rest_y = ?28, auto_loot = ?29,
-                    class_id = ?30, sprite = ?31
-                 WHERE id = ?32",
+                    class_id = ?30, sprite = ?31, c1 = ?32, c2 = ?33, c3 = ?34
+                 WHERE id = ?35",
                 params![
                     ch.level,
                     ch.hp,
@@ -96,6 +98,9 @@ impl SqliteStore {
                     ch.auto_loot as i64,
                     ch.class_id as i64,
                     ch.sprite as i64,
+                    ch.c1 as i64,
+                    ch.c2 as i64,
+                    ch.c3 as i64,
                     ch.id
                 ],
             )
@@ -119,7 +124,8 @@ impl Store for SqliteStore {
                         c.gold, c.x, c.y, c.sprite, c.dir,
                         c.skills_toml, c.inventory_toml,
                         c.area_id, c.bank_gold, c.depot_toml, c.prof_toml, c.shrine_toml,
-                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y, c.auto_loot, c.is_female
+                        c.companion_kind, c.companion_stance, c.rest_area, c.rest_x, c.rest_y, c.auto_loot, c.is_female,
+                        c.c1, c.c2, c.c3
                  FROM characters c
                  JOIN accounts a ON a.id = c.account_id
                  WHERE c.name = ?1",
@@ -149,6 +155,9 @@ impl Store for SqliteStore {
                     let rest_y: i32 = r.get(35)?;
                     let auto_loot: i64 = r.get(36)?;
                     let is_female: i64 = r.get(37)?;
+                    let c1: i64 = r.get(38)?;
+                    let c2: i64 = r.get(39)?;
+                    let c3: i64 = r.get(40)?;
 
                     let (shrine_used, shrine_continuity) = if let Some(ref s) = shrine_toml {
                         let mut arr = [0u32; 8];
@@ -259,8 +268,11 @@ impl Store for SqliteStore {
                         rest_area: rest_area.max(1) as u16,
                         rest_x: rest_x.clamp(1, 254),
                         rest_y: rest_y.clamp(1, 254),
-                        auto_loot: auto_loot != 0,
+                        auto_loot: auto_loot.clamp(0, 3) as u8,
                         is_female: is_female != 0,
+                        c1: c1.clamp(0, u16::MAX as i64) as u16,
+                        c2: c2.clamp(0, u16::MAX as i64) as u16,
+                        c3: c3.clamp(0, u16::MAX as i64) as u16,
                     };
                     Ok((stored_hash, acc, ch))
                 },
@@ -348,9 +360,7 @@ impl Store for SqliteStore {
     }
 
     fn save_character(&self, ch: &CharacterRecord) -> Result<(), String> {
-        let mut guard = save_epoch_table().lock().unwrap_or_else(|e| e.into_inner());
-        let entry = guard.entry(ch.id).or_insert(0);
-        *entry = entry.wrapping_add(1);
+        next_char_save_epoch(ch.id);
         self.write_character_row(ch)
     }
 

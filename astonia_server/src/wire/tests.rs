@@ -85,7 +85,7 @@ fn phase3_packet_lengths_match_client() {
     assert_eq!(enc.pending_bytes().len(), 21);
 
     let mut enc = FrameEncoder::new();
-    enc.push_lookinv(76, &[0u32; 12]);
+    enc.push_lookinv(76, 0, 0, 0, &[0u32; 12]);
     assert_eq!(enc.pending_bytes().len(), 65);
 
     let mut enc = FrameEncoder::new();
@@ -163,6 +163,9 @@ fn viewport_fast_path_skips_unchanged_static_scan_and_tracks_char_moves() {
         shield_pct: 0,
         level: 1,
         name: "Hero".into(),
+        c1: 0,
+        c2: 0,
+        c3: 0,
         clan: 0,
         pk_status: 0,
         rhand_equip: astonia_proto::EQUIP_SWORD,
@@ -264,4 +267,63 @@ fn viewport_fog_of_war_shows_full_wall_face_and_hides_behind_wall() {
             "tile at dx={dx}, dy=-2 behind wall should stay hidden in fog of war"
         );
     }
+}
+
+#[test]
+fn viewport_light_boost_grid_stamps_and_clears_across_steps() {
+    use crate::map::WorldMap;
+    use crate::templates::TemplateCatalog;
+
+    let map = WorldMap::empty(32, 32);
+    let mut world = World::from_map_and_templates(map, TemplateCatalog::default());
+    // Place a bright torch at (15, 10) inside an otherwise dark outdoor night.
+    world.light_sources.push((15, 10, 120));
+
+    let mut vp = ClientViewport::new();
+    let mut enc = FrameEncoder::new();
+    vp.sync_viewport(
+        &mut enc,
+        &world,
+        ViewportParams {
+            ox: 10,
+            oy: 10,
+            radius: 8,
+            player_light: 0,
+            outdoor_dim: 4,
+            no_fog_of_war: true,
+            chars: &[],
+        },
+    );
+
+    let torch_cell = (DIST as i32 + 5) as usize + DIST * MAPDX;
+    let dark_cell = (DIST as i32 - 5) as usize + DIST * MAPDX;
+    let torch_light = vp.cells[torch_cell].flags & CMF_LIGHT;
+    let dark_light = vp.cells[dark_cell].flags & CMF_LIGHT;
+    assert!(
+        torch_light < dark_light,
+        "torch tile (light={torch_light}) should be brighter than dark tile (light={dark_light})"
+    );
+    assert!(
+        vp.light_boost_grid.iter().all(|&b| b == 0),
+        "light_boost_grid must be sparsely cleared back to zero after sync_viewport"
+    );
+
+    // Step far enough away that the torch is outside the radius; the previously lit relative cell
+    // must now match the symmetric dark side with no stale boost residue.
+    vp.sync_viewport(
+        &mut enc,
+        &world,
+        ViewportParams {
+            ox: 5,
+            oy: 10,
+            radius: 4,
+            player_light: 0,
+            outdoor_dim: 4,
+            no_fog_of_war: true,
+            chars: &[],
+        },
+    );
+    let rel_pos_3 = (DIST as i32 + 3) as usize + DIST * MAPDX;
+    let rel_neg_3 = (DIST as i32 - 3) as usize + DIST * MAPDX;
+    assert_eq!(vp.cells[rel_pos_3].flags & CMF_LIGHT, vp.cells[rel_neg_3].flags & CMF_LIGHT);
 }

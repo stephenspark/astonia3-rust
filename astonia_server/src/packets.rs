@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::commands::handle_command;
-use crate::db::{QuestState, SqliteStore, Store};
+use crate::db::{QuestState, SqliteStore};
 use crate::items::format_item_look;
 use crate::quests::{QuestCatalog, QuestOutcome};
 use crate::security::MAX_CMDS_PER_TICK;
@@ -37,6 +37,13 @@ fn combat_cooldown_ticks(ch: &crate::db::CharacterRecord, base_legacy_ticks: u32
     let reduction = (speed_stat / 10 + athlete / 6).min(12);
     ticks_from_legacy(base_legacy_ticks).saturating_sub(reduction).max(ticks_from_legacy(8))
 }
+
+/// Maximum Chebyshev tile distance to open and trade with a merchant (reaches across
+/// shop counters, stalls, and railings without requiring adjacency or a path behind the counter).
+pub(crate) const MERCHANT_INTERACT_RANGE: i32 = 6;
+
+/// Maximum Chebyshev tile distance to hand a quest item to an NPC (reaches across desks/counters).
+const GIVE_NPC_RANGE: i32 = 3;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn consume_client_commands(
@@ -98,7 +105,16 @@ pub(crate) fn consume_client_commands(
                     && (0..world.map.height as i32).contains(&y)
                 {
                     sess.teleporter_open = false;
-                    sess.intent = PlayerIntent::MoveTo(x, y);
+                    if let Some(npc) = world
+                        .npc_pos
+                        .get(&(x, y))
+                        .and_then(|&idx| world.npcs.get(idx))
+                        .filter(|n| n.is_alive() && n.is_merchant)
+                    {
+                        sess.intent = PlayerIntent::OpenMerchant(npc.cn);
+                    } else {
+                        sess.intent = PlayerIntent::MoveTo(x, y);
+                    }
                 }
             }
             CL_STOP => {
@@ -403,7 +419,7 @@ pub(crate) fn consume_client_commands(
                                 sess.enc.push_text(&format!("\u{00B0}c3{e}"));
                             }
                             open_depot_window(&mut sess.enc, ch);
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                         }
                     }
                     OpenContainer::Merchant(mcn) => {
@@ -414,7 +430,8 @@ pub(crate) fn consume_client_commands(
                             let near_npc = world.npc_by_cn(mcn).filter(|npc| {
                                 npc.is_alive()
                                     && npc.is_merchant
-                                    && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                    && (npc.x - ch.x).abs().max((npc.y - ch.y).abs())
+                                        <= MERCHANT_INTERACT_RANGE
                             });
                             if let Some(npc) = near_npc {
                                 // Clicking any merchant slot while holding a cursor item sells it.
@@ -435,11 +452,12 @@ pub(crate) fn consume_client_commands(
                                             ch.eff_values[astonia_proto::V_BARTER],
                                             ch.prof[P_TRADER],
                                         );
+                                        let sold_name = item.name.clone();
                                         ch.gold = ch.gold.saturating_add(price);
+                                        sess.record_buyback(item, price);
                                         sess.enc.push_cprice(0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {}.",
-                                            item.name,
+                                            "\u{00B0}c2Sold {sold_name} for {}. (Use /buyback to undo.)",
                                             World::format_currency(price)
                                         ));
                                     }
@@ -514,7 +532,7 @@ pub(crate) fn consume_client_commands(
                                 Ok(m) => {
                                     sess.enc.push_text(&m);
                                     open_depot_window(&mut sess.enc, ch);
-                                    let _ = store.save_character(ch);
+                                    crate::db::save_character_async_or_sync(store, ch);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
                             }
@@ -533,7 +551,8 @@ pub(crate) fn consume_client_commands(
                                     .map(|npc| {
                                         npc.is_alive()
                                             && npc.is_merchant
-                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs())
+                                                <= MERCHANT_INTERACT_RANGE
                                     })
                                     .unwrap_or(false);
                                 if !near_merchant {
@@ -555,12 +574,13 @@ pub(crate) fn consume_client_commands(
                                             ch.eff_values[astonia_proto::V_BARTER],
                                             ch.prof[P_TRADER],
                                         );
+                                        let sold_name = item.name.clone();
                                         ch.inventory[slot] = None;
                                         ch.gold = ch.gold.saturating_add(price);
+                                        sess.record_buyback(item, price);
                                         sess.enc.push_itemprice(slot as u8, 0);
                                         sess.enc.push_text(&format!(
-                                            "\u{00B0}c2Sold {} for {}.",
-                                            item.name,
+                                            "\u{00B0}c2Sold {sold_name} for {}. (Use /buyback to undo.)",
                                             World::format_currency(price)
                                         ));
                                     }
@@ -829,12 +849,13 @@ pub(crate) fn consume_client_commands(
                 };
                 record_npc_kills(sess, store, quests, rates, &spell_kills);
                 emit_party_kill_share(sess, &spell_kills, rates, social);
-                if sess.auto_loot
+                if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF
                     && !spell_kills.is_empty()
                     && let (Some(ch), Some(world)) =
                         (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
                 {
-                    for m in world.auto_loot_nearby(ch, 8) {
+                    let mode = sess.auto_loot;
+                    for m in world.auto_loot_nearby_with_filter(ch, 8, mode) {
                         sess.enc.push_text(&m);
                     }
                 }
@@ -993,7 +1014,7 @@ pub(crate) fn step_player_intent(
         let too_far = zones
             .zone(cur_area)
             .and_then(|w| w.npc_by_cn(mcn))
-            .map(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()) > 4)
+            .map(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()) > MERCHANT_INTERACT_RANGE)
             .unwrap_or(true);
         if too_far {
             sess.close_container();
@@ -1045,7 +1066,7 @@ pub(crate) fn step_player_intent(
                             ch.rest_area = ch.area_id;
                             ch.rest_x = ch.x;
                             ch.rest_y = ch.y;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc
                                 .push_text("\u{00B0}c5Checkpoint bound to this blue rest square.");
                         }
@@ -1111,14 +1132,26 @@ pub(crate) fn step_player_intent(
             PlayerIntent::TakeItem(x, y)
             | PlayerIntent::UseItem(x, y)
             | PlayerIntent::DropItem(x, y) => ((x, y), 1),
-            PlayerIntent::AttackNpc(cn)
-            | PlayerIntent::OpenMerchant(cn)
-            | PlayerIntent::GiveNpc(cn) => {
+            PlayerIntent::AttackNpc(cn) => {
                 let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
                     sess.intent = PlayerIntent::Idle;
                     return;
                 };
                 ((npc.x, npc.y), 1)
+            }
+            PlayerIntent::OpenMerchant(cn) => {
+                let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
+                    sess.intent = PlayerIntent::Idle;
+                    return;
+                };
+                ((npc.x, npc.y), MERCHANT_INTERACT_RANGE)
+            }
+            PlayerIntent::GiveNpc(cn) => {
+                let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
+                    sess.intent = PlayerIntent::Idle;
+                    return;
+                };
+                ((npc.x, npc.y), GIVE_NPC_RANGE)
             }
         };
 
@@ -1218,7 +1251,7 @@ pub(crate) fn step_player_intent(
                                 sess.enc.push_text(
                                     "\u{00B0}c3You are not in a clan. Use /clan create <name> or /clan join <name>.",
                                 );
-                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
                                 sess.enc.push_text(&format!(
                                     "\u{00B0}c5Clan Vault [{}]: \u{00B0}c0{} Gold, Jewels {}/10 (+{} stats). Use /clan deposit <n>, /clan withdraw <n>, or /clan upgrade.",
                                     info.name, info.vault_gold, info.jewels, info.jewels
@@ -1242,7 +1275,7 @@ pub(crate) fn step_player_intent(
                             ch.endurance = ch.max_endurance;
                             sess.enc.push_sound(SFX_BUFF, -150, 0);
                             sess.enc.push_text(&msg);
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             pending_shrine_refresh = true;
                         }
                         WorldUseOutcome::PentagramUpdated { msgs, floor_id, solved } => {
@@ -1255,7 +1288,7 @@ pub(crate) fn step_player_intent(
                                 sess.enc.push_text(&line);
                             }
                             if solved {
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                             }
                         }
                     }
@@ -1425,6 +1458,9 @@ pub(crate) fn step_player_intent(
                     sess.step = 0;
                 }
             } else {
+                if matches!(intent, PlayerIntent::OpenMerchant(_)) {
+                    sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                }
                 sess.clear_cached_path();
                 sess.intent = PlayerIntent::Idle;
             }
@@ -1439,11 +1475,12 @@ pub(crate) fn step_player_intent(
     }
     record_npc_kills(sess, store, quests, rates, &pending_kills);
     emit_party_kill_share(sess, &pending_kills, rates, social);
-    if sess.auto_loot
+    if sess.auto_loot != astonia_proto::AUTO_LOOT_OFF
         && !pending_kills.is_empty()
         && let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone_mut(cur_area))
     {
-        for m in world.auto_loot_nearby(ch, 3) {
+        let mode = sess.auto_loot;
+        for m in world.auto_loot_nearby_with_filter(ch, 3, mode) {
             sess.enc.push_text(&m);
         }
     }
@@ -1539,3 +1576,7 @@ fn handle_look_npc(sess: &mut ClientSession, npc: &crate::world::WorldNpc, quest
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "packets_tests.rs"]
+mod tests;

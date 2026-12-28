@@ -218,8 +218,8 @@ impl WgpuRenderer {
         self.pending_slash_cmd.take()
     }
 
-    pub fn set_auto_loot_enabled(&mut self, on: bool) {
-        self.auto_loot_enabled = on;
+    pub fn set_auto_loot_mode(&mut self, mode: u8) {
+        self.auto_loot_mode = mode.min(3);
     }
 
     pub fn set_is_admin(&mut self, is_admin: bool) {
@@ -269,81 +269,84 @@ impl WgpuRenderer {
         if !self.tuning.show_minimap || !self.rt_origin_init || self.world_batch_end == 0 {
             return;
         }
-        // Build 73x73 RGBA8 radar image from rt_grid_cpu + live entity dots
-        let gw = RT_GRID_W as usize;
-        let gh = RT_GRID_H as usize;
-        for gy in 0..gh {
-            for gx in 0..gw {
-                let idx = (gy * gw + gx) * 4;
-                let er = self.rt_grid_cpu[idx];
-                let eg = self.rt_grid_cpu[idx + 1];
-                let eb = self.rt_grid_cpu[idx + 2];
-                let occ = self.rt_grid_cpu[idx + 3];
-                let (r, g, b, a) = if occ > 128 {
-                    (22u8, 28u8, 40u8, 235u8)
-                } else if (er | eg | eb) > 32 {
-                    (
-                        (70 + (er as u16 * 185 / 255)) as u8,
-                        (70 + (eg as u16 * 185 / 255)) as u8,
-                        (70 + (eb as u16 * 185 / 255)) as u8,
-                        245u8,
-                    )
-                } else {
-                    (58u8, 72u8, 86u8, 225u8)
-                };
-                self.minimap_rgba[idx] = r;
-                self.minimap_rgba[idx + 1] = g;
-                self.minimap_rgba[idx + 2] = b;
-                self.minimap_rgba[idx + 3] = a;
-            }
-        }
-
-        // Stamp live entities onto radar (2x2 pixels for crisp visibility)
-        let stamp = |buf: &mut [u8], cx: i32, cy: i32, rgba: [u8; 4], rad: i32| {
-            for dy in -rad..=rad {
-                for dx in -rad..=rad {
-                    let x = cx + dx;
-                    let y = cy + dy;
-                    if x >= 0 && x < RT_GRID_W as i32 && y >= 0 && y < RT_GRID_H as i32 {
-                        let i = ((y as usize) * gw + (x as usize)) * 4;
-                        buf[i..i + 4].copy_from_slice(&rgba);
-                    }
+        // Only rebuild and re-upload the 121x121 RGBA8 radar texture when map data or dots changed.
+        if self.minimap_dirty {
+            let gw = RT_GRID_W as usize;
+            let gh = RT_GRID_H as usize;
+            for gy in 0..gh {
+                for gx in 0..gw {
+                    let idx = (gy * gw + gx) * 4;
+                    let er = self.rt_grid_base[idx];
+                    let eg = self.rt_grid_base[idx + 1];
+                    let eb = self.rt_grid_base[idx + 2];
+                    let occ = self.rt_grid_base[idx + 3];
+                    let (r, g, b, a) = if occ > 128 {
+                        (22u8, 28u8, 40u8, 235u8)
+                    } else if (er | eg | eb) > 32 {
+                        (
+                            (70 + (er as u16 * 185 / 255)) as u8,
+                            (70 + (eg as u16 * 185 / 255)) as u8,
+                            (70 + (eb as u16 * 185 / 255)) as u8,
+                            245u8,
+                        )
+                    } else {
+                        (58u8, 72u8, 86u8, 225u8)
+                    };
+                    self.minimap_rgba[idx] = r;
+                    self.minimap_rgba[idx + 1] = g;
+                    self.minimap_rgba[idx + 2] = b;
+                    self.minimap_rgba[idx + 3] = a;
                 }
             }
-        };
 
-        for dot in &self.minimap_dots {
-            let col = match dot.kind {
-                1 => [90, 225, 255, 255],  // Friendly / NPC
-                2 => [255, 76, 70, 255],   // Hostile / Combat
-                3 => [255, 214, 72, 255],  // Loot / Item
-                4 => [190, 110, 255, 255], // Portal / Crystal
-                _ => [110, 255, 130, 255],
+            // Stamp live entities onto radar (2x2 pixels for crisp visibility)
+            let stamp = |buf: &mut [u8], cx: i32, cy: i32, rgba: [u8; 4], rad: i32| {
+                for dy in -rad..=rad {
+                    for dx in -rad..=rad {
+                        let x = cx + dx;
+                        let y = cy + dy;
+                        if x >= 0 && x < RT_GRID_W as i32 && y >= 0 && y < RT_GRID_H as i32 {
+                            let i = ((y as usize) * gw + (x as usize)) * 4;
+                            buf[i..i + 4].copy_from_slice(&rgba);
+                        }
+                    }
+                }
             };
-            let rad = if dot.kind == 3 { 0 } else { 1 };
-            stamp(&mut self.minimap_rgba, dot.gx, dot.gy, col, rad);
-        }
-        // Bright pulsing player marker at grid center
-        let p_cx = (RT_GRID_W / 2) as i32;
-        let p_cy = (RT_GRID_H / 2) as i32;
-        stamp(&mut self.minimap_rgba, p_cx, p_cy, [255, 255, 255, 255], 1);
-        stamp(&mut self.minimap_rgba, p_cx, p_cy, [110, 255, 145, 255], 0);
 
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.minimap_tex.tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            &self.minimap_rgba,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(RT_GRID_W * 4),
-                rows_per_image: Some(RT_GRID_H),
-            },
-            wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
-        );
+            for dot in &self.minimap_dots {
+                let col = match dot.kind {
+                    1 => [90, 225, 255, 255],  // Friendly / NPC
+                    2 => [255, 76, 70, 255],   // Hostile / Combat
+                    3 => [255, 214, 72, 255],  // Loot / Item
+                    4 => [190, 110, 255, 255], // Portal / Crystal
+                    _ => [110, 255, 130, 255],
+                };
+                let rad = if dot.kind == 3 { 0 } else { 1 };
+                stamp(&mut self.minimap_rgba, dot.gx, dot.gy, col, rad);
+            }
+            // Bright player marker at grid center
+            let p_cx = (RT_GRID_W / 2) as i32;
+            let p_cy = (RT_GRID_H / 2) as i32;
+            stamp(&mut self.minimap_rgba, p_cx, p_cy, [255, 255, 255, 255], 1);
+            stamp(&mut self.minimap_rgba, p_cx, p_cy, [110, 255, 145, 255], 0);
+
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.minimap_tex.tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &self.minimap_rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(RT_GRID_W * 4),
+                    rows_per_image: Some(RT_GRID_H),
+                },
+                wgpu::Extent3d { width: RT_GRID_W, height: RT_GRID_H, depth_or_array_layers: 1 },
+            );
+            self.minimap_dirty = false;
+        }
 
         let size = 112.0f32;
         let mx = self.log_w as f32 - size - 12.0;

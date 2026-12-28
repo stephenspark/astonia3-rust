@@ -33,3 +33,26 @@ fn save_and_load_unique_file_roundtrip() {
 
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn auto_tick_does_not_bump_map_static_generation() {
+    let mut map = vec![ZERO_MAP; MAP_CELLS];
+    map[0].csprite = 123;
+    map[0].duration = 8;
+    map[0].step = 0;
+
+    let gen_before = server_map::map_generation();
+    let static_before = server_map::map_static_generation();
+
+    server_map::auto_tick(&mut map);
+    assert_eq!(map[0].step, 1);
+    assert!(server_map::map_generation() > gen_before);
+    assert_eq!(
+        server_map::map_static_generation(),
+        static_before,
+        "animation step must not trigger full 121x121 static map/minimap/RT rebuild"
+    );
+
+    server_map::sv_scroll_right(&mut map);
+    assert!(server_map::map_static_generation() > static_before);
+}

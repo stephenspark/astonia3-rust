@@ -14,15 +14,25 @@ mod login;
 mod widgets;
 
 impl WgpuRenderer {
-    fn save_modern_settings_unlocked(&self) {
+    pub(super) fn save_modern_settings_unlocked(&self) {
         let mut s = crate::util::build_base_modern_settings();
         s.show_minimap = self.tuning.show_minimap;
+        s.native_unit_bars = self.tuning.native_unit_bars;
         s.rtgi_enabled = self.tuning.rtgi_enabled;
         s.sun_shadows = self.tuning.sun_shadows;
         s.water_fx = self.tuning.water_fx;
+        s.water_reflections = self.tuning.water_reflections;
+        s.particles_enabled = self.tuning.particles_enabled;
         s.shadows_enabled = self.tuning.shadows_enabled;
+        s.distortion_fx = self.tuning.distortion_fx;
+        s.audio_occlusion = self.tuning.audio_occlusion;
         s.hdr_output = self.tuning.hdr_output;
         s.weather_mode = self.tuning.weather_mode;
+        s.weather_intensity = self.tuning.weather_intensity;
+        s.light_strength = self.tuning.light_strength;
+        s.normal_strength = self.tuning.normal_strength;
+        s.fog_strength = self.tuning.fog_strength;
+        s.night_tint = self.tuning.night_tint;
         s.dof_strength = self.tuning.dof_strength;
         s.bloom_intensity = self.tuning.bloom_intensity;
         s.cas_sharpness = self.tuning.cas_sharpness;
@@ -60,7 +70,8 @@ impl WgpuRenderer {
                 let title_ty = self.text_vcenter_y(1, iy + 10.0);
                 if title.ends_with("'s Shop") {
                     let jr = [ix + iw - 54.0, iy + 2.0, 50.0, 16.0];
-                    let max_tw = (jr[0] - (ix + 6.0) - 4.0).max(40.0);
+                    let br = [ix + iw - 108.0, iy + 2.0, 50.0, 16.0];
+                    let max_tw = (br[0] - (ix + 6.0) - 4.0).max(40.0);
                     let mut disp = title.to_string();
                     if self.measure_ttf_text(1, &disp) > max_tw {
                         while disp.len() > 4
@@ -79,6 +90,17 @@ impl WgpuRenderer {
                         &disp,
                     );
                     self.draw_ornate_button(
+                        br[0],
+                        br[1],
+                        br[2],
+                        br[3],
+                        false,
+                        [0.64, 0.72, 0.88, 0.88],
+                        None,
+                        "Buyback",
+                        sc,
+                    );
+                    self.draw_ornate_button(
                         jr[0],
                         jr[1],
                         jr[2],
@@ -89,6 +111,7 @@ impl WgpuRenderer {
                         "Sell Junk",
                         sc,
                     );
+                    self.shop_buyback_rect = Some(br);
                     self.shop_sell_junk_rect = Some(jr);
                 } else {
                     self.draw_overlay_text_centered(
@@ -114,8 +137,14 @@ impl WgpuRenderer {
                         );
                         self.bag_sort_rect = Some(sr);
 
-                        let lr = [ix + 4.0, iy + 2.0, 48.0, 16.0];
-                        let on = self.auto_loot_enabled;
+                        let lr = [ix + 4.0, iy + 2.0, 56.0, 16.0];
+                        let on = self.auto_loot_mode != 0;
+                        let lbl = match self.auto_loot_mode {
+                            1 => "Loot:All",
+                            2 => "Loot:Val",
+                            3 => "Loot:Rare",
+                            _ => "Loot:Off",
+                        };
                         self.draw_ornate_button(
                             lr[0],
                             lr[1],
@@ -124,7 +153,7 @@ impl WgpuRenderer {
                             on,
                             [0.78, 0.62, 0.32, 0.88],
                             None,
-                            if on { "Loot*" } else { "Loot" },
+                            lbl,
                             sc,
                         );
                         self.bag_loot_rect = Some(lr);
@@ -198,7 +227,8 @@ impl WgpuRenderer {
             }
             if con_open
                 && crate::net::CON.with_borrow(|c| c.kind == 2)
-                && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+                && (self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r))
+                    || self.shop_buyback_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r)))
             {
                 return true;
             }
@@ -229,6 +259,7 @@ impl WgpuRenderer {
         if crate::render_cfg().show_overlay == 0 {
             self.dragging_slider = None;
             self.panel_mouse_captured = false;
+            self.rebind_action = None;
         } else {
             let (ox, oy, pw, ph) = self.panel_rect();
             let (
@@ -277,6 +308,7 @@ impl WgpuRenderer {
                     crate::with_render_cfg(|c| c.show_overlay = 0);
                     self.dragging_slider = None;
                     self.panel_mouse_captured = false;
+                    self.rebind_action = None;
                     return true;
                 }
 
@@ -289,16 +321,85 @@ impl WgpuRenderer {
                         if lx >= tx && lx <= tx + tab_w {
                             self.tuning.f12_tab = t;
                             self.dragging_slider = None;
+                            self.rebind_action = None;
                             return true;
                         }
                     }
                 }
 
-                // Check 8 Toggle buttons (2 columns x 4 rows), skipped on read-only World Rates
                 let col_gap = 10.0;
                 let col_w = (inner_w - col_gap) * 0.5;
-                let read_only_rates = self.tuning.f12_tab == 3 && !self.is_admin;
-                if !read_only_rates {
+                if self.tuning.f12_tab == 2 {
+                    // Tab 2 (Controls & UI): 4 toggles (2 rows), View Scale slider, Reset Keys, 10 keybinds
+                    let t2_btn_h = 20.0;
+                    let t2_btn_gap = 24.0;
+                    for row in 0..2 {
+                        let by = btn_y0 + row as f32 * t2_btn_gap;
+                        if ly >= by && ly <= by + t2_btn_h {
+                            if lx >= inner_x && lx <= inner_x + col_w {
+                                self.rebind_action = None;
+                                self.trigger_toggle(row * 2);
+                                self.save_modern_settings_unlocked();
+                                return true;
+                            }
+                            if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
+                                self.rebind_action = None;
+                                self.trigger_toggle(row * 2 + 1);
+                                self.save_modern_settings_unlocked();
+                                return true;
+                            }
+                        }
+                    }
+                    // View Scale slider at oy + 132.0
+                    let sy = oy + 132.0;
+                    if ly >= sy - 2.0
+                        && ly <= sy + 16.0
+                        && lx >= slider_x - 6.0
+                        && lx <= slider_x + slider_w + 6.0
+                    {
+                        self.rebind_action = None;
+                        self.dragging_slider = Some(0);
+                        let t = ((lx - slider_x) / slider_w).clamp(0.0, 1.0);
+                        self.apply_slider(0, t);
+                        return true;
+                    }
+                    // Reset Keys button
+                    let rk_rect = [inner_x + inner_w - 76.0, oy + 153.0, 76.0, 17.0];
+                    if Self::point_in_rect(lx, ly, rk_rect) {
+                        self.rebind_action = None;
+                        crate::with_render_cfg(|c| c.keybinds = crate::util::Keybinds::new());
+                        self.save_modern_settings_unlocked();
+                        self.spawn_popup("Keybinds Reset!", 255, 220, 110, self.log_w / 2, 118);
+                        return true;
+                    }
+                    // 10 interactive Keybind buttons (2 cols x 5 rows)
+                    let ky0 = oy + 175.0;
+                    let kh = 21.0;
+                    let kgap = 24.5;
+                    for idx in 0..crate::util::KEYBIND_COUNT {
+                        let row = idx / 2;
+                        let col = idx % 2;
+                        let bx = inner_x + if col == 0 { 0.0 } else { col_w + col_gap };
+                        let by = ky0 + row as f32 * kgap;
+                        if Self::point_in_rect(lx, ly, [bx, by, col_w, kh]) {
+                            self.rebind_action =
+                                if self.rebind_action == Some(idx) { None } else { Some(idx) };
+                            return true;
+                        }
+                    }
+                } else if self.tuning.f12_tab == 3 && !self.is_admin {
+                    // Tab 3 (Dev & Rates) for non-admins: Dev tools row (Debug View + Reload Shaders)
+                    if ly >= btn_y0 && ly <= btn_y0 + btn_h {
+                        if lx >= inner_x && lx <= inner_x + col_w {
+                            self.tuning.debug_view = (self.tuning.debug_view + 1) % 6;
+                            return true;
+                        }
+                        if lx >= inner_x + col_w + col_gap && lx <= inner_x + inner_w {
+                            self.reload_shaders();
+                            return true;
+                        }
+                    }
+                } else {
                     for row in 0..4 {
                         let by = btn_y0 + row as f32 * btn_gap;
                         if ly >= by && ly <= by + btn_h {
@@ -319,7 +420,6 @@ impl WgpuRenderer {
                     let slider_count = match self.tuning.f12_tab {
                         0 => 6,
                         1 => 6,
-                        2 => 3,
                         _ => 5,
                     };
                     for idx in 0..slider_count {
@@ -337,11 +437,17 @@ impl WgpuRenderer {
                     }
                 }
 
-                // Bottom action buttons (Row 1: Reload Shaders / Reset Defaults)
+                // Bottom action buttons (Row 1: Save Settings / Reload Shaders on Dev tab | Reset Defaults)
                 let half_act = (inner_w - col_gap) * 0.5;
                 if ly >= act_y && ly <= act_y + act_h {
+                    self.rebind_action = None;
                     if lx >= inner_x && lx <= inner_x + half_act {
-                        self.reload_shaders();
+                        if self.tuning.f12_tab == 3 {
+                            self.reload_shaders();
+                        } else {
+                            self.save_modern_settings_unlocked();
+                            self.spawn_popup("Settings Saved!", 150, 240, 170, self.log_w / 2, 118);
+                        }
                         return true;
                     }
                     if lx >= inner_x + half_act + col_gap && lx <= inner_x + inner_w {
@@ -356,9 +462,15 @@ impl WgpuRenderer {
                             c.zoom = 0.75;
                             c.shader_mode = 2;
                             c.action_keys = 1;
+                            c.sprites_enabled = 1;
+                            c.interp_enabled = 1;
+                            c.show_fps = 1;
+                            c.widescreen = 1;
                             c.view_scale = 1.0;
+                            c.keybinds = crate::util::Keybinds::new();
                             c.viewport_dirty = 1;
                         });
+                        self.invalidate_all_sprites();
                         crate::audio::set_sfx_vol(100);
                         crate::audio::set_music_vol(55);
                         crate::audio::set_reverb_pct(45);
@@ -425,6 +537,9 @@ impl WgpuRenderer {
             let in_sell_junk = con_open
                 && crate::net::CON.with_borrow(|c| c.kind == 2)
                 && self.shop_sell_junk_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
+            let in_buyback = con_open
+                && crate::net::CON.with_borrow(|c| c.kind == 2)
+                && self.shop_buyback_rect.is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_spell_bar =
                 self.spell_bar_bounds().is_some_and(|r| Self::point_in_rect(lx, ly, r));
             let in_zone_map =
@@ -441,6 +556,7 @@ impl WgpuRenderer {
                 || in_sort
                 || in_loot
                 || in_sell_junk
+                || in_buyback
                 || in_spell_bar
                 || in_zone_map
                 || in_radar
@@ -498,6 +614,10 @@ impl WgpuRenderer {
                 }
                 if in_sell_junk {
                     self.pending_slash_cmd = Some(("/selljunk".into(), false));
+                    return true;
+                }
+                if in_buyback {
+                    self.pending_slash_cmd = Some(("/buyback".into(), false));
                     return true;
                 }
                 if in_top {
@@ -574,6 +694,71 @@ impl WgpuRenderer {
         let now = crate::util::ticks_ms();
 
         if self.tuning.photo_mode {
+            // Mark where Photo-Mode-visible overlays begin so Pass 5 omits gameplay HUD/legacy
+            // panels while still rendering the exit hint banner, F12 settings, and disconnect modal.
+            self.photo_overlay_batch_start = self.batches.len();
+
+            // Render active Banner popups (such as the Photo Mode exit hint)
+            let banner_popups: Vec<(String, f32, f32, [f32; 4])> = self
+                .popups
+                .iter_mut()
+                .filter_map(|p| {
+                    if !p.active || p.kind != PopupKind::Banner {
+                        return None;
+                    }
+                    let elapsed = now.wrapping_sub(p.start_ms);
+                    if elapsed >= p.dur_ms {
+                        p.active = false;
+                        return None;
+                    }
+                    let t = (elapsed as f32 / p.dur_ms.max(1) as f32).clamp(0.0, 1.0);
+                    let ease = 1.0 - (1.0 - t).powi(3);
+                    let py = p.y - ease * 16.0;
+                    let fade_in = (t / 0.08).clamp(0.0, 1.0);
+                    let fade_out =
+                        if t < 0.68 { 1.0 } else { (1.0 - (t - 0.68) / 0.32).clamp(0.0, 1.0) };
+                    let alpha = fade_in * fade_out;
+                    Some((
+                        p.text.clone(),
+                        p.x,
+                        py,
+                        [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0, alpha],
+                    ))
+                })
+                .collect();
+            for (txt, px, py, col) in banner_popups {
+                let a = col[3];
+                if a <= 0.02 {
+                    continue;
+                }
+                let tw = self.measure_ttf_text(2, &txt);
+                let bw = (tw + 44.0).clamp(124.0, self.log_w as f32 - 32.0);
+                let bh = 26.0f32;
+                let bx =
+                    (px - bw * 0.5).clamp(12.0, (self.log_w as f32 - bw - 12.0).max(12.0)).floor();
+                let by =
+                    (py - bh * 0.5).clamp(12.0, (self.log_h as f32 - bh - 12.0).max(12.0)).floor();
+                let gold_rule = [col[0] * 0.92, col[1] * 0.80, col[2] * 0.48, 0.85 * a];
+                self.draw_ornate_frame(
+                    [bx, by, bw, bh],
+                    [0.03, 0.024, 0.020, 0.86 * a],
+                    [col[0] * 0.85, col[1] * 0.74, col[2] * 0.48, 0.88 * a],
+                    sc,
+                );
+                self.draw_hud_fill(bx + 9.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                self.draw_hud_fill(bx + bw - 12.0, by + bh * 0.5 - 1.5, 3.0, 3.0, gold_rule, sc);
+                let tx = (bx + (bw - tw) * 0.5).floor();
+                let ty = self.text_vcenter_y(2, by + bh * 0.5);
+                self.draw_outlined_text(2, tx, ty, col, sc, &txt);
+            }
+
+            // Always render F12 settings & Disconnect recovery modal if active so clicks never hit invisible UI.
+            if crate::render_cfg().show_overlay != 0 {
+                self.render_f12_panel(sc);
+            }
+            if self.disconnect_overlay.is_some() {
+                self.render_disconnect_overlay(sc);
+            }
             return;
         }
 

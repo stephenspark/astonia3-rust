@@ -368,11 +368,20 @@ fn send_account_request(host: String, port: i32, packet: Vec<u8>) -> (bool, Stri
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(6)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(4)));
-    let Ok(mut chan) =
-        astonia_proto::crypto::EncryptedChannel::client_handshake_blocking(&mut stream)
-    else {
-        return (false, "Encrypted handshake with realm server failed.".to_string());
-    };
+    let policy = astonia_proto::crypto::ServerKeyPolicy::from_env_or_tofu(
+        format!("{}:{}", addr.ip(), addr.port()),
+        std::path::PathBuf::from("known_servers.dat"),
+    );
+    let mut chan =
+        match astonia_proto::crypto::EncryptedChannel::client_handshake_blocking_with_policy(
+            &mut stream,
+            &policy,
+        ) {
+            Ok(c) => c,
+            Err(e) => {
+                return (false, format!("Encrypted handshake with realm server failed: {e}"));
+            }
+        };
     if chan.write_frame_blocking(&mut stream, &packet).is_err() {
         return (false, "Failed sending encrypted request to realm server.".to_string());
     }

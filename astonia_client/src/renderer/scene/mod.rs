@@ -21,11 +21,12 @@ impl WgpuRenderer {
         self.world_x_offset = x_offset;
         self.world_y_offset = y_offset;
         self.world_batch_end = 0;
+        self.photo_overlay_batch_start = 0;
         self.frame_lights.clear();
+        self.rt_dynamic_stamps.clear();
         self.frame_heat_zones.clear();
         self.water_verts.clear();
         self.water_batches.clear();
-        self.minimap_dots.clear();
         self.next_highlight_kind = 0;
     }
 
@@ -45,22 +46,7 @@ impl WgpuRenderer {
         self.cam_world_y = wy;
     }
 
-    pub fn update_rt_grid(
-        &mut self,
-        rgba: &[u8],
-        size: (usize, usize),
-        map_ox: f32,
-        map_oy: f32,
-        origin_x: i32,
-        origin_y: i32,
-    ) {
-        let (w, h) = size;
-        let expected = (RT_GRID_W * RT_GRID_H * 4) as usize;
-        if w == RT_GRID_W as usize && h == RT_GRID_H as usize && rgba.len() >= expected {
-            self.rt_grid_cpu[..expected].copy_from_slice(&rgba[..expected]);
-            self.rt_grid_dirty = true;
-            crate::audio::update_rt_occlusion_grid(&self.rt_grid_cpu, self.tuning.audio_occlusion);
-        }
+    pub fn update_rt_origin(&mut self, map_ox: f32, map_oy: f32, origin_x: i32, origin_y: i32) {
         self.rt_map_ox = map_ox;
         self.rt_map_oy = map_oy;
         if self.rt_origin_init {
@@ -75,11 +61,37 @@ impl WgpuRenderer {
         self.rt_prev_origin_y = origin_y;
     }
 
+    pub fn update_rt_grid(
+        &mut self,
+        rgba: &[u8],
+        size: (usize, usize),
+        map_ox: f32,
+        map_oy: f32,
+        origin_x: i32,
+        origin_y: i32,
+    ) {
+        let (w, h) = size;
+        let expected = (RT_GRID_W * RT_GRID_H * 4) as usize;
+        if w == RT_GRID_W as usize && h == RT_GRID_H as usize && rgba.len() >= expected {
+            self.rt_grid_base[..expected].copy_from_slice(&rgba[..expected]);
+            self.rt_grid_cpu[..expected].copy_from_slice(&rgba[..expected]);
+            self.rt_dynamic_stamps_prev.clear();
+            self.rt_grid_dirty = true;
+            self.minimap_dirty = true;
+            crate::audio::update_rt_occlusion_grid(&self.rt_grid_base, self.tuning.audio_occlusion);
+        }
+        self.update_rt_origin(map_ox, map_oy, origin_x, origin_y);
+    }
+
     pub fn set_environment(&mut self, indoor: bool, hour: i32) {
+        let h = hour.rem_euclid(24);
+        let night = !(6..20).contains(&h);
+        if self.is_indoor != indoor || self.is_night != night {
+            crate::audio::set_env_mood(indoor, night);
+        }
         self.is_indoor = indoor;
-        self.env_hour = hour.rem_euclid(24);
-        self.is_night = !(6..20).contains(&self.env_hour);
-        crate::audio::set_env_mood(indoor, self.is_night);
+        self.env_hour = h;
+        self.is_night = night;
     }
 
     pub fn set_player_status(
@@ -158,6 +170,7 @@ impl WgpuRenderer {
 
     pub fn clear_minimap_dots(&mut self) {
         self.minimap_dots.clear();
+        self.minimap_dirty = true;
     }
 
     pub fn add_minimap_dot(&mut self, gx: i32, gy: i32, kind: u8) {
@@ -168,6 +181,7 @@ impl WgpuRenderer {
             && self.minimap_dots.len() < 256
         {
             self.minimap_dots.push(MinimapDot { gx, gy, kind });
+            self.minimap_dirty = true;
         }
     }
 
@@ -178,7 +192,23 @@ impl WgpuRenderer {
     pub fn toggle_photo_mode(&mut self) {
         self.tuning.photo_mode = !self.tuning.photo_mode;
         if self.tuning.photo_mode {
-            self.spawn_popup("Photo Mode ON (Ctrl+P to exit)", 140, 230, 255, self.log_w / 2, 46);
+            self.spawn_popup(
+                "Photo Mode ON (Ctrl+P or Esc to exit)",
+                140,
+                230,
+                255,
+                self.log_w / 2,
+                46,
+            );
+        }
+    }
+
+    pub fn exit_photo_mode(&mut self) -> bool {
+        if self.tuning.photo_mode {
+            self.tuning.photo_mode = false;
+            true
+        } else {
+            false
         }
     }
 
@@ -219,21 +249,19 @@ impl WgpuRenderer {
             color_pad: [r, g, b, 0.0],
         });
 
-        // Also stamp dynamic spell/lantern light into tile-space RT emissive grid so it casts multi-bounce GI!
+        // Record tile-space emissive GI stamp (without per-frame flicker noise) so unchanged
+        // interpolated frames avoid redundant full-grid GPU texture uploads.
         let rx = (scrx - self.rt_map_ox) * 0.05;
         let ry = (scry - self.rt_map_oy + 10.0) * 0.10;
         let tx = (0.5 * (ry + rx)).floor() as i32;
         let ty = (0.5 * (ry - rx)).floor() as i32;
         if tx >= 0 && tx < RT_GRID_W as i32 && ty >= 0 && ty < RT_GRID_H as i32 {
             let idx = ((ty as u32 * RT_GRID_W + tx as u32) * 4) as usize;
-            let boost = (intensity * flick).clamp(0.0, 1.5);
+            let boost = intensity.clamp(0.0, 1.5);
             let er = (r * boost * 255.0).clamp(0.0, 255.0) as u8;
             let eg = (g * boost * 255.0).clamp(0.0, 255.0) as u8;
             let eb = (b * boost * 255.0).clamp(0.0, 255.0) as u8;
-            self.rt_grid_cpu[idx] = self.rt_grid_cpu[idx].saturating_add(er);
-            self.rt_grid_cpu[idx + 1] = self.rt_grid_cpu[idx + 1].saturating_add(eg);
-            self.rt_grid_cpu[idx + 2] = self.rt_grid_cpu[idx + 2].saturating_add(eb);
-            self.rt_grid_dirty = true;
+            self.rt_dynamic_stamps.push((idx, er, eg, eb));
         }
     }
 
@@ -586,18 +614,21 @@ impl WgpuRenderer {
         self.world_labels.clear();
         self.world_unit_plates.clear();
         self.world_batch_end = 0;
+        self.photo_overlay_batch_start = 0;
         self.citem_batch_start = None;
         self.citem_batch_range = None;
         self.bag_sort_rect = None;
         self.bag_loot_rect = None;
         self.shop_sell_junk_rect = None;
+        self.shop_buyback_rect = None;
     }
 
     /// Clear all per-character / per-session UI and FX state on logout, reconnect, or character switch.
     pub fn reset_session(&mut self) {
         self.in_game_frame = false;
         self.is_admin = false;
-        self.auto_loot_enabled = false;
+        self.auto_loot_mode = 0;
+        self.rebind_action = None;
         self.actions_tab = 0;
         self.companion = ui::companion::CompanionUiState::default();
         self.info_card = None;
@@ -616,6 +647,9 @@ impl WgpuRenderer {
         self.bag_sort_rect = None;
         self.bag_loot_rect = None;
         self.shop_sell_junk_rect = None;
+        self.shop_buyback_rect = None;
+        self.auto_loot_mode = 0;
+        self.rebind_action = None;
         self.active_quests.clear();
         self.speech_bubbles.clear();
         for p in &mut self.popups {
@@ -624,6 +658,10 @@ impl WgpuRenderer {
         self.shockwaves.clear();
         self.shake_mag = 0.0;
         self.rt_origin_init = false;
+        self.minimap_dots.clear();
+        self.minimap_dirty = true;
+        self.rt_dynamic_stamps.clear();
+        self.rt_dynamic_stamps_prev.clear();
         self.player_frozen = false;
         self.player_hp_pct = 1.0;
     }

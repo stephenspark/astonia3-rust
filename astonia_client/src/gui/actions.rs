@@ -108,8 +108,46 @@ const GEN_FORCE_PNG: i32 = 3;
 const GEN_SET_LIGHTQUALITY: i32 = 4;
 const GEN_SET_LIGHTEFFECT: i32 = 5;
 const GEN_FORCE_DH: i32 = 6;
+const JUNK_CONFIRM_MS: u32 = 3000;
+
+thread_local! {
+    static JUNK_ARM: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// Returns `true` when the held `csprite` is currently armed for second-click junk confirmation.
+pub fn is_junk_armed(csprite: u32, now_ms: u32) -> bool {
+    if csprite == 0 {
+        return false;
+    }
+    let (armed_spr, until_ms) = JUNK_ARM.get();
+    armed_spr == csprite && until_ms != 0 && now_ms.wrapping_sub(until_ms) > 0x8000_0000
+}
+
+/// Clear any pending two-step junk confirmation.
+pub fn disarm_junk() {
+    JUNK_ARM.set((0, 0));
+}
+
+/// Advance the two-step Junk button confirmation state machine.
+/// Returns `true` only on the second click within `JUNK_CONFIRM_MS` for the same held item.
+pub fn junk_confirm_step(csprite: u32, now_ms: u32) -> bool {
+    if csprite == 0 {
+        disarm_junk();
+        return false;
+    }
+    if is_junk_armed(csprite, now_ms) {
+        disarm_junk();
+        true
+    } else {
+        JUNK_ARM.set((csprite, now_ms.wrapping_add(JUNK_CONFIRM_MS)));
+        false
+    }
+}
 
 pub fn exec_cmd(cmd: i32, a: i32) {
+    if cmd != CMD_NONE && cmd != CMD_JUNK_ITEM {
+        disarm_junk();
+    }
     let cells_cn = |idx: i32| WORLD.with_borrow(|w| w.map[idx as usize].cn as i32);
     let wx = |mn: i32| player_state().originx - MAPDX as i32 / 2 + mn % MAPDX as i32;
     let wy = |mn: i32| player_state().originy - MAPDY as i32 / 2 + mn / MAPDX as i32;
@@ -221,7 +259,27 @@ pub fn exec_cmd(cmd: i32, a: i32) {
                 cmd_take_gold(amt);
             }
         }
-        CMD_JUNK_ITEM => cmd_junk_item(),
+        CMD_JUNK_ITEM => {
+            let cs = player_state().csprite;
+            let now = crate::util::ticks_ms();
+            if junk_confirm_step(cs, now) {
+                cmd_junk_item();
+            } else if cs != 0 {
+                crate::log_addline!(
+                    "Click Junk again within 3s to permanently destroy the held item."
+                );
+                unsafe {
+                    crate::hd_spawn_popup(
+                        c"Click Junk again to destroy".as_ptr(),
+                        255,
+                        155,
+                        95,
+                        400 + crate::render_cfg().widescreen_dx / 2,
+                        188 + crate::render_cfg().widescreen_dy / 2,
+                    );
+                }
+            }
+        }
 
         CMD_SPEED0 => {
             if player_state().pspeed != 0 {
@@ -404,5 +462,37 @@ pub fn exec_gen(cmd: i32, a: i32, _c: *mut c_char) -> i32 {
             a
         }
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn junk_two_step_confirmation_arms_confirms_expires_and_disarms() {
+        disarm_junk();
+        // Empty cursor never arms or confirms
+        assert!(!junk_confirm_step(0, 1000));
+        assert!(!is_junk_armed(0, 1000));
+
+        // First click arms for 3000ms without deleting
+        assert!(!junk_confirm_step(5012, 1000));
+        assert!(is_junk_armed(5012, 2500));
+        assert!(!is_junk_armed(9999, 2500));
+
+        // Expired after 3000ms -> re-arms instead of deleting
+        assert!(!is_junk_armed(5012, 4500));
+        assert!(!junk_confirm_step(5012, 4500));
+        assert!(is_junk_armed(5012, 5000));
+
+        // Second click within 3000ms confirms and disarms
+        assert!(junk_confirm_step(5012, 6000));
+        assert!(!is_junk_armed(5012, 6000));
+
+        // Explicit disarm cancels pending confirmation
+        assert!(!junk_confirm_step(5012, 7000));
+        disarm_junk();
+        assert!(!is_junk_armed(5012, 7100));
     }
 }

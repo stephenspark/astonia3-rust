@@ -225,8 +225,15 @@ impl World {
         if targets.is_empty() {
             return Vec::new();
         }
+        self.ensure_item_indices();
+        if self.balltrap_positions.is_empty() {
+            return Vec::new();
+        }
         let mut trap_hits: Vec<(u16, i32, i32, i32)> = Vec::new();
-        for (&(ix, iy), wi) in &self.items {
+        for &(ix, iy) in &self.balltrap_positions {
+            let Some(wi) = self.items.get(&(ix, iy)) else {
+                continue;
+            };
             if matches!(wi.item.driver, 15 | 145) {
                 let range = if wi.item.driver == 145 { 5 } else { 6 };
                 let power = if wi.item.driver == 145 { 28 } else { 22 };
@@ -285,6 +292,28 @@ impl World {
         let _ = self.tick_world_items_with_occupied(tick, &[]);
     }
 
+    /// Remove expired dropped items/corpses using the compact `timed_items` index.
+    pub fn decay_expired_items(&mut self, tick: u32) {
+        self.ensure_item_indices();
+        if self.timed_items.is_empty() {
+            return;
+        }
+        let expired: Vec<(i32, i32)> = self
+            .timed_items
+            .iter()
+            .copied()
+            .filter(|pos| {
+                self.items.get(pos).and_then(|wi| wi.decay_at_tick).is_some_and(|at| tick >= at)
+            })
+            .collect();
+        if !expired.is_empty() {
+            for pos in expired {
+                self.items.remove(&pos);
+            }
+            self.mark_items_dirty();
+        }
+    }
+
     /// Auto-close expired doors (deferring if a player or live NPC stands on the doorway)
     /// and regrow harvested herbs/berries/mushrooms. Returns the `(x, y)` coordinates of
     /// doors that closed on this tick so callers can emit spatial close sounds.
@@ -293,10 +322,18 @@ impl World {
         tick: u32,
         players: &[(u16, i32, i32)],
     ) -> Vec<(i32, i32)> {
+        self.ensure_item_indices();
+        if self.timed_items.is_empty() {
+            return Vec::new();
+        }
         let mut changed = false;
         let mut closed_doors = Vec::new();
+        let positions: Vec<(i32, i32)> = self.timed_items.iter().copied().collect();
         let npc_pos = &self.npc_pos;
-        for (&(ix, iy), wi) in &mut self.items {
+        for (ix, iy) in positions {
+            let Some(wi) = self.items.get_mut(&(ix, iy)) else {
+                continue;
+            };
             if let Some(close_at) = wi.auto_close_at_tick
                 && tick >= close_at
                 && wi.is_door_open

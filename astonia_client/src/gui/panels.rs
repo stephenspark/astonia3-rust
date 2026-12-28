@@ -206,11 +206,24 @@ pub fn display_wear() {
         dd_rect(col_l, r1, col_r, r1 + 1, conn_col);
         dd_rect(col_l, r2, col_r, r2 + 1, conn_col);
 
-        // Always-visible Junk button (forged iron / crimson when holding an item)
+        // Always-visible Junk button with two-step confirmation ("Junk" -> "Sure?") when holding an item
         let [jx0, jy0, jx1, jy1] = crate::gui::layout::modern_junk_rect(bx0, by0);
         let hov_jnk = sel().butsel == BUT_JNK as i32;
-        let holding = input().vk_item != 0;
-        crate::hd_draw_ui_forged_button(jx0, jy0, jx1, jy1, "Junk", holding, hov_jnk, x_off, y_off);
+        let held_cs = player_state().csprite;
+        let holding = held_cs != 0;
+        let armed = crate::gui::actions::is_junk_armed(held_cs, crate::util::ticks_ms());
+        let label = if armed { "Sure?" } else { "Junk" };
+        crate::hd_draw_ui_forged_button(
+            jx0,
+            jy0,
+            jx1,
+            jy1,
+            label,
+            holding || armed,
+            hov_jnk || armed,
+            x_off,
+            y_off,
+        );
 
         // Live ARM / WPN stat chips flanking FEET (Row 4)
         let (arm_val, wpn_val) =

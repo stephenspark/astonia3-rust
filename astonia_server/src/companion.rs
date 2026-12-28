@@ -516,23 +516,29 @@ impl CompanionState {
             let scan_range = if self.stance == COMP_STANCE_AGGRESSIVE { 6 } else { 4 };
             let defensive = self.stance == COMP_STANCE_DEFENSIVE;
             let comp_cn = self.cn;
-            let target = world
-                .npcs
-                .iter()
-                .enumerate()
-                .filter(|(_, n)| {
-                    n.is_alive()
-                        && n.is_hostile
-                        && (!defensive
-                            || n.target_player_cn == Some(owner_cn)
-                            || n.target_player_cn == Some(comp_cn))
-                        && (n.x - owner.x).abs().max((n.y - owner.y).abs()) <= scan_range
-                        && world.map.has_los(self.x, self.y, n.x, n.y, |bx, by| {
-                            world.tile_blocks_sight(bx, by)
-                        })
-                })
-                .min_by_key(|(_, n)| (n.x - self.x).abs().max((n.y - self.y).abs()))
-                .map(|(i, n)| (i, n.x, n.y));
+            let mut target: Option<(usize, i32, i32, i32)> = None;
+            world.for_each_npc_in_radius(owner.x, owner.y, scan_range, |i| {
+                let n = &world.npcs[i];
+                if !n.is_alive()
+                    || !n.is_hostile
+                    || (defensive
+                        && n.target_player_cn != Some(owner_cn)
+                        && n.target_player_cn != Some(comp_cn))
+                {
+                    return;
+                }
+                let d_self = (n.x - self.x).abs().max((n.y - self.y).abs());
+                if target.is_some_and(|(_, _, _, best_d)| d_self >= best_d) {
+                    return;
+                }
+                if world
+                    .map
+                    .has_los(self.x, self.y, n.x, n.y, |bx, by| world.tile_blocks_sight(bx, by))
+                {
+                    target = Some((i, n.x, n.y, d_self));
+                }
+            });
+            let target = target.map(|(i, x, y, _)| (i, x, y));
 
             if let Some((idx, tx, ty)) = target {
                 let d_target = (tx - self.x).abs().max((ty - self.y).abs());

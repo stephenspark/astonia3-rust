@@ -55,6 +55,7 @@ pub struct RenderConfig {
     pub drawer_mode: i32, // 0=Closed, 1=Inventory+Gear, 2=Skills, 3=Actions
     pub chat_focused: i32, // 1 when chat typing is active in Action Keys mode
     pub f12_tab_req: i32, // >= 0 requests switching F12 panel to that tab once
+    pub keybinds: util::Keybinds,
 }
 
 impl Default for RenderConfig {
@@ -84,6 +85,7 @@ impl RenderConfig {
             drawer_mode: 0,
             chat_focused: 0,
             f12_tab_req: -1,
+            keybinds: util::Keybinds::new(),
         }
     }
 }
@@ -275,6 +277,14 @@ pub unsafe fn hd_update_rt_grid(
     }
 }
 
+pub fn hd_update_rt_origin(map_ox: f32, map_oy: f32, origin_x: i32, origin_y: i32) {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut()
+    {
+        r.update_rt_origin(map_ox, map_oy, origin_x, origin_y);
+    }
+}
+
 pub fn hd_set_environment(indoor: i32, hour: i32) {
     if let Ok(mut guard) = ren_cell().lock()
         && let Some(r) = guard.as_mut()
@@ -440,6 +450,15 @@ pub fn hd_toggle_photo_mode() {
     {
         r.toggle_photo_mode();
     }
+}
+
+pub fn hd_exit_photo_mode() -> bool {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut()
+    {
+        return r.exit_photo_mode();
+    }
+    false
 }
 
 pub fn hd_record_rpg_gain(exp_delta: i32, gold_delta: i32) {
@@ -754,12 +773,21 @@ pub fn hd_close_info_card() -> bool {
     false
 }
 
-pub fn hd_set_auto_loot_enabled(on: bool) {
+pub fn hd_set_auto_loot_mode(mode: u8) {
     if let Ok(mut guard) = ren_cell().lock()
         && let Some(r) = guard.as_mut()
     {
-        r.set_auto_loot_enabled(on);
+        r.set_auto_loot_mode(mode);
     }
+}
+
+pub fn hd_f12_rebind_key(vk: i32) -> bool {
+    if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut()
+    {
+        return r.handle_rebind_key(vk);
+    }
+    false
 }
 
 pub fn hd_set_is_admin(is_admin: bool) {
@@ -1536,12 +1564,22 @@ pub fn hd_apply_modern_settings(s: &util::ModernSettings) {
         && let Some(r) = guard.as_mut()
     {
         r.tuning.show_minimap = s.show_minimap;
+        r.tuning.native_unit_bars = s.native_unit_bars;
         r.tuning.rtgi_enabled = s.rtgi_enabled;
         r.tuning.sun_shadows = s.sun_shadows;
         r.tuning.water_fx = s.water_fx;
+        r.tuning.water_reflections = s.water_reflections;
+        r.tuning.particles_enabled = s.particles_enabled;
         r.tuning.shadows_enabled = s.shadows_enabled;
+        r.tuning.distortion_fx = s.distortion_fx;
+        r.tuning.audio_occlusion = s.audio_occlusion;
         r.tuning.hdr_output = s.hdr_output;
         r.tuning.weather_mode = s.weather_mode;
+        r.tuning.weather_intensity = s.weather_intensity;
+        r.tuning.light_strength = s.light_strength;
+        r.tuning.normal_strength = s.normal_strength;
+        r.tuning.fog_strength = s.fog_strength;
+        r.tuning.night_tint = s.night_tint;
         r.tuning.dof_strength = s.dof_strength;
         r.tuning.bloom_intensity = s.bloom_intensity;
         r.tuning.cas_sharpness = s.cas_sharpness;
@@ -1554,12 +1592,22 @@ pub fn hd_collect_modern_settings(s: &mut util::ModernSettings) {
         && let Some(r) = guard.as_ref()
     {
         s.show_minimap = r.tuning.show_minimap;
+        s.native_unit_bars = r.tuning.native_unit_bars;
         s.rtgi_enabled = r.tuning.rtgi_enabled;
         s.sun_shadows = r.tuning.sun_shadows;
         s.water_fx = r.tuning.water_fx;
+        s.water_reflections = r.tuning.water_reflections;
+        s.particles_enabled = r.tuning.particles_enabled;
         s.shadows_enabled = r.tuning.shadows_enabled;
+        s.distortion_fx = r.tuning.distortion_fx;
+        s.audio_occlusion = r.tuning.audio_occlusion;
         s.hdr_output = r.tuning.hdr_output;
         s.weather_mode = r.tuning.weather_mode;
+        s.weather_intensity = r.tuning.weather_intensity;
+        s.light_strength = r.tuning.light_strength;
+        s.normal_strength = r.tuning.normal_strength;
+        s.fog_strength = r.tuning.fog_strength;
+        s.night_tint = r.tuning.night_tint;
         s.dof_strength = r.tuning.dof_strength;
         s.bloom_intensity = r.tuning.bloom_intensity;
         s.cas_sharpness = r.tuning.cas_sharpness;

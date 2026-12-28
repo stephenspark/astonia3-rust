@@ -368,6 +368,26 @@ pub unsafe fn build_sprite_rgba(
     rgbfx_freeze_lut: *const *const u16,
     shade: SpriteShade,
 ) -> (u32, u32, Vec<u8>) {
+    // Fast path: check cached `gfx_hd/` PNG replacement BEFORE allocating/unpacking the
+    // legacy RGB565 + APIX buffer.
+    if hd_enabled
+        && let Some((hw, hh, hd_rgba)) = cache.lookup(sprite_id)
+        && hw > 0
+        && hh > 0
+    {
+        let out = apply_replacement_hd_png(
+            hd_rgba,
+            hw as usize,
+            hh as usize,
+            grid,
+            freeze,
+            xoff,
+            yoff,
+            shade,
+        );
+        return (hw, hh, out);
+    }
+
     let mut base = vec![0u8; w * h * 4];
     let src = std::slice::from_raw_parts(rgb565, w * h);
 
@@ -416,24 +436,6 @@ pub unsafe fn build_sprite_rgba(
             let a5 = a.a & 31;
             base[o + 3] = (a5 << 3) | (a5 >> 2);
         }
-    }
-
-    if hd_enabled
-        && let Some((hw, hh, hd_rgba)) = cache.lookup(sprite_id)
-        && hw > 0
-        && hh > 0
-    {
-        let out = apply_replacement_hd_png(
-            hd_rgba,
-            hw as usize,
-            hh as usize,
-            grid,
-            freeze,
-            xoff,
-            yoff,
-            shade,
-        );
-        return (hw, hh, out);
     }
 
     (w as u32, h as u32, base)

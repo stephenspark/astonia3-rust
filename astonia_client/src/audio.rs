@@ -8,7 +8,9 @@
 use crate::app::APP;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::thread;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream, StreamConfig};
@@ -144,6 +146,7 @@ impl StereoReverb {
 
 struct CachedSound {
     loaded: bool,
+    loading: bool,
     failed: bool,
     freq: u32,
     samples: Arc<Vec<f32>>, // mono -1.0..1.0
@@ -151,8 +154,24 @@ struct CachedSound {
 
 impl Default for CachedSound {
     fn default() -> Self {
-        Self { loaded: false, failed: false, freq: 22050, samples: Arc::new(Vec::new()) }
+        Self {
+            loaded: false,
+            loading: false,
+            failed: false,
+            freq: 22050,
+            samples: Arc::new(Vec::new()),
+        }
     }
+}
+
+enum AudioLoadReq {
+    Sfx { nr: usize, vol: i32, pan: i32 },
+    Music { area_id: i32 },
+}
+
+enum AudioLoadResp {
+    Sfx { nr: usize, vol: i32, pan: i32, loaded: Option<(u32, Arc<Vec<f32>>)> },
+    Music { area_id: i32, loaded: Option<(u32, Vec<f32>)> },
 }
 
 struct ActiveVoice {
@@ -947,6 +966,106 @@ struct AudioEngine {
     step_earth_buf: Arc<Vec<f32>>,
     last_step_at: std::time::Instant,
     step_parity: bool,
+    load_tx: Option<Sender<AudioLoadReq>>,
+    load_rx: Option<Receiver<AudioLoadResp>>,
+    pending_music_area: Option<i32>,
+}
+
+impl AudioEngine {
+    fn start_voice(&mut self, nr: i32, vol: i32, p: i32, freq: u32, samples: Arc<Vec<f32>>) {
+        let base_gain = if vol <= -9999 { 0.0f32 } else { 10.0f32.powf(vol as f32 / 2000.0) };
+        let mut gain_l = base_gain;
+        let mut gain_r = base_gain;
+        if p < 0 {
+            gain_r *= 10.0f32.powf(p as f32 / 2000.0);
+        } else if p > 0 {
+            gain_l *= 10.0f32.powf((-p) as f32 / 2000.0);
+        }
+
+        let (occ_gain, occ_lpf) = trace_acoustic_occlusion(vol, p);
+        gain_l *= occ_gain;
+        gain_r *= occ_gain;
+
+        let jitter = pitch_jitter_factor(nr, &mut self.mood_rng);
+        let step = (freq as f64 / self.mix_freq as f64) * jitter;
+
+        if let Ok(mut m) = self.mixer.lock() {
+            let mut target_idx: Option<usize> = None;
+            let mut quietest_idx = 0usize;
+            let mut quietest_gain = f32::MAX;
+            for (i, v) in m.voices.iter().enumerate() {
+                if !v.active {
+                    target_idx = Some(i);
+                    break;
+                }
+                let g = v.gain_l + v.gain_r;
+                if g < quietest_gain {
+                    quietest_gain = g;
+                    quietest_idx = i;
+                }
+            }
+            let idx = target_idx.unwrap_or(quietest_idx);
+            let v = &mut m.voices[idx];
+            v.nr = nr;
+            v.samples = samples;
+            v.pos = 0.0;
+            v.step = step;
+            v.gain_l = gain_l;
+            v.gain_r = gain_r;
+            v.lpf_state = 0.0;
+            v.lpf_alpha = occ_lpf;
+            v.active = true;
+        }
+    }
+
+    fn drain_loaded(&mut self) {
+        let mut ready = Vec::new();
+        if let Some(rx) = self.load_rx.as_ref() {
+            while let Ok(resp) = rx.try_recv() {
+                ready.push(resp);
+            }
+        }
+        for resp in ready {
+            match resp {
+                AudioLoadResp::Sfx { nr, vol, pan, loaded } => {
+                    if nr < self.cache.len() {
+                        self.cache[nr].loading = false;
+                        if let Some((freq, samples)) = loaded {
+                            self.cache[nr].freq = freq;
+                            self.cache[nr].samples = Arc::clone(&samples);
+                            self.cache[nr].loaded = true;
+                            self.start_voice(nr as i32, vol, pan, freq, samples);
+                        } else {
+                            self.cache[nr].failed = true;
+                        }
+                    }
+                }
+                AudioLoadResp::Music { area_id, loaded } => {
+                    if self.pending_music_area == Some(area_id) {
+                        self.pending_music_area = None;
+                    }
+                    if let Some((freq, samples)) = loaded {
+                        let frames = samples.len() / 2;
+                        if frames > 0
+                            && let Ok(mut m) = self.mixer.lock()
+                            && !(m.music.active && m.music.area_id == area_id)
+                        {
+                            if m.music.active {
+                                m.music_prev = std::mem::take(&mut m.music);
+                            }
+                            m.music.samples = samples;
+                            m.music.frames = frames;
+                            m.music.pos = 0.0;
+                            m.music.step = freq as f64 / self.mix_freq as f64;
+                            m.music.fade = 0.0;
+                            m.music.area_id = area_id;
+                            m.music.active = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Apply subtle ±4.5% organic pitch variation to repeated combat, hit, door, pickup, and potion SFX
@@ -1089,36 +1208,34 @@ fn load_sound_from_pak(nr: usize) -> Option<(u32, Vec<f32>)> {
     Some((freq, samples))
 }
 
-fn get_or_load_sound(cache: &mut [CachedSound], nr: usize) -> Option<(u32, Arc<Vec<f32>>)> {
-    if nr >= cache.len() {
-        return None;
-    }
-    if cache[nr].loaded {
-        return Some((cache[nr].freq, Arc::clone(&cache[nr].samples)));
-    }
-    if cache[nr].failed {
-        return None;
-    }
-
+fn load_sound_blocking(nr: usize) -> Option<(u32, Arc<Vec<f32>>)> {
     let hd_path = format!("assets/sfx_hd/{nr:03}.wav");
     if let Some((freq, samples)) = load_wav_f32(&hd_path, false) {
-        let arc = Arc::new(samples);
-        cache[nr].freq = freq;
-        cache[nr].samples = Arc::clone(&arc);
-        cache[nr].loaded = true;
-        return Some((freq, arc));
+        return Some((freq, Arc::new(samples)));
     }
+    load_sound_from_pak(nr).map(|(freq, samples)| (freq, Arc::new(samples)))
+}
 
-    if let Some((freq, samples)) = load_sound_from_pak(nr) {
-        let arc = Arc::new(samples);
-        cache[nr].freq = freq;
-        cache[nr].samples = Arc::clone(&arc);
-        cache[nr].loaded = true;
-        return Some((freq, arc));
-    }
-
-    cache[nr].failed = true;
-    None
+fn spawn_audio_loader() -> (Option<Sender<AudioLoadReq>>, Option<Receiver<AudioLoadResp>>) {
+    let (req_tx, req_rx) = mpsc::channel::<AudioLoadReq>();
+    let (resp_tx, resp_rx) = mpsc::channel::<AudioLoadResp>();
+    let spawned = thread::Builder::new().name("audio-loader".into()).spawn(move || {
+        while let Ok(req) = req_rx.recv() {
+            match req {
+                AudioLoadReq::Sfx { nr, vol, pan } => {
+                    let loaded = load_sound_blocking(nr);
+                    let _ = resp_tx.send(AudioLoadResp::Sfx { nr, vol, pan, loaded });
+                }
+                AudioLoadReq::Music { area_id } => {
+                    let area_path = format!("assets/music/area_{area_id}.wav");
+                    let loaded = load_wav_f32(&area_path, true)
+                        .or_else(|| load_wav_f32("assets/music/default.wav", true));
+                    let _ = resp_tx.send(AudioLoadResp::Music { area_id, loaded });
+                }
+            }
+        }
+    });
+    if spawned.is_ok() { (Some(req_tx), Some(resp_rx)) } else { (None, None) }
 }
 
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -1126,6 +1243,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 static SAVED_SFX_VOL: AtomicI32 = AtomicI32::new(100);
 static SAVED_MUSIC_VOL: AtomicI32 = AtomicI32::new(55);
 static SAVED_REVERB_PCT: AtomicI32 = AtomicI32::new(45);
+static LAST_ENV_MOOD: AtomicI32 = AtomicI32::new(-1);
 
 pub fn get_sfx_vol() -> i32 {
     if let Ok(guard) = audio_cell().lock()
@@ -1191,6 +1309,10 @@ pub fn set_reverb_pct(pct: i32) {
 }
 
 pub fn set_env_mood(indoor: bool, is_night: bool) {
+    let key = (indoor as i32) | ((is_night as i32) << 1);
+    if LAST_ENV_MOOD.swap(key, Ordering::Relaxed) == key {
+        return;
+    }
     if let Ok(guard) = audio_cell().lock()
         && let Some(eng) = guard.as_ref()
         && let Ok(mut m) = eng.mixer.lock()
@@ -1230,7 +1352,7 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
         SampleFormat::F32 => device.build_output_stream(
             cfg,
             move |data: &mut [f32], _| {
-                if let Ok(mut m) = mixer_cb.lock() {
+                if let Ok(mut m) = mixer_cb.try_lock() {
                     m.mix_into_f32(data);
                 } else {
                     data.fill(0.0);
@@ -1239,34 +1361,48 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
             err_fn,
             None,
         ),
-        SampleFormat::I16 => device.build_output_stream(
-            cfg,
-            move |data: &mut [i16], _| {
-                let mut tmp = vec![0.0f32; data.len()];
-                if let Ok(mut m) = mixer_cb.lock() {
-                    m.mix_into_f32(&mut tmp);
-                }
-                for (d, s) in data.iter_mut().zip(tmp.iter()) {
-                    *d = (*s * 32767.0).clamp(-32768.0, 32767.0) as i16;
-                }
-            },
-            err_fn,
-            None,
-        ),
-        SampleFormat::U16 => device.build_output_stream(
-            cfg,
-            move |data: &mut [u16], _| {
-                let mut tmp = vec![0.0f32; data.len()];
-                if let Ok(mut m) = mixer_cb.lock() {
-                    m.mix_into_f32(&mut tmp);
-                }
-                for (d, s) in data.iter_mut().zip(tmp.iter()) {
-                    *d = ((*s * 0.5 + 0.5) * 65535.0).clamp(0.0, 65535.0) as u16;
-                }
-            },
-            err_fn,
-            None,
-        ),
+        SampleFormat::I16 => {
+            let mut tmp = Vec::<f32>::with_capacity(4096);
+            device.build_output_stream(
+                cfg,
+                move |data: &mut [i16], _| {
+                    if tmp.len() != data.len() {
+                        tmp.resize(data.len(), 0.0);
+                    }
+                    if let Ok(mut m) = mixer_cb.try_lock() {
+                        m.mix_into_f32(&mut tmp);
+                        for (d, s) in data.iter_mut().zip(tmp.iter()) {
+                            *d = (*s * 32767.0).clamp(-32768.0, 32767.0) as i16;
+                        }
+                    } else {
+                        data.fill(0);
+                    }
+                },
+                err_fn,
+                None,
+            )
+        }
+        SampleFormat::U16 => {
+            let mut tmp = Vec::<f32>::with_capacity(4096);
+            device.build_output_stream(
+                cfg,
+                move |data: &mut [u16], _| {
+                    if tmp.len() != data.len() {
+                        tmp.resize(data.len(), 0.0);
+                    }
+                    if let Ok(mut m) = mixer_cb.try_lock() {
+                        m.mix_into_f32(&mut tmp);
+                        for (d, s) in data.iter_mut().zip(tmp.iter()) {
+                            *d = ((*s * 0.5 + 0.5) * 65535.0).clamp(0.0, 65535.0) as u16;
+                        }
+                    } else {
+                        data.fill(32768);
+                    }
+                },
+                err_fn,
+                None,
+            )
+        }
         _ => {
             eprintln!("NOTE: Rust audio: unsupported sample format");
             return -1;
@@ -1288,6 +1424,9 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
         cache.push(CachedSound::default());
     }
 
+    let (load_tx, load_rx) = spawn_audio_loader();
+    LAST_ENV_MOOD.store(-1, Ordering::Relaxed);
+
     if let Ok(mut guard) = audio_cell().lock() {
         let now = std::time::Instant::now();
         *guard = Some(AudioEngine {
@@ -1302,12 +1441,16 @@ pub fn init_sound(_hwnd: *mut std::ffi::c_void) -> i32 {
             step_earth_buf: Arc::new(synth_footstep(false)),
             last_step_at: now - std::time::Duration::from_secs(1),
             step_parity: false,
+            load_tx,
+            load_rx,
+            pending_music_area: None,
         });
     }
     0
 }
 
 pub fn sound_exit() {
+    LAST_ENV_MOOD.store(-1, Ordering::Relaxed);
     if let Ok(mut guard) = audio_cell().lock() {
         *guard = None;
     }
@@ -1319,6 +1462,7 @@ pub fn play_pak_sound(nr: i32, vol: i32, p: i32) {
     }
     let vol = vol.clamp(-9999, 0);
     let p = p.clamp(-9999, 9999);
+    let idx = nr as usize;
 
     let Ok(mut guard) = audio_cell().lock() else {
         return;
@@ -1326,53 +1470,23 @@ pub fn play_pak_sound(nr: i32, vol: i32, p: i32) {
     let Some(eng) = guard.as_mut() else {
         return;
     };
-    let Some((freq, samples)) = get_or_load_sound(&mut eng.cache, nr as usize) else {
+    eng.drain_loaded();
+
+    if idx >= eng.cache.len() || eng.cache[idx].failed {
         return;
-    };
-
-    let base_gain = if vol <= -9999 { 0.0f32 } else { 10.0f32.powf(vol as f32 / 2000.0) };
-    let mut gain_l = base_gain;
-    let mut gain_r = base_gain;
-    if p < 0 {
-        gain_r *= 10.0f32.powf(p as f32 / 2000.0);
-    } else if p > 0 {
-        gain_l *= 10.0f32.powf((-p) as f32 / 2000.0);
     }
-
-    let (occ_gain, occ_lpf) = trace_acoustic_occlusion(vol, p);
-    gain_l *= occ_gain;
-    gain_r *= occ_gain;
-
-    let jitter = pitch_jitter_factor(nr, &mut eng.mood_rng);
-    let step = (freq as f64 / eng.mix_freq as f64) * jitter;
-
-    if let Ok(mut m) = eng.mixer.lock() {
-        let mut target_idx: Option<usize> = None;
-        let mut quietest_idx = 0usize;
-        let mut quietest_gain = f32::MAX;
-        for (i, v) in m.voices.iter().enumerate() {
-            if !v.active {
-                target_idx = Some(i);
-                break;
-            }
-            let g = v.gain_l + v.gain_r;
-            if g < quietest_gain {
-                quietest_gain = g;
-                quietest_idx = i;
-            }
+    if eng.cache[idx].loaded {
+        let freq = eng.cache[idx].freq;
+        let samples = Arc::clone(&eng.cache[idx].samples);
+        eng.start_voice(nr, vol, p, freq, samples);
+        return;
+    }
+    if !eng.cache[idx].loading {
+        eng.cache[idx].loading = true;
+        if let Some(tx) = eng.load_tx.as_ref() {
+            let _ = tx.send(AudioLoadReq::Sfx { nr: idx, vol, pan: p });
         }
-        let idx = target_idx.unwrap_or(quietest_idx);
-        let v = &mut m.voices[idx];
-        v.nr = nr;
-        v.samples = samples;
-        v.pos = 0.0;
-        v.step = step;
-        v.gain_l = gain_l;
-        v.gain_r = gain_r;
-        v.lpf_state = 0.0;
-        v.lpf_alpha = occ_lpf;
-        v.active = true;
-    };
+    }
 }
 
 /// Play a subtle tactile medieval UI click when activating HUD buttons, tabs, or drawers.
@@ -1453,6 +1567,7 @@ pub fn sound_set_area_music(area_id: i32) {
     let Some(eng) = guard.as_mut() else {
         return;
     };
+    eng.drain_loaded();
     {
         if let Ok(mut m) = eng.mixer.lock() {
             let indoor = m.is_indoor;
@@ -1463,31 +1578,13 @@ pub fn sound_set_area_music(area_id: i32) {
             }
         }
     }
-
-    let area_path = format!("assets/music/area_{area_id}.wav");
-    let loaded =
-        load_wav_f32(&area_path, true).or_else(|| load_wav_f32("assets/music/default.wav", true));
-    let Some((freq, samples)) = loaded else {
-        return;
-    };
-    let frames = samples.len() / 2;
-    if frames == 0 {
+    if eng.pending_music_area == Some(area_id) {
         return;
     }
-
-    if let Ok(mut m) = eng.mixer.lock() {
-        // Move currently playing track to music_prev for smooth 1.8s crossfade!
-        if m.music.active {
-            m.music_prev = std::mem::take(&mut m.music);
-        }
-        m.music.samples = samples;
-        m.music.frames = frames;
-        m.music.pos = 0.0;
-        m.music.step = freq as f64 / eng.mix_freq as f64;
-        m.music.fade = 0.0;
-        m.music.area_id = area_id;
-        m.music.active = true;
-    };
+    eng.pending_music_area = Some(area_id);
+    if let Some(tx) = eng.load_tx.as_ref() {
+        let _ = tx.send(AudioLoadReq::Music { area_id });
+    }
 }
 
 pub fn sound_adjust_sfx_volume(delta_pct: i32) {
@@ -1510,6 +1607,7 @@ pub fn sound_mood() {
         let Some(eng) = guard.as_mut() else {
             return;
         };
+        eng.drain_loaded();
         if now < eng.next_mood_at {
             return;
         }

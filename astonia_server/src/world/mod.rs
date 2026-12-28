@@ -9,7 +9,7 @@ mod triggers;
 
 pub use npc_ai::{is_banker_npc, is_clan_clerk_npc, is_healer_npc, is_military_npc};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use astonia_proto::{
     AC_ATTACK1, AC_ATTACK2, AC_BLESS_SELF, AC_FLASH, AC_FREEZE, AC_HEAL_SELF, AC_IDLE,
@@ -250,7 +250,12 @@ pub struct World {
     pub items: HashMap<(i32, i32), WorldItem>,
     pub items_gen: u64,
     pub light_sources: Vec<(i32, i32, i32)>,
+    pub opaque_items: HashSet<(i32, i32)>,
+    pub timed_items: HashSet<(i32, i32)>,
+    pub balltrap_positions: Vec<(i32, i32)>,
+    indexed_items_len: usize,
     pub npc_pos: HashMap<(i32, i32), usize>,
+    pub npc_by_cn_map: HashMap<u16, usize>,
     pub chest_cooldowns: HashMap<(i64, u8), u32>,
     pub pent_floors: HashMap<u8, PentFloorState>,
     pub effects: Vec<ActiveEffect>,
@@ -270,7 +275,12 @@ impl World {
             items: HashMap::new(),
             items_gen: 1,
             light_sources: Vec::new(),
+            opaque_items: HashSet::new(),
+            timed_items: HashSet::new(),
+            balltrap_positions: Vec::new(),
+            indexed_items_len: 0,
             npc_pos: HashMap::new(),
+            npc_by_cn_map: HashMap::new(),
             chest_cooldowns: HashMap::new(),
             pent_floors: HashMap::new(),
             effects: Vec::new(),
@@ -352,15 +362,25 @@ impl World {
         world
     }
 
-    /// Increment `items_gen` and refresh the compact list of light-emitting world items
-    /// so per-tick viewport sync never has to scan all zone items.
+    /// Increment `items_gen` and refresh compact light, sight-blocking, and timed-item indices
+    /// so per-tick viewport sync, FOV, and item ticking never have to scan all zone items.
     pub fn mark_items_dirty(&mut self) {
         self.items_gen = self.items_gen.wrapping_add(1);
         self.rebuild_light_sources();
     }
 
+    pub fn ensure_item_indices(&mut self) {
+        if self.indexed_items_len != self.items.len() {
+            self.rebuild_light_sources();
+        }
+    }
+
     pub fn rebuild_light_sources(&mut self) {
         self.light_sources.clear();
+        self.opaque_items.clear();
+        self.timed_items.clear();
+        self.balltrap_positions.clear();
+        self.indexed_items_len = self.items.len();
         for (&(ix, iy), wi) in &self.items {
             let power: i32 = wi
                 .item
@@ -371,6 +391,20 @@ impl World {
                 .sum();
             if power > 0 {
                 self.light_sources.push((ix, iy, power));
+            }
+            if (wi.item.flags & IF_SIGHTBLOCK) != 0
+                || (!wi.is_door_open && Self::is_door_item(&wi.item))
+            {
+                self.opaque_items.insert((ix, iy));
+            }
+            if wi.auto_close_at_tick.is_some()
+                || wi.respawn_at_tick.is_some()
+                || wi.decay_at_tick.is_some()
+            {
+                self.timed_items.insert((ix, iy));
+            }
+            if matches!(wi.item.driver, 3 | 15 | 145) {
+                self.balltrap_positions.push((ix, iy));
             }
         }
     }
@@ -525,13 +559,17 @@ impl World {
 
     #[inline]
     pub fn tile_blocks_sight(&self, x: i32, y: i32) -> bool {
-        self.items
-            .get(&(x, y))
-            .map(|wi| {
-                (wi.item.flags & IF_SIGHTBLOCK) != 0
-                    || (!wi.is_door_open && Self::is_door_item(&wi.item))
-            })
-            .unwrap_or(false)
+        if self.indexed_items_len == self.items.len() {
+            !self.opaque_items.is_empty() && self.opaque_items.contains(&(x, y))
+        } else {
+            self.items
+                .get(&(x, y))
+                .map(|wi| {
+                    (wi.item.flags & IF_SIGHTBLOCK) != 0
+                        || (!wi.is_door_open && Self::is_door_item(&wi.item))
+                })
+                .unwrap_or(false)
+        }
     }
 
     pub fn spawn_npc(&mut self, template_key: &str, x: i32, y: i32) -> Option<u16> {
@@ -778,15 +816,46 @@ impl World {
             greeted_at: HashMap::new(),
         });
         self.npc_pos.insert((x, y), idx);
+        self.npc_by_cn_map.insert(cn, idx);
         cn
     }
 
     pub fn npc_idx_by_cn(&self, cn: u16) -> Option<usize> {
-        self.npcs.iter().position(|n| n.cn == cn)
+        self.npc_by_cn_map.get(&cn).copied()
     }
 
     pub fn npc_by_cn(&self, cn: u16) -> Option<&WorldNpc> {
-        self.npcs.iter().find(|n| n.cn == cn)
+        self.npc_by_cn_map.get(&cn).and_then(|&idx| self.npcs.get(idx))
+    }
+
+    /// Visit each live NPC whose current position `(npc.x, npc.y)` is within Chebyshev `radius`
+    /// of `(cx, cy)` using the `npc_pos` spatial index. Filtering `npc.x == tx && npc.y == ty`
+    /// guarantees walking NPCs (which temporarily occupy two `npc_pos` keys) are visited once.
+    pub fn for_each_npc_in_radius(&self, cx: i32, cy: i32, radius: i32, mut f: impl FnMut(usize)) {
+        if self.npc_pos.is_empty() || radius < 0 {
+            return;
+        }
+        let min_x = (cx - radius).max(0);
+        let max_x = (cx + radius).min(255);
+        let min_y = (cy - radius).max(0);
+        let max_y = (cy + radius).min(255);
+        for ty in min_y..=max_y {
+            for tx in min_x..=max_x {
+                if let Some(&idx) = self.npc_pos.get(&(tx, ty)) {
+                    let npc = &self.npcs[idx];
+                    if npc.x == tx && npc.y == ty {
+                        f(idx);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Collect indices of all NPCs whose current position is within Chebyshev `radius` of `(cx, cy)`.
+    pub fn collect_npcs_in_radius(&self, cx: i32, cy: i32, radius: i32) -> Vec<usize> {
+        let mut out = Vec::new();
+        self.for_each_npc_in_radius(cx, cy, radius, |idx| out.push(idx));
+        out
     }
 
     #[cfg(test)]
@@ -874,20 +943,21 @@ impl World {
         npc_name: &str,
         max_dist: i32,
     ) -> Option<i32> {
-        self.npcs
-            .iter()
-            .filter(|n| n.is_alive() && n.name.eq_ignore_ascii_case(npc_name))
-            .filter_map(|n| {
-                let d = (n.x - x).abs() + (n.y - y).abs();
-                if d <= max_dist
-                    && self.map.has_los(x, y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
-                {
-                    Some(d)
-                } else {
-                    None
-                }
-            })
-            .min()
+        let mut best: Option<i32> = None;
+        self.for_each_npc_in_radius(x, y, max_dist, |idx| {
+            let n = &self.npcs[idx];
+            if !n.is_alive() || !n.name.eq_ignore_ascii_case(npc_name) {
+                return;
+            }
+            let d = (n.x - x).abs() + (n.y - y).abs();
+            if d <= max_dist
+                && best.is_none_or(|b| d < b)
+                && self.map.has_los(x, y, n.x, n.y, |bx, by| self.tile_blocks_sight(bx, by))
+            {
+                best = Some(d);
+            }
+        });
+        best
     }
 
     pub fn find_nearby_quest_npc(&self, x: i32, y: i32, npc_name: &str, max_dist: i32) -> bool {
@@ -1193,8 +1263,11 @@ pub fn make_test_char(class_id: i32, level: i32) -> CharacterRecord {
         rest_area: 1,
         rest_x: SPAWN_X,
         rest_y: SPAWN_Y,
-        auto_loot: false,
+        auto_loot: 0,
         is_female: false,
+        c1: 0,
+        c2: 0,
+        c3: 0,
     }
 }
 

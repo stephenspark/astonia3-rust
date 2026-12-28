@@ -79,6 +79,12 @@ pub const CL_REOPENQUEST: u8 = 41;
 
 pub const CLIENT_INFO_SIZE: usize = 152;
 
+// Auto-loot filter modes (stored in SQLite `auto_loot` column and synced via `#L0`..`#L3`).
+pub const AUTO_LOOT_OFF: u8 = 0;
+pub const AUTO_LOOT_ALL: u8 = 1;
+pub const AUTO_LOOT_VALUABLES: u8 = 2;
+pub const AUTO_LOOT_RARE: u8 = 3;
+
 // Server -> Client opcodes
 pub const SV_SCROLL_UP: u8 = 1;
 pub const SV_SCROLL_DOWN: u8 = 2;

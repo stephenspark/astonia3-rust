@@ -1,13 +1,11 @@
 //! Slash command handler (/rates, /quests, /teleport, /depot, /bank, /clan, /mail, etc.).
 
 use std::path::PathBuf;
-use std::time::Instant;
 
 use crate::companion::CompanionState;
 use crate::db::{QuestState, SqliteStore, Store};
 use crate::items::ItemInstance;
 use crate::quests::{QuestCatalog, QuestOutcome};
-use crate::security::{CLAN_CREATE_COOLDOWN, MAIL_SEND_COOLDOWN};
 use crate::session::*;
 use crate::world::{PlayerIntent, World, open_depot_window};
 use crate::zones::{TELEPORT_NODES, ZoneManager, teleport_unlock_mask};
@@ -140,7 +138,7 @@ pub(crate) fn handle_command(
                 if let Some(ch) = sess.char_rec.as_mut() {
                     match World::promote_to_seyan(ch, rates, bless) {
                         Ok(msg) => {
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                             sess.enc.push_text(&msg);
                         }
@@ -164,17 +162,16 @@ pub(crate) fn handle_command(
                 match sub.as_str() {
                     "create" if parts.len() >= 3 => {
                         let nm = parts[2..].join(" ");
-                        if let Some(last) = sess.last_clan_create_at
-                            && last.elapsed() < CLAN_CREATE_COOLDOWN
-                        {
-                            sess.enc
-                                .push_text("\u{00B0}c3Please wait before creating another clan.");
-                            return None;
-                        }
                         if let Some(ch) = sess.char_rec.as_mut() {
+                            if crate::security::is_clan_create_on_cooldown(ch.account_id, ch.id) {
+                                sess.enc.push_text(
+                                    "\u{00B0}c3Please wait before creating another clan.",
+                                );
+                                return None;
+                            }
                             match store.create_clan(ch.id, &nm) {
                                 Ok(cid) => {
-                                    sess.last_clan_create_at = Some(Instant::now());
+                                    crate::security::record_clan_created(ch.account_id, ch.id);
                                     ch.clan_id = cid;
                                     sess.enc.push_text(&format!(
                                         "\u{00B0}c2Founded clan '{nm}' (id={cid})!"
@@ -191,7 +188,7 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.invite_to_clan(ch.id, ch.clan_id as i64, target) {
+                                match store.invite_to_clan(ch.id, ch.clan_id, target) {
                                     Ok(canonical) => sess.enc.push_text(&format!(
                                         "\u{00B0}c2Invited {canonical} to your clan. They can now run /clan join <clan>."
                                     )),
@@ -206,7 +203,7 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.kick_clan_member(ch.id, ch.clan_id as i64, target) {
+                                match store.kick_clan_member(ch.id, ch.clan_id, target) {
                                     Ok((kicked_id, canonical)) => {
                                         social.push(SocialEvent::ClanKicked { char_id: kicked_id });
                                         sess.enc.push_text(&format!(
@@ -226,12 +223,9 @@ pub(crate) fn handle_command(
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("\u{00B0}c3You are not in a clan.");
                             } else {
-                                match store.set_clan_member_rank(
-                                    ch.id,
-                                    ch.clan_id as i64,
-                                    target,
-                                    new_rank,
-                                ) {
+                                match store
+                                    .set_clan_member_rank(ch.id, ch.clan_id, target, new_rank)
+                                {
                                     Ok(canonical) => {
                                         let label =
                                             if new_rank >= 2 { "Officer" } else { "Member" };
@@ -252,7 +246,7 @@ pub(crate) fn handle_command(
                                 Ok(cid) => {
                                     ch.clan_id = cid;
                                     let bonus = store
-                                        .get_clan_info(cid as i64)
+                                        .get_clan_info(cid)
                                         .ok()
                                         .flatten()
                                         .map(|i| i.jewels as i16)
@@ -295,10 +289,10 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Nothing to deposit.");
                                 } else {
-                                    match store.deposit_clan_vault(ch.id, ch.clan_id as i64, amt) {
+                                    match store.deposit_clan_vault(ch.id, ch.clan_id, amt) {
                                         Ok(bal) => {
                                             ch.gold -= amt;
-                                            let _ = store.save_character(ch);
+                                            crate::db::save_character_async_or_sync(store, ch);
                                             sess.enc.push_text(&format!(
                                                 "\u{00B0}c2Deposited {} into Clan Vault (balance: {}).",
                                                 World::format_currency(amt),
@@ -320,10 +314,10 @@ pub(crate) fn handle_command(
                                 if amt == 0 {
                                     sess.enc.push_text("\u{00B0}c3Amount must be positive.");
                                 } else {
-                                    match store.withdraw_clan_vault(ch.id, ch.clan_id as i64, amt) {
+                                    match store.withdraw_clan_vault(ch.id, ch.clan_id, amt) {
                                         Ok(bal) => {
                                             ch.gold = ch.gold.saturating_add(amt);
-                                            let _ = store.save_character(ch);
+                                            crate::db::save_character_async_or_sync(store, ch);
                                             sess.enc.push_text(&format!(
                                                 "\u{00B0}c2Withdrew {} from Clan Vault (balance: {}).",
                                                 World::format_currency(amt),
@@ -349,8 +343,7 @@ pub(crate) fn handle_command(
                                 let clan_prof = ch.prof[astonia_proto::P_CLAN] as u32;
                                 let disc_pct = (clan_prof * 2).min(40);
                                 let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
-                                match store.upgrade_clan_jewel(ch.id, ch.clan_id as i64, jewel_cost)
-                                {
+                                match store.upgrade_clan_jewel(ch.id, ch.clan_id, jewel_cost) {
                                     Ok((jewels, rem_vault)) => {
                                         let clan_id = ch.clan_id;
                                         sess.clan_bonus = jewels as i16;
@@ -392,7 +385,7 @@ pub(crate) fn handle_command(
                             push_clan_card_sync(&mut sess.enc, store, ch);
                             if ch.clan_id == 0 {
                                 sess.enc.push_text("You are not in a clan. Use /clan create <name> or /clan join <name>.");
-                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+                            } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
                                 let members: Vec<String> =
                                     info.members.iter().map(|(n, _)| n.clone()).collect();
                                 sess.enc.push_text(&format!(
@@ -414,9 +407,9 @@ pub(crate) fn handle_command(
                 let sub = parts.get(1).copied().unwrap_or("list").to_ascii_lowercase();
                 match sub.as_str() {
                     "send" if parts.len() >= 4 => {
-                        if let Some(last) = sess.last_mail_at
-                            && last.elapsed() < MAIL_SEND_COOLDOWN
-                        {
+                        let (acct_id, char_id, from) =
+                            sess.char_rec.as_ref().map(|c| (c.account_id, c.id, c.name.clone()))?;
+                        if crate::security::is_mail_on_cooldown(acct_id, char_id) {
                             sess.enc.push_text(
                                 "\u{00B0}c3Please wait a few seconds before sending more mail.",
                             );
@@ -424,11 +417,9 @@ pub(crate) fn handle_command(
                         }
                         let to = parts[2];
                         let body = parts[3..].join(" ");
-                        let from =
-                            sess.char_rec.as_ref().map(|c| c.name.clone()).unwrap_or_default();
                         match store.send_mail(&from, to, &body) {
                             Ok(()) => {
-                                sess.last_mail_at = Some(Instant::now());
+                                crate::security::record_mail_sent(acct_id, char_id);
                                 sess.enc.push_text(&format!("\u{00B0}c2Sent mail to {to}."));
                             }
                             Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -462,7 +453,7 @@ pub(crate) fn handle_command(
                 if let (Some(ch), Some(world)) = (sess.char_rec.as_mut(), zones.zone(cur_area)) {
                     match World::brew_potion(ch, recipe, &world.templates) {
                         Ok(msg) => {
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc.push_text(&msg);
                         }
                         Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -487,7 +478,7 @@ pub(crate) fn handle_command(
                                 ch.citem = Some(target);
                                 ch.inventory[mslot] = None;
                                 World::recalc_char_stats(ch, rates, bless);
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                                 sess.enc.push_text(&msg);
                             }
                             Err(e) => {
@@ -504,7 +495,7 @@ pub(crate) fn handle_command(
                 let include_quick = parts.get(1).is_some_and(|p| p.eq_ignore_ascii_case("all"));
                 if let Some(ch) = sess.char_rec.as_mut() {
                     let n = World::sort_backpack(ch, include_quick);
-                    let _ = store.save_character(ch);
+                    crate::db::save_character_async_or_sync(store, ch);
                     if matches!(sess.container, OpenContainer::Merchant(_)) {
                         let barter = ch.eff_values[astonia_proto::V_BARTER];
                         let trader = ch.prof[astonia_proto::P_TRADER];
@@ -536,16 +527,36 @@ pub(crate) fn handle_command(
                 }
             }
             "autoloot" => {
-                sess.auto_loot = !sess.auto_loot;
+                let next_mode = match parts.get(1).map(|s| s.to_ascii_lowercase()).as_deref() {
+                    Some("off" | "0" | "none") => astonia_proto::AUTO_LOOT_OFF,
+                    Some("all" | "1" | "on") => astonia_proto::AUTO_LOOT_ALL,
+                    Some("valuables" | "val" | "2" | "nojunk") => {
+                        astonia_proto::AUTO_LOOT_VALUABLES
+                    }
+                    Some("rare" | "rare+" | "3" | "magic") => astonia_proto::AUTO_LOOT_RARE,
+                    _ => (sess.auto_loot + 1) % 4,
+                };
+                sess.auto_loot = next_mode;
                 if let Some(ch) = sess.char_rec.as_mut() {
                     ch.auto_loot = sess.auto_loot;
-                    let _ = store.save_character(ch);
+                    crate::db::save_character_async_or_sync(store, ch);
                 }
-                sess.enc.push_text(if sess.auto_loot {
-                    "\u{00B0}c2Auto-Loot ENABLED: dropped mob loot will go straight into free backpack slots."
-                } else {
-                    "Auto-Loot DISABLED: dropped loot stays on the ground (press G to quick-loot)."
-                });
+                sess.enc.push_text(&format!("#L{}", sess.auto_loot));
+                let desc = match sess.auto_loot {
+                    astonia_proto::AUTO_LOOT_ALL => {
+                        "\u{00B0}c2Auto-Loot: ALL — collects every dropped item into free bag slots."
+                    }
+                    astonia_proto::AUTO_LOOT_VALUABLES => {
+                        "\u{00B0}c2Auto-Loot: VALUABLES — collects gold, quests, potions, orbs, keys & magic gear (skips common junk)."
+                    }
+                    astonia_proto::AUTO_LOOT_RARE => {
+                        "\u{00B0}c2Auto-Loot: RARE+ — collects gold, quests & rare/enhanced gear only."
+                    }
+                    _ => {
+                        "Auto-Loot: OFF — dropped loot stays on the ground (press G to quick-loot)."
+                    }
+                };
+                sess.enc.push_text(desc);
             }
             "selljunk" => {
                 let near_merchant = matches!(sess.container, OpenContainer::Merchant(_))
@@ -561,40 +572,113 @@ pub(crate) fn handle_command(
                         "\u{00B0}c3Stand near a Merchant or Trader (or open a shop) to sell junk.",
                     );
                 } else if let Some(ch) = sess.char_rec.as_mut() {
-                    let (count, total) = World::sell_junk_items(ch);
+                    let (count, total, sold_items) = World::sell_junk_items_recording(ch);
                     if count == 0 {
                         sess.enc.push_text(
-                            "No common junk items found in backpack slots (F1-F4, potions, orbs, quests, and magic gear are protected).",
+                            "No common junk items found in backpack slots (F1-F4, potions, orbs, quests, and magic/modded gear are protected).",
                         );
                     } else {
-                        let _ = store.save_character(ch);
-                        if matches!(sess.container, OpenContainer::Merchant(_)) {
-                            let barter = ch.eff_values[astonia_proto::V_BARTER];
-                            let trader = ch.prof[astonia_proto::P_TRADER];
-                            for (slot, item_opt) in ch
-                                .inventory
-                                .iter()
-                                .enumerate()
-                                .take(astonia_proto::INVENTORYSIZE)
-                                .skip(astonia_proto::BAG_START)
-                            {
-                                let sp = item_opt
-                                    .as_ref()
-                                    .filter(|it| {
-                                        (it.flags
-                                            & (astonia_proto::IF_QUEST | astonia_proto::IF_NODROP))
-                                            == 0
-                                            && it.value > 0
-                                    })
-                                    .map(|it| World::shop_sell_price(it, barter, trader))
-                                    .unwrap_or(0);
-                                sess.enc.push_itemprice(slot as u8, sp);
+                        for (it, price) in sold_items {
+                            sess.record_buyback(it, price);
+                        }
+                        if let Some(ch) = sess.char_rec.as_ref() {
+                            crate::db::save_character_async_or_sync(store, ch);
+                            if matches!(sess.container, OpenContainer::Merchant(_)) {
+                                let barter = ch.eff_values[astonia_proto::V_BARTER];
+                                let trader = ch.prof[astonia_proto::P_TRADER];
+                                for (slot, item_opt) in ch
+                                    .inventory
+                                    .iter()
+                                    .enumerate()
+                                    .take(astonia_proto::INVENTORYSIZE)
+                                    .skip(astonia_proto::BAG_START)
+                                {
+                                    let sp = item_opt
+                                        .as_ref()
+                                        .filter(|it| {
+                                            (it.flags
+                                                & (astonia_proto::IF_QUEST
+                                                    | astonia_proto::IF_NODROP))
+                                                == 0
+                                                && it.value > 0
+                                        })
+                                        .map(|it| World::shop_sell_price(it, barter, trader))
+                                        .unwrap_or(0);
+                                    sess.enc.push_itemprice(slot as u8, sp);
+                                }
                             }
                         }
                         sess.enc.push_sound(crate::wire::SFX_CHIME, -180, 0);
                         sess.enc.push_text(&format!(
-                            "\u{00B0}c2Sold {count} common item(s) for {total} silver!"
+                            "\u{00B0}c2Sold {count} common item(s) for {total} silver! (Use /buyback to recover.)"
                         ));
+                    }
+                }
+            }
+            "buyback" => {
+                let near_merchant = matches!(sess.container, OpenContainer::Merchant(_))
+                    || sess.char_rec.as_ref().zip(zones.zone(cur_area)).is_some_and(|(c, w)| {
+                        w.npcs.iter().any(|n| {
+                            n.is_alive()
+                                && n.is_merchant
+                                && (n.x - c.x).abs().max((n.y - c.y).abs()) <= 8
+                        })
+                    });
+                if !near_merchant {
+                    sess.enc.push_text(
+                        "\u{00B0}c3Stand near a Merchant or open a shop to buy back sold items.",
+                    );
+                } else if sess.buyback.is_empty() {
+                    sess.enc
+                        .push_text("No recently sold items available for buyback this session.");
+                } else if matches!(
+                    parts.get(1).map(|s| s.to_ascii_lowercase()).as_deref(),
+                    Some("list")
+                ) {
+                    sess.enc.push_text("\u{00B0}c5--- Merchant Buyback (newest first) ---");
+                    for (i, (it, price)) in sess.buyback.iter().enumerate() {
+                        sess.enc.push_text(&format!(
+                            "  #{}: {} ({})",
+                            i + 1,
+                            it.name,
+                            World::format_currency(*price)
+                        ));
+                    }
+                    sess.enc.push_text("Type /buyback [number] to recover an item (default #1).");
+                } else {
+                    let pick_idx = parts
+                        .get(1)
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .unwrap_or(1)
+                        .saturating_sub(1);
+                    if pick_idx >= sess.buyback.len() {
+                        sess.enc.push_text(&format!(
+                            "\u{00B0}c3Invalid buyback slot #{} (1..={}). Try /buyback list.",
+                            pick_idx + 1,
+                            sess.buyback.len()
+                        ));
+                    } else if let Some(ch) = sess.char_rec.as_mut() {
+                        let price = sess.buyback[pick_idx].1;
+                        if ch.gold < price {
+                            sess.enc.push_text(&format!(
+                                "\u{00B0}c3You need {} to buy back {}.",
+                                World::format_currency(price),
+                                sess.buyback[pick_idx].0.name
+                            ));
+                        } else if let Some(bag_slot) = World::find_free_bag_slot(ch) {
+                            let (item, cost) = sess.buyback.remove(pick_idx).unwrap();
+                            let name = item.name.clone();
+                            ch.gold -= cost;
+                            ch.inventory[bag_slot] = Some(item);
+                            crate::db::save_character_async_or_sync(store, ch);
+                            sess.enc.push_sound(crate::wire::SFX_CHIME, -180, 0);
+                            sess.enc.push_text(&format!(
+                                "\u{00B0}c2Bought back {name} for {}!",
+                                World::format_currency(cost)
+                            ));
+                        } else {
+                            sess.enc.push_text("\u{00B0}c3Your backpack is full.");
+                        }
                     }
                 }
             }
@@ -641,7 +725,7 @@ pub(crate) fn handle_command(
                         if let Some(ch) = sess.char_rec.as_mut() {
                             match World::learn_or_raise_prof(ch, meta.id, rates, bless) {
                                 Ok(msg) => {
-                                    let _ = store.save_character(ch);
+                                    crate::db::save_character_async_or_sync(store, ch);
                                     sess.enc.push_text(&msg);
                                 }
                                 Err(e) => sess.enc.push_text(&format!("\u{00B0}c3{e}")),
@@ -727,7 +811,12 @@ pub(crate) fn handle_command(
                         ch.rest_area,
                         ch.rest_x,
                         ch.rest_y,
-                        if sess.auto_loot { "ON" } else { "OFF" }
+                        match sess.auto_loot {
+                            astonia_proto::AUTO_LOOT_ALL => "ALL",
+                            astonia_proto::AUTO_LOOT_VALUABLES => "VALUABLES",
+                            astonia_proto::AUTO_LOOT_RARE => "RARE+",
+                            _ => "OFF",
+                        }
                     ));
                     sess.enc.push_text(&format!(
                         "#S{}|{cls}|{}|{}/{}|{}/{}|{}/{}|{}|{}|{}|{}/{}|{}|{}|{}|{}|{}|{}|{}|{}|{},{},{}|{}",
@@ -755,7 +844,7 @@ pub(crate) fn handle_command(
                         ch.rest_area,
                         ch.rest_x,
                         ch.rest_y,
-                        if sess.auto_loot { 1 } else { 0 }
+                        sess.auto_loot
                     ));
                 }
             }
@@ -818,7 +907,7 @@ pub(crate) fn handle_command(
                     } else {
                         ch.gold -= amt;
                         ch.bank_gold = ch.bank_gold.saturating_add(amt);
-                        let _ = store.save_character(ch);
+                        crate::db::save_character_async_or_sync(store, ch);
                         sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
                             "\u{00B0}c2Deposited {}. Bank balance: {}.",
@@ -840,7 +929,7 @@ pub(crate) fn handle_command(
                     } else {
                         ch.bank_gold -= amt;
                         ch.gold = ch.gold.saturating_add(amt);
-                        let _ = store.save_character(ch);
+                        crate::db::save_character_async_or_sync(store, ch);
                         sess.enc.push_text(&format!("#B{}|{}", ch.bank_gold, ch.gold));
                         sess.enc.push_text(&format!(
                             "\u{00B0}c2Withdrew {}. Bank balance: {}.",
@@ -864,7 +953,7 @@ pub(crate) fn handle_command(
                             );
                             ch.companion_kind = COMP_TYPE_WARRIOR;
                             ch.companion_stance = c.stance;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.enc.push_text(&c.summon_greeting());
@@ -881,7 +970,7 @@ pub(crate) fn handle_command(
                             );
                             ch.companion_kind = COMP_TYPE_MAGE;
                             ch.companion_stance = c.stance;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.enc.push_text(&c.summon_greeting());
@@ -898,7 +987,7 @@ pub(crate) fn handle_command(
                             );
                             ch.companion_kind = COMP_TYPE_SEYAN;
                             ch.companion_stance = c.stance;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                             sess.enc
                                 .push_text(&format!("\u{00B0}c2Summoned {}.", c.display_name()));
                             sess.enc.push_text(&c.summon_greeting());
@@ -910,7 +999,7 @@ pub(crate) fn handle_command(
                             c.stance = COMP_STANCE_AGGRESSIVE;
                             if let Some(ch) = sess.char_rec.as_mut() {
                                 ch.companion_stance = COMP_STANCE_AGGRESSIVE;
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                             }
                             sess.enc.push_text("Companion stance: Aggressive.");
                             sess.enc.push_text(&c.stance_ack());
@@ -921,7 +1010,7 @@ pub(crate) fn handle_command(
                             c.stance = COMP_STANCE_DEFENSIVE;
                             if let Some(ch) = sess.char_rec.as_mut() {
                                 ch.companion_stance = COMP_STANCE_DEFENSIVE;
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                             }
                             sess.enc.push_text("Companion stance: Defensive.");
                             sess.enc.push_text(&c.stance_ack());
@@ -932,7 +1021,7 @@ pub(crate) fn handle_command(
                             c.stance = COMP_STANCE_PASSIVE;
                             if let Some(ch) = sess.char_rec.as_mut() {
                                 ch.companion_stance = COMP_STANCE_PASSIVE;
-                                let _ = store.save_character(ch);
+                                crate::db::save_character_async_or_sync(store, ch);
                             }
                             sess.enc.push_text("Companion stance: Passive.");
                             sess.enc.push_text(&c.stance_ack());
@@ -942,7 +1031,7 @@ pub(crate) fn handle_command(
                         sess.companion = None;
                         if let Some(ch) = sess.char_rec.as_mut() {
                             ch.companion_kind = 0;
-                            let _ = store.save_character(ch);
+                            crate::db::save_character_async_or_sync(store, ch);
                         }
                         sess.vp.sync_companion(&mut sess.enc, CompanionState::dismissed_packet());
                         sess.enc.push_text("Companion dismissed.");
@@ -1112,7 +1201,7 @@ pub(crate) fn handle_command(
                     let gain = raw.saturating_mul(rates.exp_multiplier);
                     ch.exp = ch.exp.saturating_add(gain);
                     World::recalc_char_stats(ch, rates, bless);
-                    let _ = store.save_character(ch);
+                    crate::db::save_character_async_or_sync(store, ch);
                     sess.enc
                         .push_text(&format!("\u{00B0}c2+{gain} EXP ({}x)", rates.exp_multiplier));
                 }
@@ -1125,7 +1214,7 @@ pub(crate) fn handle_command(
                 {
                     let gain = raw.saturating_mul(rates.gold_multiplier);
                     ch.gold = ch.gold.saturating_add(gain);
-                    let _ = store.save_character(ch);
+                    crate::db::save_character_async_or_sync(store, ch);
                     sess.enc
                         .push_text(&format!("\u{00B0}c2+{gain} Gold ({}x)", rates.gold_multiplier));
                 }
@@ -1134,19 +1223,30 @@ pub(crate) fn handle_command(
                 let r = parts.get(1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(63);
                 let g = parts.get(2).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(31);
                 let b = parts.get(3).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0).min(31);
-                let packed = ((r & 31) << 10) | ((g & 31) << 5) | (b & 31);
+                let glossy = if r > 31 { 0x8000u16 } else { 0 };
+                let packed = glossy | ((r & 31) << 10) | ((g & 31) << 5) | (b & 31);
                 match verb.as_str() {
                     "col1" => sess.c1 = packed,
                     "col2" => sess.c2 = packed,
                     _ => sess.c3 = packed,
                 }
-                if let Some(ch) = sess.char_rec.as_ref() {
+                if let Some(ch) = sess.char_rec.as_mut() {
+                    ch.c1 = sess.c1;
+                    ch.c2 = sess.c2;
+                    ch.c3 = sess.c3;
+                    crate::db::save_character_async_or_sync(store, ch);
                     let level = ch.level.clamp(1, 255) as u8;
                     let name = ch.name.clone();
-                    let clan = ch.clan_id;
-                    sess.enc.push_name(sess.cn, level, &name, sess.c1, sess.c2, sess.c3, clan, 0);
+                    let clan = if ch.clan_id <= 0 { 0 } else { 1 + ((ch.clan_id - 1) % 250) as u8 };
+                    let pk_status = if sess.duel_opponent.is_some() { 0 } else { 6 };
+                    sess.enc.push_name(
+                        sess.cn, level, &name, sess.c1, sess.c2, sess.c3, clan, pk_status,
+                    );
                 }
-                sess.enc.push_text(&format!("\u{00B0}c2Updated outfit dye ({verb})."));
+                sess.enc.push_text(&format!(
+                    "\u{00B0}c2Updated outfit dye ({verb}: R={r} G={g} B={b}{}).",
+                    if glossy != 0 { ", glossy" } else { "" }
+                ));
             }
             _ => {
                 sess.enc.push_text(&format!("Unknown command '/{verb}'. Try /help."));
@@ -1216,7 +1316,7 @@ pub(crate) fn handle_command(
                         }
                     }
                     if !got_names.is_empty() {
-                        let _ = store.save_character(ch);
+                        crate::db::save_character_async_or_sync(store, ch);
                     }
                 }
                 sess.enc.push_text(&format!("\u{00B0}c5{npc} says: \u{00B0}c0\"{text}\""));
@@ -1273,7 +1373,8 @@ pub(crate) fn handle_command(
                     .filter(|n| {
                         n.is_alive()
                             && n.is_merchant
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs())
+                                <= crate::packets::MERCHANT_INTERACT_RANGE
                             && w.map
                                 .has_los(ch.x, ch.y, n.x, n.y, |bx, by| w.tile_blocks_sight(bx, by))
                     })
@@ -1341,7 +1442,7 @@ pub(crate) fn handle_command(
             if let Some(ch) = sess.char_rec.as_mut() {
                 match World::promote_to_seyan(ch, rates, bless) {
                     Ok(msg) => {
-                        let _ = store.save_character(ch);
+                        crate::db::save_character_async_or_sync(store, ch);
                         sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                         sess.enc.push_text(&format!(
                             "\u{00B0}c5{mentor} says: \u{00B0}c0\"Then rise as a Seyan'Du — master of both steel and sorcery!\""
@@ -1358,7 +1459,7 @@ pub(crate) fn handle_command(
             if let Some(ch) = sess.char_rec.as_mut() {
                 match World::learn_or_raise_prof(ch, prof_id, rates, bless) {
                     Ok(msg) => {
-                        let _ = store.save_character(ch);
+                        crate::db::save_character_async_or_sync(store, ch);
                         sess.enc.push_sound(crate::wire::SFX_CHIME, -150, 0);
                         sess.enc.push_text(&format!(
                             "\u{00B0}c5{tname} says: \u{00B0}c0\"Well done! Keep practicing your craft.\""
@@ -1425,7 +1526,7 @@ pub(crate) fn push_clan_card_sync(
     let jewel_cost = BASE_JEWEL_COST * (100 - disc_pct) / 100;
     if ch.clan_id == 0 {
         enc.push_text(&format!("#C0||0|0|{jewel_cost}|"));
-    } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id as i64) {
+    } else if let Ok(Some(info)) = store.get_clan_info(ch.clan_id) {
         let members: Vec<String> = info.members.iter().map(|(n, _)| n.replace('|', " ")).collect();
         enc.push_text(&format!(
             "#C1|{}|{}|{}|{}|{}",

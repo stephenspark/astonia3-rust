@@ -51,9 +51,35 @@ impl WgpuRenderer {
         )
     }
 
+    pub fn handle_rebind_key(&mut self, vk: i32) -> bool {
+        let Some(idx) = self.rebind_action else {
+            return false;
+        };
+        if vk == crate::platform::VK_ESCAPE {
+            self.rebind_action = None;
+            return true;
+        }
+        if crate::util::is_rebindable_vk(vk) {
+            crate::with_render_cfg(|c| c.keybinds.set(idx, vk));
+            self.rebind_action = None;
+            self.save_modern_settings_unlocked();
+            let label = crate::util::KEYBIND_LABELS.get(idx).copied().unwrap_or("Action");
+            let kname = crate::util::vk_display_name(vk);
+            self.spawn_popup(
+                &format!("Bound {label} -> {kname}"),
+                150,
+                240,
+                170,
+                self.log_w / 2,
+                118,
+            );
+        }
+        true
+    }
+
     pub(super) fn trigger_toggle(&mut self, id: usize) {
         match (self.tuning.f12_tab, id) {
-            // Tab 0: Lighting & RT
+            // Tab 0: Lighting & RT (zero duplicates)
             (0, 0) => crate::with_render_cfg(|c| c.shader_mode = (c.shader_mode + 2) % 3),
             (0, 1) => self.tuning.rtgi_enabled = !self.tuning.rtgi_enabled,
             (0, 2) => self.tuning.sun_shadows = !self.tuning.sun_shadows,
@@ -62,9 +88,10 @@ impl WgpuRenderer {
             (0, 5) => self.tuning.shadows_enabled = !self.tuning.shadows_enabled,
             (0, 6) => self.tuning.distortion_fx = !self.tuning.distortion_fx,
             (0, 7) => {
-                self.tuning.dof_strength = if self.tuning.dof_strength > 0.05 { 0.0 } else { 0.55 }
+                self.tuning.hdr_output = !self.tuning.hdr_output;
+                self.apply_hdr_swapchain();
             }
-            // Tab 1: VFX & Post
+            // Tab 1: VFX & Audio (zero duplicates)
             (1, 0) => self.tuning.particles_enabled = !self.tuning.particles_enabled,
             (1, 1) => self.tuning.weather_mode = (self.tuning.weather_mode + 1) % 4,
             (1, 2) => {
@@ -79,34 +106,38 @@ impl WgpuRenderer {
                     c.subtick_alpha = 0.0;
                 }
             }),
-            (1, 4) => {
-                self.tuning.hdr_output = !self.tuning.hdr_output;
-                self.apply_hdr_swapchain();
+            (1, 4) => self.tuning.audio_occlusion = !self.tuning.audio_occlusion,
+            (1, 5) => self.tuning.show_minimap = !self.tuning.show_minimap,
+            (1, 6) => self.tuning.native_unit_bars = !self.tuning.native_unit_bars,
+            (1, 7) => {
+                self.toggle_photo_mode();
+                if self.tuning.photo_mode {
+                    crate::with_render_cfg(|c| c.show_overlay = 0);
+                }
             }
-            (1, 5) => self.tuning.distortion_fx = !self.tuning.distortion_fx,
-            (1, 6) => self.tuning.audio_occlusion = !self.tuning.audio_occlusion,
-            (1, 7) => self.tuning.photo_mode = !self.tuning.photo_mode,
-            // Tab 2: UI & Debug
-            (2, 0) => self.tuning.show_minimap = !self.tuning.show_minimap,
-            (2, 1) => self.tuning.native_unit_bars = !self.tuning.native_unit_bars,
+            // Tab 2: Controls & UI (4 toggles + View Scale slider + interactive Keybinds)
+            (2, 0) => crate::with_render_cfg(|c| {
+                c.action_keys = if c.action_keys != 0 { 0 } else { 1 };
+                c.chat_focused = 0;
+            }),
+            (2, 1) => {
+                self.auto_loot_mode = (self.auto_loot_mode + 1) % 4;
+                let arg = match self.auto_loot_mode {
+                    1 => "all",
+                    2 => "valuables",
+                    3 => "rare",
+                    _ => "off",
+                };
+                Self::send_raw_cmd(&format!("/autoloot {arg}"));
+            }
             (2, 2) => crate::with_render_cfg(|c| {
                 c.show_fps = if c.show_fps != 0 { 0 } else { 1 };
             }),
             (2, 3) => crate::with_render_cfg(|c| {
-                c.action_keys = if c.action_keys != 0 { 0 } else { 1 };
-                c.chat_focused = 0;
-            }),
-            (2, 4) => {
-                self.auto_loot_enabled = !self.auto_loot_enabled;
-                Self::send_raw_cmd("/autoloot");
-            }
-            (2, 5) => crate::with_render_cfg(|c| {
                 c.widescreen = if c.widescreen != 0 { 0 } else { 1 };
                 c.viewport_dirty = 1;
             }),
-            (2, 6) => self.tuning.debug_view = (self.tuning.debug_view + 1) % 6,
-            (2, 7) => self.tuning.photo_mode = !self.tuning.photo_mode,
-            // Tab 3: World Rates (admin only)
+            // Tab 3: Dev & Rates (admin toggles + Debug view)
             (3, _) if !self.is_admin => {}
             (3, 0) => {
                 self.tuning.rate_auto_vip = !self.tuning.rate_auto_vip;
@@ -135,7 +166,7 @@ impl WgpuRenderer {
                 Self::send_rate_cmd("speed", &self.tuning.rate_speed.to_string());
             }
             (3, 6) => {
-                Self::send_raw_cmd("/rates");
+                self.tuning.debug_view = (self.tuning.debug_view + 1) % 6;
             }
             (3, 7) => {
                 Self::send_raw_cmd("/reloadquests");
@@ -172,16 +203,12 @@ impl WgpuRenderer {
             (1, 3) => crate::audio::set_sfx_vol((t * 100.0).round() as i32),
             (1, 4) => crate::audio::set_music_vol((t * 100.0).round() as i32),
             (1, 5) => crate::audio::set_reverb_pct((t * 100.0).round() as i32),
-            // Tab 2: UI & Debug
+            // Tab 2: Controls & UI (single View Scale slider — no duplicate DoF/Zoom sliders)
             (2, 0) => {
                 crate::with_render_cfg(|c| {
                     c.view_scale = 1.0 + t * 1.0; // 1.00x (max world) .. 2.00x (larger UI)
                     c.viewport_dirty = 1;
                 });
-            }
-            (2, 1) => self.tuning.dof_strength = t,
-            (2, 2) => {
-                crate::with_render_cfg(|c| c.zoom = 0.75 + t * 1.25);
             }
             // Tab 3: World Rates (admin only)
             (3, _) if !self.is_admin => {}
@@ -262,8 +289,8 @@ impl WgpuRenderer {
         let close_r = self.f12_close_rect(ox, oy, pw);
         self.draw_close_button(close_r, sc);
 
-        // 4 Tab Buttons (forged iron 3-slice tabs with active antique-gold underline)
-        let tab_names = ["1. Lighting", "2. VFX & Audio", "3. UI & Keys", "4. World Rates"];
+        // 4 Tab Buttons (player settings separated cleanly from Dev & Rates)
+        let tab_names = ["1. Lighting", "2. VFX & Audio", "3. Controls", "4. Dev & Rates"];
         let tab_gap = 4.0;
         let tab_w = (inner_w - tab_gap * 3.0) / 4.0;
         self.draw_hud_fill(inner_x, tab_y + tab_h, inner_w, 1.0, [0.58, 0.48, 0.30, 0.50], sc);
@@ -315,6 +342,12 @@ impl WgpuRenderer {
         } else {
             "View [F9]: 4:3"
         };
+        let auto_loot_str = match self.auto_loot_mode {
+            1 => "Auto-Loot: All",
+            2 => "Auto-Loot: Valuables",
+            3 => "Auto-Loot: Rare+",
+            _ => "Auto-Loot: Off",
+        };
         let toggles: [(&str, bool); 8] = match self.tuning.f12_tab {
             0 => [
                 (fx_str, crate::render_cfg().shader_mode > 0),
@@ -351,17 +384,14 @@ impl WgpuRenderer {
                     self.tuning.shadows_enabled,
                 ),
                 (
-                    if self.tuning.distortion_fx { "Shockwaves: ON" } else { "Shockwaves: OFF" },
+                    if self.tuning.distortion_fx {
+                        "Shockwaves/Shake: ON"
+                    } else {
+                        "Shockwaves/Shake: OFF"
+                    },
                     self.tuning.distortion_fx,
                 ),
-                (
-                    if self.tuning.dof_strength > 0.05 {
-                        "Tilt-Shift DoF: ON"
-                    } else {
-                        "Tilt-Shift DoF: OFF"
-                    },
-                    self.tuning.dof_strength > 0.05,
-                ),
+                (hdr_str, self.tuning.hdr_output && self.hdr_format_opt.is_some()),
             ],
             1 => [
                 (
@@ -389,11 +419,6 @@ impl WgpuRenderer {
                     },
                     crate::render_cfg().interp_enabled != 0,
                 ),
-                (hdr_str, self.tuning.hdr_output && self.hdr_format_opt.is_some()),
-                (
-                    if self.tuning.distortion_fx { "Heat/Shake: ON" } else { "Heat/Shake: OFF" },
-                    self.tuning.distortion_fx,
-                ),
                 (
                     if self.tuning.audio_occlusion {
                         "3D Audio RT: ON"
@@ -402,12 +427,6 @@ impl WgpuRenderer {
                     },
                     self.tuning.audio_occlusion,
                 ),
-                (
-                    if self.tuning.photo_mode { "Photo Mode: ON" } else { "Photo Mode [Ctrl+P]" },
-                    self.tuning.photo_mode,
-                ),
-            ],
-            2 => [
                 (
                     if self.tuning.show_minimap {
                         "Radar [Ctrl+M]: ON"
@@ -425,6 +444,21 @@ impl WgpuRenderer {
                     self.tuning.native_unit_bars,
                 ),
                 (
+                    if self.tuning.photo_mode { "Photo Mode: ON" } else { "Photo Mode [Ctrl+P]" },
+                    self.tuning.photo_mode,
+                ),
+            ],
+            2 => [
+                (
+                    if crate::render_cfg().action_keys != 0 {
+                        "Action Keys: ON"
+                    } else {
+                        "Action Keys: OFF"
+                    },
+                    crate::render_cfg().action_keys != 0,
+                ),
+                (auto_loot_str, self.auto_loot_mode != 0),
+                (
                     if crate::render_cfg().show_fps != 0 {
                         "FPS Counter [F7]: ON"
                     } else {
@@ -432,24 +466,11 @@ impl WgpuRenderer {
                     },
                     crate::render_cfg().show_fps != 0,
                 ),
-                (
-                    if crate::render_cfg().action_keys != 0 {
-                        "Action Keys (E): ON"
-                    } else {
-                        "Action Keys (E): OFF"
-                    },
-                    crate::render_cfg().action_keys != 0,
-                ),
-                (
-                    if self.auto_loot_enabled { "Auto-Loot: ON" } else { "Auto-Loot: OFF" },
-                    self.auto_loot_enabled,
-                ),
                 (vp_mode_str, crate::render_cfg().widescreen > 0),
-                (dbg_str, self.tuning.debug_view > 0),
-                (
-                    if self.tuning.photo_mode { "Photo Mode: ON" } else { "Photo Mode [Ctrl+P]" },
-                    self.tuning.photo_mode,
-                ),
+                ("", false),
+                ("", false),
+                ("", false),
+                ("", false),
             ],
             _ => [
                 (
@@ -496,7 +517,7 @@ impl WgpuRenderer {
                     },
                     self.tuning.rate_speed > 0,
                 ),
-                ("Sync / Show Rates", false),
+                (dbg_str, self.tuning.debug_view > 0),
                 ("Reload TOML Quests", false),
             ],
         };
@@ -504,9 +525,177 @@ impl WgpuRenderer {
         let col_gap = 10.0;
         let col_w = (inner_w - col_gap) * 0.5;
         let read_only_rates = self.tuning.f12_tab == 3 && !self.is_admin;
-        if read_only_rates {
+        if self.tuning.f12_tab == 2 {
+            // Controls & UI: 4 clean toggles (2 rows), 1 View Scale slider, + interactive Keybinds
+            let t2_btn_h = 20.0;
+            let t2_btn_gap = 24.0;
+            for (i, (label, active)) in toggles.iter().take(4).enumerate() {
+                let row = i / 2;
+                let col = i % 2;
+                let bx = inner_x + if col == 0 { 0.0 } else { col_w + col_gap };
+                let by = btn_y0 + row as f32 * t2_btn_gap;
+                let pip = if *active { [0.95, 0.78, 0.34, 1.0] } else { [0.36, 0.34, 0.32, 0.75] };
+                let accent =
+                    if *active { [0.86, 0.68, 0.34, 0.92] } else { [0.44, 0.40, 0.34, 0.68] };
+                self.draw_ornate_button(
+                    bx,
+                    by,
+                    col_w,
+                    t2_btn_h,
+                    *active,
+                    accent,
+                    Some(pip),
+                    label,
+                    sc,
+                );
+            }
+            // View Scale slider at oy + 132.0
+            let vs = crate::render_cfg().view_scale;
+            let sy = oy + 132.0;
+            let f = (vs - 1.0).clamp(0.0, 1.0);
+            let sl_ty = self.text_vcenter_y(0, sy + 8.0);
+            self.draw_overlay_text(0, inner_x, sl_ty, [0.90, 0.85, 0.74, 1.0], sc, "View Scale");
+            self.draw_hud_fill(slider_x, sy + 4.0, slider_w, 8.0, [0.042, 0.038, 0.034, 0.96], sc);
+            let fw = (slider_w * f).max(2.0);
+            self.draw_hud_fill(
+                slider_x + 1.0,
+                sy + 5.0,
+                fw - 2.0,
+                6.0,
+                [0.74, 0.56, 0.24, 0.96],
+                sc,
+            );
             self.draw_ui_box(
-                [inner_x, btn_y0, inner_w, 162.0],
+                [slider_x, sy + 4.0, slider_w, 8.0],
+                [0.0, 0.0, 0.0, 0.0],
+                [0.46, 0.38, 0.26, 0.85],
+                sc,
+            );
+            let kx = slider_x + slider_w * f - 4.5;
+            self.draw_hud_fill(kx + 2.0, sy + 3.5, 5.0, 9.0, [0.84, 0.68, 0.36, 0.95], sc);
+            let val_str = format!("{vs:.2}x");
+            let val_w = self.measure_ttf_text(0, &val_str);
+            self.draw_overlay_text(
+                0,
+                inner_x + inner_w - val_w,
+                sl_ty,
+                [0.96, 0.88, 0.64, 1.0],
+                sc,
+                &val_str,
+            );
+
+            // Keybinds header + Reset Keys button
+            self.draw_hud_fill(inner_x, oy + 150.0, inner_w, 1.0, [0.58, 0.48, 0.30, 0.48], sc);
+            let hdr_y = self.text_vcenter_y(0, oy + 161.5);
+            let kb_hint = if self.rebind_action.is_some() {
+                "Press a key to bind (Esc to cancel)..."
+            } else {
+                "Keybinds (click any slot to remap)"
+            };
+            self.draw_overlay_text(0, inner_x, hdr_y, [0.96, 0.86, 0.58, 1.0], sc, kb_hint);
+            self.draw_ornate_button(
+                inner_x + inner_w - 76.0,
+                oy + 153.0,
+                76.0,
+                17.0,
+                false,
+                [0.72, 0.56, 0.32, 0.88],
+                None,
+                "Reset Keys",
+                sc,
+            );
+
+            // 10 interactive keybind buttons (2 columns x 5 rows)
+            let kb = crate::render_cfg().keybinds;
+            let ky0 = oy + 175.0;
+            let kh = 21.0;
+            let kgap = 24.5;
+            for idx in 0..crate::util::KEYBIND_COUNT {
+                let row = idx / 2;
+                let col = idx % 2;
+                let bx = inner_x + if col == 0 { 0.0 } else { col_w + col_gap };
+                let by = ky0 + row as f32 * kgap;
+                let waiting = self.rebind_action == Some(idx);
+                let action_lbl = crate::util::KEYBIND_LABELS[idx];
+                let key_lbl = if waiting {
+                    "[Press Key...]".to_string()
+                } else {
+                    format!("[{}]", crate::util::vk_display_name(kb.get(idx)))
+                };
+                let full_lbl = format!("{action_lbl}: {key_lbl}");
+                self.draw_ornate_button(
+                    bx,
+                    by,
+                    col_w,
+                    kh,
+                    waiting,
+                    if waiting { [0.98, 0.80, 0.36, 0.98] } else { [0.50, 0.44, 0.34, 0.78] },
+                    None,
+                    &full_lbl,
+                    sc,
+                );
+            }
+        } else if read_only_rates {
+            // Non-admin Dev & Diagnostics tab: GPU tools + Telemetry + read-only Server Rates
+            self.draw_ornate_button(
+                inner_x,
+                btn_y0,
+                col_w,
+                btn_h,
+                self.tuning.debug_view > 0,
+                [0.72, 0.60, 0.34, 0.90],
+                None,
+                dbg_str,
+                sc,
+            );
+            self.draw_ornate_button(
+                inner_x + col_w + col_gap,
+                btn_y0,
+                col_w,
+                btn_h,
+                false,
+                [0.64, 0.52, 0.32, 0.88],
+                None,
+                "Reload Shaders [Ctrl+R]",
+                sc,
+            );
+            let diag_y = btn_y0 + 30.0;
+            self.draw_ui_box(
+                [inner_x, diag_y, inner_w, 60.0],
+                [0.055, 0.048, 0.042, 0.90],
+                [0.52, 0.42, 0.26, 0.72],
+                sc,
+            );
+            let stats1 = format!(
+                "Atlas: {} pages (2048px) | Batches: {} | Lights: {}",
+                self.atlas.pages.len(),
+                self.last_batch_count,
+                self.frame_lights.len()
+            );
+            let stats2 = format!(
+                "View: {}x{} (Window {}x{}) | Hour: {:02}:00",
+                self.log_w, self.log_h, self.targets.width, self.targets.height, self.env_hour,
+            );
+            self.draw_overlay_text(
+                0,
+                inner_x + 10.0,
+                diag_y + 12.0,
+                [0.88, 0.82, 0.68, 0.95],
+                sc,
+                &stats1,
+            );
+            self.draw_overlay_text(
+                0,
+                inner_x + 10.0,
+                diag_y + 34.0,
+                [0.80, 0.88, 0.72, 0.95],
+                sc,
+                &stats2,
+            );
+
+            let rates_y = diag_y + 70.0;
+            self.draw_ui_box(
+                [inner_x, rates_y, inner_w, 128.0],
                 [0.055, 0.048, 0.042, 0.90],
                 [0.52, 0.42, 0.26, 0.72],
                 sc,
@@ -514,7 +703,7 @@ impl WgpuRenderer {
             self.draw_overlay_text_centered(
                 1,
                 inner_x + inner_w * 0.5,
-                btn_y0 + 18.0,
+                rates_y + 14.0,
                 [0.96, 0.84, 0.54, 1.0],
                 sc,
                 "Server World Rates (Read-Only)",
@@ -533,15 +722,13 @@ impl WgpuRenderer {
                     if self.tuning.rate_auto_vip { "ON" } else { "OFF" },
                     if self.tuning.rate_no_fog_of_war { "ON" } else { "OFF" }
                 ),
-                "Admin privileges are required to modify live server rates.".to_string(),
             ];
             for (li, line) in lines.iter().enumerate() {
-                let col = if li == 3 { [0.78, 0.72, 0.62, 0.88] } else { [0.92, 0.88, 0.78, 1.0] };
                 self.draw_overlay_text_centered(
                     0,
                     inner_x + inner_w * 0.5,
-                    btn_y0 + 50.0 + li as f32 * 24.0,
-                    col,
+                    rates_y + 42.0 + li as f32 * 24.0,
+                    [0.92, 0.88, 0.78, 1.0],
                     sc,
                     line,
                 );
@@ -582,7 +769,7 @@ impl WgpuRenderer {
         let mus = crate::audio::get_music_vol();
         let rev = crate::audio::get_reverb_pct();
 
-        let sliders: Vec<(&str, f32, String)> = if read_only_rates {
+        let sliders: Vec<(&str, f32, String)> = if read_only_rates || self.tuning.f12_tab == 2 {
             Vec::new()
         } else {
             match self.tuning.f12_tab {
@@ -634,18 +821,6 @@ impl WgpuRenderer {
                     ("Music Volume", mus as f32 / 100.0, format!("{mus}%")),
                     ("Space Reverb", rev as f32 / 100.0, format!("{rev}%")),
                 ],
-                2 => {
-                    let vs = crate::render_cfg().view_scale;
-                    vec![
-                        ("View Scale", (vs - 1.0).clamp(0.0, 1.0), format!("{vs:.2}x")),
-                        (
-                            "Tilt-Shift DoF",
-                            self.tuning.dof_strength,
-                            format!("{}%", (self.tuning.dof_strength * 100.0).round() as i32),
-                        ),
-                        ("Camera Zoom", ((z - 0.75) / 1.25).clamp(0.0, 1.0), format!("{z:.2}x")),
-                    ]
-                }
                 _ => vec![
                     (
                         "EXP Mult.",
@@ -738,33 +913,11 @@ impl WgpuRenderer {
             );
         }
 
-        // Live GPU Telemetry readout on Tab 2
-        if self.tuning.f12_tab == 2 {
-            let stats1 = format!(
-                "Atlas: {} pages (2048px) | Batches: {} | Lights: {}",
-                self.atlas.pages.len(),
-                self.last_batch_count,
-                self.frame_lights.len()
-            );
-            let stats2 = format!(
-                "View: {}x{} (Window {}x{}) | Hour: {:02}:00",
-                self.log_w, self.log_h, self.targets.width, self.targets.height, self.env_hour,
-            );
-            self.draw_overlay_text(0, inner_x, oy + 268.0, [0.88, 0.82, 0.68, 0.95], sc, &stats1);
-            self.draw_overlay_text(0, inner_x, oy + 286.0, [0.80, 0.88, 0.72, 0.95], sc, &stats2);
-            self.draw_overlay_text(
-                0,
-                inner_x,
-                oy + 308.0,
-                [0.96, 0.86, 0.60, 0.95],
-                sc,
-                "Tab: Target  |  Alt: Highlight  |  E/Ctrl+E: Use  |  C: Actions",
-            );
-        }
-
         // Bottom action buttons matching the dark-fantasy forged-iron / crimson suite
         let half_act = (inner_w - col_gap) * 0.5;
         let rx = inner_x + half_act + col_gap;
+        let left_lbl =
+            if self.tuning.f12_tab == 3 { "Reload Shaders [Ctrl+R]" } else { "Save Settings" };
         self.draw_ornate_button(
             inner_x,
             act_y,
@@ -773,7 +926,7 @@ impl WgpuRenderer {
             false,
             [0.64, 0.52, 0.32, 0.88],
             None,
-            "Reload Shaders [Ctrl+R]",
+            left_lbl,
             sc,
         );
         self.draw_crimson_button(rx, act_y, half_act, act_h, 1, "Reset Defaults", sc);

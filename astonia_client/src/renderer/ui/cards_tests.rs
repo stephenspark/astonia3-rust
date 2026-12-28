@@ -24,7 +24,7 @@ fn parses_bank_clan_and_stats_sync_payloads() {
     assert_eq!(s.class_name, "Mage");
     assert_eq!(s.level, 23);
     assert_eq!(s.spell_crit, 14);
-    assert!(s.auto_loot);
+    assert_eq!(s.auto_loot, 1);
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn info_card_buttons_stay_within_panel_across_all_variants() {
             prof_v: 0,
             companion: "None".into(),
             rest_point: "1,126,178".into(),
-            auto_loot: false,
+            auto_loot: 0,
         }),
     ];
     for card in &variants {

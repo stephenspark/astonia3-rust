@@ -503,19 +503,15 @@ impl World {
         let surround_skill = ch.eff_values[V_SURROUND] as i32;
         if surround_skill > 0 {
             let cleave_dmg = (2 + surround_skill / 4 + ch.eff_values[V_WEAPON] as i32 / 4).max(1);
-            let adj_hostiles: Vec<usize> = self
-                .npcs
-                .iter()
-                .enumerate()
-                .filter(|(i, n)| {
-                    *i != idx
-                        && n.is_alive()
-                        && n.is_hostile
-                        && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 1
-                })
-                .take(2)
-                .map(|(i, _)| i)
-                .collect();
+            let mut adj_hostiles = Vec::with_capacity(2);
+            self.for_each_npc_in_radius(ch.x, ch.y, 1, |i| {
+                if adj_hostiles.len() < 2 && i != idx {
+                    let n = &self.npcs[i];
+                    if n.is_alive() && n.is_hostile {
+                        adj_hostiles.push(i);
+                    }
+                }
+            });
             for sidx in adj_hostiles {
                 let (smsgs, sk) = self.damage_npc_magic_by(
                     sidx,
@@ -552,27 +548,23 @@ impl World {
 
         let victim_group = self.npcs[idx].group;
         if self.npcs[idx].is_helper || victim_group > 0 {
-            let allies: Vec<usize> = self
-                .npcs
-                .iter()
-                .enumerate()
-                .filter_map(|(i, other)| {
-                    let same_faction = victim_group == 0 || other.group == victim_group;
-                    if i != idx
-                        && other.is_alive()
-                        && other.is_hostile
-                        && same_faction
-                        && (other.x - nx).abs().max((other.y - ny).abs()) <= 5
-                        && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
-                            self.tile_blocks_sight(bx, by)
-                        })
-                    {
-                        Some(i)
-                    } else {
-                        None
-                    }
-                })
-                .collect();
+            let mut allies = Vec::new();
+            self.for_each_npc_in_radius(nx, ny, 5, |i| {
+                if i == idx {
+                    return;
+                }
+                let other = &self.npcs[i];
+                let same_faction = victim_group == 0 || other.group == victim_group;
+                if other.is_alive()
+                    && other.is_hostile
+                    && same_faction
+                    && self
+                        .map
+                        .has_los(nx, ny, other.x, other.y, |bx, by| self.tile_blocks_sight(bx, by))
+                {
+                    allies.push(i);
+                }
+            });
             for aidx in allies {
                 let other = &mut self.npcs[aidx];
                 if other.target_player_cn.is_none() && tick >= other.last_aggro_sfx_tick {
@@ -1064,15 +1056,8 @@ impl World {
             }
         }
 
-        // Decay dropped player items
-        let before = self.items.len();
-        self.items.retain(|_, wi| match wi.decay_at_tick {
-            Some(at) => tick < at,
-            None => true,
-        });
-        if self.items.len() != before {
-            self.mark_items_dirty();
-        }
+        // Decay dropped player items (handled via compact `timed_items` index)
+        self.decay_expired_items(tick);
 
         attacks
     }

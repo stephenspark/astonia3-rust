@@ -10,48 +10,59 @@ use crate::quests::QuestCatalog;
 const GREET_COOLDOWN_TICKS: u32 = 90 * TICKS;
 const BARK_COOLDOWN_TICKS: u32 = 30 * TICKS;
 
+#[inline]
+fn contains_ascii_icase(haystack: &str, needle: &str) -> bool {
+    let h = haystack.as_bytes();
+    let n = needle.as_bytes();
+    if n.is_empty() {
+        return true;
+    }
+    if n.len() > h.len() {
+        return false;
+    }
+    h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+}
+
 pub(crate) fn is_guard_npc(name: &str, driver: u16) -> bool {
-    let lower = name.to_ascii_lowercase();
-    (lower.contains("guard") && !lower.contains("thief")) || lower.contains("watch") || driver == 62
+    driver == 62
+        || (contains_ascii_icase(name, "guard") && !contains_ascii_icase(name, "thief"))
+        || contains_ascii_icase(name, "watch")
 }
 
 pub fn is_banker_npc(name: &str, _driver: u16) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.contains("bank") || lower.contains("teller") || lower.contains("keramond")
+    contains_ascii_icase(name, "bank")
+        || contains_ascii_icase(name, "teller")
+        || contains_ascii_icase(name, "keramond")
 }
 
 pub fn is_clan_clerk_npc(name: &str, driver: u16) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.contains("clerk") || driver == 28
+    driver == 28 || contains_ascii_icase(name, "clerk")
 }
 
 pub fn is_military_npc(name: &str, driver: u16) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.contains("governor")
-        || lower.contains("officer")
-        || lower.contains("commander")
-        || lower.contains("sergeant")
-        || lower.contains("lieutenant")
-        || lower.contains("captain")
-        || driver == 43
+    driver == 43
+        || contains_ascii_icase(name, "governor")
+        || contains_ascii_icase(name, "officer")
+        || contains_ascii_icase(name, "commander")
+        || contains_ascii_icase(name, "sergeant")
+        || contains_ascii_icase(name, "lieutenant")
+        || contains_ascii_icase(name, "captain")
 }
 
 pub fn is_healer_npc(name: &str, _driver: u16) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.contains("healer")
-        || lower.contains("priest")
-        || lower.contains("cleric")
-        || lower.contains("doctor")
+    contains_ascii_icase(name, "healer")
+        || contains_ascii_icase(name, "priest")
+        || contains_ascii_icase(name, "cleric")
+        || contains_ascii_icase(name, "doctor")
 }
 
 fn is_humanoid_bandit(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.contains("thief")
-        || lower.contains("robber")
-        || lower.contains("bandit")
-        || lower.contains("assassin")
-        || lower.contains("mercenary")
-        || lower.contains("brigand")
+    contains_ascii_icase(name, "thief")
+        || contains_ascii_icase(name, "robber")
+        || contains_ascii_icase(name, "bandit")
+        || contains_ascii_icase(name, "assassin")
+        || contains_ascii_icase(name, "mercenary")
+        || contains_ascii_icase(name, "brigand")
 }
 
 fn merchant_greeting(seed: u32) -> &'static str {
@@ -209,34 +220,42 @@ impl World {
             let has_name = (self.npcs[idx].flags & CF_HASNAME) != 0;
             let is_merchant = self.npcs[idx].is_merchant;
             let driver = self.npcs[idx].driver;
-            let npc_name = self.npcs[idx].name.clone();
+            let is_guard = is_guard_npc(&self.npcs[idx].name, driver);
 
             // Guard combat AI: town & newbie guards intercept hostile mobs kited near their post.
-            if is_guard_npc(&npc_name, driver) && tick >= self.npcs[idx].cooldown_until_tick {
+            if is_guard && tick >= self.npcs[idx].cooldown_until_tick {
                 let (hx, hy) = (self.npcs[idx].home_x, self.npcs[idx].home_y);
-                let host = self
-                    .npcs
-                    .iter()
-                    .enumerate()
-                    .filter(|(j, other)| {
-                        *j != idx
-                            && other.is_alive()
-                            && other.is_hostile
-                            && (other.x - nx).abs().max((other.y - ny).abs()) <= 8
-                            && (other.x - hx).abs().max((other.y - hy).abs()) <= 12
-                            && self.map.has_los(nx, ny, other.x, other.y, |bx, by| {
-                                self.tile_blocks_sight(bx, by)
-                            })
-                    })
-                    .min_by_key(|(_, other)| (other.x - nx).abs().max((other.y - ny).abs()))
-                    .map(|(j, other)| (j, other.x, other.y));
+                let mut host: Option<(usize, i32, i32, i32)> = None;
+                self.for_each_npc_in_radius(nx, ny, 8, |j| {
+                    if j == idx {
+                        return;
+                    }
+                    let other = &self.npcs[j];
+                    if !other.is_alive()
+                        || !other.is_hostile
+                        || (other.x - hx).abs().max((other.y - hy).abs()) > 12
+                    {
+                        return;
+                    }
+                    let d = (other.x - nx).abs().max((other.y - ny).abs());
+                    if host.is_some_and(|(_, _, _, best_d)| d >= best_d) {
+                        return;
+                    }
+                    if self
+                        .map
+                        .has_los(nx, ny, other.x, other.y, |bx, by| self.tile_blocks_sight(bx, by))
+                    {
+                        host = Some((j, other.x, other.y, d));
+                    }
+                });
+                let host = host.map(|(j, x, y, _)| (j, x, y));
                 if let Some((hidx, tx, ty)) = host {
                     let hdist = (tx - nx).abs().max((ty - ny).abs());
                     self.npcs[idx].dir = dir_from_delta(tx - nx, ty - ny);
                     if tick >= self.npcs[idx].last_bark_tick {
                         self.npcs[idx].last_bark_tick = tick + BARK_COOLDOWN_TICKS;
                         speech.push(NpcSpeechEvent {
-                            npc_name: npc_name.clone(),
+                            npc_name: self.npcs[idx].name.clone(),
                             x: nx,
                             y: ny,
                             text: "Halt, foul creature! To arms!".into(),
@@ -309,15 +328,15 @@ impl World {
                 }
             }
 
-            let quest_hint = quests.greeting_for_npc(&npc_name);
+            let is_quest_npc = quests.has_npc_greeting(&self.npcs[idx].name);
 
             // Turn to face a nearby player (merchants, quest givers, named NPCs).
-            if dist <= 5 && (is_merchant || quest_hint.is_some() || has_name) {
+            if dist <= 5 && (is_merchant || is_quest_npc || has_name) {
                 self.npcs[idx].dir = dir_from_delta(px - nx, py - ny);
             }
 
-            // Approach greeting once per 90s per player.
-            if dist <= 4 && (quest_hint.is_some() || is_merchant) {
+            // Approach greeting once per 90s per player (only formats quest string when greeting).
+            if dist <= 4 && (is_quest_npc || is_merchant) {
                 let last = self.npcs[idx].greeted_at.get(&pcn).copied();
                 let should_greet = match last {
                     None => true,
@@ -325,10 +344,19 @@ impl World {
                 };
                 if should_greet {
                     self.npcs[idx].greeted_at.insert(pcn, tick);
-                    let text = quest_hint.clone().unwrap_or_else(|| {
+                    let text = if is_quest_npc {
+                        quests.greeting_for_npc(&self.npcs[idx].name).unwrap_or_else(|| {
+                            merchant_greeting(tick + self.npcs[idx].cn as u32).into()
+                        })
+                    } else {
                         merchant_greeting(tick + self.npcs[idx].cn as u32).into()
+                    };
+                    speech.push(NpcSpeechEvent {
+                        npc_name: self.npcs[idx].name.clone(),
+                        x: nx,
+                        y: ny,
+                        text,
                     });
-                    speech.push(NpcSpeechEvent { npc_name, x: nx, y: ny, text });
                     // Push ambient chatter back so greeting + idle line never double-fire.
                     self.npcs[idx].next_ambient_tick = tick + 45 * TICKS;
                     continue;
@@ -341,21 +369,18 @@ impl World {
                 self.npcs[idx].next_ambient_tick = tick + wait;
 
                 // Merchants and quest givers stay at their post; guards/townsfolk pace gently.
-                if !is_merchant && quest_hint.is_none() {
+                if !is_merchant && !is_quest_npc {
                     self.try_npc_idle_step(idx, 2, tick, &player_positions);
                 }
 
                 // Rare ambient line for guards and named townsfolk when player is within 7 tiles.
-                if dist <= 7 && (has_name || is_guard_npc(&npc_name, driver)) {
+                if dist <= 7 && (has_name || is_guard) {
                     let seed = tick.wrapping_add(self.npcs[idx].cn as u32 * 17);
                     if seed.is_multiple_of(3) {
-                        let line = if is_guard_npc(&npc_name, driver) {
-                            guard_chatter(seed)
-                        } else {
-                            townsfolk_chatter(seed)
-                        };
+                        let line =
+                            if is_guard { guard_chatter(seed) } else { townsfolk_chatter(seed) };
                         speech.push(NpcSpeechEvent {
-                            npc_name,
+                            npc_name: self.npcs[idx].name.clone(),
                             x: self.npcs[idx].x,
                             y: self.npcs[idx].y,
                             text: line.to_string(),

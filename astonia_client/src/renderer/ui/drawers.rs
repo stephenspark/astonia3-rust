@@ -1413,21 +1413,23 @@ impl WgpuRenderer {
     }
 }
 
+type MeasuredTooltipCard = (f32, f32, Vec<String>, Vec<String>, Vec<(String, f32)>);
+
 impl WgpuRenderer {
-    pub unsafe fn draw_item_tooltip(
+    fn measure_tooltip_card(
         &mut self,
         data: &crate::gui::tooltip::ItemTooltipData,
-        anchor_x: f32,
-        anchor_y: f32,
-    ) {
-        self.ensure_fonts();
-        self.ensure_login_assets();
-        let sc = self.full_viewport_scissor();
+        badge: Option<&str>,
+        deltas: Option<&[(String, f32)]>,
+    ) -> MeasuredTooltipCard {
         let pad_x = 12.0f32;
         let max_w = 246.0f32;
         let inner_max = max_w - pad_x * 2.0;
 
         let mut content_w = self.measure_ttf_text(2, &data.title);
+        if let Some(b) = badge {
+            content_w = content_w.max(self.measure_ttf_text(3, b));
+        }
         let mut desc_lines: Vec<String> = Vec::new();
         for d in &data.desc {
             for l in self.wrap_ttf_lines(0, d, inner_max) {
@@ -1437,6 +1439,14 @@ impl WgpuRenderer {
         }
         for m in &data.modifiers {
             content_w = content_w.max(self.measure_ttf_text(1, m));
+        }
+        let mut delta_lines: Vec<(String, f32)> = Vec::new();
+        if let Some(ds) = deltas {
+            for (name, diff) in ds.iter().take(6) {
+                let s = crate::gui::tooltip::format_stat_delta(name, *diff);
+                content_w = content_w.max(self.measure_ttf_text(1, &s));
+                delta_lines.push((s, *diff));
+            }
         }
         for (r, _) in &data.requirements {
             content_w = content_w.max(self.measure_ttf_text(0, r));
@@ -1451,11 +1461,17 @@ impl WgpuRenderer {
 
         let card_w = (content_w + pad_x * 2.0 + 4.0).clamp(156.0, max_w).round();
         let mut card_h = 10.0 + 18.0 + 6.0; // top pad + title + bottom pad
+        if badge.is_some() {
+            card_h += 13.0;
+        }
         if !desc_lines.is_empty() {
             card_h += 4.0 + desc_lines.len() as f32 * 13.0;
         }
         if !data.modifiers.is_empty() {
             card_h += 8.0 + 12.0 + data.modifiers.len() as f32 * 13.0;
+        }
+        if !delta_lines.is_empty() {
+            card_h += 8.0 + 12.0 + delta_lines.len() as f32 * 12.5;
         }
         if !data.requirements.is_empty() {
             card_h += 8.0 + 12.0 + data.requirements.len() as f32 * 13.0;
@@ -1467,19 +1483,24 @@ impl WgpuRenderer {
             card_h += 9.0 + 16.0;
         }
         card_h += 4.0;
+        (card_w, card_h, desc_lines, tag_lines, delta_lines)
+    }
 
-        // Place cleanly left of cursor when near right edge so tooltip never hides off-screen or covers slot
-        let lw = self.log_w as f32;
-        let lh = self.log_h as f32;
-        let tx = if anchor_x + 18.0 + card_w <= lw - 8.0 {
-            anchor_x + 18.0
-        } else {
-            (anchor_x - card_w - 18.0).max(8.0)
-        }
-        .clamp(8.0, (lw - card_w - 8.0).max(8.0))
-        .floor();
-        let ty = (anchor_y - 16.0).clamp(8.0, (lh - card_h - 8.0).max(8.0)).floor();
-
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn draw_tooltip_card(
+        &mut self,
+        data: &crate::gui::tooltip::ItemTooltipData,
+        badge: Option<&str>,
+        desc_lines: &[String],
+        tag_lines: &[String],
+        delta_lines: &[(String, f32)],
+        tx: f32,
+        ty: f32,
+        card_w: f32,
+        card_h: f32,
+        sc: [u32; 4],
+    ) {
+        let pad_x = 12.0f32;
         let (title_col, rim_col) = match data.tier {
             4 => ([0.92, 0.66, 1.0, 1.0], [0.78, 0.44, 0.96, 0.98]), // Runed / Mythic
             2 => ([0.99, 0.85, 0.44, 1.0], [0.84, 0.67, 0.30, 0.96]), // Silvered / Gilded
@@ -1488,16 +1509,14 @@ impl WgpuRenderer {
             _ => ([0.96, 0.91, 0.80, 1.0], [0.64, 0.52, 0.32, 0.92]), // Standard
         };
 
-        // Deep drop shadow + smoked-obsidian body + 9-sliced `ui_card_bezel.png` filigree frame
         self.draw_hud_fill(tx + 3.0, ty + 4.0, card_w, card_h, [0.0, 0.0, 0.0, 0.62], sc);
         self.draw_ornate_frame([tx, ty, card_w, card_h], [0.042, 0.037, 0.036, 0.97], rim_col, sc);
         self.draw_hud_fill(tx + 4.0, ty + 2.0, card_w - 8.0, 1.5, rim_col, sc);
-        // Subtle dark inner vignette sheen
         self.draw_hud_fill(
             tx + 2.0,
             ty + 2.0,
             card_w - 4.0,
-            24.0,
+            if badge.is_some() { 36.0 } else { 24.0 },
             [title_col[0] * 0.14, title_col[1] * 0.12, title_col[2] * 0.10, 0.35],
             sc,
         );
@@ -1506,12 +1525,17 @@ impl WgpuRenderer {
         let iw = card_w - pad_x * 2.0;
         let mut cy = ty + 9.0;
 
+        if let Some(b) = badge {
+            self.draw_overlay_text(3, ix, cy, [0.86, 0.78, 0.56, 0.94], sc, b);
+            cy += 13.0;
+        }
+
         self.draw_overlay_text(2, ix, cy, title_col, sc, &data.title);
         cy += 19.0;
 
         if !desc_lines.is_empty() {
             cy += 2.0;
-            for l in &desc_lines {
+            for l in desc_lines {
                 self.draw_overlay_text(0, ix, cy, [0.81, 0.77, 0.68, 0.96], sc, l);
                 cy += 13.0;
             }
@@ -1526,6 +1550,23 @@ impl WgpuRenderer {
             for m in &data.modifiers {
                 self.draw_overlay_text(1, ix, cy, [0.54, 0.86, 0.98, 1.0], sc, m);
                 cy += 13.0;
+            }
+        }
+
+        if !delta_lines.is_empty() {
+            cy += 4.0;
+            self.draw_hud_fill(ix, cy, iw, 1.0, [0.46, 0.37, 0.24, 0.62], sc);
+            cy += 4.0;
+            self.draw_overlay_text(3, ix, cy, [0.92, 0.80, 0.50, 0.94], sc, "VS EQUIPPED");
+            cy += 12.0;
+            for (line, diff) in delta_lines {
+                let col = if *diff >= 0.0 {
+                    [0.44, 0.94, 0.56, 1.0] // Upgrade (emerald)
+                } else {
+                    [0.98, 0.42, 0.38, 1.0] // Downgrade (crimson)
+                };
+                self.draw_overlay_text(1, ix, cy, col, sc, line);
+                cy += 12.5;
             }
         }
 
@@ -1546,7 +1587,7 @@ impl WgpuRenderer {
             cy += 3.0;
             self.draw_hud_fill(ix, cy, iw, 1.0, [0.36, 0.30, 0.20, 0.50], sc);
             cy += 4.0;
-            for l in &tag_lines {
+            for l in tag_lines {
                 self.draw_overlay_text(3, ix, cy, [0.68, 0.63, 0.54, 0.94], sc, l);
                 cy += 11.5;
             }
@@ -1579,6 +1620,73 @@ impl WgpuRenderer {
                 sc,
             );
             self.draw_overlay_text_right(1, ix + iw, cy, [0.98, 0.85, 0.44, 1.0], sc, &price_s);
+        }
+    }
+
+    pub unsafe fn draw_item_tooltip(
+        &mut self,
+        data: &crate::gui::tooltip::ItemTooltipData,
+        anchor_x: f32,
+        anchor_y: f32,
+    ) {
+        self.ensure_fonts();
+        self.ensure_login_assets();
+        let sc = self.full_viewport_scissor();
+        let deltas_slice = data.equipped_compare.as_deref().map(|c| c.deltas.as_slice());
+        let (card_w, card_h, desc_lines, tag_lines, delta_lines) =
+            self.measure_tooltip_card(data, None, deltas_slice);
+
+        let lw = self.log_w as f32;
+        let lh = self.log_h as f32;
+        let tx = if anchor_x + 18.0 + card_w <= lw - 8.0 {
+            anchor_x + 18.0
+        } else {
+            (anchor_x - card_w - 18.0).max(8.0)
+        }
+        .clamp(8.0, (lw - card_w - 8.0).max(8.0))
+        .floor();
+        let ty = (anchor_y - 16.0).clamp(8.0, (lh - card_h - 8.0).max(8.0)).floor();
+
+        self.draw_tooltip_card(
+            data,
+            None,
+            &desc_lines,
+            &tag_lines,
+            &delta_lines,
+            tx,
+            ty,
+            card_w,
+            card_h,
+            sc,
+        );
+
+        if let Some(cmp) = data.equipped_compare.as_deref() {
+            let badge = format!("EQUIPPED ({})", cmp.slot_label.to_ascii_uppercase());
+            let (eq_w, eq_h, eq_desc, eq_tags, _) =
+                self.measure_tooltip_card(&cmp.equipped, Some(&badge), None);
+            let gap = 8.0;
+            // Place equipped card beside the primary card on whichever side has more viewport room.
+            let eq_x = if tx - gap - eq_w >= 8.0 {
+                tx - gap - eq_w
+            } else if tx + card_w + gap + eq_w <= lw - 8.0 {
+                tx + card_w + gap
+            } else {
+                (tx - gap - eq_w).max(8.0)
+            }
+            .floor();
+            let eq_y = ty.clamp(8.0, (lh - eq_h - 8.0).max(8.0)).floor();
+            self.draw_tooltip_card(
+                &cmp.equipped,
+                Some(&badge),
+                &eq_desc,
+                &eq_tags,
+                &[],
+                eq_x,
+                eq_y,
+                eq_w,
+                eq_h,
+                sc,
+            );
         }
     }
 }
