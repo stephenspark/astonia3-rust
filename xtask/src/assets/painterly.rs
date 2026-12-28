@@ -184,6 +184,54 @@ pub fn encode_png_rgba(img: &ImageF32) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Decode a PNG or JPEG image into a normalized sRGB `ImageF32` RGBA buffer.
+pub fn load_image_rgba(path: &Path) -> Result<ImageF32, String> {
+    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+    if matches!(ext.as_str(), "jpg" | "jpeg") {
+        let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let mut decoder = zune_jpeg::JpegDecoder::new(std::io::Cursor::new(bytes));
+        let pixels =
+            decoder.decode().map_err(|e| format!("jpeg decode {}: {e:?}", path.display()))?;
+        let info = decoder.info().ok_or_else(|| format!("jpeg info missing {}", path.display()))?;
+        let w = info.width as usize;
+        let h = info.height as usize;
+        let mut img = ImageF32::new(w, h);
+        let comps = pixels.len() / (w * h).max(1);
+        match comps {
+            3 => {
+                for (dst, px) in img.data.iter_mut().zip(pixels.as_chunks::<3>().0) {
+                    *dst = [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0, 1.0];
+                }
+            }
+            4 => {
+                for (dst, px) in img.data.iter_mut().zip(pixels.as_chunks::<4>().0) {
+                    *dst = [
+                        px[0] as f32 / 255.0,
+                        px[1] as f32 / 255.0,
+                        px[2] as f32 / 255.0,
+                        px[3] as f32 / 255.0,
+                    ];
+                }
+            }
+            1 => {
+                for (dst, &g) in img.data.iter_mut().zip(pixels.iter()) {
+                    let v = g as f32 / 255.0;
+                    *dst = [v, v, v, 1.0];
+                }
+            }
+            other => {
+                return Err(format!(
+                    "unsupported JPEG component count {other} in {}",
+                    path.display()
+                ));
+            }
+        }
+        Ok(img)
+    } else {
+        load_png_rgba(path)
+    }
+}
+
 pub fn save_png_rgba(path: &Path, img: &ImageF32) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
@@ -386,7 +434,7 @@ pub fn slice_ground_3x3(
     sprite_ids: &[u32],
     source_axis_aligned: bool,
 ) -> Result<usize, String> {
-    let src = load_png_rgba(src_path)?;
+    let src = load_image_rgba(src_path)?;
     let (sw, sh) = (src.width as f32, src.height as f32);
     let n = 512usize;
     let slope = 0.74f32;
@@ -811,7 +859,7 @@ pub fn slice_wall_prism(
     sprite_ids: &[u32],
     tint: [f32; 3],
 ) -> Result<usize, String> {
-    let raw = load_png_rgba(src_path)?;
+    let raw = load_image_rgba(src_path)?;
     // Apply a gentle toroidal edge crossfade so AI-generated textures wrap with zero 1px seam.
     let tex = make_toroidal_seamless(&raw, 0.12);
     let tw = tex.width as f32;
