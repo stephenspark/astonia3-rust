@@ -59,5 +59,6 @@ Before pushing or opening/updating a pull request, complete all applicable items
 ## Core Agent Conventions
 
 - **Keep 0 compiler errors and 0 warnings** across all 4 crates (`clippy -D warnings`).
+- **No hard-coded passwords or cryptographic values (even in tests):** CodeQL scans `#[cfg(test)]` targets (`rust/hardcoded-cryptographic-value`). Never pass string literals or fixed byte arrays as passwords, keys, seeds, or nonces (e.g. to `create_character`, `authenticate`, `seed_qa_accounts`, or crypto helpers) — generate them at runtime with `getrandom::fill`.
 - **Code search & navigation:** Prefer the repo-scoped `rust-analyzer` MCP tools (`rust-analyzer_lsp`) for Rust semantic navigation, hover types/docs, definitions, references, rename previews, and diagnostics. Use `rg <pattern> <path>` (always passing an explicit path) for non-Rust text searches.
 - **Git workflow:** Commit in clean, logical chunks; run `git add`, `git commit`, and `git push` as separate unchained commands.

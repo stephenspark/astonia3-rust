@@ -64,8 +64,11 @@ fn merchant_behind_unpathable_counter_opens_and_trades_within_range() {
     zones.insert_test_zone(1, world);
 
     let store = SqliteStore::open_in_memory().expect("in-memory sqlite");
-    store.create_character("Buyer", "pw1234", "buyer@test.local", 1, false).expect("create char");
-    let (_, mut ch) = store.authenticate("Buyer", "pw1234").expect("auth").expect("some char");
+    let mut raw_pw = [0u8; 6];
+    getrandom::fill(&mut raw_pw).expect("OS CSPRNG unavailable");
+    let test_pw: String = raw_pw.iter().map(|b| format!("{b:02x}")).collect();
+    store.create_character("Buyer", &test_pw, "buyer@test.local", 1, false).expect("create char");
+    let (_, mut ch) = store.authenticate("Buyer", &test_pw).expect("auth").expect("some char");
     ch.area_id = 1;
     ch.x = 12;
     ch.y = 13; // Distance 3 across the solid counter.
