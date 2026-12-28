@@ -187,7 +187,7 @@ impl WgpuRenderer {
         let has_gpu = self.sprites[sidx].atlas.is_some() || self.sprites[sidx].tex.is_some();
         let need_build = !has_gpu || self.sprites[sidx].built_hd != hd_mode;
         if need_build {
-            let (tw, th, rgba) = upscale::build_sprite_rgba(
+            let (tw, th, rgba, used_hd_png) = upscale::build_sprite_rgba(
                 &mut self.png_cache,
                 hd_mode != 0,
                 sprite_id,
@@ -231,6 +231,14 @@ impl WgpuRenderer {
             self.sprites[sidx].sprite_id = sprite_id;
             self.sprites[sidx].built_hd = hd_mode;
             self.sprites[sidx].is_hd_square = hd_mode != 0 && tw == th && tw >= 64;
+            self.sprites[sidx].used_hd_png = used_hd_png;
+        }
+        if self.in_world_pass {
+            self.png_cache.record_world_sprite(
+                sprite_id,
+                self.sprites[sidx].used_hd_png,
+                hd_mode != 0,
+            );
         }
 
         let (tex_key, u0, v0, u1, v1) = if let Some(reg) = self.sprites[sidx].atlas {

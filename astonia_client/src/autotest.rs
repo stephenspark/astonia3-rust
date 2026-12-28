@@ -100,6 +100,8 @@ enum Step {
     F12Tab(i32),
     Cast(String, i32, i32),
     Raise(i32),
+    ReloadHd,
+    Hd(bool),
     Quit,
 }
 
@@ -401,6 +403,11 @@ fn parse_script(spec: &str) -> VecDeque<Step> {
                 if let Ok(v) = rest.parse::<i32>() {
                     out.push_back(Step::Raise(v));
                 }
+            }
+            "reload_hd" => out.push_back(Step::ReloadHd),
+            "hd" => {
+                let on = matches!(rest.to_ascii_lowercase().as_str(), "on" | "1" | "true");
+                out.push_back(Step::Hd(on));
             }
             "quit" => out.push_back(Step::Quit),
             _ => log_line(&format!("autotest: ignoring unknown command '{cmd}'")),
@@ -722,8 +729,13 @@ pub(crate) fn build_state_json() -> String {
     let xo = vinfo.x_offset;
     let yo = vinfo.y_offset;
 
+    let (hd_hits, hd_pending, pak_fallbacks) = crate::hd_art_stats();
+    let hd_enabled = rc.sprites_enabled != 0;
+    let fallback_ids_json: String =
+        pak_fallbacks.iter().map(|id| id.to_string()).collect::<Vec<_>>().join(",");
+
     format!(
-        "{{\"in_game\":{in_game},\"sockstate\":{sockstate},\"kicked_out\":{kicked_out},\"area\":{area},\"mirror\":{mirror},\"change_area\":{change_area},\"tick\":{tick},\"tickrate\":{tickrate},\"x\":{},\"y\":{},\"zoom\":{z:.2},\"view\":{{\"xres\":{},\"yres\":{},\"x_offset\":{xo},\"y_offset\":{yo}}},\"ui\":{{\"drawer_mode\":{},\"show_overlay\":{},\"display_help\":{},\"display_quest\":{},\"show_look\":{},\"chat_focused\":{},\"con_kind\":{con_kind},\"con_cnt\":{con_cnt},\"capbut\":{},\"butsel\":{},\"lcmd\":{},\"rcmd\":{},\"invoff\":{},\"conoff\":{},\"skloff\":{}}},\"drawer_rects\":{{\"bag\":[{},{},{},{}],\"con\":[{},{},{},{}],\"skl\":[{},{},{},{}]}},\"hp\":{},\"mana\":{},\"endurance\":{},\"lifeshield\":{},\"rage\":{},\"exp\":{},\"exp_used\":{},\"mil_exp\":{},\"gold\":{},\"citem\":{{\"sprite\":{},\"flags\":{}}},\"inventory\":[{}],\"questlog\":[{qlog}],\"visible_chars\":[{}],\"visible_items\":[{}],\"chat\":[{}]}}",
+        "{{\"in_game\":{in_game},\"sockstate\":{sockstate},\"kicked_out\":{kicked_out},\"area\":{area},\"mirror\":{mirror},\"change_area\":{change_area},\"tick\":{tick},\"tickrate\":{tickrate},\"x\":{},\"y\":{},\"zoom\":{z:.2},\"hd_enabled\":{hd_enabled},\"hd_hits\":{hd_hits},\"hd_pending\":{hd_pending},\"pak_fallbacks\":[{fallback_ids_json}],\"view\":{{\"xres\":{},\"yres\":{},\"x_offset\":{xo},\"y_offset\":{yo}}},\"ui\":{{\"drawer_mode\":{},\"show_overlay\":{},\"display_help\":{},\"display_quest\":{},\"show_look\":{},\"chat_focused\":{},\"con_kind\":{con_kind},\"con_cnt\":{con_cnt},\"capbut\":{},\"butsel\":{},\"lcmd\":{},\"rcmd\":{},\"invoff\":{},\"conoff\":{},\"skloff\":{}}},\"drawer_rects\":{{\"bag\":[{},{},{},{}],\"con\":[{},{},{},{}],\"skl\":[{},{},{},{}]}},\"hp\":{},\"mana\":{},\"endurance\":{},\"lifeshield\":{},\"rage\":{},\"exp\":{},\"exp_used\":{},\"mil_exp\":{},\"gold\":{},\"citem\":{{\"sprite\":{},\"flags\":{}}},\"inventory\":[{}],\"questlog\":[{qlog}],\"visible_chars\":[{}],\"visible_items\":[{}],\"chat\":[{}]}}",
         ps.originx,
         ps.originy,
         vinfo.XRES,
@@ -951,8 +963,12 @@ pub fn tick() {
                 let exp = v.experience;
                 let exp_u = v.experience_used;
                 let gold = v.gold;
+                let (hd_hits, hd_pending, pak_fallbacks) = crate::hd_art_stats();
+                let fb_str: String =
+                    pak_fallbacks.iter().map(|id| id.to_string()).collect::<Vec<_>>().join(",");
                 log_line(&format!(
-                    "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused} hp={hp} mp={mp} ls={ls} exp={exp}/{exp_u} gold={gold}"
+                    "autotest: stats pos=({ox}, {oy}) zoom={z:.2} dist={dist} dlused={dlused} hp={hp} mp={mp} ls={ls} exp={exp}/{exp_u} gold={gold} hd_hits={hd_hits} hd_pending={hd_pending} pak_fallbacks={} fallback_ids=[{fb_str}]",
+                    pak_fallbacks.len()
                 ));
             }
             Step::Drawer(m) => {
@@ -1221,6 +1237,14 @@ pub fn tick() {
             Step::Raise(vn) => {
                 cmd_raise(vn);
                 log_line(&format!("autotest: raise {vn}"));
+            }
+            Step::ReloadHd => {
+                let count = crate::hd_reload_art();
+                log_line(&format!("autotest: reload_hd count={count}"));
+            }
+            Step::Hd(on) => {
+                crate::hd_set_sprites_enabled(on);
+                log_line(&format!("autotest: hd {}", if on { "on" } else { "off" }));
             }
             Step::Quit => {
                 log_line("autotest: quit");

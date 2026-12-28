@@ -212,6 +212,37 @@ pub fn hd_invalidate_all_sprites() {
     {
         r.invalidate_all_sprites();
     }
+    crate::net::server_map::bump_map_generation();
+}
+
+/// Hot-reload `assets/gfx_hd/` PNGs from disk, clear the GPU sprite atlas, and bump
+/// `map_static_generation` so static world tiles redraw cleanly on the next frame.
+pub fn hd_reload_art() -> usize {
+    let count = if let Ok(mut guard) = ren_cell().lock()
+        && let Some(r) = guard.as_mut()
+    {
+        r.reload_hd_art()
+    } else {
+        0
+    };
+    crate::net::server_map::bump_map_generation();
+    count
+}
+
+/// Toggle HD sprite replacements on/off and invalidate both GPU atlas and static world cache.
+pub fn hd_set_sprites_enabled(enabled: bool) {
+    with_render_cfg(|c| c.sprites_enabled = if enabled { 1 } else { 0 });
+    hd_invalidate_all_sprites();
+}
+
+/// Returns `(hd_hits, hd_pending, sorted_pak_fallback_ids)` for the last completed world frame.
+pub fn hd_art_stats() -> (u32, u32, Vec<i32>) {
+    if let Ok(guard) = ren_cell().lock()
+        && let Some(r) = guard.as_ref()
+    {
+        return r.hd_art_stats();
+    }
+    (0, 0, Vec::new())
 }
 
 pub fn hd_set_viewport(x: i32, y: i32, w: i32, h: i32, log_w: i32, log_h: i32) {

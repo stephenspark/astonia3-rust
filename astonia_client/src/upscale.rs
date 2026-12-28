@@ -1,7 +1,7 @@
 //! HD Sprite pipeline: RGB565/APIX unpacking, assets/gfx_hd/ PNG LRU cache,
 //! dynamic lighting/dye transfer, and real-time 2x edge-aware RGBA upscaler.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::Path;
@@ -59,18 +59,33 @@ impl Default for HdPngEntry {
 }
 
 type DecodedPng = (u32, u32, Vec<u8>);
-type DecodeResult = (i32, Option<DecodedPng>);
+type DecodeReq = (u64, i32);
+type DecodeResult = (u64, i32, Option<DecodedPng>);
+
+/// Whether `sprite_id` belongs to the world tile/wall/prop/item range tracked for `.pak` fallback QA.
+/// Excludes `1..=9_999` (UI/cursor/spell FX) and `>= 59_000` (color-shifted aliases & 2D char frames).
+#[inline]
+pub fn is_tracked_world_sprite(sprite_id: i32) -> bool {
+    (10_000..59_000).contains(&sprite_id)
+}
 
 pub struct PngDiskCache {
     entries: Vec<HdPngEntry>,
     index: HashMap<i32, usize>,
     available_ids: HashSet<i32>,
     pending: HashSet<i32>,
-    req_tx: Option<Sender<i32>>,
+    req_tx: Option<Sender<DecodeReq>>,
     resp_rx: Option<Receiver<DecodeResult>>,
     tick: u64,
+    reload_epoch: u64,
     checked_dir: bool,
     pub gfx_hd_exists: bool,
+    frame_hd_hits: u32,
+    frame_pending_hd: u32,
+    frame_pak_fallbacks: BTreeSet<i32>,
+    last_frame_hd_hits: u32,
+    last_frame_pending_hd: u32,
+    last_frame_pak_fallbacks: Vec<i32>,
 }
 
 impl PngDiskCache {
@@ -87,22 +102,24 @@ impl PngDiskCache {
             req_tx: None,
             resp_rx: None,
             tick: 1,
+            reload_epoch: 1,
             checked_dir: false,
             gfx_hd_exists: false,
+            frame_hd_hits: 0,
+            frame_pending_hd: 0,
+            frame_pak_fallbacks: BTreeSet::new(),
+            last_frame_hd_hits: 0,
+            last_frame_pending_hd: 0,
+            last_frame_pak_fallbacks: Vec::new(),
         }
     }
 
-    fn ensure_initialized(&mut self) {
-        if self.checked_dir {
-            return;
+    fn scan_available_ids(root: &Path) -> (bool, HashSet<i32>) {
+        let mut ids = HashSet::new();
+        let exists = root.is_dir();
+        if !exists {
+            return (false, ids);
         }
-        self.checked_dir = true;
-        let root = Path::new("assets/gfx_hd");
-        self.gfx_hd_exists = root.is_dir();
-        if !self.gfx_hd_exists {
-            return;
-        }
-        // Pre-index available HD sprite IDs once so non-HD sprites skip filesystem stat() calls in O(1).
         if let Ok(buckets) = fs::read_dir(root) {
             for b in buckets.flatten() {
                 if let Ok(files) = fs::read_dir(b.path()) {
@@ -110,22 +127,36 @@ impl PngDiskCache {
                         if let Some(stem) = f.path().file_stem().and_then(|s| s.to_str())
                             && let Ok(id) = stem.parse::<i32>()
                         {
-                            self.available_ids.insert(id);
+                            ids.insert(id);
                         }
                     }
                 }
             }
         }
-        let (req_tx, req_rx) = mpsc::channel::<i32>();
+        (true, ids)
+    }
+
+    fn ensure_initialized(&mut self) {
+        if self.checked_dir {
+            return;
+        }
+        self.checked_dir = true;
+        let (exists, ids) = Self::scan_available_ids(Path::new("assets/gfx_hd"));
+        self.gfx_hd_exists = exists;
+        self.available_ids = ids;
+        if !self.gfx_hd_exists {
+            return;
+        }
+        let (req_tx, req_rx) = mpsc::channel::<DecodeReq>();
         let (resp_tx, resp_rx) = mpsc::channel::<DecodeResult>();
         if thread::Builder::new()
             .name("hd-png-decode".into())
             .spawn(move || {
-                while let Ok(sprite_id) = req_rx.recv() {
+                while let Ok((epoch, sprite_id)) = req_rx.recv() {
                     let bucket = (sprite_id / 1000) * 1000;
                     let path = format!("assets/gfx_hd/{bucket:08}/{sprite_id:08}.png");
                     let decoded = load_rgba_png(&path);
-                    if resp_tx.send((sprite_id, decoded)).is_err() {
+                    if resp_tx.send((epoch, sprite_id, decoded)).is_err() {
                         break;
                     }
                 }
@@ -135,6 +166,92 @@ impl PngDiskCache {
             self.req_tx = Some(req_tx);
             self.resp_rx = Some(resp_rx);
         }
+    }
+
+    /// Clear cached decoded PNGs, invalidate any in-flight background decodes via epoch bump,
+    /// and rescan `assets/gfx_hd/` on disk for live hot-reload.
+    pub fn reload(&mut self) -> usize {
+        self.reload_in_dir(Path::new("assets/gfx_hd"))
+    }
+
+    /// Testable hot-reload helper targeting a specific `gfx_hd` directory.
+    pub fn reload_in_dir(&mut self, root: &Path) -> usize {
+        self.reload_epoch = self.reload_epoch.wrapping_add(1);
+        if let Some(rx) = self.resp_rx.as_ref() {
+            while rx.try_recv().is_ok() {}
+        }
+        for e in &mut self.entries {
+            *e = HdPngEntry::default();
+        }
+        self.index.clear();
+        self.pending.clear();
+        let (exists, ids) = Self::scan_available_ids(root);
+        self.checked_dir = true;
+        self.gfx_hd_exists = exists;
+        self.available_ids = ids;
+        if exists && self.req_tx.is_none() {
+            let (req_tx, req_rx) = mpsc::channel::<DecodeReq>();
+            let (resp_tx, resp_rx) = mpsc::channel::<DecodeResult>();
+            let root_owned = root.to_path_buf();
+            if thread::Builder::new()
+                .name("hd-png-decode".into())
+                .spawn(move || {
+                    while let Ok((epoch, sprite_id)) = req_rx.recv() {
+                        let bucket = (sprite_id / 1000) * 1000;
+                        let path = root_owned
+                            .join(format!("{bucket:08}"))
+                            .join(format!("{sprite_id:08}.png"));
+                        let decoded = load_rgba_png(&path.to_string_lossy());
+                        if resp_tx.send((epoch, sprite_id, decoded)).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .is_ok()
+            {
+                self.req_tx = Some(req_tx);
+                self.resp_rx = Some(resp_rx);
+            }
+        }
+        self.frame_hd_hits = 0;
+        self.frame_pending_hd = 0;
+        self.frame_pak_fallbacks.clear();
+        self.last_frame_hd_hits = 0;
+        self.last_frame_pending_hd = 0;
+        self.last_frame_pak_fallbacks.clear();
+        self.available_ids.len()
+    }
+
+    pub fn begin_world_pass(&mut self) {
+        self.frame_hd_hits = 0;
+        self.frame_pending_hd = 0;
+        self.frame_pak_fallbacks.clear();
+    }
+
+    pub fn end_world_pass(&mut self) {
+        self.last_frame_hd_hits = self.frame_hd_hits;
+        self.last_frame_pending_hd = self.frame_pending_hd;
+        self.last_frame_pak_fallbacks = self.frame_pak_fallbacks.iter().copied().collect();
+    }
+
+    /// Record whether a world-pass draw call rendered an HD PNG, is still waiting on async HD decode,
+    /// or fell back to legacy `.pak` art.
+    pub fn record_world_sprite(&mut self, sprite_id: i32, used_hd_png: bool, hd_enabled: bool) {
+        if !is_tracked_world_sprite(sprite_id) {
+            return;
+        }
+        if used_hd_png {
+            self.frame_hd_hits = self.frame_hd_hits.saturating_add(1);
+        } else if hd_enabled && self.available_ids.contains(&sprite_id) {
+            self.frame_pending_hd = self.frame_pending_hd.saturating_add(1);
+        } else {
+            self.frame_pak_fallbacks.insert(sprite_id);
+        }
+    }
+
+    /// Returns `(hd_hits, hd_pending, sorted_pak_fallback_ids)` from the most recently finished world frame.
+    pub fn hd_stats_snapshot(&self) -> (u32, u32, Vec<i32>) {
+        (self.last_frame_hd_hits, self.last_frame_pending_hd, self.last_frame_pak_fallbacks.clone())
     }
 
     fn insert_decoded(&mut self, sprite_id: i32, decoded: Option<(u32, u32, Vec<u8>)>) -> usize {
@@ -187,7 +304,10 @@ impl PngDiskCache {
             }
         }
         let mut ready_ids = Vec::new();
-        for (sprite_id, decoded) in drained {
+        for (epoch, sprite_id, decoded) in drained {
+            if epoch != self.reload_epoch {
+                continue;
+            }
             self.pending.remove(&sprite_id);
             let ok = decoded.is_some();
             self.insert_decoded(sprite_id, decoded);
@@ -219,7 +339,7 @@ impl PngDiskCache {
         }
         if let Some(tx) = self.req_tx.as_ref() {
             if self.pending.insert(sprite_id) {
-                let _ = tx.send(sprite_id);
+                let _ = tx.send((self.reload_epoch, sprite_id));
             }
             return None;
         }
@@ -367,7 +487,7 @@ pub unsafe fn build_sprite_rgba(
     yoff: i32,
     rgbfx_freeze_lut: *const *const u16,
     shade: SpriteShade,
-) -> (u32, u32, Vec<u8>) {
+) -> (u32, u32, Vec<u8>, bool) {
     // Fast path: check cached `gfx_hd/` PNG replacement BEFORE allocating/unpacking the
     // legacy RGB565 + APIX buffer.
     if hd_enabled
@@ -385,7 +505,7 @@ pub unsafe fn build_sprite_rgba(
             yoff,
             shade,
         );
-        return (hw, hh, out);
+        return (hw, hh, out, true);
     }
 
     let mut base = vec![0u8; w * h * 4];
@@ -438,7 +558,7 @@ pub unsafe fn build_sprite_rgba(
         }
     }
 
-    (w as u32, h as u32, base)
+    (w as u32, h as u32, base, false)
 }
 
 /// Applies custom replacement PNG art from `gfx_hd/` preserving its own crisp
