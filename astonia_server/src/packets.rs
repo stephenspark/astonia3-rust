@@ -38,6 +38,13 @@ fn combat_cooldown_ticks(ch: &crate::db::CharacterRecord, base_legacy_ticks: u32
     ticks_from_legacy(base_legacy_ticks).saturating_sub(reduction).max(ticks_from_legacy(8))
 }
 
+/// Maximum Chebyshev tile distance to open and trade with a merchant (reaches across
+/// shop counters, stalls, and railings without requiring adjacency or a path behind the counter).
+pub(crate) const MERCHANT_INTERACT_RANGE: i32 = 6;
+
+/// Maximum Chebyshev tile distance to hand a quest item to an NPC (reaches across desks/counters).
+const GIVE_NPC_RANGE: i32 = 3;
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn consume_client_commands(
     sess: &mut ClientSession,
@@ -98,7 +105,16 @@ pub(crate) fn consume_client_commands(
                     && (0..world.map.height as i32).contains(&y)
                 {
                     sess.teleporter_open = false;
-                    sess.intent = PlayerIntent::MoveTo(x, y);
+                    if let Some(npc) = world
+                        .npc_pos
+                        .get(&(x, y))
+                        .and_then(|&idx| world.npcs.get(idx))
+                        .filter(|n| n.is_alive() && n.is_merchant)
+                    {
+                        sess.intent = PlayerIntent::OpenMerchant(npc.cn);
+                    } else {
+                        sess.intent = PlayerIntent::MoveTo(x, y);
+                    }
                 }
             }
             CL_STOP => {
@@ -414,7 +430,8 @@ pub(crate) fn consume_client_commands(
                             let near_npc = world.npc_by_cn(mcn).filter(|npc| {
                                 npc.is_alive()
                                     && npc.is_merchant
-                                    && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                    && (npc.x - ch.x).abs().max((npc.y - ch.y).abs())
+                                        <= MERCHANT_INTERACT_RANGE
                             });
                             if let Some(npc) = near_npc {
                                 // Clicking any merchant slot while holding a cursor item sells it.
@@ -534,7 +551,8 @@ pub(crate) fn consume_client_commands(
                                     .map(|npc| {
                                         npc.is_alive()
                                             && npc.is_merchant
-                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs()) <= 5
+                                            && (npc.x - ch.x).abs().max((npc.y - ch.y).abs())
+                                                <= MERCHANT_INTERACT_RANGE
                                     })
                                     .unwrap_or(false);
                                 if !near_merchant {
@@ -996,7 +1014,7 @@ pub(crate) fn step_player_intent(
         let too_far = zones
             .zone(cur_area)
             .and_then(|w| w.npc_by_cn(mcn))
-            .map(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()) > 4)
+            .map(|n| (n.x - ch.x).abs().max((n.y - ch.y).abs()) > MERCHANT_INTERACT_RANGE)
             .unwrap_or(true);
         if too_far {
             sess.close_container();
@@ -1114,14 +1132,26 @@ pub(crate) fn step_player_intent(
             PlayerIntent::TakeItem(x, y)
             | PlayerIntent::UseItem(x, y)
             | PlayerIntent::DropItem(x, y) => ((x, y), 1),
-            PlayerIntent::AttackNpc(cn)
-            | PlayerIntent::OpenMerchant(cn)
-            | PlayerIntent::GiveNpc(cn) => {
+            PlayerIntent::AttackNpc(cn) => {
                 let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
                     sess.intent = PlayerIntent::Idle;
                     return;
                 };
                 ((npc.x, npc.y), 1)
+            }
+            PlayerIntent::OpenMerchant(cn) => {
+                let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
+                    sess.intent = PlayerIntent::Idle;
+                    return;
+                };
+                ((npc.x, npc.y), MERCHANT_INTERACT_RANGE)
+            }
+            PlayerIntent::GiveNpc(cn) => {
+                let Some(npc) = world.npc_by_cn(cn).filter(|n| n.is_alive()) else {
+                    sess.intent = PlayerIntent::Idle;
+                    return;
+                };
+                ((npc.x, npc.y), GIVE_NPC_RANGE)
             }
         };
 
@@ -1428,6 +1458,9 @@ pub(crate) fn step_player_intent(
                     sess.step = 0;
                 }
             } else {
+                if matches!(intent, PlayerIntent::OpenMerchant(_)) {
+                    sess.enc.push_text("\u{00B0}c3You are too far from that merchant.");
+                }
                 sess.clear_cached_path();
                 sess.intent = PlayerIntent::Idle;
             }
@@ -1543,3 +1576,7 @@ fn handle_look_npc(sess: &mut ClientSession, npc: &crate::world::WorldNpc, quest
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "packets_tests.rs"]
+mod tests;

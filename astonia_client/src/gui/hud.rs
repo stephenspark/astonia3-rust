@@ -178,7 +178,7 @@ pub fn hd_smart_interact() {
                         let dy = gy - cy;
                         let d2 = dx * dx + dy * dy;
                         if hd_is_friendly_char(mn as i32) != 0 {
-                            if d2 <= 9 {
+                            if d2 <= 36 {
                                 cmd_text(c"hello".as_ptr());
                             } else {
                                 cmd_move(
@@ -245,7 +245,7 @@ pub fn hd_smart_interact() {
                     let fr = hd_is_friendly_char(mn as i32);
                     if fr == 0 && d2 <= 36 {
                         prio = 2;
-                    } else if fr != 0 && d2 <= 10 {
+                    } else if fr != 0 && d2 <= 36 {
                         prio = 3;
                     }
                 }
@@ -272,7 +272,7 @@ pub fn hd_smart_interact() {
                     cmd_kill(best_cn as i32);
                 }
                 3 => {
-                    if best_d2 <= 9 {
+                    if best_d2 <= 36 {
                         cmd_text(c"hello".as_ptr());
                     } else {
                         cmd_move(best_wx, best_wy);

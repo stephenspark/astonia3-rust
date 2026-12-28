@@ -1373,7 +1373,8 @@ pub(crate) fn handle_command(
                     .filter(|n| {
                         n.is_alive()
                             && n.is_merchant
-                            && (n.x - ch.x).abs().max((n.y - ch.y).abs()) <= 3
+                            && (n.x - ch.x).abs().max((n.y - ch.y).abs())
+                                <= crate::packets::MERCHANT_INTERACT_RANGE
                             && w.map
                                 .has_los(ch.x, ch.y, n.x, n.y, |bx, by| w.tile_blocks_sight(bx, by))
                     })

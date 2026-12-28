@@ -236,6 +236,25 @@ impl ZoneManager {
         ids.sort_unstable();
         ids
     }
+
+    #[cfg(test)]
+    pub fn empty_for_test() -> Self {
+        let (preload_tx, preload_rx) = mpsc::channel();
+        Self {
+            zones_root: PathBuf::new(),
+            primary_map: PathBuf::new(),
+            generic_templates: TemplateCatalog::default(),
+            zones: HashMap::new(),
+            loading: HashSet::new(),
+            preload_tx,
+            preload_rx,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn insert_test_zone(&mut self, area_id: u16, world: World) {
+        self.zones.insert(area_id, world);
+    }
 }
 
 #[cfg(test)]
