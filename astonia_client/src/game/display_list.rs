@@ -486,8 +486,9 @@ pub fn dl_play() {
         let piv_y = 270.0 - vw.y_offset as f32 * 0.5;
 
         // Only rescan the 121x121 map grid, rebuild minimap dots, and upload the RT/occlusion
-        // grid when `map_generation()` actually changed (server ticks / scroll shifts / resets).
-        let cur_gen = crate::net::server_map::map_generation();
+        // grid when `map_static_generation()` actually changed (skipping `auto_tick` animation steps
+        // and interpolated frames).
+        let cur_gen = crate::net::server_map::map_static_generation();
         let map_changed = DL_BUF.with_borrow(|buf| buf.cached_map_gen != cur_gen);
         let ms = MAP_SCROLL.get();
 

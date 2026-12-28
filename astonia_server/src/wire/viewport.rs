@@ -76,6 +76,7 @@ pub struct ClientViewport {
     char_grid_scratch: HashMap<usize, usize>,
     tile_ef_grid_scratch: HashMap<usize, u32>,
     local_lights_scratch: Vec<(i32, i32, i32)>,
+    pub(super) light_boost_grid: Vec<i8>,
     known_names: HashMap<u16, KnownCharName>,
     known_equip: HashMap<u16, (u8, u8)>,
     sent_val: [[i16; V_MAX]; 2],
@@ -121,6 +122,7 @@ impl ClientViewport {
             char_grid_scratch: HashMap::with_capacity(64),
             tile_ef_grid_scratch: HashMap::with_capacity(32),
             local_lights_scratch: Vec::with_capacity(64),
+            light_boost_grid: vec![0i8; MAP_CELLS],
             known_names: HashMap::new(),
             known_equip: HashMap::new(),
             sent_val: [[i16::MIN; V_MAX]; 2],
@@ -406,11 +408,30 @@ impl ClientViewport {
             return;
         }
 
-        // Gather nearby light-emitting world items from the pre-indexed compact `light_sources` list.
+        // Stamp nearby light-emitting world items into a compact O(1) lookup grid (`light_boost_grid`)
+        // instead of testing every light source against every viewport tile (`O(tiles * lights)` -> `O(lights)`).
         self.local_lights_scratch.clear();
         for &(ix, iy, power) in &world.light_sources {
-            if (ix - ox).abs() <= r + 4 && (iy - oy).abs() <= r + 4 {
-                self.local_lights_scratch.push((ix, iy, power));
+            let lrad = (2 + power / 60).clamp(2, 5);
+            if (ix - ox).abs() <= r + lrad && (iy - oy).abs() <= r + lrad {
+                self.local_lights_scratch.push((ix, iy, lrad));
+                let min_dx = (ix - ox - lrad).max(-r);
+                let max_dx = (ix - ox + lrad).min(r);
+                let min_dy = (iy - oy - lrad).max(-r);
+                let max_dy = (iy - oy + lrad).min(r);
+                for ldy in min_dy..=max_dy {
+                    let cy = (DIST as i32 + ldy) as usize;
+                    let row = cy * MAPDX;
+                    let dy_abs = (oy + ldy - iy).abs();
+                    for ldx in min_dx..=max_dx {
+                        let ld = (ox + ldx - ix).abs().max(dy_abs);
+                        let boost = (lrad - ld + 2).min(6) as i8;
+                        let cell_idx = (DIST as i32 + ldx) as usize + row;
+                        if boost > self.light_boost_grid[cell_idx] {
+                            self.light_boost_grid[cell_idx] = boost;
+                        }
+                    }
+                }
             }
         }
         self.active_ef_cells.clear();
@@ -515,20 +536,9 @@ impl ClientViewport {
                     } else {
                         1 + dim + (dist - light_radius) / 2
                     };
-                    // Carve warm pools around nearby torches/lamps/glowing items.
-                    if light > 1 && !self.local_lights_scratch.is_empty() {
-                        let mut best_boost = 0i32;
-                        for &(lx, ly, power) in &self.local_lights_scratch {
-                            let ld = (mx - lx).abs().max((my - ly).abs());
-                            let lrad = (2 + power / 60).clamp(2, 5);
-                            if ld <= lrad {
-                                let boost = (lrad - ld + 2).min(6);
-                                if boost > best_boost {
-                                    best_boost = boost;
-                                }
-                            }
-                        }
-                        light -= best_boost;
+                    // Carve warm pools around nearby torches/lamps/glowing items in O(1).
+                    if light > 1 {
+                        light -= self.light_boost_grid[cell_idx] as i32;
                     }
                     let max_light = if no_fog_of_war { 6 + dim } else { 12 };
                     let mut fl = CMF_VISIBLE | (light.clamp(1, max_light) as u32);
@@ -663,6 +673,19 @@ impl ClientViewport {
                     c.dir = 0;
                     c.health = 0;
                 }
+            }
+        }
+        // Sparsely clear only the stamped light-boost squares so next step starts clean in O(lights).
+        for &(ix, iy, lrad) in &self.local_lights_scratch {
+            let min_dx = (ix - ox - lrad).max(-r);
+            let max_dx = (ix - ox + lrad).min(r);
+            let min_dy = (iy - oy - lrad).max(-r);
+            let max_dy = (iy - oy + lrad).min(r);
+            for ldy in min_dy..=max_dy {
+                let row = (DIST as i32 + ldy) as usize * MAPDX;
+                let start = (DIST as i32 + min_dx) as usize + row;
+                let end = (DIST as i32 + max_dx) as usize + row;
+                self.light_boost_grid[start..=end].fill(0);
             }
         }
         self.last_static_key = Some(static_key);

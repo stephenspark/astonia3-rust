@@ -9,6 +9,7 @@ pub use astonia_proto::{DIST, MAP_CELLS, MAPDX, MAPDY};
 
 thread_local! {
     static MAP_GEN: Cell<u64> = const { Cell::new(1) };
+    static MAP_STATIC_GEN: Cell<u64> = const { Cell::new(1) };
 }
 
 #[inline]
@@ -16,8 +17,21 @@ pub fn map_generation() -> u64 {
     MAP_GEN.get()
 }
 
+/// Generation counter bumped only when map tiles, lights, items, or entity tile positions
+/// actually change (`sv_map*`, `scroll_shift`, `bzero_client`) — NOT on `auto_tick` animation steps.
+#[inline]
+pub fn map_static_generation() -> u64 {
+    MAP_STATIC_GEN.get()
+}
+
 #[inline]
 pub fn bump_map_generation() {
+    MAP_GEN.set(MAP_GEN.get().wrapping_add(1));
+    MAP_STATIC_GEN.set(MAP_STATIC_GEN.get().wrapping_add(1));
+}
+
+#[inline]
+fn bump_anim_generation_only() {
     MAP_GEN.set(MAP_GEN.get().wrapping_add(1));
 }
 
@@ -297,6 +311,6 @@ pub fn auto_tick(cmap: &mut [CMap]) {
         any_changed = true;
     }
     if any_changed {
-        bump_map_generation();
+        bump_anim_generation_only();
     }
 }
