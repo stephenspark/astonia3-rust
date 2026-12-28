@@ -36,10 +36,10 @@ use crate::platform::{
     VK_OEM_6, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SPACE, VK_SUBTRACT, VK_TAB,
 };
 use crate::{
-    hd_adjust_zoom, hd_invalidate_all_sprites, hd_login_active, hd_login_char, hd_login_key,
-    hd_login_mouse, hd_login_sync_display, hd_mouse_event, hd_overlay_captures_mouse,
-    hd_reload_shaders, hd_reset_zoom, hd_toggle_minimap, hd_toggle_photo_mode, render_cfg,
-    with_render_cfg,
+    hd_adjust_zoom, hd_login_active, hd_login_char, hd_login_key, hd_login_mouse,
+    hd_login_sync_display, hd_mouse_event, hd_overlay_captures_mouse, hd_reload_art,
+    hd_reload_shaders, hd_reset_zoom, hd_set_sprites_enabled, hd_toggle_minimap,
+    hd_toggle_photo_mode, render_cfg, with_render_cfg,
 };
 
 const MAX_DOT: usize = 16;
@@ -483,8 +483,8 @@ pub fn handle_key_down(vk: i32) -> bool {
         return true;
     }
     if vk == VK_F10 {
-        with_render_cfg(|c| c.sprites_enabled = if c.sprites_enabled != 0 { 0 } else { 1 });
-        hd_invalidate_all_sprites();
+        let next = render_cfg().sprites_enabled == 0;
+        hd_set_sprites_enabled(next);
         return true;
     }
     if vk == VK_F11 || (vk == VK_RETURN && platform::alt_down()) {
@@ -522,7 +522,12 @@ pub fn handle_key_down(vk: i32) -> bool {
             return true;
         }
         if vk == b'R' as i32 {
-            hd_reload_shaders();
+            if platform::shift_down() {
+                let n = hd_reload_art();
+                crate::log_addline!("Reloaded {n} HD sprites from assets/gfx_hd/");
+            } else {
+                hd_reload_shaders();
+            }
             return true;
         }
         if vk == b'M' as i32 {

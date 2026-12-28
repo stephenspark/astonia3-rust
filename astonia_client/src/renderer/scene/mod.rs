@@ -18,6 +18,7 @@ impl WgpuRenderer {
 
     pub fn begin_world_pass(&mut self, x_offset: i32, y_offset: i32) {
         self.in_world_pass = true;
+        self.png_cache.begin_world_pass();
         self.world_x_offset = x_offset;
         self.world_y_offset = y_offset;
         self.world_batch_end = 0;
@@ -33,6 +34,7 @@ impl WgpuRenderer {
     pub fn end_world_pass(&mut self) {
         self.world_batch_end = self.batches.len();
         self.in_world_pass = false;
+        self.png_cache.end_world_pass();
         self.next_highlight_kind = 0;
     }
 
@@ -580,6 +582,7 @@ impl WgpuRenderer {
             slot.atlas = None;
             slot.tex = None;
             slot.built_hd = -1;
+            slot.used_hd_png = false;
         }
     }
 
@@ -591,7 +594,18 @@ impl WgpuRenderer {
             slot.sprite_id = -1;
             slot.built_hd = -1;
             slot.is_hd_square = false;
+            slot.used_hd_png = false;
         }
+    }
+
+    pub fn reload_hd_art(&mut self) -> usize {
+        let count = self.png_cache.reload();
+        self.invalidate_all_sprites();
+        count
+    }
+
+    pub fn hd_art_stats(&self) -> (u32, u32, Vec<i32>) {
+        self.png_cache.hd_stats_snapshot()
     }
 
     pub fn clear_frame(&mut self) {

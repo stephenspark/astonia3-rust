@@ -1,0 +1,93 @@
+# Declarative landmark visual QA tour manifest (`cargo xtask qa --tour`).
+#
+# Each [[stop]] defines a canonical world camera position, the time-of-day states
+# to capture (`day`, `dusk`, `night`), and the maximum allowed legacy `.pak` fallback
+# world sprites visible on-screen (`max_pak_fallbacks = 0` for Cameron).
+
+[[stop]]
+name = "cameron_market"
+zone = 1
+x = 132
+y = 124
+times = ["day", "night"]
+max_pak_fallbacks = 0
+
+[[stop]]
+name = "cameron_courtyard"
+zone = 1
+x = 134
+y = 110
+times = ["day", "night"]
+max_pak_fallbacks = 0
+
+[[stop]]
+name = "cameron_gothic_hall"
+zone = 1
+x = 188
+y = 102
+times = ["day"]
+max_pak_fallbacks = 0
+
+[[stop]]
+name = "cameron_shrine"
+zone = 1
+x = 139
+y = 75
+times = ["day", "night"]
+max_pak_fallbacks = 0
+
+[[stop]]
+name = "aston_square"
+zone = 3
+x = 129
+y = 201
+times = ["day", "night"]
+max_pak_fallbacks = 25
+
+[[stop]]
+name = "tribes_cerasa"
+zone = 6
+x = 92
+y = 164
+times = ["day"]
+max_pak_fallbacks = 25
+
+[[stop]]
+name = "ice_cavern"
+zone = 10
+x = 93
+y = 102
+times = ["day"]
+max_pak_fallbacks = 25
+
+[[stop]]
+name = "forest"
+zone = 16
+x = 181
+y = 117
+times = ["day", "night"]
+max_pak_fallbacks = 25
+
+[[stop]]
+name = "nomad_plains"
+zone = 19
+x = 16
+y = 124
+times = ["day"]
+max_pak_fallbacks = 30
+
+[[stop]]
+name = "brannington"
+zone = 29
+x = 202
+y = 226
+times = ["day"]
+max_pak_fallbacks = 30
+
+[[stop]]
+name = "caligar"
+zone = 36
+x = 230
+y = 62
+times = ["day"]
+max_pak_fallbacks = 30

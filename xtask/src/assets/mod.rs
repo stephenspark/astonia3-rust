@@ -1,6 +1,7 @@
 //! Pure-Rust 3D character/item GLB exporters and 2D painterly HD sprite pipeline.
 //! Replaces all Python & Blender asset scripts under `tools/`.
 
+pub mod audit;
 pub mod creatures;
 pub mod glb;
 pub mod humanoid;
@@ -18,8 +19,9 @@ use std::time::Instant;
 
 use glb::write_glb;
 use painterly::{
-    extract_white_bg_rgba, fit_rgba_to_pak_sprite, load_embedded_textures, load_png_rgba,
-    read_pak_sprite, save_png_rgba, slice_ground_3x3, slice_wall_prism, split_grid_cells,
+    extract_white_bg_rgba, fit_rgba_to_pak_sprite, hd_sprite_path, load_embedded_textures,
+    load_image_rgba, load_png_rgba, read_pak_sprite, save_png_rgba, slice_ground_3x3,
+    slice_wall_prism, split_grid_cells,
 };
 use roster::all_character_jobs;
 
@@ -107,14 +109,23 @@ pub fn cmd_export_items(root: &Path) -> bool {
 }
 
 /// `cargo xtask slice-art ground <src.png> <id1,id2,...> [--axis-aligned]`
-/// `cargo xtask slice-art prop <src.png> <sprite_id> [--flip-x] [--stretch]`
+/// `cargo xtask slice-art wall <src.png> <id1,id2,...> [--dark]`
+/// `cargo xtask slice-art prop <src.png> <sprite_id> [--flip-x] [--stretch] [--force]`
 /// `cargo xtask slice-art sheet <src.png> <rows> <cols> <id1,id2,...> [--flip-x]`
+/// `cargo xtask slice-art inspect <id1,id2,...> <out.png>`
+/// `cargo xtask slice-art flip <id1,id2,...>`
 pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
     let Some(mode) = extra.first().map(|s| s.as_str()) else {
         eprintln!("Usage:");
         eprintln!("  cargo xtask slice-art ground <src.png> <id1,id2,...> [--axis-aligned]");
-        eprintln!("  cargo xtask slice-art prop <src.png> <sprite_id> [--flip-x] [--stretch]");
+        eprintln!("  cargo xtask slice-art wall <src.png> <id1,id2,...> [--dark]");
+        eprintln!(
+            "  cargo xtask slice-art prop <src.png> <sprite_id> [--flip-x] [--stretch] [--force]"
+        );
         eprintln!("  cargo xtask slice-art sheet <src.png> <rows> <cols> <id1,id2,...> [--flip-x]");
+        eprintln!("  cargo xtask slice-art inspect <id1,id2,...> <out.png>");
+        eprintln!("  cargo xtask slice-art flip <id1,id2,...>");
+        eprintln!("  cargo xtask slice-art dump <id1,id2,...> <out_dir>");
         return false;
     };
     match mode {
@@ -166,11 +177,58 @@ pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
             };
             let flip_x = extra.iter().any(|a| a == "--flip-x");
             let stretch = extra.iter().any(|a| a == "--stretch");
-            let Ok(img) = load_png_rgba(Path::new(src)) else {
-                eprintln!("error: failed to load PNG '{src}'");
+            let force = extra.iter().any(|a| a == "--force");
+            let mut cell_spec: Option<(usize, usize, usize, usize)> = None;
+            for w in extra.windows(2) {
+                if w[0] == "--cell" {
+                    // Format: <rows>x<cols>:<r>,<c>
+                    if let Some((grid, pos)) = w[1].split_once(':')
+                        && let Some((rs, cs)) = grid.split_once('x')
+                        && let Some((r_s, c_s)) = pos.split_once(',')
+                        && let (Ok(rows), Ok(cols), Ok(r), Ok(c)) = (
+                            rs.parse::<usize>(),
+                            cs.parse::<usize>(),
+                            r_s.parse::<usize>(),
+                            c_s.parse::<usize>(),
+                        )
+                        && r < rows
+                        && c < cols
+                    {
+                        cell_spec = Some((rows, cols, r, c));
+                    } else {
+                        eprintln!("error: --cell expects <rows>x<cols>:<r>,<c> (0-indexed)");
+                        return false;
+                    }
+                }
+            }
+            if let Ok(pak) = read_pak_sprite(root, spr_id)
+                && audit::is_pak_square_prism_wall(&pak)
+                && !force
+            {
+                eprintln!(
+                    "error: sprite {spr_id} ({}x{}) is a 2:1 square-prism wall — use `cargo xtask slice-art wall` instead (or pass --force to override)",
+                    pak.width, pak.height
+                );
+                return false;
+            }
+            let Ok(raw_img) = load_image_rgba(Path::new(src)) else {
+                eprintln!("error: failed to load image '{src}'");
                 return false;
             };
+            let img = if let Some((rows, cols, r, c)) = cell_spec {
+                let cells = split_grid_cells(&raw_img, rows, cols, 8);
+                cells[r * cols + c].clone()
+            } else {
+                raw_img
+            };
             let cut = extract_white_bg_rgba(&img, true);
+            let white_frac = audit::trapped_white_fraction(&cut);
+            if white_frac > 0.08 && !force {
+                eprintln!(
+                    "warning: sprite {spr_id} has {:.1}% pure-white opaque pixels after background extraction (possible trapped white hole; pass --force to silence)",
+                    white_frac * 100.0
+                );
+            }
             match fit_rgba_to_pak_sprite(root, &cut, spr_id, flip_x, stretch) {
                 Ok(_) => {
                     println!("Installed HD prop sprite {spr_id}");
@@ -195,7 +253,7 @@ pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
             };
             let ids: Vec<u32> = ids_str.split(',').filter_map(|s| s.trim().parse().ok()).collect();
             let flip_x = extra.iter().any(|a| a == "--flip-x");
-            let img = match load_png_rgba(Path::new(src)) {
+            let img = match load_image_rgba(Path::new(src)) {
                 Ok(i) => i,
                 Err(e) => {
                     eprintln!("error: {e}");
@@ -211,6 +269,63 @@ pub fn cmd_slice_art(root: &Path, extra: &[String]) -> bool {
                 }
             }
             println!("Installed {} HD sheet sprites", cells.len().min(ids.len()));
+            true
+        }
+        "inspect" => {
+            let (Some(ids_str), Some(out_path)) = (extra.get(1), extra.get(2)) else {
+                eprintln!("error: slice-art inspect requires <id1,id2,...> <out.png>");
+                return false;
+            };
+            let pairs: Vec<(u32, String, bool)> = ids_str
+                .split(',')
+                .filter_map(|s| s.trim().parse::<u32>().ok())
+                .map(|id| (id, format!("{id} INSPECT"), false))
+                .collect();
+            if pairs.is_empty() {
+                eprintln!("error: no valid sprite IDs provided");
+                return false;
+            }
+            match audit::render_pak_hd_sheet(root, &pairs, Path::new(out_path)) {
+                Ok(n) => {
+                    println!("Saved PAK | HD inspect sheet ({n} sprites) to {out_path}");
+                    true
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    false
+                }
+            }
+        }
+        "flip" => {
+            let Some(ids_str) = extra.get(1) else {
+                eprintln!("error: slice-art flip requires <id1,id2,...>");
+                return false;
+            };
+            let ids: Vec<u32> = ids_str.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            if ids.is_empty() {
+                eprintln!("error: no valid sprite IDs provided");
+                return false;
+            }
+            for &spr_id in &ids {
+                let path = hd_sprite_path(root, spr_id);
+                match load_png_rgba(&path) {
+                    Ok(img) => {
+                        let flipped = img.flip_x();
+                        if let Err(e) = save_png_rgba(&path, &flipped) {
+                            eprintln!("error saving flipped sprite {spr_id}: {e}");
+                            return false;
+                        }
+                        println!(
+                            "Flipped HD sprite {spr_id} horizontally ({}x{})",
+                            img.width, img.height
+                        );
+                    }
+                    Err(e) => {
+                        eprintln!("error loading HD sprite {spr_id}: {e}");
+                        return false;
+                    }
+                }
+            }
             true
         }
         "dump" => {

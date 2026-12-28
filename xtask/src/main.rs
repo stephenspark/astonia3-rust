@@ -1,4 +1,5 @@
 mod assets;
+mod tour;
 
 use std::env;
 use std::fs;
@@ -161,10 +162,17 @@ fn cmd_install_hooks(root: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn cmd_test_xtask(_root: &Path) -> bool {
+    println!("Running xtask unit tests...");
+    run_cargo(&["test".into(), "-p".into(), "xtask".into()])
+}
+
 fn cmd_verify(root: &Path, extra: &[String]) -> bool {
     cmd_fmt(root, &["--check".to_string()])
         && cmd_lint(root)
         && cmd_deny(root)
+        && cmd_test_xtask(root)
+        && assets::audit::cmd_audit_art(root, &["--ci".to_string()])
         && cmd_test_server(root)
         && cmd_test(root, extra)
 }
@@ -180,6 +188,46 @@ fn cmd_play(root: &Path, extra: &[String]) -> bool {
 }
 
 fn cmd_qa(root: &Path, extra: &[String]) -> bool {
+    if extra.iter().any(|a| a == "--tour") {
+        let mut zone_filter: Option<u16> = None;
+        let mut ab_compare = false;
+        let mut dev = false;
+        let mut out_dir = std::env::temp_dir().join("astonia_qa_tour_out");
+        let mut i = 0;
+        while i < extra.len() {
+            match extra[i].as_str() {
+                "--tour" => {}
+                "--ab" => ab_compare = true,
+                "--dev" => dev = true,
+                "--zone" => {
+                    let Some(val) = extra.get(i + 1).and_then(|s| s.parse::<u16>().ok()) else {
+                        eprintln!("error: --zone requires a numeric zone id");
+                        return false;
+                    };
+                    zone_filter = Some(val);
+                    i += 1;
+                }
+                "--out" => {
+                    let Some(val) = extra.get(i + 1) else {
+                        eprintln!("error: --out requires an output directory path");
+                        return false;
+                    };
+                    out_dir = PathBuf::from(val);
+                    i += 1;
+                }
+                other => {
+                    eprintln!("error: unexpected qa --tour argument '{other}'");
+                    return false;
+                }
+            }
+            i += 1;
+        }
+        return tour::run_qa_tour(
+            root,
+            &tour::TourOptions { zone_filter, ab_compare, out_dir, dev },
+        );
+    }
+
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let exe = root.join(format!("Astonia3{ext}"));
     if !exe.is_file() {
@@ -315,11 +363,14 @@ fn print_help() {
     println!("  test [--release] [filter]  Run client unit tests (dev profile)");
     println!("  test-server                Run astonia_proto and astonia_server unit tests");
     println!(
-        "  verify [--release]         Run fmt --check, lint, deny, server tests, and client tests"
+        "  verify [--release]         Run fmt --check, lint, deny, xtask tests, audit-art --ci, server & client tests"
     );
     println!("  play [args...]             Launch Astonia3");
     println!(
-        "  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s)"
+        "  qa [opts] [shot.png]       Run silent headless QA (--mage, --server h:p, --wait ms, --script s, --tour)"
+    );
+    println!(
+        "  audit-art [opts]           Static HD sprite coverage, wall-axis, lighting & hygiene gate (--ci, --changed, --sheet)"
     );
     println!("  export-chars [--only ids]  Export all 77 real-time 3D character GLBs (pure Rust)");
     println!("  export-items               Export all 11 rigid 3D equipment prop GLBs (pure Rust)");
@@ -352,6 +403,7 @@ fn main() -> ExitCode {
         "export-chars" => assets::cmd_export_chars(&root, rest),
         "export-items" => assets::cmd_export_items(&root),
         "slice-art" => assets::cmd_slice_art(&root, rest),
+        "audit-art" => assets::audit::cmd_audit_art(&root, rest),
         "server" => cmd_server(&root, rest),
         "server-rs" => cmd_server_rs(&root, rest),
         "test-server" => cmd_test_server(&root),

@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, Write};
 use std::net::{IpAddr, TcpStream};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::companion::CompanionState;
@@ -120,6 +121,7 @@ pub(crate) enum SocialEvent {
         jewels: i16,
     },
     RatesChanged,
+    TimeChanged(u32),
     BackupNow,
     ShutdownNow,
 }
@@ -138,8 +140,21 @@ pub(crate) fn military_rank_name(mil_exp: u32) -> &'static str {
     }
 }
 
+static WORLD_TIME_OVERRIDE: AtomicU32 = AtomicU32::new(0);
+
 pub(crate) fn unix_now_u32() -> u32 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(0)
+}
+
+/// Set (`Some(ts)`) or clear (`None`) the server-wide QA/admin time-of-day override.
+pub(crate) fn set_world_time_override(override_ts: Option<u32>) {
+    WORLD_TIME_OVERRIDE.store(override_ts.unwrap_or(0), Ordering::Relaxed);
+}
+
+/// Returns the effective world timestamp (`unix_now_u32()` unless overridden via `/time`).
+pub(crate) fn effective_world_time_u32() -> u32 {
+    let ov = WORLD_TIME_OVERRIDE.load(Ordering::Relaxed);
+    if ov != 0 { ov } else { unix_now_u32() }
 }
 
 /// Maximum queued outbound ciphertext bytes per session before dropping a stalled peer.
@@ -204,6 +219,7 @@ pub(crate) struct ClientSession {
     pub(crate) teleporter_open: bool,
     pub(crate) ignored: HashSet<String>,
     pub(crate) greeted: bool,
+    pub(crate) qa_commands: bool,
     pub(crate) c1: u16,
     pub(crate) c2: u16,
     pub(crate) c3: u16,
@@ -274,6 +290,7 @@ impl ClientSession {
             teleporter_open: false,
             ignored: HashSet::new(),
             greeted: false,
+            qa_commands: false,
             c1: 0,
             c2: 0,
             c3: 0,
@@ -282,6 +299,18 @@ impl ClientSession {
 
     pub(crate) fn is_encrypted(&self) -> bool {
         matches!(self.transport, SessionTransport::Encrypted(_))
+    }
+
+    /// True if this session is an admin OR the server was started with `--qa-commands`
+    /// and this session is one of the dedicated local QA accounts (`QATest` / `QAMage`).
+    pub(crate) fn can_use_qa_commands(&self) -> bool {
+        let Some(ch) = self.char_rec.as_ref() else {
+            return false;
+        };
+        if ch.is_admin {
+            return true;
+        }
+        self.qa_commands && matches!(ch.name.as_str(), "QATest" | "QAMage")
     }
 
     pub(crate) fn record_buyback(&mut self, item: ItemInstance, price: u32) {

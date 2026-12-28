@@ -61,6 +61,7 @@ struct Config {
     backup_interval_mins: u64,
     backup_on_start: bool,
     seed_qa: bool,
+    qa_commands: bool,
     tick_hz: u32,
 }
 
@@ -81,6 +82,7 @@ impl Config {
             backup_interval_mins: 60,
             backup_on_start: false,
             seed_qa: false,
+            qa_commands: false,
             tick_hz: TICKS,
         };
         let args: Vec<String> = env::args().collect();
@@ -124,6 +126,9 @@ impl Config {
                 }
                 "--seed-qa" => {
                     cfg.seed_qa = true;
+                }
+                "--qa-commands" => {
+                    cfg.qa_commands = true;
                 }
                 "--tick-hz" if i + 1 < args.len() => {
                     if let Some(hz) = parse_tick_hz(&args[i + 1]) {
@@ -559,7 +564,8 @@ fn main() {
                 continue;
             };
             match ClientSession::new(stream, ip, cn, ccn) {
-                Ok(sess) => {
+                Ok(mut sess) => {
+                    sess.qa_commands = cfg.qa_commands;
                     println!("[net] connect from {addr} (cn={cn})");
                     sessions.push(sess);
                 }
@@ -699,7 +705,7 @@ fn main() {
             }
 
             if !sess.greeted {
-                sess.enc.push_realtime(unix_now_u32());
+                sess.enc.push_realtime(effective_world_time_u32());
                 sess.greeted = true;
             }
 
@@ -1584,6 +1590,11 @@ fn main() {
                         }
                     }
                 }
+                SocialEvent::TimeChanged(ts) => {
+                    for sess in sessions.iter_mut() {
+                        sess.enc.push_realtime(ts);
+                    }
+                }
                 SocialEvent::BackupNow => {
                     db_worker.backup_async(&cfg.db_path);
                     println!("[backup] queued async SQLite snapshot");
@@ -2140,7 +2151,7 @@ fn main() {
                         let empty: &[VisibleChar] = &[];
                         let vis = vis_by_zone.get(&ch.area_id).map(Vec::as_slice).unwrap_or(empty);
                         sess.vp.sync_origin_and_scroll(&mut sess.enc, ch.x, ch.y);
-                        let outdoor_dim = World::outdoor_night_dim(unix_now_u32());
+                        let outdoor_dim = World::outdoor_night_dim(effective_world_time_u32());
                         sess.vp.sync_viewport(
                             &mut sess.enc,
                             world,

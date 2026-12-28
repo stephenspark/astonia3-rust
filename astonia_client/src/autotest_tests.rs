@@ -35,6 +35,17 @@ fn parse_script_is_case_insensitive_for_verbs_only() {
 }
 
 #[test]
+fn parse_script_handles_reload_hd_and_hd_toggle() {
+    let steps = parse_script("reload_hd; hd off; hd on; hd 0; hd 1");
+    assert_eq!(steps.len(), 5);
+    assert_eq!(steps[0], Step::ReloadHd);
+    assert_eq!(steps[1], Step::Hd(false));
+    assert_eq!(steps[2], Step::Hd(true));
+    assert_eq!(steps[3], Step::Hd(false));
+    assert_eq!(steps[4], Step::Hd(true));
+}
+
+#[test]
 fn parse_script_handles_f12tab_cast_and_raise() {
     let steps = parse_script("f12tab 9; cast FireBall 2 -1; cast bless; raise 10");
     assert_eq!(steps.len(), 4);
@@ -91,6 +102,10 @@ fn json_escape_and_state_snapshot_format() {
         "\"in_game\":",
         "\"x\":",
         "\"y\":",
+        "\"hd_enabled\":",
+        "\"hd_hits\":",
+        "\"hd_pending\":",
+        "\"pak_fallbacks\":[",
         "\"view\":",
         "\"ui\":",
         "\"drawer_rects\":",
