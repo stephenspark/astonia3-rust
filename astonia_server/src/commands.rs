@@ -35,13 +35,14 @@ pub(crate) fn handle_command(
         let parts: Vec<&str> = cmd.split_whitespace().collect();
         let verb = parts.first().copied().unwrap_or("").to_ascii_lowercase();
         let is_admin = sess.char_rec.as_ref().map(|c| c.is_admin).unwrap_or(false);
+        let can_qa = sess.can_use_qa_commands();
         let bless = sess.bless_bonus();
         let cur_area = sess.area_id();
         match verb.as_str() {
             "help" => {
                 sess.enc.push_text("\u{00B0}c5Commands: \u{00B0}c0/rates, /quests, /prof, /brew, /enhance, /sortbag, /selljunk, /autoloot, /seyan, /arena, /duel, /party, /p, /pay, /military, /clan, /mail, /teleport, /depot, /bank, /deposit, /withdraw, /companion, /tell, /shout, /ignore, /pos, /stats, /who");
                 if is_admin {
-                    sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>, /backup, /shutdown");
+                    sess.enc.push_text("\u{00B0}c5Admin: \u{00B0}c0/rates set|reset, /reloadquests, /zone <id> [x y], /tp <x> <y>, /time <day|dusk|night|auto>, /heal, /givexp <n>, /givegold <n>, /giveitem <key>, /spawn <npc>, /backup, /shutdown");
                 }
             }
             "arena" => {
@@ -854,7 +855,7 @@ pub(crate) fn handle_command(
                 sess.enc.push_teleport(&mask);
             }
             "zone" if parts.len() >= 2 => {
-                if !is_admin {
+                if !can_qa {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
                 } else if let Ok(area_id) = parts[1].parse::<u16>() {
                     let (tx, ty) = if parts.len() >= 4 {
@@ -1044,7 +1045,7 @@ pub(crate) fn handle_command(
                 }
             }
             "tp" if parts.len() >= 3 => {
-                if !is_admin {
+                if !can_qa {
                     sess.enc.push_text("\u{00B0}c3Admin permission required.");
                 } else if let (Ok(tx), Ok(ty)) = (parts[1].parse::<i32>(), parts[2].parse::<i32>())
                     && (1..255).contains(&tx)
@@ -1059,6 +1060,41 @@ pub(crate) fn handle_command(
                         ty,
                         Some(&format!("\u{00B0}c5Teleported to ({tx}, {ty}).")),
                     );
+                }
+            }
+            "time" => {
+                if !can_qa {
+                    sess.enc.push_text("\u{00B0}c3Admin permission required.");
+                } else {
+                    let arg = parts.get(1).copied().unwrap_or("").to_ascii_lowercase();
+                    match arg.as_str() {
+                        "day" | "noon" => {
+                            set_world_time_override(Some(12 * 300));
+                            social.push(SocialEvent::TimeChanged(effective_world_time_u32()));
+                            sess.enc.push_text("\u{00B0}c5World time set to DAY (12:00).");
+                        }
+                        "dusk" | "dawn" => {
+                            set_world_time_override(Some(19 * 300));
+                            social.push(SocialEvent::TimeChanged(effective_world_time_u32()));
+                            sess.enc.push_text("\u{00B0}c5World time set to DUSK (19:00).");
+                        }
+                        "night" | "midnight" => {
+                            set_world_time_override(Some(23 * 300));
+                            social.push(SocialEvent::TimeChanged(effective_world_time_u32()));
+                            sess.enc.push_text("\u{00B0}c5World time set to NIGHT (23:00).");
+                        }
+                        "auto" | "live" | "reset" => {
+                            set_world_time_override(None);
+                            social.push(SocialEvent::TimeChanged(effective_world_time_u32()));
+                            sess.enc.push_text("\u{00B0}c5World time reset to LIVE cycle.");
+                        }
+                        _ => {
+                            let h = World::game_hour(effective_world_time_u32());
+                            sess.enc.push_text(&format!(
+                                "\u{00B0}c5Current world hour: {h:02}:00. Usage: /time <day|dusk|night|auto>"
+                            ));
+                        }
+                    }
                 }
             }
             "heal" => {

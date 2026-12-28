@@ -147,3 +147,144 @@ fn merchant_behind_unpathable_counter_opens_and_trades_within_range() {
     step_player_intent(&mut sess, &mut zones, &store, &quests, &rates, 13, &mut social);
     assert_eq!(sess.container, OpenContainer::None);
 }
+
+#[test]
+fn qa_commands_flag_gates_time_tp_and_zone_for_qa_accounts_only() {
+    use crate::commands::handle_command;
+    use crate::session::{effective_world_time_u32, set_world_time_override};
+
+    let store = SqliteStore::open_in_memory().expect("in-memory sqlite");
+    let mut raw_pw = [0u8; 6];
+    getrandom::fill(&mut raw_pw).expect("OS CSPRNG unavailable");
+    let qa_pw: String = raw_pw.iter().map(|b| format!("{b:02x}")).collect();
+    getrandom::fill(&mut raw_pw).expect("OS CSPRNG unavailable");
+    let mage_pw: String = raw_pw.iter().map(|b| format!("{b:02x}")).collect();
+    getrandom::fill(&mut raw_pw).expect("OS CSPRNG unavailable");
+    let player_pw: String = raw_pw.iter().map(|b| format!("{b:02x}")).collect();
+
+    store.seed_qa_accounts(&qa_pw, &mage_pw).expect("seed qa");
+    store
+        .create_character("RegularHero", &player_pw, "hero@test.local", 1, false)
+        .expect("create regular");
+
+    let (_, mut qa_ch) = store.authenticate("QATest", &qa_pw).unwrap().unwrap();
+    qa_ch.area_id = 1;
+    qa_ch.x = 12;
+    qa_ch.y = 12;
+    let (_, mut reg_ch) = store.authenticate("RegularHero", &player_pw).unwrap().unwrap();
+    reg_ch.area_id = 1;
+    reg_ch.x = 12;
+    reg_ch.y = 12;
+
+    let mut zones = ZoneManager::empty_for_test();
+    zones.insert_test_zone(
+        1,
+        World::from_map_and_templates(WorldMap::empty(32, 32), TemplateCatalog::default()),
+    );
+    let mut rates = WorldRates::default();
+    let mut quests = QuestCatalog::default();
+    let quest_dir = PathBuf::new();
+    let mut social = Vec::new();
+
+    // Default (qa_commands = false): QATest cannot use /time or /tp
+    let (mut qa_sess, _p1) = make_test_session(qa_ch);
+    assert!(!qa_sess.can_use_qa_commands());
+    set_world_time_override(None);
+    handle_command(
+        &mut qa_sess,
+        "/time night",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert!(social.is_empty(), "QATest must be rejected when --qa-commands is OFF");
+
+    // Regular players remain rejected even when qa_commands = true
+    let (mut reg_sess, _p2) = make_test_session(reg_ch);
+    reg_sess.qa_commands = true;
+    assert!(!reg_sess.can_use_qa_commands());
+    handle_command(
+        &mut reg_sess,
+        "/time night",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert!(
+        social.is_empty(),
+        "regular players must remain rejected even when --qa-commands is ON"
+    );
+
+    // With qa_commands = true, QATest can use /time and /tp (but NOT /givegold)
+    qa_sess.qa_commands = true;
+    assert!(qa_sess.can_use_qa_commands());
+    handle_command(
+        &mut qa_sess,
+        "/time night",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert_eq!(World::outdoor_night_dim(effective_world_time_u32()), 3);
+    assert_eq!(social.len(), 1);
+
+    handle_command(
+        &mut qa_sess,
+        "/time day",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert_eq!(World::outdoor_night_dim(effective_world_time_u32()), 0);
+
+    handle_command(
+        &mut qa_sess,
+        "/tp 20 22",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert_eq!(qa_sess.char_rec.as_ref().unwrap().x, 20);
+    assert_eq!(qa_sess.char_rec.as_ref().unwrap().y, 22);
+
+    let gold_before = qa_sess.char_rec.as_ref().unwrap().gold;
+    handle_command(
+        &mut qa_sess,
+        "/givegold 99999",
+        &store,
+        &mut zones,
+        &mut rates,
+        &mut quests,
+        &quest_dir,
+        &[],
+        &mut social,
+    );
+    assert_eq!(
+        qa_sess.char_rec.as_ref().unwrap().gold,
+        gold_before,
+        "/givegold must stay admin-only"
+    );
+
+    // Clean up global override for any parallel tests
+    set_world_time_override(None);
+}

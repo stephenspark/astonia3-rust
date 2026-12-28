@@ -89,6 +89,12 @@ jobs:
       - name: Dependency audit (cargo-deny)
         run: cargo xtask deny
 
+      - name: Run xtask unit tests
+        run: cargo test -p xtask
+
+      - name: Audit HD art assets
+        run: cargo xtask audit-art --ci
+
       - name: Run proto & server unit tests
         run: cargo xtask test-server
 
@@ -223,6 +229,12 @@ jobs:
 
       - name: Dependency audit (cargo-deny)
         run: cargo xtask deny
+
+      - name: Run xtask unit tests
+        run: cargo test -p xtask
+
+      - name: Audit HD art assets
+        run: cargo xtask audit-art --ci
 
       - name: Run proto & server unit tests
         run: cargo xtask test-server
